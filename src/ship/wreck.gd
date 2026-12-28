@@ -191,9 +191,9 @@ func explode(at: Vector3, vel: Vector3, in_sea: bool) -> void:
 	add_child(_flash)
 	var fx: Array[GPUParticles3D] = []
 	if in_sea:
-		fx.append(puffs(240, 2.6, [[0.0, Color(1, 1, 1, 0.75)], [1.0, Color(1, 1, 1, 0)]], 0.0, 1.2, 9.0, Vector2(12, 46), 28.0, Vector3(0, -16, 0), true))
+		fx.append(puffs(150, 2.6, [[0.0, Color(0.9, 0.95, 1, 0.8)], [1.0, Color(1, 1, 1, 0)]], 0.0, 1.2, 9.0, Vector2(12, 46), 28.0, Vector3(0, -16, 0), true))
 	var soot := [[0.0, Color(0.07, 0.06, 0.055, 0.9)], [0.3, Color(0.09, 0.085, 0.08, 0.85)], [0.6, Color(0.16, 0.155, 0.15, 0.5)], [1.0, Color(0.24, 0.24, 0.24, 0)]]
-	fx.append(puffs(60, 3.4, soot, 2.6, 4.0, 19.0, Vector2(4, 24), 82.0, Vector3(0, 5, 0), true))
+	fx.append(puffs(22 if in_sea else 60, 2.0 if in_sea else 3.4, soot, 2.6, 3.0 if in_sea else 4.0, 9.0 if in_sea else 19.0, Vector2(4, 12 if in_sea else 24), 82.0, Vector3(0, 5, 0), true))
 	fx.append(puffs(90, 1.5, [[0.0, Color(1, 0.75, 0.4, 1)], [1.0, Color(1, 0.25, 0.03, 0)]], 6.0, 0.16, 0.04, Vector2(18, 62), 85.0, Vector3(0, -12, 0), true, true))
 	if not in_sea: # dust thrown out along the ground, and a fire that stays
 		fx.append(puffs(60, 3.0, [[0.0, Color(0.30, 0.25, 0.18, 0.7)], [1.0, Color(0.36, 0.32, 0.26, 0)]], 0.0, 3.0, 16.0, Vector2(12, 34), 89.0, Vector3(0, -2, 0), true))

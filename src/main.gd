@@ -124,6 +124,7 @@ func _find_place(kind: String) -> void:
 			var score := 0.0
 			match kind:
 				"sea": score = -maxf(maxf(g[0], g[1]), maxf(g[2], g[3]))
+				"meadow": score = -absf(g[0] - m * 0.05) - absf(g[1] - g[0]) * 3.0 - (m if g[0] < 12.0 or g[1] < 12.0 else 0.0)
 				"forest": score = -absf(g[0] - m * 0.12) - absf(g[1] - m * 0.14)
 				_: score = (0.0 if g[0] < -8.0 and g[0] > -m * 0.35 else -m) + (0.0 if g[1] < 0.0 else -m * 0.3) + minf(g[2], m * 0.5) + minf(g[3], m * 0.9)
 			if score > best:

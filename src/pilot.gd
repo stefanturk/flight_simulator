@@ -23,6 +23,10 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 			return func(p: Player) -> void:
 				p.flight.turn = 1.0
 				p.flight.pitch = 0.5
+		"seacrash":
+			return func(p: Player) -> void:
+				p.flight.pitch = -0.4 if p.flight.forward().y > -0.2 else 0.0
+				if p.flight.altitude < p.flight.water + 3.0: p.flight.wreck("Hit the water badly")
 		"reef": # explore just above the sea floor
 			return func(p: Player) -> void:
 				p.flight.throttle = 0.25
@@ -55,7 +59,12 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 				fl.slower = fl.vel.length() > 78.0 or fl.mode == Flight.Mode.LANDED
 				fl.faster = fl.vel.length() < 72.0 and fl.mode != Flight.Mode.LANDED
 				if fl.mode != Flight.Mode.LANDED:
-					_hold(fl, fl.ground + (6.0 if fl.altitude - fl.ground > 12.0 else -4.0))
+					# come down steadily, then almost level off just above the ground
+					var up := fl.altitude - fl.ground
+					var sink := -clampf(up * 0.16, 2.0, 12.0)
+					fl.pitch = clampf(((sink - fl.vel.y) * 0.02 - fl.omega.x * 0.5) * 3.0, -1.0, 1.0)
+				else:
+					fl.pitch = 0.0
 		"space": # nose slightly down, looking back at the planet
 			return func(p: Player) -> void: p.flight.pitch = clampf((-0.5 - p.flight.forward().y) * 4.0, -1.0, 1.0)
 		"lap": # climb, cruise once around the planet, and come back down where it started

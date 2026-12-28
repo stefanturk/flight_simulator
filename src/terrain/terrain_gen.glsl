@@ -224,6 +224,10 @@ void main() {
 	float f = dot(normalize(n), dir);
 	float snow = pc.shape.y * 0.52;
 	float grow = smoothstep(0.44, 0.66, nm.z) * smoothstep(0.80, 0.90, f) * smoothstep(14.0, 30.0, h) * smoothstep(snow * 0.85, snow * 0.6, h);
+	// forests have real edges, and clearings big enough to land in; no lone trees over open fields
+	vec3 wp = dir * pc.origin.w;
+	float open_ = noised(wp / 1300.0 + 41.0).x + noised(wp / 420.0 + 13.0).x * 0.35;
+	grow = smoothstep(0.30, 0.62, grow) * smoothstep(-0.16, 0.06, open_);
 	bool sea = h < -9.0;
 	if (sea) {
 		// reefs come in thick patches with open sand between

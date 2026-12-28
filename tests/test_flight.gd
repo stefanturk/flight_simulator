@@ -48,6 +48,9 @@ func _init() -> void:
 	f = Flight.new(); f.ground = 100.0; f.altitude = 103.0; f.vel = Vector3(0, -4, -75); f.throttle = 0.1; f.slower = true; fly(f, 8.0)
 	ok(f.mode == Flight.Mode.LANDED and f.vel.length() < 3.0, "gentle touchdown rolls to a stop"); f.slower = false; f.faster = true; f.pitch = 0.6
 	fly(f, 6.0); ok(f.mode == Flight.Mode.FLY and f.altitude > 105.0, "power takes off again: %.0f m up" % (f.altitude - 100.0))
+	f = Flight.new(); f.ground = 0.0; f.water = -50.0; f.altitude = 60.0; f.throttle = 0.18; f.vel = Vector3(0, -9, -84); f.pitch = 0.0
+	fly(f, 16.0, func(x: Flight) -> void: x.pitch = -0.35 if x.vel.y > -7.0 and x.altitude > 4.0 else 0.0; x.slower = x.mode == Flight.Mode.LANDED)
+	ok(f.mode == Flight.Mode.LANDED, "a rough keyboard approach still lands: mode %d, %s" % [f.mode, f.wreck_reason])
 	f = Flight.new(); f.ground = 0.0; f.water = -50.0; f.altitude = 300.0; f.vel = Vector3(0, -120, -60); f.basis = Basis.looking_at(f.vel); fly(f, 6.0)
 	ok(f.mode == Flight.Mode.WRECKED and f.altitude >= 1.0, "flying into the ground wrecks it")
 	f = Flight.new(); f.tear_wing(1.0); fly(f, 3.0); ok(f.altitude < 1500.0 and f.basis.is_finite(), "losing a wing brings it down: %.0f m in 3 s" % (f.altitude - 1500.0))

@@ -155,7 +155,7 @@ func _step_air(dt: float, dens: float) -> void:
 	var air := smoothstep(0.02, 0.15, dens) # 0 in space: small jets steer, and no wing can stall
 	var was := stalled
 	stalled = air > 0.3 and warp < 0.2 and (absf(alpha) > STALL * (0.85 if was else 1.0))
-	stall_warning = air > 0.3 and not stalled and warp < 0.2 and alpha > STALL * 0.72
+	stall_warning = air > 0.3 and not stalled and warp < 0.2 and alpha > STALL * 0.86
 	if stalled and not was:
 		# the wing that is already lower, or slipping, lets go first
 		_drop_side = signf(bank() * 0.6 + beta * 2.0 + omega.z * -0.4 + sin(_clock * 7.0) * 0.12)
@@ -229,6 +229,10 @@ func _step_air(dt: float, dens: float) -> void:
 		if lost_wing != 0.0: drag += 4.0 * q
 		acc -= way * minf(drag, speed * 4.0)
 		g_load = lerpf(g_load, lift / G, 1.0 - exp(-8.0 * dt))
+	# close to the ground the air under the wings cushions a slow, level ship
+	var over := altitude - maxf(ground, water)
+	if over < 22.0 and speed < 105.0 and vel.y < -2.5 and basis.y.y > 0.85 and not stalled and lost_wing == 0.0:
+		acc.y += (-2.5 - vel.y) * 2.6 * (1.0 - over / 22.0) * clampf(speed / 50.0, 0.0, 1.0)
 	vel += acc * dt
 	# in thin air small jets line the path up with the nose
 	var jets := (1.0 - air) * 1.1 + warp * 3.0

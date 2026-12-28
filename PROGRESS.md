@@ -33,3 +33,12 @@ Rules: work on main, commit each working step, no push, stop after stage 1.
 - Known: forest views sit at the limit; ship does not hit trees; the sun disk is small and plain; faint dot pattern in blue sky; clouds soft at a third of the resolution; no wake on the water surface; sound levels never judged by a person; no night check.
 - Checks: main.gd options keys=1, lap=N, switch=1, trial=SECONDS, profile=1, log=1.
 - STOP here: Stefan plays and picks a planet size before stage 2.
+
+## Second night (2026-12-27): Stefan's first play notes, all built
+- WASD flies, arrows look and aim, Shift/Control speed, Space fires, R rewinds, Enter restarts. W is nose down.
+- flight.gd is a real force model (lift curve, stall, spin, momentum). Water keeps simple handling on purpose.
+- Crash: Wreck.from_ship breaks the real meshes. History of 60 s in player.gd drives the rewind. Trees are solid (PlanetTerrain.hit_tree).
+- Sea: src/sea. Reefs are placed by the tree pass (negative size = sea growth); swimmers wrap around the camera in the shader.
+- Frame times at 1080p: reef 13, sea 15, forest 12, landing 13-16, crash 13-18 ms (short spikes near 36 while the sea explosion starts).
+- Known: rounds only hit ground and sea, nothing to shoot yet; reefs and sea animals are not solid; ship is black at dusk; faint dot pattern in blue sky; feel and sounds not judged by a person.
+- NEXT (plan, "A busy world"): enemies in sea, land, and air with lock-on; buildings and huge organic shapes. Wait for Stefan to play first.
