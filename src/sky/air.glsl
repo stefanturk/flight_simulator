@@ -28,6 +28,7 @@ layout(set = 0, binding = 0, std140) uniform P {
 } u;
 
 const float PI = 3.14159265;
+const int DIV = 3; // the march runs at a third of the resolution (keep in step with air_effect.gd)
 const vec3 BR = vec3(5.802e-6, 13.558e-6, 33.1e-6);
 const float BM = 3.996e-6;
 const float BMA = 0.44e-6;
@@ -151,7 +152,8 @@ float cloud_shadow(vec3 rel, vec3 cam, int n, float j) {
 void main() {
 	ivec2 px = ivec2(gl_GlobalInvocationID.xy);
 	if (px.x >= int(u.size.z) || px.y >= int(u.size.w)) return;
-	ivec2 fp = min(px * 2 + ivec2(int(u.misc.x) & 1, (int(u.misc.x) >> 1) & 1), ivec2(u.size.xy) - 1);
+	int fr = int(u.misc.x) % 9;
+	ivec2 fp = min(px * DIV + ivec2((fr * 4) % 3, (fr * 4 / 3) % 3), ivec2(u.size.xy) - 1);
 	vec2 uv = (vec2(fp) + 0.5) / u.size.xy;
 	float depth = texelFetch(depth_tex, fp, 0).r;
 	vec4 v = u.inv_proj * vec4(uv * 2.0 - 1.0, max(depth, 1e-7), 1.0);
@@ -188,22 +190,25 @@ void main() {
 			e = min(e, s + 60000.0);
 			float t = s;
 			float phase_f = mix(hg(mu, 0.8), hg(mu, -0.25), 0.35);
-			float prev = 0.0;
-			for (int i = 0; i < 80 && t < e; i++) {
-				float dt = max(45.0, t * 0.014 + (e - s) * 0.004);
-				if (prev <= 0.0) dt *= 1.7;
+			int clear = 3;
+			vec3 amb = mix(u.ambient.rgb, vec3(dot(u.ambient.rgb, vec3(0.3, 0.5, 0.2))), 0.45) * 1.9;
+			for (int i = 0; i < 72 && t < e; i++) {
+				float fine = max(45.0, t * 0.015 + (e - s) * 0.004);
+				float dt = clear > 2 ? fine * 3.0 : fine;
 				vec3 rel = rd * (t + dt * jit);
 				vec3 p = cam + rel;
 				float al = altitude(p), hf;
 				float d = cloud_density(rel, al, 1.0 - smoothstep(6000.0, 26000.0, t), hf);
-				prev = d;
+				if (d <= 0.001) clear++;
+				else if (clear > 2) { clear = 0; continue; } // found an edge on a long stride: redo it finely
+				else clear = 0;
 				if (d > 0.001) {
-					float od = 0.0, st = 40.0, tt = 0.0, h2;
-					for (int k = 0; k < 5; k++) {
+					float od = 0.0, st = 60.0, tt = 0.0, h2;
+					for (int k = 0; k < 3; k++) {
 						tt += st;
 						vec3 q = rel + L * (tt - st * 0.5);
 						od += cloud_base(q, altitude(cam + q), h2) * st;
-						st *= 1.9;
+						st *= 3.2;
 					}
 					od *= u.cloud.w;
 					float ms = 0.0, x = 1.0;
@@ -211,13 +216,13 @@ void main() {
 					float sg = d * u.cloud.w;
 					float powder = 1.0 - exp(-sg * 110.0);
 					vec3 sunl = u.sun.w * sun_t(al, dot(up_at(p), L));
-					vec3 S = sunl * ms * 2.6 * mix(1.0, powder, 0.5) + u.ambient.rgb * mix(0.5, 1.1, hf) * mix(0.65, 1.0, powder);
+					vec3 S = sunl * ms * 2.6 * mix(1.0, powder, 0.5) + amb * mix(0.6, 1.1, hf) * mix(0.65, 1.0, powder);
 					float tr = exp(-sg * dt);
 					cl += ct * S * (1.0 - tr);
 					tsum += t * ct * (1.0 - tr);
 					tw += ct * (1.0 - tr);
 					ct *= tr;
-					if (ct < 0.01) { ct = 0.0; break; }
+					if (ct < 0.03) { ct = 0.0; break; }
 				}
 				t += dt;
 			}
@@ -225,7 +230,7 @@ void main() {
 		float tc = tw > 0.0 ? tsum / tw : 1e9;
 
 		// ---- air: light scattered toward the eye, with shafts where clouds block the sun
-		const int N = 18;
+		const int N = 12;
 		vec3 T = vec3(1.0), Lc = vec3(0.0), Tc = vec3(1.0), La = vec3(0.0);
 		float pr = 3.0 / (16.0 * PI) * (1.0 + mu * mu);
 		float pm = mix(hg(mu, 0.8), hg(mu, 0.2), 0.25);
@@ -275,14 +280,14 @@ void main() {
 	vec4 v = u.inv_proj * vec4((vec2(px) + 0.5) / u.size.xy * 2.0 - 1.0, max(depth, 1e-7), 1.0);
 	float dist = depth <= 0.0 ? 1e9 : length(v.xyz / v.w);
 	// joint bilateral 3x3: smooths the march noise, keeps silhouettes sharp
-	ivec2 c = px / 2;
+	ivec2 c = px / DIV;
 	vec3 L = vec3(0.0), T = vec3(0.0);
 	float w = 0.0;
 	for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
 		ivec2 q = clamp(c + ivec2(x, y), ivec2(0), ivec2(u.size.zw) - 1);
 		vec4 t = texelFetch(in_t, q, 0);
-		vec2 o = (vec2(q) * 2.0 + 1.0 - vec2(px)) * 0.5;
-		float k = exp(-dot(o, o) * 0.9) / (1e-3 + abs(t.a - dist) / max(min(dist, t.a), 1.0));
+		vec2 o = (vec2(q) * float(DIV) + float(DIV - 1) * 0.5 - vec2(px)) / float(DIV);
+		float k = exp(-dot(o, o) * 0.38) / (1e-3 + abs(t.a - dist) / max(min(dist, t.a), 1.0));
 		L += texelFetch(in_l, q, 0).rgb * k; T += t.rgb * k; w += k;
 	}
 	vec3 s = imageLoad(color, px).rgb;

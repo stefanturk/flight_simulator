@@ -82,6 +82,38 @@ Mat tri(int id, float size, vec3 w, float calm) {
 	return m;
 }
 
+Mat tri_off(int id, float size, vec3 w, vec3 off) {
+	vec3 p = v_pp / size + off;
+	Mat m; m.alb = vec3(0.0); m.arm = vec3(0.0); m.nrm = vec3(0.0);
+	float l = float(id);
+	if (w.x > 0.08) { vec3 t = texture(tex_normal, vec3(p.zy, l)).xyz * 2.0 - 1.0; m.alb += texture(tex_albedo, vec3(p.zy, l)).rgb * w.x; m.arm += texture(tex_arm, vec3(p.zy, l)).rgb * w.x; m.nrm += vec3(0.0, t.y, t.x) * w.x; }
+	if (w.y > 0.08) { vec3 t = texture(tex_normal, vec3(p.xz, l)).xyz * 2.0 - 1.0; m.alb += texture(tex_albedo, vec3(p.xz, l)).rgb * w.y; m.arm += texture(tex_arm, vec3(p.xz, l)).rgb * w.y; m.nrm += vec3(t.x, 0.0, t.y) * w.y; }
+	if (w.z > 0.08) { vec3 t = texture(tex_normal, vec3(p.xy, l)).xyz * 2.0 - 1.0; m.alb += texture(tex_albedo, vec3(p.xy, l)).rgb * w.z; m.arm += texture(tex_arm, vec3(p.xy, l)).rgb * w.z; m.nrm += vec3(t.x, t.y, 0.0) * w.z; }
+	float s = 1.0 / max((w.x > 0.08 ? w.x : 0.0) + (w.y > 0.08 ? w.y : 0.0) + (w.z > 0.08 ? w.z : 0.0), 0.01);
+	m.alb *= s; m.arm *= s;
+	return m;
+}
+
+float cell_hash(vec3 i) { i = mod(i, 64.0); return fract(sin(dot(i, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float patches(vec3 p) {
+	vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(cell_hash(i), cell_hash(i + vec3(1,0,0)), f.x), mix(cell_hash(i + vec3(0,1,0)), cell_hash(i + vec3(1,1,0)), f.x), f.y),
+		mix(mix(cell_hash(i + vec3(0,0,1)), cell_hash(i + vec3(1,0,1)), f.x), mix(cell_hash(i + vec3(0,1,1)), cell_hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+
+// Close-up material that never repeats: patches of ground use differently shifted copies, and
+// each copy only changes while it is invisible, so no seams show.
+Mat tri_near(int id, float size, vec3 w) {
+	float k = patches(v_pp / 16.0) * 6.0;
+	float even = floor((k + 1.0) * 0.5) * 2.0, odd = floor(k * 0.5) * 2.0 + 1.0;
+	float t = smoothstep(0.25, 0.75, abs(mod(k, 2.0) - 0.0) < 1.0 ? fract(k) : 1.0 - fract(k)); // 0 on even, 1 on odd
+	if (t < 0.01) return tri_off(id, size, w, sin(vec3(3.1, 7.7, 5.3) * even));
+	if (t > 0.99) return tri_off(id, size, w, sin(vec3(3.1, 7.7, 5.3) * odd));
+	Mat a = tri_off(id, size, w, sin(vec3(3.1, 7.7, 5.3) * even)), b = tri_off(id, size, w, sin(vec3(3.1, 7.7, 5.3) * odd));
+	a.alb = mix(a.alb, b.alb, t); a.nrm = mix(a.nrm, b.nrm, t); a.arm = mix(a.arm, b.arm, t);
+	return a;
+}
+
 Mat mix_mat(Mat a, Mat b, float t) { a.alb = mix(a.alb, b.alb, t); a.nrm = mix(a.nrm, b.nrm, t); a.arm = mix(a.arm, b.arm, t); return a; }
 
 void fragment() {
@@ -97,7 +129,7 @@ void fragment() {
 	w = max(w - 0.02, 0.0);
 	w /= w.x + w.y + w.z;
 
-	float far_k = smoothstep(120.0, 1200.0, dist);
+	float far_k = smoothstep(60.0, 420.0, dist);
 	float calm = smoothstep(1500.0, 9000.0, dist) * 0.8;
 	// large irregular variation (two unrelated scales, periods divide 1024 m)
 	vec2 bu = v_pp.xz + v_pp.y * vec2(0.7, 0.4);
@@ -111,7 +143,7 @@ void fragment() {
 
 	Mat m; m.alb = vec3(0.0); m.nrm = vec3(0.0); m.arm = vec3(1.0, 0.9, 0.0);
 	if (cover < 0.99) {
-		if (far_k < 0.99) m = tri(ROCK, 8.0, w, 0.0);
+		if (far_k < 0.99) m = tri_near(ROCK, 8.0, w);
 		if (far_k > 0.01) { Mat f = tri(AERIAL_ROCK, 128.0, w, calm); m = far_k < 0.99 ? mix_mat(m, f, far_k) : f; }
 		float band = sin((v_h + big * 60.0) * 0.16) * 0.5 + sin((v_h + big * 60.0) * 0.053 + 1.0) * 0.5;
 		m.alb *= mix(vec3(1.0), vec3(1.0 + band * 0.2, 1.0 + band * 0.13, 1.0 + band * 0.07), smoothstep(0.92, 0.65, flat_));
@@ -120,7 +152,7 @@ void fragment() {
 		m.alb *= 1.0 + clamp(erosion, -0.7, 0.7) * 0.3;
 	}
 	if (grass_k > 0.01) {
-		Mat g = far_k < 0.99 ? tri(GRASS, 16.0, w, 0.0) : tri(GROUND, 128.0, w, calm);
+		Mat g = far_k < 0.99 ? tri_near(GRASS, 16.0, w) : tri(GROUND, 128.0, w, calm);
 		if (far_k > 0.01 && far_k < 0.99) g = mix_mat(g, tri(GROUND, 128.0, w, calm), far_k);
 		float lum = dot(g.alb, vec3(0.3, 0.6, 0.1));
 		float wet_k = clamp(moist + ragged * 0.6 - erosion * 0.12, 0.0, 1.0);

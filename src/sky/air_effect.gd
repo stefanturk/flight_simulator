@@ -4,6 +4,7 @@ extends CompositorEffect
 
 const TidewaterRD := preload("res://addons/tidewater/core/tidewater_rd.gd")
 const PERIOD := 32768.0
+const DIV := 3
 
 var clouds_on := true
 var coverage := 0.47
@@ -89,7 +90,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	var size := buf.get_internal_size()
 	if size.x == 0:
 		return
-	var half := Vector2i((size.x + 1) / 2, (size.y + 1) / 2)
+	var half := Vector2i((size.x + DIV - 1) / DIV, (size.y + DIV - 1) / DIV)
 	if size != _size:
 		for t in [_l, _t]:
 			if t.is_valid():

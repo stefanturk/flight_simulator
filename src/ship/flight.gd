@@ -111,15 +111,15 @@ func step(dt: float, air_density := 1.0) -> void:
 			fwd = forward()
 
 	# ---- engine
-	boosting = boost and fuel > 0.0
+	var limit := cruise_limit()
+	cruising = cruise and limit > 50.0 and not in_water
+	boosting = boost and fuel > 0.0 and not cruising
 	if boosting:
 		fuel = maxf(fuel - dt / BOOST_TIME, 0.0)
 		if fuel == 0.0:
 			events.append(&"boost_empty")
-	elif not boost:
+	elif not boost or cruising:
 		fuel = minf(fuel + dt / lerpf(5.0, 9.0, sweep), 1.0)
-	var limit := cruise_limit()
-	cruising = cruise and limit > 50.0 and not in_water
 	warp = move_toward(warp, 1.0 if cruising else 0.0, dt * (0.5 if cruising else 1.2))
 	var acc := fwd * 9.0
 	if boosting:

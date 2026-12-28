@@ -1,0 +1,204 @@
+class_name Ship
+extends Node3D
+## How the ship looks: folding wings, engines, wing vapour, and spray. Flying itself is in flight.gd.
+
+const FOLD := deg_to_rad(42.0)
+
+var flight: Flight
+var model: Node3D
+var _wings := []
+var _gear := []
+var _plumes: Array[MeshInstance3D] = []
+var _glow: ShaderMaterial
+var _heat := 1.0
+var _light: OmniLight3D
+var _gear_out := 0.0
+var _trails := [[], []]
+var _trail_mesh := ImmediateMesh.new()
+var _spray: GPUParticles3D
+var _spray_mat: ParticleProcessMaterial
+
+
+func _ready() -> void:
+	model = (load("res://assets/ship/ship.glb") as PackedScene).instantiate()
+	add_child(model)
+	var hull_sh := load("res://src/ship/hull.gdshader")
+	_glow = ShaderMaterial.new()
+	_glow.shader = load("res://src/ship/nozzle.gdshader")
+	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var nm := String(m.name)
+		var old := m.mesh.surface_get_material(0)
+		var kind := old.resource_name if old else ""
+		if kind in ["Hull", "Accent"]:
+			var sm := ShaderMaterial.new()
+			sm.shader = hull_sh
+			sm.set_shader_parameter(&"part_offset", m.position)
+			if kind == "Accent":
+				sm.set_shader_parameter(&"paint", Color(0.62, 0.16, 0.04))
+				sm.set_shader_parameter(&"two_tone", 0.0)
+			m.material_override = sm
+		elif kind == "Glow":
+			m.material_override = _glow
+			var pl := MeshInstance3D.new()
+			var cy := CylinderMesh.new()
+			cy.top_radius = 0.30
+			cy.bottom_radius = 0.05
+			cy.height = 1.0
+			cy.radial_segments = 20
+			cy.cap_top = false
+			cy.cap_bottom = false
+			pl.mesh = cy
+			pl.material_override = ShaderMaterial.new()
+			pl.material_override.shader = load("res://src/ship/plume.gdshader")
+			pl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			pl.set_meta(&"x", -1.42 if nm.ends_with("L") else 1.42)
+			add_child(pl)
+			_plumes.append(pl)
+		if nm.begins_with("Wing") or nm.begins_with("Tip"):
+			_wings.append([m, 1.0 if nm.ends_with("R") else -1.0])
+		if nm.begins_with("Gear"):
+			_gear.append([m, m.position])
+	_light = OmniLight3D.new()
+	_light.position = Vector3(0, 0.6, 8.0)
+	_light.light_color = Color(0.5, 0.75, 1.0)
+	_light.omni_range = 14.0
+	add_child(_light)
+	var tm := MeshInstance3D.new()
+	tm.mesh = _trail_mesh
+	tm.top_level = true
+	tm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	tm.material_override = mat
+	tm.custom_aabb = AABB(Vector3(-900, -900, -900), Vector3(1800, 1800, 1800))
+	add_child(tm)
+	_make_spray()
+
+
+func _make_spray() -> void:
+	_spray = GPUParticles3D.new()
+	_spray.top_level = true
+	_spray.amount = 900
+	_spray.lifetime = 1.1
+	_spray.local_coords = false
+	_spray.emitting = false
+	_spray.visibility_aabb = AABB(Vector3(-400, -60, -400), Vector3(800, 160, 800))
+	_spray_mat = ParticleProcessMaterial.new()
+	_spray_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	_spray_mat.emission_box_extents = Vector3(2.5, 0.2, 3.0)
+	_spray_mat.gravity = Vector3(0, -14, 0)
+	_spray_mat.spread = 7.0
+	_spray_mat.scale_min = 0.5
+	_spray_mat.scale_max = 1.8
+	var grow := Curve.new()
+	grow.max_value = 3.0
+	grow.add_point(Vector2(0, 0.4))
+	grow.add_point(Vector2(1, 3.0))
+	var gt := CurveTexture.new()
+	gt.curve = grow
+	_spray_mat.scale_curve = gt
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0.34))
+	fade.set_color(1, Color(1, 1, 1, 0.0))
+	var ft := GradientTexture1D.new()
+	ft.gradient = fade
+	_spray_mat.color_ramp = ft
+	_spray.process_material = _spray_mat
+	var q := QuadMesh.new()
+	q.size = Vector2(1.6, 1.6)
+	var sm := StandardMaterial3D.new()
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.vertex_color_use_as_albedo = true
+	sm.roughness = 1.0
+	sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var g := Gradient.new()
+	g.set_color(0, Color.WHITE)
+	g.set_color(1, Color(1, 1, 1, 0))
+	var gt2 := GradientTexture2D.new()
+	gt2.gradient = g
+	gt2.fill = GradientTexture2D.FILL_RADIAL
+	gt2.fill_from = Vector2(0.5, 0.5)
+	gt2.fill_to = Vector2(0.5, 0.02)
+	gt2.width = 64
+	gt2.height = 64
+	sm.albedo_texture = gt2
+	q.material = sm
+	_spray.draw_pass_1 = q
+	add_child(_spray)
+
+
+func update(dt: float) -> void:
+	basis = flight.basis
+	position = Vector3(0, flight.altitude, 0)
+	for w in _wings:
+		(w[0] as Node3D).rotation.y = -w[1] * flight.sweep * FOLD
+	var low := flight.altitude - flight.ground < 40.0 and flight.vel.length() < 95.0
+	_gear_out = move_toward(_gear_out, 1.0 if low or flight.mode == Flight.Mode.LANDED else 0.0, dt * 1.4)
+	for g in _gear:
+		(g[0] as Node3D).position = g[1] + Vector3.UP * (1.0 - _gear_out) * 0.75
+		(g[0] as Node3D).visible = _gear_out > 0.02
+	var power := 1.0 if flight.boosting else (0.6 * flight.warp + 0.16)
+	if flight.mode == Flight.Mode.LANDED:
+		power = 0.03
+	_heat = lerpf(_heat, 0.4 + power * 9.0, 1.0 - exp(-9.0 * dt))
+	_glow.set_shader_parameter(&"heat", _heat)
+	_light.light_energy = _heat * 0.5
+	for pl in _plumes:
+		var length := lerpf(pl.scale.y, 0.5 + power * 6.5, 1.0 - exp(-10.0 * dt))
+		pl.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2.0) * Basis.from_scale(Vector3(1, length, 1)), Vector3(pl.get_meta(&"x"), 0.02, 6.5 + length * 0.5))
+		(pl.material_override as ShaderMaterial).set_shader_parameter(&"power", power)
+	_update_trails(dt)
+	_update_spray()
+
+
+func _update_trails(dt: float) -> void:
+	# the ship stays put and the world slides past, so old points slide back
+	var slide := Vector3(flight.vel.x, 0, flight.vel.z) * dt
+	var strength := clampf((flight.g_load - 2.2) / 3.0, 0.0, 1.0) * clampf(flight.vel.length() / 120.0 - 0.4, 0.0, 1.0)
+	if flight.spin > 0.0:
+		strength = 1.0
+	if flight.altitude > 14000.0 or flight.mode != Flight.Mode.FLY:
+		strength = 0.0
+	_trail_mesh.clear_surfaces()
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var tip := Vector3(side * 1.75, 0.14, 0.9) + Basis(Vector3.UP, -side * flight.sweep * FOLD) * Vector3(side * 4.85, 0.1, 1.5)
+		var tr: Array = _trails[i]
+		for pt in tr:
+			pt[0] -= slide
+			pt[1] -= dt * 1.1
+		while not tr.is_empty() and (tr[0][1] <= 0.0 or tr.size() > 110):
+			tr.pop_front()
+		tr.append([to_global(tip), 1.0, strength])
+		if tr.size() < 3:
+			continue
+		_trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for k in tr.size():
+			var pt: Array = tr[k]
+			var a: float = maxf(pt[1], 0.0) * pt[2] * 0.5
+			var wdt: float = 0.05 + (1.0 - pt[1]) * 0.35
+			_trail_mesh.surface_set_color(Color(1, 1, 1, a))
+			_trail_mesh.surface_add_vertex(pt[0] + basis.y * wdt)
+			_trail_mesh.surface_set_color(Color(1, 1, 1, a))
+			_trail_mesh.surface_add_vertex(pt[0] - basis.y * wdt)
+		_trail_mesh.surface_end()
+
+
+func _update_spray() -> void:
+	var h := flight.altitude - flight.water
+	var speed := flight.vel.length()
+	var over_sea := flight.ground < flight.water - 1.0
+	var k := clampf(1.0 - h / 16.0, 0.0, 1.0) * clampf(speed / 90.0 - 0.3, 0.0, 1.0)
+	_spray.emitting = over_sea and k > 0.02 and h > -4.0
+	if _spray.emitting:
+		_spray.amount_ratio = clampf(k * 1.3, 0.1, 1.0)
+		_spray.position = Vector3(0, flight.water + 0.2, 0) - flight.vel.normalized().slide(Vector3.UP) * -3.0
+		# particles are born standing on the sea, which is moving back past the ship
+		var v := Vector3(-flight.vel.x * 0.9, 5.0 + k * 13.0, -flight.vel.z * 0.9)
+		_spray_mat.direction = v.normalized()
+		_spray_mat.initial_velocity_min = v.length() * 0.85
+		_spray_mat.initial_velocity_max = v.length() * 1.05
