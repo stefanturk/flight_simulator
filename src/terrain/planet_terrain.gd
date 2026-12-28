@@ -333,12 +333,22 @@ func _show_forest(t: Tile, d: float) -> void:
 		var c: Vector3 = f[0] + f[1] * t.u + f[2] * t.v
 		var du: Vector3 = f[1] * t.half
 		var dv: Vector3 = f[2] * t.half
-		var e := t.size + mountain_height * 1.4
+		# a box that fits, so tiles outside a shadow slice or the screen are skipped
+		var low := 1e9
+		var high := -1e9
+		for i in range(14, t.tree_list.size(), 16):
+			low = minf(low, t.tree_list[i])
+			high = maxf(high, t.tree_list[i])
+		if low > high: # list not here yet
+			low = -mountain_height
+			high = mountain_height * 1.4
+		var e := t.size + (high - low) * 0.5 + 45.0
+		var mid_up := c.normalized() * (low + high) * 0.5
 		for m: MultiMeshInstance3D in [t.wood, t.wood.get_child(0)]:
 			m.set_instance_shader_parameter(&"tile_center", Vector4(c.x, c.y, c.z, t.layer))
 			m.set_instance_shader_parameter(&"tile_du", Vector4(du.x, du.y, du.z, 0))
 			m.set_instance_shader_parameter(&"tile_dv", Vector4(dv.x, dv.y, dv.z, 0))
-			m.custom_aabb = AABB(Vector3(-e, -e, -e), Vector3(e, e, e) * 2.0)
+			m.custom_aabb = AABB(mid_up - Vector3(e, e, e), Vector3(e, e, e) * 2.0)
 	var near := d < TREE_NEAR
 	if near and t.trees_near == null:
 		t.trees_near = _tree_set(_tree_near, t.tree_list)
