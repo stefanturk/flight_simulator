@@ -27,6 +27,7 @@ class Star:
 	var gates := false
 	var warden := false
 	var storm := false
+	var city := 0 # how many of its towns are great cities
 	var odd := "" # something silly to find: banana or disco
 	var links: Array[int] = []
 
@@ -112,8 +113,14 @@ static func make() -> void:
 		stars[i].storm = true
 		stars[i].clouds = 0.74
 		stars[i].clue += ", storms that never end"
+	# great cities: a whole world of them one jump from home, and downtowns on a few others
+	for i: int in [18, 3, 14, 23, 27, 9]:
+		stars[i].city = 3 if i in [18, 27] else 1
+		stars[i].clue += ", a world of glass towers" if stars[i].city > 1 else ", a city that never sleeps"
+	stars[18].hour = 17.7
+	stars[27].hour = 6.6
 	# two worlds so small you can lap them in a minute or two
-	var plain := stars.filter(func(s: Star) -> bool: return s.number > 0 and not (s.boss or s.halo or s.hollow or s.serpent or s.gates or s.storm or s.odd != ""))
+	var plain := stars.filter(func(s: Star) -> bool: return s.number > 0 and not (s.boss or s.halo or s.hollow or s.serpent or s.gates or s.storm or s.city > 0 or s.odd != ""))
 	plain.sort_custom(func(a: Star, b: Star) -> bool: return a.radius < b.radius or (a.radius == b.radius and a.number < b.number))
 	for s: Star in plain.slice(0, 2):
 		s.radius = 3000.0

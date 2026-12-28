@@ -382,6 +382,7 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 	var up := u.up(frame)
 	var way := u.vel.normalized()
 	var floor_y := maxf(u.ground if not is_nan(u.ground) else 0.0, 0.0)
+	if player.campaign: floor_y += maxf(player.campaign.roof(u.pos), player.campaign.roof(u.pos + u.vel * 1.6))
 	var over := u.height - floor_y
 	var fast: float = u.spec.fast
 	var want := way

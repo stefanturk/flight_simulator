@@ -17,6 +17,8 @@ class Site:
 	var next_wave := 0.0 # seconds until the next one
 	var node: Node3D
 	var solids: Array = [] # [x, z, radius, height, hp, when it fell or -1, its MultiMesh, number in it, turn and size] in site space
+	var lots := {} # in a city: which building stands on which plot
+	var city := false
 	var falling: Array = [] # [solid, mesh, way it leans, rubble, next puff]
 
 var player: Player
@@ -32,6 +34,8 @@ var paint := Color(0.42, 0.40, 0.37)
 var accent := Color(0.1, 0.75, 0.8)
 var lane := 0.0
 var great := false # the raiders' great ship is here
+var cities := 0 # how many of the towns are great cities
+var downtown: City
 var serpent := false # a leviathan lives here
 var warden := false # nobody lives here but the Warden
 var _hits := 0
@@ -78,11 +82,18 @@ func find_sites() -> void:
 	# kind, nearest and farthest distance (km)
 	var plans := [["base", 4.5, 8.0], ["port", 5.0, 14.0], ["base", 13.0, 26.0], ["sky", 12.0, 24.0], ["base", 26.0, 46.0]]
 	if warden: plans = [["warden", 14.0, 17.0]]
+	var left := cities
+	for plan: Array in plans:
+		if plan[0] == "base" and left > 0:
+			plan[0] = "city"
+			left -= 1
 	if great: plans.append(["capital", 9.0, 17.0])
 	if serpent: plans.append(["beast", 6.0, 20.0])
 	for plan: Array in plans:
 		var best := -1e9
 		var pick: Site = null
+		var wide := 2.4 if plan[0] == "city" else 1.0
+		var town: bool = plan[0] in ["base", "city"]
 		for round_no in 6:
 			var ask := PackedVector3Array()
 			var spots := []
@@ -95,7 +106,7 @@ func find_sites() -> void:
 				PlanetFrame._normalize(p)
 				spots.append(p)
 				for o: Vector2 in [Vector2.ZERO, Vector2(300, 0), Vector2(-300, 0), Vector2(0, 300), Vector2(0, -300), Vector2(150, 150)]:
-					var q := Unit.spot(frame, p, o.x, o.y, 0)
+					var q := Unit.spot(frame, p, o.x * wide, o.y * wide, 0)
 					PlanetFrame._normalize(q)
 					ask.append(Vector3(q[0], q[1], q[2]))
 			var h := await _probe(ask)
@@ -108,7 +119,7 @@ func find_sites() -> void:
 					high = maxf(high, h[i * 6 + j])
 					sum += h[i * 6 + j] / 6.0
 				var score := -absf(high - low)
-				if plan[0] == "base" and (low < 12.0 or high > terrain.mountain_height * 0.45): score -= 5000.0
+				if town and (low < 12.0 or high > terrain.mountain_height * 0.45): score -= 5000.0
 				if plan[0] == "port" and high > -30.0: score -= 5000.0 + high
 				if plan[0] == "beast": # wide, deep water
 					score = minf(-high, 160.0) - (9000.0 if high > -45.0 else 0.0)
@@ -120,10 +131,12 @@ func find_sites() -> void:
 				if score > best:
 					best = score
 					pick = Site.new()
-					pick.kind = plan[0]
+					pick.kind = "base" if town else plan[0]
+					pick.city = plan[0] == "city"
+					if pick.city: pick.pad = City.PAD
 					pick.dir = spots[i].duplicate()
-					pick.height = maxf(sum, 6.0) if plan[0] == "base" else (maxf(high, 0.0) + 1100.0 if plan[0] == "capital" else (maxf(high, 0.0) + 1700.0 if plan[0] == "warden" else 0.0))
-			if best > -30.0: break
+					pick.height = maxf(sum, 6.0) if town else (maxf(high, 0.0) + 1100.0 if plan[0] == "capital" else (maxf(high, 0.0) + 1700.0 if plan[0] == "warden" else 0.0))
+			if best > (-90.0 if plan[0] == "city" else -30.0): break
 		if pick and best > -4000.0:
 			pick.title = "The Warden" if pick.kind == "warden" else ("Dreadnought " if pick.kind == "capital" else ("Leviathan " if pick.kind == "beast" else "")) + make_name(rng)
 			sites.append(pick)
@@ -174,6 +187,11 @@ func _build(s: Site) -> void:
 	if s.kind != "base": return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(s.title) + world_seed
+	if s.city:
+		if downtown == null: downtown = City.new(builder, world_seed, frame.radius)
+		downtown.build(s, rng, frame.radius)
+		_runway(s)
+		return
 	if _kits.is_empty():
 		_kits = {"tower": [builder.tower(), builder.tower()], "hall": [builder.hall()], "block": [builder.block(), builder.block()], "mast": [builder.mast()]}
 	var spots := {}
@@ -191,7 +209,8 @@ func _build(s: Site) -> void:
 		if not free: continue
 		var size := rng.randf_range(0.8, 1.15)
 		var stand := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, -(x * x + z * z) / (2.0 * frame.radius), z))
-		s.solids.append([x, z, float(made[1]) * size, float(made[2]) * size, _tough(float(made[1]) * size, float(made[2]) * size), -1.0, null, 0, stand])
+		s.solids.append([x, z, float(made[1]) * size, float(made[2]) * size, 0.0, -1.0, null, 0, stand, 0.5])
+		s.solids[-1][4] = tough(s.solids[-1])
 		spots.get_or_add([kind, n], []).append(s.solids[-1])
 	for key: Array in spots:
 		var mm := MultiMesh.new()
@@ -205,7 +224,12 @@ func _build(s: Site) -> void:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		s.node.add_child(mi)
+	_runway(s)
+
+
+func _runway(s: Site) -> void:
 	var run := MeshInstance3D.new()
+	run.position.y = 0.1 if s.city else 0.0
 	run.mesh = builder.runway(560.0, 34.0, frame.radius)
 	s.node.add_child(run)
 
@@ -215,8 +239,40 @@ func _build(s: Site) -> void:
 const RUBBLE_DUST := Color(0.34, 0.31, 0.27, 1.0)
 const FALL_TIME := 4.2
 
-static func _tough(r: float, h: float) -> float:
-	return clampf(r * h * 0.10, 60.0, 420.0)
+static func tough(o: Array) -> float:
+	return clampf(float(o[2]) * float(o[3]) * 0.10, 60.0, 650.0)
+
+
+static func fall_time(o: Array) -> float:
+	return clampf(FALL_TIME * sqrt(float(o[3]) / 130.0), 2.5, 9.0)
+
+
+## The buildings that a line on the ground could touch.
+func _near(s: Site, a: Vector2, b_: Vector2) -> Array:
+	if s.lots.is_empty(): return range(s.solids.size())
+	var out := []
+	var steps := int(a.distance_to(b_) / 45.0) + 1
+	for i in steps + 1:
+		var p := a.lerp(b_, i / float(steps)) / City.LOT
+		var n: int = s.lots.get(Vector2i(floori(p.x), floori(p.y)), -1)
+		if n >= 0 and not n in out: out.append(n)
+	return out
+
+
+## How high the roofs are around a place, so that planes fly over a city and not through it.
+func roof(at: Vector3) -> float:
+	for s in sites:
+		if s.node == null or not s.city: continue
+		var l := s.node.basis.transposed() * (at - s.node.position)
+		if Vector2(l.x, l.z).length_squared() > s.pad * s.pad * 1.4: continue
+		var most := 0.0
+		var c := Vector2i(floori(l.x / City.LOT), floori(l.z / City.LOT))
+		for i in range(-2, 3):
+			for j in range(-2, 3):
+				var n: int = s.lots.get(c + Vector2i(i, j), -1)
+				if n >= 0 and s.solids[n][5] < 0.0: most = maxf(most, s.solids[n][3])
+		return most
+	return 0.0
 
 
 ## A shot flies from a to b. Did it hit a building? People do not shoot down their own homes.
@@ -233,14 +289,14 @@ func struck(a: Vector3, b: Vector3, much: float, team: int) -> bool:
 		var from := Vector2(p.x, p.z)
 		var way := Vector2(q.x, q.z) - from
 		var len2 := maxf(way.length_squared(), 1e-4)
-		for i in s.solids.size():
+		for i: int in _near(s, from, from + way):
 			var o: Array = s.solids[i]
 			if o[5] >= 0.0: continue
 			var c := Vector2(o[0], o[1])
 			var k := clampf((c - from).dot(way) / len2, 0.0, 1.0)
 			var y := lerpf(p.y, q.y, k)
 			if y > float(o[3]) or y < -20.0: continue
-			var wide := float(o[2]) * (1.0 - 0.45 * clampf(y / float(o[3]), 0.0, 1.0))
+			var wide := float(o[2]) * (1.0 - float(o[9]) * clampf(y / float(o[3]), 0.0, 1.0))
 			if c.distance_squared_to(from + way * k) > wide * wide: continue
 			o[4] -= much
 			if o[4] <= 0.0: fell(s, i, team)
@@ -249,6 +305,7 @@ func struck(a: Vector3, b: Vector3, much: float, team: int) -> bool:
 
 
 func tallest(s: Site) -> float:
+	if s.city: return 700.0
 	var most := 0.0
 	for o: Array in s.solids: most = maxf(most, o[3])
 	return most
@@ -290,13 +347,13 @@ func _step_falling(s: Site, dt: float) -> void:
 		var stand: Transform3D = o[8]
 		if o[5] > war.clock: # gone back to before it fell
 			o[5] = -1.0
-			o[4] = _tough(o[2], o[3])
+			o[4] = tough(o)
 			(o[6] as MultiMesh).set_instance_transform(o[7], stand)
 			(x[1] as Node3D).queue_free()
 			(x[3] as Node3D).queue_free()
 			s.falling.erase(x)
 			continue
-		var k := clampf((war.clock - float(o[5])) / FALL_TIME, 0.0, 1.0)
+		var k := clampf((war.clock - float(o[5])) / fall_time(o), 0.0, 1.0)
 		var m: MeshInstance3D = x[1]
 		m.visible = k < 1.0
 		x[3].visible = k > 0.25
@@ -320,9 +377,11 @@ func _check_solids(s: Site) -> void:
 	if f.mode == Flight.Mode.WRECKED or s.solids.is_empty(): return
 	var l := s.node.basis.transposed() * (war.me() - s.node.position)
 	if l.y > tallest(s) or l.y < -20.0 or Vector2(l.x, l.z).length() > s.pad * 1.3: return
-	for o in s.solids:
+	var here := Vector2(l.x, l.z)
+	for i: int in _near(s, here, here):
+		var o: Array = s.solids[i]
 		if o[5] >= 0.0: continue
-		var narrow := 1.0 - 0.5 * clampf(l.y / float(o[3]), 0.0, 1.0)
+		var narrow := 1.0 - float(o[9]) * clampf(l.y / float(o[3]), 0.0, 1.0)
 		if l.y < float(o[3]) and Vector2(l.x - o[0], l.z - o[1]).length() < float(o[2]) * narrow + 2.5:
 			f.wreck("Hit a building")
 			return
@@ -583,6 +642,7 @@ func update(dt: float) -> void:
 	_step_wing(dt)
 	var sun_up := player.sun_height
 	builder.material.set_shader_parameter(&"night", smoothstep(0.16, -0.06, sun_up))
+	if downtown: downtown.update(dt, smoothstep(0.30, 0.0, sun_up))
 	var b := frame.basis()
 	for s in sites:
 		var p := place(s)

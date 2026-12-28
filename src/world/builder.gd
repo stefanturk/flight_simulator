@@ -43,7 +43,7 @@ func lathe(rings: Array, n: int, turn := 0.0, squash := 1.0, at := Vector3.ZERO,
 			if nm.dot(Vector3(mid.x, 0, mid.z)) < 0.0 and absf(nm.y) < 0.95: nm = -nm
 			var w0: float = TAU * maxf(rings[k][1], rings[k + 1][1]) / n
 			var c := Color(rings[k][2], rings[k][3], 0)
-			for j: int in [0, 2, 1, 0, 3, 2]:
+			for j: int in [0, 1, 2, 0, 2, 3]: # clockwise from outside, or you would see the inside of the far wall
 				var smooth_n := nm
 				if n >= 16: smooth_n = (Vector3(p[j].x - at.x, 0, (p[j].z - at.z) / squash).normalized() + Vector3(0, nm.y, 0)).normalized()
 				st.set_normal(smooth_n)

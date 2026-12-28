@@ -158,6 +158,7 @@ func _find_place(kind: String) -> void:
 		c.great = star.boss
 		c.serpent = star.serpent
 		c.warden = star.warden
+		c.cities = star.city
 		await c.find_sites()
 		if opts.has("site"): # begin beside a stronghold, for pictures and tests
 			var s: Campaign.Site = c.sites[int(opts.site)]
