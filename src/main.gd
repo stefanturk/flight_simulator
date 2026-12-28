@@ -192,6 +192,16 @@ func _find_place(kind: String) -> void:
 		player.placed()
 		player.flight.altitude = maxf(player.flight.altitude, terrain.get_probes()[0] + float(opts.get("over", "60")))
 		player.ready_to_fly()
+		if player.campaign:
+			if Net.now == null:
+				Net.now = Net.new()
+				Net.now.name = "Net"
+				get_tree().root.add_child(Net.now)
+			for x: Dictionary in Net.now.go_to.get_connections(): Net.now.go_to.disconnect(x.callable)
+			for x: Dictionary in Net.now.note.get_connections(): Net.now.note.disconnect(x.callable)
+			Net.now.go_to.connect(_jump_to)
+			Net.now.note.connect(func(t: String) -> void: player.campaign.say(t, 6.0))
+			Net.now.attach(player, player.campaign)
 	for w in 60:
 		await get_tree().process_frame
 		if terrain.pending == 0 and w > 12:
@@ -510,6 +520,32 @@ func _site_won(s: Campaign.Site, friendly: bool, c: Campaign) -> void:
 		else: c.say("%s is %s" % [star.title, "your ally" if friendly else "conquered"], 10.0)
 
 
+func _jump_to(where: int) -> void:
+	if Jump.now or where < 0 or where >= Galaxy.COUNT: return
+	Galaxy.here = where
+	Galaxy.save()
+	Jump.go(get_tree(), Galaxy.now())
+
+
+func _exit_tree() -> void:
+	if Net.now: Net.now.detach()
+
+
+## N: look for a friend on this wifi, then switch between friends and duel. While paused: leave.
+func _net_key() -> void:
+	var net := Net.now
+	if net == null or placing: return
+	if get_tree().paused:
+		net.leave()
+		return
+	match net.state:
+		"off": net.look()
+		"looking": net.leave()
+		"linked":
+			net.set_duel(not net.duel)
+			player.campaign.say("Duel: you against each other" if net.duel else "Friends: you fly together", 5.0)
+
+
 func _map_key(code: Key) -> void:
 	match code:
 		KEY_M, KEY_ESCAPE:
@@ -521,9 +557,8 @@ func _map_key(code: Key) -> void:
 		KEY_DOWN: hud.map_move(Vector2.DOWN)
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 			if hud.map_pick in star.links and Jump.now == null:
-				Galaxy.here = hud.map_pick
-				Galaxy.save()
-				Jump.go(get_tree(), Galaxy.now())
+				if Net.now: Net.now.jump(hud.map_pick)
+				_jump_to(hud.map_pick)
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -534,6 +569,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		_map_key(k.physical_keycode)
 		return
 	match k.physical_keycode:
+		KEY_N: _net_key()
 		KEY_M:
 			if placing or Jump.now: return
 			hud.map_open = true

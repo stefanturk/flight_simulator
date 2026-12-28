@@ -10,6 +10,7 @@ const KINDS := {
 	"launcher": {"hp": 50.0, "r": 4.2, "half": 0.0, "move": "still", "say": "Launcher", "muzzle": 2.6, "gun": 2.7},
 	"artillery": {"hp": 75.0, "r": 5.0, "half": 2.0, "move": "still", "say": "Artillery", "muzzle": 15.0, "gun": 2.6},
 	"gunboat": {"hp": 130.0, "r": 5.5, "half": 19.0, "move": "sea", "say": "Gunboat", "muzzle": 6.5, "gun": 3.8},
+	"friend": {"hp": 100.0, "r": 5.5, "half": 3.0, "move": "friend", "say": "Friend"},
 	"generator": {"hp": 110.0, "r": 12.0, "half": 0.0, "move": "fixed", "say": "Shield generator"},
 	"core": {"hp": 160.0, "r": 15.0, "half": 0.0, "move": "fixed", "say": "Core"},
 	"deckgun": {"hp": 90.0, "r": 11.0, "half": 0.0, "move": "fixed", "say": "Deck gun", "model": "artillery", "scale": 2.2, "muzzle": 15.0, "gun": 2.6},
@@ -41,6 +42,16 @@ var ask := true # still needs its ground height
 var smoke: Fx.Trail
 var flash := 0.0
 var stunned := 0.0
+var tag := -1 # the same number in both players' games
+var remote := false # the other player's plane
+var copy_at: Array = []
+var copy_rot := Basis.IDENTITY
+var copy_gun := Vector2.ZERO
+var copy_aim := Vector3.FORWARD
+var copy_mode := 0
+var copy_fire := false
+var copy_power := 0.5
+var gear: Dictionary = {}
 var title := "" # wingmen have names
 var safe := false # cannot be hurt or marked now
 
@@ -72,6 +83,9 @@ static func make(what: String, whose: int, paint: Color, accent: Color) -> Unit:
 	u.hp = u.spec.hp
 	u.phase = randf() * TAU
 	u.side = -1.0 if randf() < 0.5 else 1.0
+	if what == "friend":
+		u._plane(paint, accent)
+		return u
 	if what in ["generator", "core"]:
 		u._orb(7.0 if what == "generator" else 13.0, accent)
 		return u
@@ -91,6 +105,42 @@ static func make(what: String, whose: int, paint: Color, accent: Color) -> Unit:
 		u.barrel.get_parent().remove_child(u.barrel)
 		u.turret.add_child(u.barrel)
 	return u
+
+
+## Your friend flies the same ship as you, in other colours.
+func _plane(paint: Color, accent: Color) -> void:
+	var m: Node3D = (load("res://assets/ship/ship.glb") as PackedScene).instantiate()
+	add_child(m)
+	for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+		var old := mi.mesh.surface_get_material(0)
+		var part := old.resource_name if old else ""
+		if String(mi.name).begins_with("Gear"): mi.visible = false
+		if part in ["Hull", "Accent"]:
+			var s := ShaderMaterial.new()
+			s.shader = load("res://src/ship/hull.gdshader")
+			s.set_shader_parameter(&"part_offset", mi.position)
+			s.set_shader_parameter(&"paint", paint if part == "Hull" else accent)
+			if part == "Accent": s.set_shader_parameter(&"two_tone", 0.0)
+			mi.material_override = s
+		elif part == "Glow":
+			var g := StandardMaterial3D.new()
+			g.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			g.albedo_color = Color(1.6, 2.6, 4.0)
+			mi.material_override = g
+
+
+## Follows what the other game says, smoothly.
+func follow(f: PlanetFrame, b: Basis, dt: float) -> void:
+	if copy_at.is_empty(): return
+	for i in 3: copy_at[i] += float(_pv[i]) * dt
+	var gap := Vector3(copy_at[0] - at[0], copy_at[1] - at[1], copy_at[2] - at[2])
+	var k := 1.0 if gap.length() > 250.0 else 1.0 - exp(-9.0 * dt)
+	for i in 3: at[i] += float(gap[i]) * k - float(_pv[i]) * dt * (1.0 if k == 1.0 else k)
+	pos = f.to_world(at[0], at[1], at[2])
+	vel = b * _pv
+	rot = rot.orthonormalized().slerp(b * copy_rot, 1.0 - exp(-14.0 * dt)).orthonormalized()
+	if turret: turret.rotation.y = lerp_angle(turret.rotation.y, copy_gun.x, 1.0 - exp(-10.0 * dt))
+	if barrel: barrel.rotation.x = lerp_angle(barrel.rotation.x, copy_gun.y, 1.0 - exp(-10.0 * dt))
 
 
 ## A glowing ball in metal rings: shield generators and the great ship's core.

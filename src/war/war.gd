@@ -20,6 +20,7 @@ class Missile:
 	var node: Node3D
 	var trail: Fx.Trail
 	var wing := false # fired by a wingman
+	var copy := false # fired in the other player's game
 
 signal locals_hit
 signal unmade(u: Unit) # going back in time to before it came
@@ -36,6 +37,7 @@ var clock := 0.0
 ## Are the people of this world fighting you?
 var locals_hostile := true
 var skill := 1.0
+var copying := false
 var by_wing := false # this hit came from a wingman, not from you
 var big: Capital # the great ship, when there is one
 
@@ -153,8 +155,23 @@ func speed_of(t: Object) -> Vector3:
 	return player.flight.vel if t == null else (t as Unit).vel
 
 
+func tagged(tag: int) -> Unit:
+	if tag < 0: return null
+	for u in units:
+		if u.tag == tag: return u
+	return null
+
+
 func hurt_unit(u: Unit, much: float, by: int) -> void:
 	if not u.alive or u.falling >= 0.0 or u.safe: return
+	if u.remote: # their own game decides, except for your rounds in a duel
+		if by == Unit.Team.YOU and not by_wing and much > 0.0: player.net.hit_friend(much)
+		return
+	if player.net and player.net.guest() and u.tag >= 0:
+		if by == Unit.Team.YOU and not by_wing and much > 0.0:
+			u.flash = 1.0
+			player.net.hit_unit(u, much)
+		return
 	if by == Unit.Team.YOU and not by_wing and u.team == Unit.Team.LOCALS: locals_hit.emit()
 	u.hp -= much
 	u.flash = 1.0
@@ -162,6 +179,12 @@ func hurt_unit(u: Unit, much: float, by: int) -> void:
 	if u.spec.move == "air" and u.hp < float(u.spec.hp) * 0.55 and u.smoke == null:
 		u.smoke = fx.trail(1.2, 2.6, Color(0.16, 0.15, 0.15, 0.5))
 	if u.hp > 0.0: return
+	end_unit(u, by)
+
+
+## It is beaten: burning, sinking, or gone.
+func end_unit(u: Unit, by: int) -> void:
+	if player.net: player.net.died(u)
 	var last := u.smoke
 	if last: last.on = false
 	u.smoke = null
@@ -219,6 +242,11 @@ func step(dt: float, moved: Vector3) -> void:
 			if u.falling >= 0.0: _fall(u, dt)
 			else:
 				u.flash = maxf(u.flash - dt * 5.0, 0.0)
+				if u.remote or (player.net and player.net.guest() and u.tag >= 0):
+					u.follow(frame, b, dt)
+					if u.remote: _show_fire(u, dt)
+					u.leave(frame, back, dt)
+					continue
 				_pick(u, dt)
 				if u.stunned > 0.0: # cannot see or shoot, flies on blindly
 					u.stunned -= dt
@@ -249,6 +277,15 @@ func step(dt: float, moved: Vector3) -> void:
 		var u := units[i]
 		if not u.alive and clock - u.died > 65.0 and (u.spec.move == "air" or u.pos.length() > 9000.0):
 			drop(u)
+
+
+## Your friend's rounds, drawn here. Their own game counts the hits.
+func _show_fire(u: Unit, dt: float) -> void:
+	u.wait_gun -= dt
+	if not u.copy_fire or u.gear.is_empty() or u.wait_gun > 0.0 or rounds.size() > 180: return
+	u.wait_gun = maxf(float(u.gear.every), 0.05)
+	_side = -_side
+	rounds.append([u.pos + u.rot * Vector3(1.98 * _side, -0.16, -3.0), (frame.dir_to_world(u.copy_aim)).normalized() * float(u.gear.speed) + u.vel, 0.0, u.team, 0.0, 0.0, 1.0])
 
 
 func drop(u: Unit) -> void:
@@ -488,6 +525,7 @@ func _try_missile(u: Unit, rel: Vector3, far: float, dt: float, every: float) ->
 		u.wait_missile = every * randf_range(0.8, 1.5) / skill
 		var m := launch(u.pos - u.rot.y * 1.5 + Vector3(0, 4.0 if u.spec.move != "air" else 0.0, 0), u.vel, -u.rot.z if u.spec.move == "air" else (rel.normalized() + Vector3.UP * 0.9).normalized(), u.team, u.target, u.target == null)
 		m.wing = u.team == Unit.Team.YOU
+		if player.net: player.net.missile(m)
 
 
 func _think_land(u: Unit, dt: float) -> void:
@@ -593,6 +631,7 @@ func _think_sub(u: Unit, dt: float) -> void:
 			m.top = 62.0
 			m.life = 14.0
 			m.agile = 0.55
+			if player.net: player.net.missile(m)
 	elif u.height > -6.0:
 		_try_missile(u, rel, far, dt, 12.0)
 
@@ -601,6 +640,7 @@ func _think_sub(u: Unit, dt: float) -> void:
 
 func _fire(from: Vector3, v: Vector3, team: int, hurt: float, fuse: float, size: float) -> void:
 	if rounds.size() < 210: rounds.append([from, v, 0.0, team, hurt, fuse, size])
+	if player.net: player.net.shot(from, v, team, hurt, fuse, size)
 
 
 ## Tests one flying round against everything it could hurt. Returns true if it hit.
@@ -715,6 +755,8 @@ func launch(from: Vector3, own: Vector3, way: Vector3, team: int, target: Object
 		m.hurt = 70.0
 	m.node = _missile_node()
 	m.trail = fx.trail(0.8, 3.6, Color(0.82, 0.82, 0.84, 0.75), 1.0, 5.0)
+	m.copy = copying
+	if copying and team == Unit.Team.YOU and not at_you: m.hurt = 0.0
 	missiles.append(m)
 	fx.heard.append(["missile", from, 1.0])
 	return m
@@ -738,6 +780,7 @@ func _shoot_missile() -> void:
 	if f.mode == Flight.Mode.WATER:
 		m.wet = true
 		m.top = 95.0
+	if player.net: player.net.missile(m)
 
 
 func drop_flares() -> void:
@@ -819,8 +862,8 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 			bang = true
 			if not m.fooled:
 				if m.at_you: player.hurt(m.hurt, m.pos)
-				else: hurt_unit(m.target, m.hurt, m.team)
-		if m.team == Unit.Team.YOU and m.fooled and hits(a, m.pos, m.team, m.hurt, 0.0, not m.wing): bang = true
+				elif not (m.target as Unit).remote and m.hurt > 0.0: hurt_unit(m.target, m.hurt, m.team)
+		if m.team == Unit.Team.YOU and m.fooled and not m.copy and hits(a, m.pos, m.team, m.hurt, 0.0, not m.wing): bang = true
 		if not m.wet and m.pos.y < player.flight.water - 1.0 and player.flight.ground < 0.0: bang = true
 		if m.wet and m.pos.y > player.flight.water: m.vel.y = minf(m.vel.y, -4.0)
 		if m.age > 0.6 and player.flight.ground > 0.0 and m.pos.length() < 2500.0 and m.pos.y < player.flight.ground - 60.0: bang = true

@@ -28,6 +28,7 @@ static var FILE := "user://galaxy.json" # tests point this somewhere else
 const COUNT := 28
 static var stars: Array[Star] = []
 static var here := 0
+static var home_star := -1 # your own place, while you visit a friend's world
 static var keep := false # true only when a person is playing
 static var done := {} # star number -> "friend" or "won"
 static var taken := {} # star number -> {site title: "friend" or "won"}
@@ -177,7 +178,7 @@ static func save() -> void:
 	# write beside it first, so a crash can never leave half a save
 	var f := FileAccess.open(FILE + ".new", FileAccess.WRITE)
 	if f == null: return
-	f.store_string(JSON.stringify({"here": here, "done": done, "taken": taken, "weapons": weapons, "using": using, "abilities": abilities, "wing": wing}))
+	f.store_string(JSON.stringify({"here": home_star if home_star >= 0 else here, "done": done, "taken": taken, "weapons": weapons, "using": using, "abilities": abilities, "wing": wing}))
 	f.close()
 	DirAccess.rename_absolute(FILE + ".new", FILE)
 

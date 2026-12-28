@@ -10,6 +10,7 @@ var guns := Guns.new()
 var life := SeaLife.new()
 var war := War.new()
 var campaign: Campaign
+var net: Net
 var landmarks: Landmarks
 var sky_life: SkyLife
 var halo: Halo
@@ -262,7 +263,7 @@ func _set_state(s: Array) -> void:
 	frame.travel_x = s[3]; frame.travel_z = s[4]
 	flight.basis = s[5]; flight.vel = s[6]; flight.altitude = s[7]; flight.throttle = s[8]; flight.fuel = maxf(s[9], 0.5)
 	flight.sweep = s[10]; flight.mode = s[11]; lap = s[12]; _look = s[13]; flight.ground = s[14]; flight.ground_normal = s[15]
-	war.restore(s[16])
+	if not (net and net.linked()): war.restore(s[16]) # with a friend, only you go back
 	hull = maxf(s[17], 60.0)
 	flight.omega = Vector3.ZERO
 	flight.stalled = false

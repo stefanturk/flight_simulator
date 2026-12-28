@@ -242,6 +242,15 @@ func _wake(s: Site) -> void:
 			put.call("heavy", 0.0, 0.0, 1500.0, 1)
 			for i in 3: put.call("fighter", -300.0 + i * 300.0, 250.0, 1450.0 + i * 50.0, 1)
 	if war.locals_hostile and s.kind != "capital": say("%s  is hostile" % s.title)
+	_tag(s)
+	if player.net: player.net.site_event("wake", rank)
+
+
+## The same units get the same numbers in both players' games.
+func _tag(s: Site) -> void:
+	var base := sites.find(s) * 100
+	for i in s.guards.size(): s.guards[i].tag = base + i
+	for i in s.raiders.size(): s.raiders[i].tag = base + 50 + i
 
 
 func _raid(s: Site) -> void:
@@ -252,6 +261,79 @@ func _raid(s: Site) -> void:
 		u.site = s
 		s.raiders.append(u)
 	say("Raiders are attacking  %s" % s.title, 8.0)
+	_tag(s)
+	if player.net: player.net.site_event("raid", rank)
+
+
+# ------------------------------------------------------------------ with a friend
+
+func _friend_far(p: Vector3) -> float: # how far your friend is from a place
+	if player.net == null or not player.net.linked() or not is_instance_valid(player.net.friend) or not player.net.friend.alive: return 1e9
+	return player.net.friend.pos.distance_to(p)
+
+
+func _landed(s: Site, far: float, p: Vector3) -> bool:
+	if player.flight.mode == Flight.Mode.LANDED and far < s.pad * 1.25 and player.flight.vel.length() < 12.0: return true
+	return _friend_far(p) < s.pad * 1.25 and player.net.friend.copy_mode == Flight.Mode.LANDED and player.net.friend.vel.length() < 12.0
+
+
+func no_wing() -> void: # wingmen stay home when a friend flies with you
+	for u in wing:
+		if is_instance_valid(u) and u in war.units: war.drop(u)
+	wing = [null, null, null]
+
+
+## The friend has gone: what was copied from their game goes too, and yours takes over.
+func alone_again() -> void:
+	for s in sites:
+		if s.state in ["won", "friend"]: continue
+		_stand_down(s)
+
+
+func _stand_down(s: Site) -> void:
+	for u: Unit in s.guards + s.raiders:
+		if is_instance_valid(u) and u in war.units: war.drop(u)
+	s.guards.clear()
+	s.raiders.clear()
+	s.raid_done = false
+	_no_boss(s)
+	s.state = "new"
+
+
+func copy_sites(list: Array, hostile: bool) -> void:
+	war.locals_hostile = hostile
+	for s in sites: _stand_down(s)
+	for i in mini(list.size(), sites.size()):
+		var s := sites[i]
+		var x: Array = list[i]
+		if s.kind != x[0] or s.title != x[1] or absf(s.height - x[3]) > 0.5: push_warning("world differs at %s" % s.title)
+		s.kind = x[0]
+		s.title = x[1]
+		s.dir = (x[2] as Array).duplicate()
+		s.height = x[3]
+		if x[6]: _wake(s)
+		if x[5] and s.kind != "capital": _raid(s)
+		s.state = x[4]
+		for u: Unit in s.guards + s.raiders:
+			if not u.tag in x[7]: # already beaten before you came
+				u.alive = false
+				u.visible = false
+				u.died = war.clock
+
+
+func copy_event(what: String, i: int) -> void:
+	if i < 0 or i >= sites.size(): return
+	var s := sites[i]
+	match what:
+		"wake":
+			if s.guards.is_empty() and s.boss == null: _wake(s)
+		"raid":
+			if not s.raid_done: _raid(s)
+		"sleep": _stand_down(s)
+		"won", "friend":
+			s.state = what
+			site_won.emit(s, what == "friend")
+		_: s.state = what
 
 
 ## Going back to before a place woke up, or before its raid: it has all still to happen.
@@ -275,6 +357,7 @@ var wing: Array[Unit] = [null, null, null]
 var _wing_wait := [1.0, 1.0, 1.0]
 
 func _step_wing(dt: float) -> void:
+	if player.net and player.net.linked(): return
 	var f := player.flight
 	for i in mini(Galaxy.wing.size(), wing.size()):
 		var u := wing[i]
@@ -355,16 +438,14 @@ func update(dt: float) -> void:
 			s.boss.transform = Transform3D(b * _axes(s), p)
 			if dt > 0.0: s.boss.step(dt)
 		if s.state == "won" or s.state == "friend": continue
+		if player.net and player.net.guest(): continue # the host runs the fights
+		var alone := far
+		far = minf(far, _friend_far(p))
 		if s.state == "new" and far < NEAR: _wake(s)
 		if s.state == "new": continue
 		if s.state == "busy" and far > NEAR * 1.8: # left behind: they stand down until you return
-			for u: Unit in s.guards + s.raiders:
-				if is_instance_valid(u) and u in war.units: war.drop(u)
-			s.guards.clear()
-			s.raiders.clear()
-			s.raid_done = false
-			_no_boss(s)
-			s.state = "new"
+			_stand_down(s)
+			if player.net: player.net.site_event("sleep", sites.find(s))
 			continue
 		if not war.locals_hostile and not s.raid_done and far < 5500.0 and s.kind != "capital": _raid(s)
 		var guards := _left(s.guards)
@@ -375,10 +456,11 @@ func update(dt: float) -> void:
 			s.state = "clear"
 			if s.kind == "base": say("%s  is open.  Land there to take it" % s.title if war.locals_hostile else "The raid is over.  Land at  %s  to make friends" % s.title, 9.0)
 		elif not beaten and s.state == "clear": s.state = "busy" # after going back in time
-		if s.state == "clear" and (s.kind != "base" or player.flight.mode == Flight.Mode.LANDED and far < s.pad * 1.25 and player.flight.vel.length() < 12.0):
+		if s.state == "clear" and (s.kind != "base" or _landed(s, alone, p)):
 			var friendly := not war.locals_hostile
 			s.state = "friend" if friendly else "won"
 			say("%s  %s" % [s.title, "is destroyed" if s.kind == "capital" else ("is your friend" if friendly else "is yours")], 8.0)
+			if player.net: player.net.site_event(s.state, sites.find(s))
 			site_won.emit(s, friendly)
 
 

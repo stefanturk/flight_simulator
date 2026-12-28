@@ -99,6 +99,9 @@ func _battle(s: Vector2, k: float) -> void:
 	var hurt := player.hull / 100.0
 	draw_rect(Rect2(hb.position + Vector2(hb.size.x * (1.0 - hurt), 0), Vector2(hb.size.x * hurt, hb.size.y)), Color(1, 1, 1, 0.9) if hurt > 0.35 else Color(1, 0.35, 0.2))
 	var cam := player.campaign
+	if player.net and player.net.state != "off":
+		var line := "Looking for a friend on this wifi.  Press N on the other Mac too" if player.net.state == "looking" else ("Duel" if player.net.duel else "Flying together")
+		_text(Vector2(s.x - 764 * k, 54 * k), line, int(18 * k), 0.8, HORIZONTAL_ALIGNMENT_RIGHT, 700 * k)
 	if cam:
 		var g := cam.goal()
 		if g:
@@ -255,7 +258,7 @@ func _draw() -> void:
 	var a := 0.92 if paused else clampf(help / 2.0, 0.0, 1.0) * 0.92
 	if a > 0.01:
 		var lines := [
-			["W / S", "nose down / up"], ["A / D", "turn"], ["Q / E", "roll"], ["Shift", "faster,  keep holding for afterburner"], ["Control", "slower"], ["Arrows", "look and aim"], ["Space", "fire"], ["F", "missile"], ["C", "flares"], ["G", "next weapon"], ["M", "star map"], ["R", "go back in time"]]
+			["W / S", "nose down / up"], ["A / D", "turn"], ["Q / E", "roll"], ["Shift", "faster,  keep holding for afterburner"], ["Control", "slower"], ["Arrows", "look and aim"], ["Space", "fire"], ["F", "missile"], ["C", "flares"], ["G", "next weapon"], ["M", "star map"], ["N", "fly with a friend on this wifi (paused: leave)"], ["R", "go back in time"]]
 		if paused:
 			lines.append_array([["T", "time of day"], ["I", "flip up and down"], ["H", "hide the display"], ["Esc", "back to flying"]])
 		var y := s.y * 0.20
