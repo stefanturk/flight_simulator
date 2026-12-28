@@ -201,6 +201,7 @@ func _break_up() -> void:
 	# the parts carry on along the surface, not through it
 	if v.dot(into) < 0.0: v = v.slide(into) * 0.42 + into * minf(-v.dot(into) * 0.16, 22.0)
 	wreck = Wreck.from_ship(ship, v, flight.omega, flight.ground, flight.water)
+	wreck.smoke = war.fx
 	add_child(wreck)
 	wreck.explode(ship.position, v, in_sea)
 	ship.visible = false

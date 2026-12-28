@@ -11,10 +11,11 @@ class Piece:
 	var floor_y := -1e9
 	var wet := false
 	var still := false
-	var fire: GPUParticles3D
+	var trail: Fx.Trail
 
 var pieces: Array[Piece] = []
 var water := 0.0
+var smoke: Fx
 var age := 0.0
 var _flash: OmniLight3D
 static var _soft: GradientTexture2D
@@ -209,9 +210,7 @@ func explode(at: Vector3, vel: Vector3, in_sea: bool) -> void:
 	big.sort_custom(func(a: Piece, b: Piece) -> bool: return a.size > b.size)
 	for i in mini(6, big.size()):
 		var p: Piece = big[i]
-		p.fire = puffs(110, 2.4, soot, 2.2, 1.1, 6.0, Vector2(1, 3), 25.0, Vector3(0, 4, 0), false)
-		((p.fire.draw_pass_1 as QuadMesh).material as ShaderMaterial).set_shader_parameter(&"cool", 7.0)
-		p.node.add_child(p.fire)
+		if smoke: p.trail = smoke.trail(0.7 + p.size, 2.8, Color(0.055, 0.05, 0.048, 0.8), 0.8, 4.0)
 
 
 ## Where the parts are, on average, for the camera to watch.
@@ -231,6 +230,10 @@ func update(dt: float, slide := Vector3.ZERO) -> void:
 		_flash.light_energy = 26.0 * exp(-age * 4.0) + (3.0 * (0.7 + 0.3 * sin(age * 23.0)) if age < 14.0 else 0.0)
 	for p in pieces:
 		p.node.position -= slide
+		if p.trail: smoke.feed(p.trail, p.node.position + (Vector3(0, randf(), 0) if p.still else Vector3.ZERO), dt)
+		if p.trail and p.still and age > 12.0:
+			p.trail.on = false
+			p.trail = null
 		if p.still:
 			continue
 		var pos := p.node.position
@@ -238,7 +241,8 @@ func update(dt: float, slide := Vector3.ZERO) -> void:
 			if not p.wet:
 				p.wet = true
 				p.vel *= 0.35
-				if p.fire: p.fire.emitting = false
+				if p.trail: p.trail.on = false
+				p.trail = null
 			p.vel += Vector3(0, -2.4, 0) * dt
 			p.vel *= exp(-1.1 * dt)
 			p.spin *= exp(-1.3 * dt)

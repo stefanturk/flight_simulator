@@ -11,8 +11,10 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 		"skim":
 			return func(p: Player) -> void: _hold(p.flight, p.flight.water + 4.0)
 		"level":
-			var h := f.altitude
-			return func(p: Player) -> void: _hold(p.flight, h)
+			var h := [NAN]
+			return func(p: Player) -> void:
+				if is_nan(h[0]): h[0] = p.flight.altitude
+				_hold(p.flight, h[0])
 		"boost":
 			var h2 := f.altitude
 			return func(p: Player) -> void:
