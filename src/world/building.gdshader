@@ -33,5 +33,5 @@ void fragment() {
 	SPECULAR = mix(0.4, 0.8, win);
 	float lit = step(0.45, h21(id * 1.7 + v_id + 3.0));
 	vec3 warm = mix(vec3(1.0, 0.62, 0.28), vec3(0.75, 0.85, 1.0), step(0.8, h21(id + 19.0)));
-	EMISSION = warm * win * mix(0.55, lit, far) * night * 2.2 + trim * COLOR.g * (1.2 + night * 5.0);
+	EMISSION = warm * win * mix(0.55, lit, far) * night * 0.16 + trim * COLOR.g * mix(1.2, 0.25, night);
 }

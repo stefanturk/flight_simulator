@@ -45,7 +45,7 @@ func setup(c: Campaign, star: Galaxy.Star) -> void:
 		m.set_shader_parameter(&"rock", load("res://assets/textures/rock_face_03_diff_2k.jpg"))
 		m.set_shader_parameter(&"rock_n", load("res://assets/textures/rock_face_03_nor_gl_2k.jpg"))
 		var plant := Vector3(0.17, 0.24, 0.08) * star.flora
-		var glow := Color.from_hsv(rng.randf(), 0.7, 1.0)
+		var glow := Color.from_hsv(rng.randf(), 0.5, 1.0)
 		var body := stone
 		match k:
 			"canopy": body = Vector3(0.34, 0.24, 0.17) * (star.flora * 0.5 + Vector3.ONE * 0.5)
@@ -171,7 +171,7 @@ func _shape(kind: String, rng: RandomNumberGenerator, m: Material) -> Array:
 				flat.add_vertex(v[i + j])
 		mesh = flat.commit()
 	mesh.surface_set_material(0, m)
-	return [mesh, solid, kind]
+	return [mesh, solid, kind, m]
 
 
 # ------------------------------------------------------------------ cells
@@ -231,8 +231,8 @@ func _plant(c: Cluster, rng: RandomNumberGenerator) -> void:
 	var count: int = {"arch": 2, "canopy": 7, "spire": 6, "ribs": 1, "crystal": 5}[kind] + rng.randi() % 3
 	for i in count:
 		var a := rng.randf() * TAU
-		var d := sqrt(rng.randf()) * (620.0 if count > 2 else 320.0) * small
-		var size := rng.randf_range(0.55, 1.5) * (1.7 if i == 0 else 1.0) * small
+		var d := sqrt(rng.randf()) * (900.0 if count > 3 else 560.0) * small
+		var size := rng.randf_range(0.8, 2.3) * (1.6 if i == 0 else 1.0) * small
 		c.things.append([pair + rng.randi() % 2, cos(a) * d, sin(a) * d, size, rng.randf() * TAU, NAN])
 	c.need = c.things.size()
 
@@ -290,8 +290,25 @@ func _grow(c: Cluster) -> void:
 		c.node.add_child(mi)
 
 
+## The nearest place where this kind grows, for pictures and tests.
+func nearest(kind: String) -> Cluster:
+	_look_round()
+	var best: Cluster = null
+	var far := 1e9
+	for key: Vector3i in _cells:
+		var c: Cluster = _cells[key]
+		if c == null or shapes[c.things[0][0]][2] != kind: continue
+		var d := frame.to_world(c.at[0], c.at[1], c.at[2]).length()
+		if d < far:
+			far = d
+			best = c
+	return best
+
+
 func update(player: Player) -> void:
 	if Engine.get_process_frames() % 12 == 0: _look_round()
+	var night := clampf(0.5 - player.sun_height * 5.0, 0.0, 1.0)
+	for s: Array in shapes: s[3].set_shader_parameter(&"night", night)
 	var b := frame.basis()
 	var me := Vector3(0, player.flight.altitude, 0)
 	for key: Vector3i in _cells:
@@ -299,7 +316,7 @@ func update(player: Player) -> void:
 		if c == null or c.node == null: continue
 		var p := frame.to_world(c.at[0], c.at[1], c.at[2])
 		c.node.transform = Transform3D(b * c.axes, p)
-		if (p - me).length() < 1500.0 and player.flight.mode != Flight.Mode.WRECKED and player.rewinding <= 0.0: _touch(c, player, me)
+		if (p - me).length() < 2200.0 and player.flight.mode != Flight.Mode.WRECKED and player.rewinding <= 0.0: _touch(c, player, me)
 
 
 ## Is the ship inside one of them?

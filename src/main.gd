@@ -159,6 +159,12 @@ func _find_place(kind: String) -> void:
 		player.landmarks = Landmarks.new()
 		add_child(player.landmarks)
 		player.landmarks.setup(c, star)
+		if opts.has("mark"): # begin beside a giant landmark, for pictures and tests
+			var lm := player.landmarks.nearest(opts.mark)
+			if lm:
+				var lp := frame.to_world(lm.at[0], lm.at[1], lm.at[2])
+				frame.advance(lp.x, lp.z + float(opts.get("back", "700")), 0.0)
+			print("  landmark %s %s" % [opts.mark, "found" if lm else "NOT FOUND, this world has " + str(player.landmarks.shapes.map(func(x: Array) -> String: return x[2]))])
 		var old: Dictionary = Galaxy.taken.get(Galaxy.here, {})
 		for s in c.sites: s.state = old.get(s.title, s.state)
 	terrain.hold = false
