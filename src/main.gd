@@ -523,7 +523,7 @@ func _crash_check() -> void:
 
 
 ## profile=1: switches one part off at a time while flying and prints what each one costs.
-const PARTS := ["all", "clouds", "air", "sun shadows", "sea", "land", "ship", "underwater pass", "reflection sky", "sea waves", "trees", "half pixels", "everything", "all again"]
+const PARTS := ["all", "clouds", "air", "sun shadows", "sea", "land", "ship", "underwater pass", "reflection sky", "sea waves", "trees", "town", "town shadows", "town walls", "town ground", "half pixels", "everything", "all again"]
 func _profile() -> void:
 	var now := Time.get_ticks_usec()
 	var part := (n - 60) / 70
@@ -548,6 +548,12 @@ func _profile() -> void:
 		ocean.visible = off != "sea" and not none
 		terrain.visible = off != "land" and not none
 		player.ship.visible = off != "ship"
+		for s in player.campaign.sites if player.campaign else []:
+			if s.node == null: continue
+			for x: Node in s.node.get_children():
+				var walls := x is MultiMeshInstance3D and (x as MultiMeshInstance3D).material_override == null
+				(x as Node3D).visible = off != "town" and not (off == "town walls" and walls) and not (off == "town ground" and x is MeshInstance3D)
+				if walls: (x as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if off == "town shadows" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for e in cam.compositor.compositor_effects:
 			if e is TidewaterUnderwaterEffect:
 				e.enabled = off != "underwater pass"
@@ -634,9 +640,25 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			sun_planet = frame.dir_to_planet(frame.dir_to_world(sun_planet).rotated(Vector3(0.35, 0, 1).normalized(), TAU / 16.0))
 
 
+var _late := 0.0
+
+## On a slow or busy Mac: when fewer trees are not enough, draw the 3D picture a little smaller, one time.
+func _ease(dt: float) -> void:
+	var view := get_viewport()
+	if view.scaling_3d_scale < 0.49:
+		_late = maxf(_late - dt, 0.0) if terrain._busy_ms < 10.5 else 8.0
+		if _late == 0.0: view.scaling_3d_scale = 0.50
+		return
+	_late = _late + dt if terrain._busy_ms > 14.9 and terrain.tree_reach < 1600.0 else maxf(_late - dt, 0.0)
+	if _late > 3.0:
+		view.scaling_3d_scale = 0.44
+		_late = 8.0
+
+
 func _process(delta: float) -> void:
 	if n == 5: RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	if n > 60 and terrain and not opts.has("profile"): terrain.tune_trees(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), delta)
+	if n > 60 and terrain and not opts.has("profile"): _ease(delta)
 	if get_tree().paused:
 		return
 	var sp := float(opts.get("speed", "0"))
@@ -738,6 +760,6 @@ func _process(delta: float) -> void:
 		print("  land pixel %s" % img.get_pixel(img.get_width() * 2 / 5, img.get_height() * 24 / 25))
 		get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % opts.shot)
 		print("  tiles %d pending %d ground %.1f m" % [terrain.visible_tiles, terrain.pending, terrain.get_probes()[0] if terrain.get_probes() else NAN])
-		print("  drawing %.1f ms, forest to %.0f m" % [terrain._busy_ms, terrain.tree_reach])
+		print("  drawing %.1f ms, forest to %.0f m, scale %.2f" % [terrain._busy_ms, terrain.tree_reach, get_viewport().scaling_3d_scale])
 		print("%s median %.2f ms, slowest 1%% %.2f ms, travelled %.0f m" % [opts.shot, times[times.size() / 2], times[int(times.size() * 0.99)], frame.travel_x])
 		get_tree().quit()

@@ -40,7 +40,10 @@ static func from_ship(ship: Ship, vel: Vector3, spin: Vector3, ground: float, wa
 				for i in cuts.size():
 					groups.get_or_add("body%d" % i, []).append([m, cuts[i]])
 			continue
-		var g: String = GROUPS.get(kind, "body1")
+		var g: String = GROUPS.get(kind, "")
+		if g == "": # smaller parts go with the big one they are named after
+			g = "body1"
+			for part: String in GROUPS: if kind.begins_with(part): g = GROUPS[part]
 		var key := g + side
 		if only != 0.0 and key != "wing" + ("L" if only < 0.0 else "R"):
 			continue

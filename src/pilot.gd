@@ -305,6 +305,11 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 					fl.pitch = clampf(((sink - fl.vel.y) * 0.02 - fl.omega.x * 0.5) * 3.0, -1.0, 1.0)
 				else:
 					fl.pitch = 0.0
+		"hover": # hangs still in the air, to measure one view
+			return func(p: Player) -> void:
+				p.flight.vel = Vector3(0, 0, -0.01)
+				p.flight.omega = Vector3.ZERO
+				p.flight.basis = Basis.IDENTITY
 		"parked": # standing on the runway of the first town
 			var down := [false]
 			return func(p: Player) -> void:

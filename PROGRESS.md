@@ -49,7 +49,7 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - Rules since then: one copy at a time, 60 fps cap, 60 s limit, battles in tests/test_war.gd without graphics. Commit before every launch with graphics.
 
 ## Conquest and galaxy (2026-12-28)
-- src/world: Campaign (strongholds, raids), Builder (towns), Galaxy (28 worlds, save in user://galaxy.json), Gear (weapons, abilities), Jump (tunnel), Landmarks (giant shapes, per-cell from the seed).
+- src/world: Campaign (strongholds, raids), Builder (makes the buildings), Town (streets and layout), City (downtowns), Shop (offers when you land), Galaxy (28 worlds, save in user://galaxy.json), Gear (weapons, abilities), Jump (tunnel), Landmarks (giant shapes, per-cell from the seed).
 - Test runs never read or write the save: Galaxy.keep is only true with no command line options.
 - Pictures: star=N picks a world, site=N or mark=arch|canopy|spire|ribs|crystal starts beside something, back= and over= move the start.
 - Uncapped at 1080p beside the first town: 15.8 ms, so little room for more graphics. Trees 2.5, sun shadows 1.9, clouds 1.5 ms.
@@ -91,3 +91,7 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - World colours are softened by Galaxy.Star.soft_flora().
 - On battery the graphics chip is slower and readings swing by 1-2 ms: compare versions only back to back.
 - skip= also takes brush.
+
+- Test windows stay off the screen and never take the keyboard (tools/quiet.m, used by one_copy.sh). SHOW=1 shows them.
+- The plane is made by tools/build_ship.py; parts that move together are joined, and wreck.gd groups small parts by the start of their name.
+- On a slow or busy Mac the game first draws fewer trees, then a smaller 3D picture (main.gd _ease).

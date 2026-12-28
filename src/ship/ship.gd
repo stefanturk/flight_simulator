@@ -30,12 +30,16 @@ func _ready() -> void:
 	_glow.shader = load("res://src/ship/nozzle.gdshader")
 	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		var nm := String(m.name)
+		if nm == "Probe" or nm.begins_with("WingRail") or nm.begins_with("TipLamp") or nm.begins_with("Collar") or nm.begins_with("Intake"): m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # too small to see
 		var old := m.mesh.surface_get_material(0)
 		var kind := old.resource_name if old else ""
 		if kind in ["Hull", "Accent"]:
 			var sm := ShaderMaterial.new()
 			sm.shader = hull_sh
 			sm.set_shader_parameter(&"part_offset", m.position)
+			sm.set_shader_parameter(&"paint", Color(0.40, 0.42, 0.44))
+			sm.set_shader_parameter(&"paint2", Color(0.27, 0.29, 0.315))
+			sm.set_shader_parameter(&"matte", 1.0)
 			if kind == "Accent":
 				sm.set_shader_parameter(&"paint", Color(0.62, 0.16, 0.04))
 				sm.set_shader_parameter(&"two_tone", 0.0)

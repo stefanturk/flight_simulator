@@ -26,6 +26,8 @@ run_one() {
   local most=$1 out=$2; shift 2
   if [ "$1" = godot ] && [ -f "$QUIET" ]; then
     shift; DYLD_INSERT_LIBRARIES="$QUIET" "$(which godot)" --position 9000,9000 "$@" > "$out" 2>&1 & GAME_PID=$!
+  elif [ -f "$QUIET" ] && [[ "$1" == *"Flight Simulator.app"* ]]; then
+    DYLD_INSERT_LIBRARIES="$QUIET" "$@" --position 9000,9000 > "$out" 2>&1 & GAME_PID=$!
   else
     "$@" > "$out" 2>&1 & GAME_PID=$!
   fi

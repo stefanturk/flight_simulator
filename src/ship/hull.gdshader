@@ -4,6 +4,7 @@ uniform vec3 paint : source_color = vec3(0.50, 0.53, 0.56);
 uniform vec3 paint2 : source_color = vec3(0.24, 0.27, 0.31);
 uniform float two_tone = 1.0;
 uniform float soot_on = 1.0;
+uniform float matte = 0.0; // 1: the dull paint of a real fighter, with stencils and touched-up panels
 uniform float panel = 1.0; // size of the plates: larger on ships and buildings
 uniform vec3 part_offset = vec3(0.0); // wings have their own origin
 varying vec3 p_obj;
@@ -44,11 +45,30 @@ void fragment() {
 	float upper = smoothstep(-0.15, 0.25, n_obj.y);
 	vec3 col = mix(paint, mix(paint * 1.12, paint2, smoothstep(0.42, 0.58, fbm(uv * vec2(0.35, 0.8) + 4.0) * 0.7 + upper * 0.3)), two_tone);
 	col *= 0.9 + tone * 0.18;
-	col *= mix(1.0, 0.68, smoothstep(0.45, 0.85, dirt));
+	col *= mix(1.0, mix(0.68, 0.86, matte), smoothstep(0.45, 0.85, dirt));
 	float rough = 0.36 + tone * 0.12 + dirt * 0.18;
 	float metal = 0.15;
+	float ink = 0.0;
+	if (matte > 0.0) {
+		rough = 0.50 + tone * 0.10 + dirt * 0.14;
+		metal = 0.0;
+		// smaller hatches inside some of the plates
+		vec2 hc = (f - 0.5) * vec2(1.35, 0.62);
+		vec2 hs = vec2(0.22 + 0.2 * h21(id + 5.0), 0.13 + 0.06 * h21(id + 6.0));
+		float hd = max(abs(hc.x) - hs.x, abs(hc.y) - hs.y);
+		float hatch = step(0.55, h21(id + 21.0));
+		line = max(line, hatch * (1.0 - smoothstep(0.004, 0.004 + max(px, 0.003), abs(hd))) * clamp(0.014 / px, 0.0, 1.0) * 0.8);
+		col *= 1.0 + hatch * step(hd, 0.0) * (h21(id + 8.0) - 0.5) * 0.22;
+		// lines of tiny lettering beside the hatches
+		vec2 tp = (hc - vec2(-0.5, 0.21)) / vec2(0.016, 0.028);
+		float text_ = step(0.0, tp.x) * step(tp.x, 5.0 + 14.0 * h21(id + 13.0)) * step(0.0, tp.y) * step(tp.y, 1.0) * step(0.35, h21(floor(tp * vec2(1.0, 3.0)) + id)) * step(0.6, h21(id + 33.0));
+		ink = text_ * clamp(1.5 - px * 90.0, 0.0, 1.0);
+		// oil and dust drawn backward by the air
+		float run = fbm(vec2(p_obj.z * 0.45, uv.y * 9.0)) * fbm(vec2(p_obj.z * 1.3 + 4.0, uv.y * 21.0));
+		col *= mix(1.0, 0.84, smoothstep(0.22, 0.45, run));
+	}
 	// bare metal where air and hands wear the paint: panel edges, front of the ship
-	float wear = smoothstep(0.76, 0.86, fine + (1.0 - smoothstep(0.0, 0.04, d)) * 0.13 + smoothstep(-0.3, -1.0, n_obj.z) * 0.25);
+	float wear = smoothstep(0.76, 0.86, fine + (1.0 - smoothstep(0.0, 0.04, d)) * 0.13 + smoothstep(-0.3, -1.0, n_obj.z) * 0.25 - matte * 0.07);
 	col = mix(col, vec3(0.55, 0.54, 0.52), wear * 0.85);
 	metal = mix(metal, 0.95, wear);
 	rough = mix(rough, 0.3, wear);
@@ -57,13 +77,14 @@ void fragment() {
 	col = mix(col, vec3(0.025, 0.022, 0.02), soot * 0.85);
 	rough = mix(rough, 0.85, soot);
 	metal *= 1.0 - soot;
+	col = mix(col, vec3(0.06), ink * 0.7);
 	col *= 1.0 - line * 0.72;
 	col *= 1.0 + rivet * 0.12;
 	ALBEDO = col;
 	METALLIC = metal;
 	ROUGHNESS = clamp(rough + line * 0.3, 0.08, 1.0);
 	AO = 1.0 - line * 0.5;
-	CLEARCOAT = 0.35 * (1.0 - wear) * (1.0 - soot);
+	CLEARCOAT = 0.35 * (1.0 - matte) * (1.0 - wear) * (1.0 - soot);
 	CLEARCOAT_ROUGHNESS = 0.18;
 	// a slight dent per panel makes the reflections break up like real sheet metal
 	vec3 t = vec3((f.x - 0.5) * 0.028 * (tone - 0.3), 0.0, (f.y - 0.5) * 0.028);

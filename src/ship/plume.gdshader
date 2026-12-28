@@ -10,5 +10,5 @@ void fragment() {
 	float shock = 0.7 + 0.5 * pow(abs(cos(along * 26.0)), 6.0) * smoothstep(0.9, 0.05, along);
 	float flick = 0.94 + 0.06 * sin(TIME * 91.0 + along * 20.0);
 	vec3 hot = mix(vec3(0.75, 0.9, 1.0), vec3(0.12, 0.35, 1.0), smoothstep(0.0, 0.55, along));
-	ALBEDO = hot * facing * fade * shock * flick * (0.4 + power * 9.0);
+	ALBEDO = hot * facing * fade * shock * flick * (0.4 + power * 9.0) * smoothstep(0.10, 0.45, power);
 }
