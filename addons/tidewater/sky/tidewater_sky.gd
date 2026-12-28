@@ -130,6 +130,9 @@ static var _instances: Array[TidewaterSky] = []
 ## Restarts the GPU resources.
 @export_tool_button("Restart Sky", "Reload") var restart_action := restart
 
+## Round planet (local change): sun direction set by the game instead of the clock.
+var sun_override := Vector3.ZERO
+
 var _gpu: SkyRenderer
 var _started := false
 var _internal_light: DirectionalLight3D
@@ -348,7 +351,7 @@ func _process(delta: float) -> void:
 
 	# --- atmosphere parameters: viewer height quantized (2 m near the sea, 2 % higher up) so the
 	# sky view LUT is rebuilt only when something changes, not every frame the camera bobs
-	var y := maxf(0.5, cam_pos.y + 0.5)
+	var y := clampf(cam_pos.y + 0.5, 0.5, 9000.0) # the camera's own air is drawn by AirEffect
 	var yq := roundf(y / 2.0) * 2.0 if y < 100.0 else exp(roundf(log(y) / LOG_STEP) * LOG_STEP)
 	var view_h := RG + maxf(0.001, yq / 1000.0)
 	var atmo := PackedFloat32Array([
@@ -389,7 +392,7 @@ func _process(delta: float) -> void:
 		_key_dir.x, _key_dir.y, _key_dir.z, _night,
 		light_cloud.x, light_cloud.y, light_cloud.z, clouds_shadow_strength,
 		_sky_irradiance.x, _sky_irradiance.y, _sky_irradiance.z, clouds_cirrus if clouds_enabled else 0.0,
-		_horizon.x, _horizon.y, _horizon.z, maxf(haze_distance, 1.0),
+		_horizon.x, _horizon.y, _horizon.z, haze_distance if haze_distance > 0.0 else 30000.0,
 		_gpu.pano_size.x, _gpu.pano_size.y, interleave, _cloud_phase,
 		shadow_center.x, shadow_center.y, clouds_shadow_size, _gpu.shadow_res,
 		wind_dir.x, wind_dir.y, float(_cloud_frame % 4096), 1.0 if _cloud_frame < interleave * 2 else 0.3,
@@ -423,6 +426,8 @@ func _process(delta: float) -> void:
 func _update_sun() -> void:
 	var dir := sun_direction_from_time(time_of_day, latitude, declination)
 	dir = dir.rotated(Vector3.UP, deg_to_rad(north_offset))
+	if sun_override != Vector3.ZERO:
+		dir = sun_override
 	_sun_dir = dir
 	_night = smoothstep(0.02, 0.18, -dir.y)
 	_moon_dir = Vector3(-dir.x, absf(dir.y) * 0.8 + 0.25, -dir.z).normalized()

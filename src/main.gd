@@ -6,6 +6,10 @@ var frame := PlanetFrame.new()
 var ocean: TidewaterOcean
 var sky: TidewaterSky
 var terrain: PlanetTerrain
+var air := AirEffect.new()
+## Toward the sun, fixed in planet space: flying around the planet changes the time of day.
+var sun_planet := Vector3.UP
+var clock := 0.0
 var cam: Camera3D
 var opts := {}
 var n := 0
@@ -25,13 +29,25 @@ func _ready() -> void:
 	cam.position.y = float(opts.get("alt", "30"))
 	cam.rotation_degrees = Vector3(float(opts.get("pitch", "-5")), float(opts.get("yaw", "0")), 0)
 	add_child(cam)
+	# render fewer pixels and let MetalFX rebuild the picture from several frames
+	var scale := float(opts.get("scale", "0.6"))
+	if scale < 1.0:
+		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_TEMPORAL
+		get_viewport().scaling_3d_scale = scale
 	sky = TidewaterSky.new()
 	sky.time_of_day = float(opts.get("time", "16.8"))
 	sky.camera = cam
+	sky.haze_distance = 0.0
+	sun_planet = TidewaterSky.sun_direction_from_time(sky.time_of_day)
+	air.coverage = float(opts.get("clouds", "0.47"))
+	air.clouds_on = air.coverage > 0.0
+	cam.compositor = Compositor.new()
+	cam.compositor.compositor_effects = [air]
 	add_child(sky)
 	ocean = TidewaterOcean.new()
 	ocean.planet_radius = frame.radius
 	ocean.camera = cam
+	ocean.lod_levels = 14
 	add_child(ocean)
 	terrain = PlanetTerrain.new()
 	add_child(terrain)
@@ -40,6 +56,7 @@ func _ready() -> void:
 	# start somewhere else on the planet: degrees travelled along x and z
 	frame.advance(deg_to_rad(float(opts.get("east", "0"))) * frame.radius, 0.0, 0.0)
 	frame.advance(0.0, deg_to_rad(float(opts.get("south", "0"))) * frame.radius, 0.0)
+	sun_planet = frame.dir_to_planet(sun_planet)
 	if opts.has("shot"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 
@@ -51,6 +68,12 @@ func _process(delta: float) -> void:
 	ocean.travel_x = frame.travel_x
 	ocean.travel_z = frame.travel_z
 	terrain.update(cam)
+	clock += delta
+	var sun := frame.dir_to_world(sun_planet)
+	sky.sun_override = sun
+	air.update(frame, cam.global_position, sun, sky.sun_illuminance, sky.get_sky_irradiance(), clock)
+	if sky._sky_material:
+		sky._sky_material.set_shader_parameter(&"star_basis", frame.basis().transposed())
 	terrain.request_probes(PackedVector3Array([frame.up_dir()]))
 	n += 1
 	if not opts.has("shot"):
@@ -61,6 +84,7 @@ func _process(delta: float) -> void:
 		times.append((now - last_us) / 1000.0)
 	last_us = now
 	if n == total:
+		print("  sun colour %s sky %s exposure %.2f mode %d" % [sky.get_key_light_irradiance(), sky.get_sky_irradiance(), sky.get_effective_exposure(), get_viewport().scaling_3d_mode])
 		times.sort()
 		DirAccess.make_dir_absolute("res://shots")
 		get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % opts.shot)

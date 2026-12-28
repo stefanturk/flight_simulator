@@ -25,3 +25,5 @@ Rules: work on main, commit each working step, no push, stop after stage 1.
 - Shots: godot --path . --resolution 1920x1080 -- shot=name r=100000 alt=30 pitch=-5 yaw=0 time=16.8 speed=0
 - Terrain works (src/terrain): 200 tiles at low altitude, 13 ms at 1080p. TO FIX: visible texture tiling from mid altitude, flat one-colour lowlands, crater-like ranges, black shadows, no plants.
 - Sky plan: own CompositorEffect (half resolution, depth-aware upsample) = atmosphere march + fly-through clouds + cloud shadows on ground and in air. Custom sky shader: Tidewater radiance in the cubemap pass (reflections, ambient), only stars and sun disk in the camera pass. Sun direction fixed in planet space so flying around the planet changes the time of day.
+- Sky works (src/sky): atmosphere from ground to space, fly-through clouds, cloud shadows, stars. MetalFX temporal at 0.6 scale (option scale=) took the low view from 28 to 18 ms. TO FIX: 18 -> 15 ms, land overbright yellow at 90 km altitude (fine at 40 km, also without clouds).
+- Test shots: use frames=150 to keep runs short. Run GPU timings one at a time.

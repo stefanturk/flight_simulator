@@ -68,6 +68,14 @@ func basis() -> Basis:
 	return Basis(Vector3(ex[0], ey[0], ez[0]), Vector3(ex[1], ey[1], ez[1]), Vector3(ex[2], ey[2], ez[2]))
 
 
+func dir_to_world(d: Vector3) -> Vector3:
+	return basis() * d
+
+
+func dir_to_planet(d: Vector3) -> Vector3:
+	return basis().transposed() * d
+
+
 ## Unit direction from the planet centre to the point under the frame.
 func up_dir() -> Vector3:
 	return Vector3(ey[0], ey[1], ey[2])
