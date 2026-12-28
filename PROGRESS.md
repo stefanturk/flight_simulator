@@ -2,8 +2,8 @@
 Plan: ~/.claude/plans/acca6841-4394-4cfb-bfd2-907c9d0fcee2-drafts/plan-for-review.md
 Rules: work on main, commit each working step, no push, stop after stage 1.
 
-- [ ] Godot and Blender installed; add-ons read, license-checked, and run on this Mac
-- [ ] Round ocean test (riskiest). Fallbacks: near-only waves, then flat repeating maps
+- [x] Godot and Blender installed; add-ons read, license-checked, and run on this Mac
+- [x] Round ocean test (riskiest): works at 10 and 100 km, 7-11 ms at 1080p. Fallbacks: near-only waves, then flat repeating maps
 - [ ] Round terrain at 10, 40, 100 km with origin shifting and realistic materials
 - [ ] Atmosphere and clouds, ground to space
 - [ ] Ship built in Blender
@@ -19,3 +19,7 @@ Rules: work on main, commit each working step, no push, stop after stage 1.
   - Terrain: cube-sphere quadtree (ideas from cuberact), heights in metres, own PBR shader. cuberact's own shader is unshaded with height-band colours, so it is not realistic enough to reuse.
   - Collision and landing need the same height function on the CPU as on the GPU.
 - Frame limit: 16.7 ms on this M3 (aim for a 15 ms median). Use fixed_shots.gd from the gamedev skill.
+- Ocean: patched copy in addons/tidewater (search "round planet"). LOD runs in wave coordinates so the mesh does not swim. Known: detail noise pops once per 16 km travelled; no wave damping near shores yet.
+- Sky: Tidewater's sky assumes an Earth-size planet (grey band under the horizon) and paints clouds on a dome. Replace with own full-screen pass: Rayleigh + Mie on the real radius, plus ray-marched fly-through clouds. Keep Tidewater's sky only for water reflections and light colour.
+- Terrain plan: GPU compute per tile into texture arrays, quadtree on 6 cube faces, geomorph, probes read back for collision (one height function only).
+- Shots: godot --path . --resolution 1920x1080 -- shot=name r=100000 alt=30 pitch=-5 yaw=0 time=16.8 speed=0

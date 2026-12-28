@@ -1,0 +1,8 @@
+# Textures
+All from Poly Haven, license CC0.
+- https://polyhaven.com/a/rock_face_03
+- https://polyhaven.com/a/aerial_rocks_02
+- https://polyhaven.com/a/coast_sand_01
+- https://polyhaven.com/a/aerial_grass_rock
+- https://polyhaven.com/a/snow_field_aerial
+- https://polyhaven.com/a/rocky_terrain_02
