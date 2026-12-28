@@ -171,6 +171,18 @@ void fragment() {
 	float wet = smoothstep(2.2, 0.3, v_h);
 	m.alb *= mix(1.0, 0.5, wet);
 	vec3 wn = normalize(n + m.nrm * mix(1.0, 0.45, snow_k));
+	if (v_h < -8.0) {
+		// living crust on the sea floor: thin glowing veins in patches, brighter deeper down
+		float near_k = smoothstep(260.0, 60.0, dist);
+		if (near_k > 0.0) {
+			float zone = smoothstep(0.42, 0.70, patches(v_pp / 32.0));
+			float a = patches(v_pp / 8.0) + patches(v_pp / 4.0) * 0.5 + patches(v_pp / 2.0) * 0.22;
+			float vein = smoothstep(0.075, 0.0, abs(a - 0.86));
+			float beat = 0.6 + 0.4 * sin(TIME * 0.8 + a * 9.0 + patches(v_pp / 16.0) * 12.0);
+			vec3 gc = mix(vec3(0.05, 0.75, 0.65), vec3(0.45, 0.2, 1.0), smoothstep(0.35, 0.65, patches(v_pp / 64.0)));
+			EMISSION = gc * vein * zone * beat * near_k * smoothstep(-8.0, -30.0, v_h) * 3.0;
+		}
+	}
 	ALBEDO = m.alb;
 	ROUGHNESS = clamp(mix(m.arm.g, 0.22, wet * 0.75), 0.05, 1.0);
 	METALLIC = 0.0;

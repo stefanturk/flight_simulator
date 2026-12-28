@@ -1,219 +1,344 @@
 class_name Flight
 extends RefCounted
-## Arcade flight with a trick to it, after the glide-and-boost feel Stefan asked for.
-## Wings open: floaty, turns hard, slow. Wings folded: fast and sinking. Boost is a short burst that
-## refills while gliding. Water pushes up and drags; hit it flat and fast and you skip.
+## Flight from real forces: lift depends on the angle between the wing and the air, so the ship
+## stalls when it is slow or pulled too hard, carries momentum, and bleeds speed in turns.
+## A light fly-by-wire helps with a keyboard: it coordinates turns and holds height hands-off.
 ## No nodes in here, so tests can fly it without a window.
 
-enum Mode { FLY, WATER, LANDED }
+enum Mode { FLY, WATER, LANDED, WRECKED }
 
-const GRAVITY := 13.0
-const GLIDE_SPEED := 75.0 # open wings carry the full weight from here
-const BOOST_TIME := 4.0
+const G := 9.81
+const REF_SPEED := 110.0 # at this speed the wing carries the ship at ALPHA_1G
+const ALPHA_1G := deg_to_rad(4.0)
+const STALL := deg_to_rad(16.0)
+const THRUST := 22.0
+const BURNER := 38.0
+const BURN_TIME := 7.0
 
 var basis := Basis.IDENTITY
-var vel := Vector3(0, 0, -110.0)
+var vel := Vector3(0, 0, -130.0)
+var omega := Vector3.ZERO # turning speed in ship axes (rad/s): x nose up, y nose left, z roll left
 var altitude := 1500.0
 var ground := -1e9 # height of the ground below (m above sea level)
 var ground_normal := Vector3.UP
 var water := 0.0 # wave height below
 
 # input, -1..1
-var pitch := 0.0
-var turn := 0.0
-var roll := 0.0
-var boost := false
-var brake := false
-var cruise := false
-var wings_open := true
+var pitch := 0.0 # + nose up
+var turn := 0.0 # + right
+var roll := 0.0 # + right, held
+var faster := false
+var slower := false
 
 # state for camera, sound, and effects
 var mode := Mode.FLY
-var sweep := 0.0 # 0 open, 1 folded
+var throttle := 0.55
+var sweep := 0.0 # 0 open, 1 folded: the wings fold by themselves with speed
 var fuel := 1.0
 var boosting := false
+var braking := false
 var cruising := false
-var warp := 0.0 # 0..1, cruise engine spin-up
-var spin := 0.0 # barrel roll time left
-var spin_dir := 0.0
+var warp := 0.0
+var spin_dir := 0.0 # one-tap roll in progress
+var stalled := false
+var stall_warning := false
+var alpha := 0.0
 var g_load := 1.0
+var lost_wing := 0.0 # -1 left, 1 right
+var wreck_reason := ""
 var events: Array[StringName] = []
 
 var _p := 0.0
 var _t := 0.0
 var _r := 0.0
+var _rolled := 0.0
+var _drop_side := 1.0
 var _cooldown := 0.0
+var _clock := 0.0
 
 
 func forward() -> Vector3:
 	return -basis.z
 
 
+func bank() -> float: # + right wing down
+	return atan2(-basis.x.y, basis.y.y)
+
+
 func barrel_roll(dir: float) -> void:
-	if spin <= 0.0 and mode == Mode.FLY:
-		spin = 0.62
+	if spin_dir == 0.0 and mode == Mode.FLY and not stalled:
 		spin_dir = dir
-		vel += basis.x * dir * 26.0
+		_rolled = 0.0
 		events.append(&"barrel_roll")
 
 
-## Ground speed limit of the cruise engine: grows with height, so diving brings you out of it.
 func cruise_limit() -> float:
 	return clampf((altitude - 5000.0) / 10000.0, 0.0, 1.0) * 5000.0
 
 
+func wreck(why: String) -> void:
+	if mode == Mode.WRECKED:
+		return
+	mode = Mode.WRECKED
+	wreck_reason = why
+	boosting = false
+	cruising = false
+	warp = 0.0
+	events.append(&"wreck")
+
+
+## Something solid hit one side: the wing goes, and the ship is very hard to save.
+func tear_wing(side: float) -> void:
+	if lost_wing != 0.0:
+		wreck("Hit a tree")
+		return
+	lost_wing = side
+	vel *= 0.86
+	omega.z += side * -3.0
+	events.append(&"wing_off")
+
+
+## Lift per unit of dynamic pressure, 1 = carries the ship at the reference speed.
+static func lift_curve(a: float) -> float:
+	var s := absf(a)
+	var top := STALL / ALPHA_1G
+	if s <= STALL:
+		return a / ALPHA_1G
+	# past the stall the flow lets go: lift falls away, then behaves like a flat plate
+	var plate := sin(2.0 * minf(s, PI / 2.0)) * 2.0
+	return signf(a) * lerpf(top, plate, smoothstep(STALL, STALL * 1.55, s))
+
+
 func step(dt: float, air_density := 1.0) -> void:
+	_clock += dt
 	_cooldown = maxf(_cooldown - dt, 0.0)
-	# key presses ramp up, let go eases out
-	_p = move_toward(_p, pitch, dt * (4.5 if pitch != 0.0 else 6.0))
-	_t = move_toward(_t, turn, dt * (4.0 if turn != 0.0 else 5.5))
-	_r = move_toward(_r, roll, dt * 6.0)
-	sweep = move_toward(sweep, 0.0 if wings_open else 1.0, dt * 2.6)
+	if mode == Mode.WRECKED:
+		return
+	_p = move_toward(_p, pitch, dt * (3.6 if pitch != 0.0 else 5.0))
+	_t = move_toward(_t, turn, dt * (3.2 if turn != 0.0 else 4.5))
+	_r = move_toward(_r, roll, dt * 4.0)
+	_engine(dt)
 	if mode == Mode.LANDED:
 		_step_landed(dt)
 		return
-
-	var speed := vel.length()
-	var fwd := forward()
 	var in_water := altitude < water - 0.6
-	var dens := maxf(air_density, 0.0)
-	var open := 1.0 - sweep
-
-	# ---- steering
-	# air needs speed to steer; under water the thrusters do it, so slow still turns
-	var bite := clampf(speed / 60.0, 0.8 if in_water else 0.35, 1.0)
-	var agility := lerpf(1.35, 0.8, sweep) * bite * lerpf(1.0, 0.45, warp) * (0.7 if in_water else 1.0)
-	var want := Vector3(_p * 1.25, 0.0, -_r * 2.9) * agility
-	# turning banks the ship and pulls it round, like a real wing
-	var right := basis.x
-	var bank := atan2(-right.y, basis.y.y) # positive: right wing down
-	if absf(_r) < 0.05 and spin <= 0.0:
-		var target := _t * 1.15
-		var upright := clampf(1.0 - absf(fwd.y) * 1.1, 0.0, 1.0)
-		want.z += -(wrapf(target - bank, -PI, PI)) * 3.2 * upright * (1.0 if absf(_t) > 0.05 or absf(bank) < 1.2 else 0.25)
-	if spin > 0.0:
-		spin -= dt
-		want.z = -spin_dir * TAU / 0.62
-	basis = (basis * Basis.from_euler(want * dt)).orthonormalized()
-	# a banked wing turns the nose toward the low side
-	var pull := sin(bank) * 0.62 * bite * clampf(dens, 0.0, 1.0) * lerpf(1.0, 0.6, sweep) * (1.0 - absf(fwd.y))
-	if spin <= 0.0:
-		# the rudder also turns level with the horizon, so a turn never digs the nose in
-		basis = (Basis(Vector3.UP, -(pull + _t * 0.3 * agility) * dt) * basis).orthonormalized()
-	fwd = forward()
-	# too little lift (folded or slow) lets the nose sink toward a shallow dive, unless you hold it up
-	if not in_water and not boosting and absf(_p) < 0.05 and spin <= 0.0 and fwd.y > -0.34:
-		var carried := clampf(speed * speed / (GLIDE_SPEED * GLIDE_SPEED), 0.0, 1.0)
-		var sink := (sweep * 0.14 + (1.0 - carried) * 0.2) * clampf((fwd.y + 0.34) * 4.0, 0.0, 1.0) * clampf(dens, 0.0, 1.0) * (1.0 - warp)
-		var axis := fwd.cross(Vector3.DOWN)
-		if axis.length() > 0.05:
-			basis = (Basis(axis.normalized(), sink * dt) * basis).orthonormalized()
-			fwd = forward()
-
-	# ---- engine
-	var limit := cruise_limit()
-	cruising = cruise and limit > 50.0 and not in_water
-	boosting = boost and fuel > 0.0 and not cruising
-	if boosting:
-		fuel = maxf(fuel - dt / BOOST_TIME, 0.0)
-		if fuel == 0.0:
-			events.append(&"boost_empty")
-	elif not boost or cruising:
-		fuel = minf(fuel + dt / lerpf(5.0, 9.0, sweep), 1.0)
-	warp = move_toward(warp, 1.0 if cruising else 0.0, dt * (0.5 if cruising else 1.2))
-	var acc := fwd * 9.0
-	if boosting:
-		acc += fwd * lerpf(62.0, 95.0, sweep) * (0.75 if in_water else 1.0)
-	if brake:
-		acc -= vel * 0.9
-
-	# ---- air or water
 	if in_water:
-		var depth := water - altitude
-		acc += Vector3.UP * minf(8.0 + depth * 0.5, 22.0) # wants back up
-		acc -= vel * (0.42 + speed * 0.0042) * lerpf(1.25, 0.8, sweep)
-		vel = vel.lerp(fwd * vel.dot(fwd), 1.0 - exp(-1.7 * dt))
+		_step_water(dt)
 	else:
-		var lift := clampf(speed * speed / (GLIDE_SPEED * GLIDE_SPEED), 0.0, 1.0) * lerpf(1.0, 0.42, sweep)
-		var fall := GRAVITY * (1.0 - lift * maxf(basis.y.y, 0.0) * clampf(dens * 1.5, 0.0, 1.0))
-		# thin air holds nothing up, but there is little weight left either once in space
-		fall *= clampf(1.0 - (altitude - 20000.0) / 30000.0, 0.0, 1.0)
-		acc += Vector3.DOWN * fall * (1.0 - warp)
-		acc -= vel * speed * lerpf(0.00100, 0.00034, sweep) * dens
-		# the wings turn sideways motion into forward motion; in space the thrusters do it, slower
-		var grip := lerpf(2.6, 1.25, sweep) * clampf(dens, 0.35, 1.0) + warp * 3.0
-		var along := maxf(vel.dot(fwd), 0.0)
-		var keep := fwd * lerpf(along, speed, 0.86)
-		vel = vel.lerp(keep, 1.0 - exp(-grip * bite * dt))
-	if warp > 0.0:
-		var target := lerpf(speed, maxf(limit, 200.0), 1.0 - exp(-0.9 * warp * dt))
-		vel = vel.normalized() * target if cruising else vel
-	elif vel.length() > 420.0:
-		# coming out of cruise
-		vel *= exp(-1.6 * dt)
-	var before := vel
-	vel += acc * dt
-	g_load = lerpf(g_load, 1.0 + (vel - before).dot(basis.y) / dt / GRAVITY + absf(_p) * speed * 0.02, 1.0 - exp(-6.0 * dt))
-
+		_step_air(dt, maxf(air_density, 0.0))
 	altitude += vel.y * dt
 	_touch(in_water)
 
 
+func _engine(dt: float) -> void:
+	var was_full := throttle >= 1.0
+	if faster: throttle = minf(throttle + dt * 0.7, 1.0)
+	if slower: throttle = maxf(throttle - dt * 0.8, 0.0)
+	braking = slower and throttle <= 0.0
+	cruising = faster and was_full and cruise_limit() > 50.0 and mode == Mode.FLY and lost_wing == 0.0
+	boosting = faster and was_full and fuel > 0.0 and not cruising and mode != Mode.LANDED
+	if boosting:
+		fuel = maxf(fuel - dt / BURN_TIME, 0.0)
+		if fuel == 0.0: events.append(&"boost_empty")
+	elif not faster or cruising:
+		fuel = minf(fuel + dt / 6.0, 1.0)
+	warp = move_toward(warp, 1.0 if cruising else 0.0, dt * (0.5 if cruising else 1.2))
+
+
+func _step_air(dt: float, dens: float) -> void:
+	var speed := vel.length()
+	var body := basis.transposed() * vel
+	alpha = atan2(-body.y, -body.z)
+	var beta := atan2(body.x, maxf(-body.z, 1.0))
+	var q := dens * speed * speed / (REF_SPEED * REF_SPEED) # 1 at the reference speed
+	sweep = move_toward(sweep, smoothstep(170.0, 260.0, speed), dt * 0.9)
+	var air := smoothstep(0.02, 0.15, dens) # 0 in space: small jets steer, and no wing can stall
+	var was := stalled
+	stalled = air > 0.3 and warp < 0.2 and (absf(alpha) > STALL * (0.85 if was else 1.0))
+	stall_warning = air > 0.3 and not stalled and warp < 0.2 and alpha > STALL * 0.72
+	if stalled and not was:
+		# the wing that is already lower, or slipping, lets go first
+		_drop_side = signf(bank() * 0.6 + beta * 2.0 + omega.z * -0.4 + sin(_clock * 7.0) * 0.12)
+		if _drop_side == 0.0: _drop_side = 1.0
+		spin_dir = 0.0
+		events.append(&"stall")
+
+	# ---- turning
+	var bite := clampf(sqrt(q) * 1.15, 0.10, 1.0)
+	bite = lerpf(0.55, bite, air)
+	var hold := bite * (0.3 if stalled else 1.0)
+	var fwd := forward()
+	var want := Vector3.ZERO
+	# holding the stick back asks for more g, never more than the ship can take
+	want.x = _p * minf(1.25 * hold, 8.5 * G / maxf(speed, 30.0) if air > 0.5 else 1.0)
+	var flat := clampf(1.0 - absf(fwd.y) * 1.15, 0.0, 1.0)
+	var b := bank()
+	if absf(_r) > 0.05:
+		want.z = -_r * 3.4 * hold
+	elif spin_dir != 0.0:
+		want.z = -spin_dir * 4.9 * hold
+		want.x += 0.42 * hold # pulling while rolling is what makes it a barrel and not a drill
+		_rolled += maxf(-omega.z * spin_dir, 0.0) * dt
+		if _rolled > 5.3: spin_dir = 0.0 # let go a little early; momentum does the rest
+	else:
+		want.z = -clampf(wrapf(_t * deg_to_rad(64.0) - b, -PI, PI) * (2.4 if absf(_t) > 0.05 else 1.5), -2.3, 2.3) * hold * flat
+	if not stalled and spin_dir == 0.0 and absf(_r) < 0.05 and basis.y.y > 0.15:
+		# fly-by-wire: a banked ship is pulled round level with the horizon
+		var rate := -G * tan(clampf(b, -1.2, 1.2)) / maxf(speed, 45.0) * flat
+		want += basis.transposed() * Vector3(0, rate, 0) * hold
+		if absf(_p) < 0.05 and absf(fwd.y) < 0.3:
+			want.x += clampf(-vel.y / maxf(speed, 30.0), -0.25, 0.25) * 1.3 * hold * air
+	# the tail turns the nose into the wind
+	var vane := maxf(clampf(q, 0.0, 1.0), 0.45) * air
+	want.y -= beta * 2.2 * vane
+	if stalled:
+		var past := clampf((absf(alpha) - STALL * 0.8) * 2.2, 0.0, 1.0)
+		want.x -= signf(alpha) * (0.55 + past * 0.9) * vane
+		want.z -= _drop_side * past * (1.5 + absf(_t) * 1.2)
+		want.y -= _drop_side * past * 0.5 + _t * past * 0.6
+		want += Vector3(sin(_clock * 43.0), sin(_clock * 31.0), sin(_clock * 57.0)) * 0.25 # buffet
+	elif stall_warning:
+		want += Vector3(sin(_clock * 47.0), 0.0, sin(_clock * 61.0)) * 0.10
+	# rough air near the ground
+	var low := clampf(1.0 - (altitude - maxf(ground, water)) / 900.0, 0.0, 1.0) * air
+	want += Vector3(sin(_clock * 1.7) * sin(_clock * 0.61), 0.0, sin(_clock * 1.3 + 2.0) * sin(_clock * 0.83)) * 0.05 * low
+	if lost_wing != 0.0:
+		want.z -= lost_wing * (1.2 + 3.2 * clampf(q, 0.0, 1.0))
+		want.x -= 0.25
+	var k := lerpf(0.5, 1.0, bite)
+	omega.x = lerpf(omega.x, want.x, 1.0 - exp(-4.5 * k * dt))
+	omega.y = lerpf(omega.y, want.y, 1.0 - exp(-3.0 * k * dt))
+	omega.z = lerpf(omega.z, want.z, 1.0 - exp(-4.2 * k * dt))
+	_rotate(dt)
+	fwd = forward()
+
+	# ---- forces
+	var acc := Vector3.DOWN * G * clampf(1.0 - (altitude - 20000.0) / 30000.0, 0.0, 1.0) * (1.0 - warp)
+	acc += fwd * (throttle * THRUST + (BURNER if boosting else 0.0)) * lerpf(0.7, 1.0, air)
+	var cl := lift_curve(alpha) * lerpf(1.0, 0.8, sweep) * (0.55 if lost_wing != 0.0 else 1.0)
+	if speed > 1.0:
+		var way := vel / speed
+		var up := (basis.y - way * basis.y.dot(way)).normalized()
+		var lift := clampf(G * q * cl, -9.0 * G, 9.0 * G)
+		acc += up * lift
+		acc -= basis.x * clampf(beta, -0.6, 0.6) * q * G * 5.0
+		var s := sin(alpha)
+		var drag := 0.0005 * lerpf(1.0, 0.62, sweep) * dens * speed * speed
+		drag += G * minf(q, 3.0) * (0.018 * cl * cl + (2.4 * s * s if stalled else 0.0))
+		if braking: drag += 0.0011 * dens * speed * speed + 2.0 * air
+		if lost_wing != 0.0: drag += 4.0 * q
+		acc -= way * minf(drag, speed * 4.0)
+		g_load = lerpf(g_load, lift / G, 1.0 - exp(-8.0 * dt))
+	vel += acc * dt
+	# in thin air small jets line the path up with the nose
+	var jets := (1.0 - air) * 1.1 + warp * 3.0
+	if jets > 0.0:
+		vel = vel.lerp(forward() * vel.length(), 1.0 - exp(-jets * dt))
+		if braking: vel *= exp(-0.5 * (1.0 - air) * dt)
+	if cruising:
+		vel = vel.normalized() * lerpf(vel.length(), maxf(cruise_limit(), 200.0), 1.0 - exp(-0.9 * warp * dt))
+	elif vel.length() > 430.0:
+		vel *= exp(-1.6 * dt)
+
+
+func _step_water(dt: float) -> void:
+	stalled = false
+	stall_warning = false
+	spin_dir = 0.0
+	var speed := vel.length()
+	sweep = move_toward(sweep, 0.7, dt * 1.5)
+	var flat := clampf(1.0 - absf(forward().y) * 1.1, 0.0, 1.0)
+	var want := Vector3(_p * 0.95, 0.0, -_r * 1.8)
+	if absf(_r) < 0.05:
+		want.z = -clampf(wrapf(_t * 0.7 - bank(), -PI, PI) * 1.6, -1.6, 1.6) * flat
+	want += basis.transposed() * Vector3(0, -_t * 0.7, 0)
+	omega = omega.lerp(want, 1.0 - exp(-2.6 * dt)) # heavy and smooth
+	_rotate(dt)
+	var fwd := forward()
+	var depth := water - altitude
+	var acc := fwd * (4.0 + throttle * 20.0 + (42.0 if boosting else 0.0))
+	acc += Vector3.UP * minf(1.5 + depth * 0.03, 4.0) # still wants back up, gently, so you can explore
+	acc -= vel * (0.32 + speed * 0.0042 + (0.7 if braking else 0.0))
+	vel += acc * dt
+	vel = vel.lerp(fwd * vel.dot(fwd), 1.0 - exp(-1.7 * dt))
+	alpha = 0.0
+	g_load = lerpf(g_load, 1.0, 1.0 - exp(-4.0 * dt))
+
+
+func _rotate(dt: float) -> void:
+	var turn_by := omega.length() * dt
+	if turn_by > 1e-6:
+		basis = (basis * Basis(omega.normalized(), turn_by)).orthonormalized()
+
+
 func _touch(was_in_water: bool) -> void:
 	var speed := vel.length()
-	# ---- water surface
 	if ground < water - 0.5:
 		if not was_in_water and altitude < water - 0.6:
 			var angle := rad_to_deg(asin(clampf(-vel.y / maxf(speed, 1.0), -1.0, 1.0)))
-			if angle < 13.0 and speed > 85.0 and _cooldown <= 0.0:
-				vel.y = absf(vel.y) * 0.55 + 7.0
-				vel *= 0.93
+			var crooked := rad_to_deg(forward().angle_to(vel)) if speed > 1.0 else 0.0
+			# water is as hard as concrete unless the nose cuts it
+			if lost_wing != 0.0 or (speed > 75.0 and (crooked > 38.0 or basis.y.y < -0.2 and angle < 35.0)) or speed > 330.0:
+				wreck("Hit the water badly")
+				return
+			if angle < 13.0 and speed > 85.0:
+				if _cooldown <= 0.0:
+					vel.y = absf(vel.y) * 0.55 + 6.0
+					vel *= 0.93
+					_cooldown = 0.25
+					events.append(&"skip")
+				else:
+					vel.y = maxf(vel.y, 2.0)
 				altitude = water - 0.5
-				_cooldown = 0.25
-				events.append(&"skip")
 			else:
-				vel *= lerpf(0.55, 0.92, clampf(angle / 60.0, 0.0, 1.0) * 0.5 + sweep * 0.5)
+				vel *= lerpf(0.6, 0.85, clampf(angle / 60.0, 0.0, 1.0))
 				events.append(&"splash_in")
 		elif was_in_water and altitude > water - 0.6 and vel.y > 0.0:
 			events.append(&"splash_out")
 	mode = Mode.WATER if altitude < water - 0.6 else Mode.FLY
-	# ---- ground
 	var floor_y := ground + 1.0
 	if altitude < floor_y:
 		altitude = floor_y
 		var into := -vel.dot(ground_normal)
-		var gentle := into < 16.0 and speed < 75.0 and ground_normal.y > 0.8 and basis.y.dot(ground_normal) > 0.55
-		if gentle and ground > water - 0.5:
+		if mode == Mode.WATER and into < 14.0:
+			# a soft bump on the sea floor
+			vel = vel.slide(ground_normal) * 0.96 + ground_normal * 2.0
+			events.append(&"scrape")
+			return
+		var level := basis.y.dot(ground_normal)
+		if mode != Mode.WATER and lost_wing == 0.0 and into < 11.0 and speed < 100.0 and ground_normal.y > 0.86 and level > 0.82:
 			mode = Mode.LANDED
 			events.append(&"land")
-			vel = Vector3.ZERO if speed < 25.0 else vel.slide(ground_normal) * 0.6
-		elif into > 0.0:
-			# no dying yet: scrape along and lose speed
-			vel = vel.slide(ground_normal) * clampf(1.0 - into / 160.0, 0.35, 0.95) + ground_normal * (6.0 + into * 0.18)
-			var out := vel.normalized()
-			if out.dot(forward()) < 0.95:
-				var up := basis.y if absf(out.dot(basis.y)) < 0.95 else basis.z
-				basis = basis.slerp(Basis.looking_at(out, up), 0.35).orthonormalized()
-			events.append(&"crash" if into > 45.0 else &"scrape")
+			vel = vel.slide(ground_normal)
+		else:
+			wreck("Hit the sea floor" if mode == Mode.WATER else ("Landed too hard" if into < 25.0 and speed < 110.0 else "Hit the ground"))
 
 
 func _step_landed(dt: float) -> void:
-	fuel = minf(fuel + dt / 1.5, 1.0)
-	boosting = false
 	warp = 0.0
-	cruising = false
-	vel *= exp(-3.0 * dt)
-	vel = vel.slide(Vector3.UP)
-	altitude = ground + 1.0
+	stalled = false
+	stall_warning = false
+	spin_dir = 0.0
+	alpha = 0.0
+	omega = Vector3.ZERO
+	sweep = move_toward(sweep, 0.0, dt)
+	fuel = minf(fuel + dt / 1.5, 1.0)
+	var speed := vel.length()
 	var fwd := forward().slide(ground_normal).normalized()
-	fwd = fwd.rotated(ground_normal, -_t * 1.2 * dt)
+	fwd = fwd.rotated(ground_normal, -_t * clampf(speed / 12.0, 0.25, 0.8) * dt)
 	basis = basis.slerp(Basis.looking_at(fwd, ground_normal), 1.0 - exp(-7.0 * dt)).orthonormalized()
-	if boost and fuel > 0.2:
+	# the engines idle on touchdown; ask for power to roll again
+	if not faster: throttle = move_toward(throttle, 0.0, dt * 0.9)
+	var along := vel.dot(fwd)
+	along += (throttle * 26.0 if faster else 0.0) * dt
+	along = move_toward(along, 0.0, (3.0 + (16.0 if slower else 0.0) + (4.0 if not faster else 0.0)) * dt)
+	vel = fwd * along
+	altitude = ground + 1.0
+	if ground_normal.y < 0.7 and along > 30.0:
+		wreck("Hit the ground")
+	elif along > 66.0 and (_p > 0.2 or along > 82.0):
 		mode = Mode.FLY
-		altitude += 1.5
-		# lift the nose so the first burst climbs away from the ground
-		basis = (Basis(basis.x, deg_to_rad(18.0)) * basis).orthonormalized()
-		vel = ground_normal * 24.0 + fwd * 45.0
-		fuel -= 0.12
-		_cooldown = 0.5
+		altitude += 0.6
+		basis = (Basis(basis.x, deg_to_rad(9.0)) * basis).orthonormalized()
+		vel += Vector3.UP * 7.0
 		events.append(&"takeoff")

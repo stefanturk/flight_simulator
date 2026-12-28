@@ -1,0 +1,20 @@
+"""Makes the sounds we could not find free: gun, explosion, tearing metal, stall warning, rewind. Own work."""
+import numpy as np, wave, os
+R=44100; rng=np.random.default_rng(4)
+OUT=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),"assets","sounds")
+def low(x,hz):
+    f=np.fft.rfft(x); q=np.fft.rfftfreq(len(x),1/R); return np.fft.irfft(f/(1+(q/hz)**4),len(x))
+def band(x,a,b): return low(x,b)-low(x,a)
+def save(n,x):
+    x=np.tanh(x/np.max(np.abs(x))*1.4)/np.tanh(1.4)*.92; x[-300:]*=np.linspace(1,0,300)
+    w=wave.open(os.path.join(OUT,n+".wav"),"wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(R); w.writeframes((x*32767).astype("<i2").tobytes()); w.close()
+t=lambda s: np.arange(int(R*s))/R
+a=t(4.5); n=rng.standard_normal(len(a))
+save("explosion", low(n,2500)*np.exp(-a*16)*3+low(n,420)*np.exp(-a*2.2)*7+low(n,90)*np.exp(-a*1.1)*16+np.sin(2*np.pi*(34*a+22*(1-np.exp(-a*7))))*np.exp(-a*3)*1.6)
+a=t(.22); n=rng.standard_normal(len(a))
+save("gun", band(n,300,5200)*np.exp(-a*38)*2+np.sin(2*np.pi*(70*a+9*(1-np.exp(-a*50))))*np.exp(-a*22)*1.5)
+a=t(1.6); n=rng.standard_normal(len(a)); x=np.zeros(len(a))
+for f in (310,487,733,1190,1710,2630): x+=np.sin(2*np.pi*f*a*(1+.05*np.sin(a*rng.uniform(5,19)))+n.cumsum()*.01)*np.exp(-a*rng.uniform(3,7))
+save("tear", x*.5+band(n,700,6000)*np.exp(-a*6)*3+low(n,200)*np.exp(-a*5)*8)
+a=t(.5); save("stall", np.where((a%.25)<.15,1,0)*np.sign(np.sin(2*np.pi*620*a))*.4+np.sin(2*np.pi*620*a)*np.where((a%.25)<.15,1,0)*.4)
+a=t(1.4); n=rng.standard_normal(len(a)); save("rewind", np.sin(2*np.pi*(120*a+190*a*a))*.5*(a/1.4)+band(n,300,3000)*(a/1.4)**2*2)

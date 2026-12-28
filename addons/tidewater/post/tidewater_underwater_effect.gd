@@ -39,6 +39,8 @@ static var _shared := {
 	"cascades": Vector4(733.0, 157.0, 33.3, 7.1),
 	"offset_x": Vector4.ZERO,
 	"offset_z": Vector4.ZERO,
+	"lamp_pos": Vector4.ZERO,
+	"lamp_dir": Vector4(0, 0, -1, 0.95),
 	"sun_dir": Vector3(0.3, 0.6, -0.7),
 	"sun_color": Vector3(8.0, 7.6, 7.0),
 	"sky_irradiance": Vector3(0.6, 0.75, 1.0),
@@ -75,7 +77,7 @@ func _rt_init() -> void:
 	_r = TidewaterRD.new()
 	if _r.rd == null:
 		return
-	_ubo = _r.uniform_buffer(288)
+	_ubo = _r.uniform_buffer(320)
 	_sampler = _r.sampler(false, false)
 	var ss := RDSamplerState.new()
 	ss.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
@@ -132,7 +134,10 @@ func _render_callback(_type: int, render_data: RenderData) -> void:
 		var ox: Vector4 = s.offset_x
 		var oz: Vector4 = s.offset_z
 		f.append_array([ox.x, ox.y, ox.z, ox.w, oz.x, oz.y, oz.z, oz.w])
-		f.resize(72)
+		var lp: Vector4 = s.lamp_pos
+		var ld: Vector4 = s.lamp_dir
+		f.append_array([lp.x, lp.y, lp.z, lp.w, ld.x, ld.y, ld.z, ld.w])
+		f.resize(80)
 		var bytes := f.to_byte_array()
 		rd.buffer_update(_ubo, 0, bytes.size(), bytes)
 		var color := buffers.get_color_layer(view)

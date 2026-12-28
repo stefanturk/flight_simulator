@@ -7,7 +7,6 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 	var f := pl.flight
 	match what:
 		"low": # skim the ground or sea
-			f.wings_open = true
 			return func(p: Player) -> void: _hold(p.flight, maxf(p.flight.ground, p.flight.water) + 9.0)
 		"skim":
 			return func(p: Player) -> void: _hold(p.flight, p.flight.water + 4.0)
@@ -18,24 +17,43 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 			var h2 := f.altitude
 			return func(p: Player) -> void:
 				_hold(p.flight, h2)
-				p.flight.boost = p.time > 0.6
-				p.flight.wings_open = false
+				p.flight.throttle = 1.0
+				p.flight.faster = p.time > 0.6
 		"turn":
 			return func(p: Player) -> void:
 				p.flight.turn = 1.0
 				p.flight.pitch = 0.5
+		"reef": # explore just above the sea floor
+			return func(p: Player) -> void:
+				p.flight.throttle = 0.25
+				_hold(p.flight, minf(p.flight.ground + 20.0, -9.0))
+		"crash": # fly into the ground ahead
+			return func(p: Player) -> void: p.flight.pitch = -0.5 if p.flight.forward().y > -0.35 else 0.0
+		"trees": # low through the forest until something gives
+			return func(p: Player) -> void: _hold(p.flight, p.flight.ground + 9.0)
+		"stall":
+			return func(p: Player) -> void:
+				p.flight.slower = true
+				p.flight.pitch = 1.0
+		"shoot":
+			return func(p: Player) -> void:
+				_hold(p.flight, maxf(p.flight.water, p.flight.ground) + 60.0)
+				p.look_yaw = 0.35
+				p.look_pitch = -0.12
+				p.guns.firing = true
 		"roll":
 			return func(p: Player) -> void:
 				if p.time > 1.6 and p.time < 1.65:
 					p.flight.barrel_roll(1.0)
 		"dive":
 			return func(p: Player) -> void:
-				p.flight.wings_open = p.flight.mode == Flight.Mode.WATER
+				p.flight.throttle = 0.35
 				p.flight.pitch = -1.0 if p.flight.forward().y > -0.7 and p.flight.altitude > 0.0 else (0.6 if p.flight.altitude < -14.0 and p.flight.forward().y < 0.05 else 0.0)
 		"land": # settle onto the ground and stop
 			return func(p: Player) -> void:
 				var fl := p.flight
-				fl.brake = fl.vel.length() > 45.0
+				fl.slower = fl.vel.length() > 78.0 or fl.mode == Flight.Mode.LANDED
+				fl.faster = fl.vel.length() < 72.0 and fl.mode != Flight.Mode.LANDED
 				if fl.mode != Flight.Mode.LANDED:
 					_hold(fl, fl.ground + (6.0 if fl.altitude - fl.ground > 12.0 else -4.0))
 		"space": # nose slightly down, looking back at the planet
@@ -45,9 +63,8 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 				var fl := p.flight
 				var whole := TAU * p.frame.radius
 				var done := p.lap > whole * 0.985
-				fl.boost = not done or fl.altitude > 4000.0 and fl.vel.length() < 150.0
-				fl.wings_open = not fl.boost
-				fl.cruise = fl.boost and fl.altitude > 6000.0 and not done
+				fl.faster = not done
+				fl.slower = done and fl.vel.length() > 200.0
 				_hold(fl, 1500.0 if done else 17000.0)
 	return func(_p: Player) -> void: pass
 

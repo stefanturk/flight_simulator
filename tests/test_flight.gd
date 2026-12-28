@@ -1,6 +1,5 @@
 extends SceneTree
 ## Run: godot --headless --path . -s tests/test_flight.gd
-## Checks the flying promises: glide, dive, boost, skip, dive under, breach, land, take off, cruise.
 var fails := 0
 
 func ok(cond: bool, what: String) -> void:
@@ -12,33 +11,52 @@ func fly(f: Flight, secs: float, each := Callable()) -> void:
 		if each.is_valid(): each.call(f)
 		f.step(1.0 / 60.0, exp(-maxf(f.altitude, 0.0) / 4600.0))
 
+func heading(f: Flight) -> float:
+	return rad_to_deg(atan2(f.forward().x, -f.forward().z))
+
 func _init() -> void:
 	var f := Flight.new(); fly(f, 20.0)
-	ok(absf(f.altitude - 1500.0) < 400.0 and f.vel.length() > 60.0, "open wings glide: 20 s, height change %.0f m, %.0f m/s" % [f.altitude - 1500.0, f.vel.length()])
-	var g := Flight.new(); g.wings_open = false; fly(g, 20.0)
-	ok(g.altitude < f.altitude - 200.0 and g.vel.length() > f.vel.length() + 15.0, "folded wings sink faster and fly faster: %.0f m, %.0f m/s" % [g.altitude - 1500.0, g.vel.length()])
-	f = Flight.new(); f.wings_open = false; f.boost = true; fly(f, 3.5)
-	ok(f.vel.length() > 220.0, "boost reaches %.0f m/s" % f.vel.length())
-	fly(f, 2.0); ok(f.fuel == 0.0, "boost runs out"); f.boost = false; f.wings_open = true; fly(f, 5.5); ok(f.fuel > 0.95, "boost refills while gliding")
-	f = Flight.new(); f.turn = 1.0; var h0 := atan2(f.forward().x, -f.forward().z); fly(f, 3.0)
-	ok(rad_to_deg(wrapf(atan2(f.forward().x, -f.forward().z) - h0, -PI, PI)) > 60.0, "right key turns right by %.0f degrees in 3 s" % rad_to_deg(wrapf(atan2(f.forward().x, -f.forward().z) - h0, -PI, PI)))
-	f.turn = 0.0; fly(f, 3.0); ok(f.basis.y.y > 0.97, "levels itself after a turn")
-	f = Flight.new(); f.pitch = 1.0; fly(f, 1.0); ok(f.forward().y > 0.4, "up key pulls the nose up")
-	f = Flight.new(); f.barrel_roll(1.0); fly(f, 1.6); ok(f.basis.y.y > 0.9, "barrel roll ends upright")
-	f = Flight.new(); f.altitude = 6.0; f.vel = Vector3(0, -12, -140); f.basis = Basis.looking_at(f.vel); f.step(1.0/60.0); fly(f, 0.8)
-	ok(&"skip" in f.events, "flat and fast skips off the water")
-	f = Flight.new(); f.altitude = 60.0; f.vel = Vector3(0, -110, -90); f.basis = Basis.looking_at(f.vel); f.wings_open = false; fly(f, 1.6)
-	ok(f.mode == Flight.Mode.WATER and f.altitude < -8.0, "steep dive goes under: %.0f m" % f.altitude)
+	ok(absf(f.altitude - 1500.0) < 60.0 and f.vel.length() > 110.0, "hands off holds height: %.0f m change, %.0f m/s, wing angle %.1f" % [f.altitude - 1500.0, f.vel.length(), rad_to_deg(f.alpha)])
+	f = Flight.new(); f.faster = true; fly(f, 7.0); ok(f.vel.length() > 230.0 and f.boosting, "shift reaches %.0f m/s with afterburner" % f.vel.length())
+	fly(f, 4.0); ok(f.fuel == 0.0, "afterburner runs out"); f.faster = false; fly(f, 7.0); ok(f.fuel > 0.95, "and refills")
+	f = Flight.new(); f.slower = true; fly(f, 4.0); ok(f.vel.length() < 95.0, "control slows to %.0f m/s" % f.vel.length())
+	f = Flight.new(); f.altitude = 3000.0; f.slower = true; var saw := [false, false, 0.0]
+	fly(f, 14.0, func(x: Flight) -> void:
+		saw[0] = saw[0] or x.stall_warning; saw[1] = saw[1] or x.stalled; saw[2] = maxf(saw[2], -x.vel.y))
+	ok(saw[0] and saw[1], "too slow: warning, then stall (fell at up to %.0f m/s)" % saw[2])
+	f.slower = false; f.faster = true; f.pitch = 0.0; fly(f, 9.0); f.faster = false
+	ok(not f.stalled and f.vel.length() > 90.0 and f.altitude > 300.0, "power and no pulling recovers it at %.0f m, %.0f m/s" % [f.altitude, f.vel.length()])
+	f = Flight.new(); f.altitude = 3000.0; f.throttle = 0.2; f.vel = Vector3(0, 0, -75); saw = [false, 0.0]; f.pitch = 1.0
+	fly(f, 4.0, func(x: Flight) -> void:
+		saw[0] = saw[0] or x.stalled; saw[1] = maxf(saw[1], absf(x.bank())))
+	ok(saw[0] and saw[1] > 0.4, "pulling hard when slow stalls and drops a wing: %.0f degrees" % rad_to_deg(saw[1]))
+	f = Flight.new(); var h0 := heading(f); f.turn = 1.0; fly(f, 5.0)
+	ok(heading(f) - h0 > 35.0 and absf(f.altitude - 1500.0) < 90.0, "D turns right %.0f degrees in 5 s, height change %.0f" % [heading(f) - h0, f.altitude - 1500.0])
+	var v0 := f.vel.length(); f.pitch = 1.0; fly(f, 1.5); ok(f.g_load > 3.0, "pulling in the turn: %.1f g, speed %.0f to %.0f" % [f.g_load, v0, f.vel.length()])
+	f.pitch = 0.0; f.turn = 0.0; fly(f, 4.0); ok(f.basis.y.y > 0.95, "levels after a turn")
+	f = Flight.new(); f.pitch = 1.0; fly(f, 1.0); ok(f.forward().y > 0.35, "S pulls the nose up: %.2f" % f.forward().y)
+	f = Flight.new(); f.barrel_roll(1.0); var most := [0.0]; fly(f, 4.0, func(x: Flight) -> void: most[0] = maxf(most[0], x._rolled))
+	ok(f.basis.y.y > 0.93 and most[0] > 5.0, "one-tap roll goes round and comes back: height change %.0f m, off course %.1f degrees" % [f.altitude - 1500.0, heading(f)])
+	f = Flight.new(); f.altitude = 6.0; f.vel = Vector3(0, -12, -140); f.basis = Basis.looking_at(f.vel); fly(f, 0.8)
+	ok(&"skip" in f.events and f.mode == Flight.Mode.FLY, "flat and fast skips off the water")
+	f = Flight.new(); f.altitude = 60.0; f.vel = Vector3(0, -110, -90); f.basis = Basis.looking_at(f.vel); fly(f, 2.0)
+	ok(f.mode == Flight.Mode.WATER and f.altitude < -8.0, "nose-first dive goes under: %.0f m" % f.altitude)
 	fly(f, 4.0, func(x: Flight) -> void: x.pitch = 1.0 if x.forward().y < 0.8 else 0.0)
-	ok(f.forward().y > 0.7, "nose comes up under water: %.2f" % f.forward().y); f.pitch = 0.0; f.boost = true; var top := [-1e9]; fly(f, 4.0, func(x: Flight) -> void: top[0] = maxf(top[0], x.altitude))
-	ok(top[0] > 15.0, "boosting up breaches: %.0f m above the sea" % top[0])
-	f = Flight.new(); f.ground = 100.0; f.altitude = 103.0; f.vel = Vector3(0, -4, -50); fly(f, 3.0)
-	ok(f.mode == Flight.Mode.LANDED, "gentle touchdown lands"); f.boost = true; fly(f, 2.0); ok(f.mode == Flight.Mode.FLY and f.altitude > 120.0, "boost takes off")
-	f = Flight.new(); f.ground = 0.0; f.water = -50.0; f.altitude = 300.0; f.vel = Vector3(0, -200, -60); f.basis = Basis.looking_at(f.vel); fly(f, 6.0)
-	ok(f.altitude >= 1.0 and f.vel.is_finite(), "hard crash never ends under the ground")
-	f = Flight.new(); f.altitude = 16000.0; f.cruise = true; fly(f, 12.0)
-	ok(f.vel.length() > 4000.0, "cruise at height reaches %.0f m/s" % f.vel.length()); f.cruise = false; fly(f, 4.0); ok(f.vel.length() < 520.0, "leaving cruise slows to %.0f m/s" % f.vel.length())
-	f = Flight.new(); seed(3); fly(f, 120.0, func(x: Flight) -> void:
-		if randf() < 0.05: x.pitch = randi_range(-1, 1); x.turn = randi_range(-1, 1); x.roll = randi_range(-1, 1); x.boost = randf() < 0.5; x.wings_open = randf() < 0.5)
-	ok(f.vel.is_finite() and f.basis.is_finite() and f.vel.length() < 600.0, "two minutes of random keys stay sane")
+	f.pitch = 0.0; f.faster = true; f.throttle = 1.0; f.fuel = 1.0; var top := [-1e9]; fly(f, 6.0, func(x: Flight) -> void: top[0] = maxf(top[0], x.altitude))
+	ok(top[0] > 15.0 and f.mode != Flight.Mode.WRECKED, "powering up breaches: %.0f m above the sea" % top[0])
+	f = Flight.new(); f.altitude = 8.0; f.vel = Vector3(0, -90, -60); fly(f, 1.0); ok(f.mode == Flight.Mode.WRECKED, "belly first into the sea at speed wrecks it")
+	f = Flight.new(); f.ground = 100.0; f.altitude = 103.0; f.vel = Vector3(0, -4, -75); f.throttle = 0.1; f.slower = true; fly(f, 8.0)
+	ok(f.mode == Flight.Mode.LANDED and f.vel.length() < 3.0, "gentle touchdown rolls to a stop"); f.slower = false; f.faster = true; f.pitch = 0.6
+	fly(f, 6.0); ok(f.mode == Flight.Mode.FLY and f.altitude > 105.0, "power takes off again: %.0f m up" % (f.altitude - 100.0))
+	f = Flight.new(); f.ground = 0.0; f.water = -50.0; f.altitude = 300.0; f.vel = Vector3(0, -120, -60); f.basis = Basis.looking_at(f.vel); fly(f, 6.0)
+	ok(f.mode == Flight.Mode.WRECKED and f.altitude >= 1.0, "flying into the ground wrecks it")
+	f = Flight.new(); f.tear_wing(1.0); fly(f, 3.0); ok(f.altitude < 1500.0 and f.basis.is_finite(), "losing a wing brings it down: %.0f m in 3 s" % (f.altitude - 1500.0))
+	f = Flight.new(); f.altitude = 16000.0; f.throttle = 1.0; f.faster = true; fly(f, 12.0)
+	ok(f.vel.length() > 4000.0, "cruise reaches %.0f m/s" % f.vel.length()); f.faster = false; fly(f, 4.0); ok(f.vel.length() < 520.0, "leaving cruise slows to %.0f m/s" % f.vel.length())
+	var worst := 0.0
+	for s in 6:
+		f = Flight.new(); f.altitude = 9000.0; seed(s); fly(f, 60.0, func(x: Flight) -> void:
+			if randf() < 0.05: x.pitch = randi_range(-1, 1); x.turn = randi_range(-1, 1); x.roll = randi_range(-1, 1); x.faster = randf() < 0.5; x.slower = randf() < 0.3)
+		worst = maxf(worst, f.vel.length() if f.vel.is_finite() and f.basis.is_finite() else 1e9)
+	ok(worst < 5200.0, "six minutes of random keys stay sane")
 	print("PASS" if fails == 0 else "%d FAILED" % fails); quit(fails)

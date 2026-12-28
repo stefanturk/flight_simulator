@@ -9,6 +9,9 @@ var _splash := AudioStreamPlayer.new()
 var _splashes: Array[AudioStream] = []
 var _muffle: AudioEffectLowPassFilter
 var _level := {}
+var _shots := AudioStreamPlayer.new()
+var _once := AudioStreamPlayer.new()
+var _alarm := AudioStreamPlayer.new()
 
 
 func _ready() -> void:
@@ -38,6 +41,28 @@ func _ready() -> void:
 	for n in ["01", "05", "09"]:
 		_splashes.append(load("res://assets/sounds/splash_%s.ogg" % n))
 	add_child(_splash)
+	_shots.stream = load("res://assets/sounds/gun.wav")
+	_shots.max_polyphony = 4
+	_shots.volume_linear = 0.35
+	_alarm.stream = load("res://assets/sounds/stall.wav")
+	_alarm.volume_linear = 0.22
+	for p: AudioStreamPlayer in [_shots, _once, _alarm]:
+		add_child(p)
+
+
+func shot() -> void:
+	_shots.pitch_scale = randf_range(0.93, 1.07)
+	_shots.play()
+
+
+func rewind() -> void:
+	_play("rewind", 0.5)
+
+
+func _play(what: String, loud: float) -> void:
+	_once.stream = load("res://assets/sounds/%s.wav" % what)
+	_once.volume_linear = loud
+	_once.play()
 
 
 func _set_level(k: String, v: float, dt: float, rate := 5.0) -> void:
@@ -49,18 +74,23 @@ func update(dt: float) -> void:
 	var speed := flight.vel.length()
 	var fast := clampf(speed / 350.0, 0.0, 1.0)
 	var wet := flight.mode == Flight.Mode.WATER
-	var landed := flight.mode == Flight.Mode.LANDED
-	_set_level("engine", 0.10 if landed else 0.32 + 0.2 * fast, dt)
-	(_loops.engine as AudioStreamPlayer).pitch_scale = 0.8 + 0.5 * fast + 0.4 * flight.warp
+	var dead := flight.mode == Flight.Mode.WRECKED
+	_set_level("engine", 0.0 if dead else 0.08 + 0.42 * flight.throttle, dt)
+	if (flight.stall_warning or flight.stalled) and not dead:
+		if not _alarm.playing: _alarm.play()
+	(_loops.engine as AudioStreamPlayer).pitch_scale = 0.65 + 0.45 * flight.throttle + 0.25 * fast + 0.4 * flight.warp
 	_set_level("boost", 0.75 if flight.boosting else 0.5 * flight.warp, dt, 9.0)
 	(_loops.boost as AudioStreamPlayer).pitch_scale = 0.9 + 0.35 * fast
 	# space is quiet: only the hull carries the engines
-	var gust := fast * fast * 0.7 + (0.35 if flight.spin > 0.0 else 0.0) + (0.25 if flight.brake and speed > 60.0 else 0.0)
-	_set_level("wind", 0.0 if wet else gust * clampf(air * 1.4, 0.0, 1.0), dt)
+	var gust := fast * fast * 0.7 + clampf(absf(flight.omega.z) * 0.08, 0.0, 0.35) + (0.25 if flight.braking and speed > 60.0 else 0.0) + (0.4 if flight.stalled else 0.0)
+	_set_level("wind", 0.0 if wet or dead else gust * clampf(air * 1.4, 0.0, 1.0), dt)
 	(_loops.wind as AudioStreamPlayer).pitch_scale = 0.75 + 0.6 * fast
 	_set_level("underwater", 0.7 if wet else 0.0, dt, 7.0)
 	_muffle.cutoff_hz = lerpf(_muffle.cutoff_hz, 500.0 if wet else lerpf(2500.0, 20000.0, clampf(air * 3.0, 0.0, 1.0)), 1.0 - exp(-10.0 * dt))
 	for e in flight.events:
+		if e == &"wreck": _play("explosion", 1.0)
+		elif e == &"wing_off": _play("tear", 0.9)
+		elif e == &"scrape": _play("tear", 0.2)
 		if e in [&"splash_in", &"splash_out", &"skip"]:
 			_splash.stream = _splashes.pick_random()
 			_splash.pitch_scale = randf_range(0.6, 0.8)

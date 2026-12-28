@@ -224,10 +224,17 @@ void main() {
 	float f = dot(normalize(n), dir);
 	float snow = pc.shape.y * 0.52;
 	float grow = smoothstep(0.44, 0.66, nm.z) * smoothstep(0.80, 0.90, f) * smoothstep(14.0, 30.0, h) * smoothstep(snow * 0.85, snow * 0.6, h);
+	bool sea = h < -9.0;
+	if (sea) {
+		// reefs come in thick patches with open sand between
+		vec3 q = dir * pc.origin.w;
+		float patch_ = noised(q / 170.0 + 3.0).x + noised(q / 61.0 + 8.0).x * 0.5;
+		grow = smoothstep(-0.10, 0.45, patch_) * 0.95 + 0.05;
+	}
 	if (r2.x >= grow) return;
 	uint k = atomicAdd(count, 1u) * 16u;
 	for (uint j = 0u; j < 12u; j++) data[k + j] = (j == 0u || j == 5u || j == 10u) ? 1.0 : 0.0;
-	data[k + 12u] = uv.x; data[k + 13u] = uv.y; data[k + 14u] = r.z; data[k + 15u] = r2.y;
+	data[k + 12u] = uv.x; data[k + 13u] = uv.y; data[k + 14u] = sea ? -r.z - 0.001 : r.z; data[k + 15u] = r2.y;
 }
 #else
 layout(local_size_x = 16) in;

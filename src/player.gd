@@ -1,10 +1,13 @@
 class_name Player
 extends Node3D
-## Keyboard, chase camera, and the link between the flight model and the planet.
+## Keyboard, chase camera, crashing and rewinding, and the link between the flight model and the planet.
+## WASD flies, the arrows look and aim, Shift and Control set the speed, Space fires.
 
 var flight := Flight.new()
 var ship := Ship.new()
 var sound := ShipSound.new()
+var guns := Guns.new()
+var life := SeaLife.new()
 var frame: PlanetFrame
 var terrain: PlanetTerrain
 var ocean: TidewaterOcean
@@ -14,15 +17,33 @@ var air_scale := 4600.0
 var autopilot := Callable()
 var time := 0.0
 var lap := 0.0 # metres flown over the ground
+var look_yaw := 0.0
+var look_pitch := 0.0
+var rewinding := 0.0 # seconds of rewind left
+var wreck: Wreck
+var dead_for := 0.0
+var aim := Vector3.FORWARD
 
+const REWIND_SECONDS := 9.0
+const REWIND_SHOW := 1.5 # how long the rewind takes to watch
+
+## Off = like a real stick: W pushes the nose down, S pulls it up.
+static var flip_pitch := false
 var _look := Basis.IDENTITY
 var _back := 17.0
-## Up arrow lifts the nose; flip it for aeroplane style.
-static var flip_pitch := false
 var _shake := 0.0
-var _probe_from := Vector3.ZERO
 var _cam_ground := -1e9
 var _start_up := Vector3.UP
+var _roll_held := 0.0
+var _watch := Vector3.ZERO
+var _look_idle := 9.0
+var _history: Array = []
+var _save_in := 0.0
+var _replay: Array = []
+var _start: Array = []
+var _torn: Wreck
+var _probe_round: Array = []
+var _probe_piece: Array = []
 
 
 func _ready() -> void:
@@ -30,6 +51,9 @@ func _ready() -> void:
 	add_child(ship)
 	sound.flight = flight
 	add_child(sound)
+	add_child(guns)
+	life.frame = frame
+	add_child(life)
 	_look = flight.basis
 	_start_up = frame.up_dir()
 
@@ -42,43 +66,189 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_Q: flight.barrel_roll(-1.0)
 		KEY_E: flight.barrel_roll(1.0)
 		KEY_I: flip_pitch = not flip_pitch
+		KEY_R: rewind()
+		KEY_ENTER, KEY_KP_ENTER:
+			if flight.mode == Flight.Mode.WRECKED and dead_for > 0.4: start_over()
 
 
-func _held(a: Key, b: Key = KEY_NONE) -> float:
-	return 1.0 if Input.is_physical_key_pressed(a) or (b != KEY_NONE and Input.is_physical_key_pressed(b)) else 0.0
+func _held(a: Key) -> float:
+	return 1.0 if Input.is_physical_key_pressed(a) else 0.0
 
 
-func _read_keys() -> void:
-	flight.pitch = (_held(KEY_UP) - _held(KEY_DOWN)) * (-1.0 if flip_pitch else 1.0)
-	flight.turn = _held(KEY_D, KEY_RIGHT) - _held(KEY_A, KEY_LEFT)
-	# one button for speed: wings fold and the engines burn; high up it becomes cruise by itself
-	flight.boost = _held(KEY_W) > 0.0
-	flight.wings_open = not flight.boost
-	flight.cruise = flight.boost and flight.altitude > 6000.0
-	flight.brake = _held(KEY_S) > 0.0
+func _read_keys(dt: float) -> void:
+	flight.pitch = (_held(KEY_S) - _held(KEY_W)) * (-1.0 if flip_pitch else 1.0)
+	flight.turn = _held(KEY_D) - _held(KEY_A)
+	# a tap is one roll; keep holding and it keeps rolling
+	var r := _held(KEY_E) - _held(KEY_Q)
+	_roll_held = _roll_held + dt if r != 0.0 else 0.0
+	flight.roll = r if _roll_held > 0.45 and flight.spin_dir == 0.0 else 0.0
+	flight.faster = _held(KEY_SHIFT) > 0.0
+	flight.slower = _held(KEY_CTRL) > 0.0
+	guns.firing = _held(KEY_SPACE) > 0.0
+	var lx := _held(KEY_LEFT) - _held(KEY_RIGHT)
+	var ly := _held(KEY_UP) - _held(KEY_DOWN)
+	_look_idle = 0.0 if lx != 0.0 or ly != 0.0 or guns.firing else _look_idle + dt
+	look_yaw = clampf(look_yaw + lx * 1.9 * dt, -PI, PI)
+	look_pitch = clampf(look_pitch + ly * 1.4 * dt, -1.2, 1.2)
+	if _look_idle > 1.6: # let go and the view drifts back ahead
+		var k := 1.0 - exp(-2.2 * dt)
+		look_yaw = lerpf(look_yaw, 0.0, k)
+		look_pitch = lerpf(look_pitch, 0.0, k)
 
 
 func step(delta: float) -> void:
+	if rewinding > 0.0:
+		_step_rewind(delta)
+		return
 	time += delta
 	if autopilot.is_valid():
 		autopilot.call(self)
 	else:
-		_read_keys()
+		_read_keys(delta)
 	_read_ground()
 	flight.water = ocean.get_wave_height(Vector3.ZERO)
-	# small steps keep fast flight steady when a frame runs long
-	var left := minf(delta, 0.1)
-	while left > 0.0:
-		var dt := minf(left, 1.0 / 60.0)
-		flight.step(dt, exp(-maxf(flight.altitude, 0.0) / air_scale))
-		frame.advance(flight.vel.x * dt, flight.vel.z * dt, flight.altitude)
-		lap += Vector2(flight.vel.x, flight.vel.z).length() * dt * frame.radius / (frame.radius + flight.altitude)
-		left -= dt
-	ship.update(delta)
+	var moved := Vector3.ZERO
+	if flight.mode != Flight.Mode.WRECKED:
+		# small steps keep fast flight steady when a frame runs long
+		var left := minf(delta, 0.1)
+		while left > 0.0 and flight.mode != Flight.Mode.WRECKED:
+			var dt := minf(left, 1.0 / 60.0)
+			flight.step(dt, exp(-maxf(flight.altitude, 0.0) / air_scale))
+			frame.advance(flight.vel.x * dt, flight.vel.z * dt, flight.altitude)
+			moved += Vector3(flight.vel.x, 0, flight.vel.z) * dt
+			lap += Vector2(flight.vel.x, flight.vel.z).length() * dt * frame.radius / (frame.radius + flight.altitude)
+			left -= dt
+		_check_trees()
+		_remember(delta)
+	if &"wing_off" in flight.events and flight.mode != Flight.Mode.WRECKED:
+		ship.update(0.0)
+		_torn = Wreck.from_ship(ship, flight.vel * 0.7, flight.omega, flight.ground, flight.water, flight.lost_wing)
+		add_child(_torn)
+		ship.lose_wing(flight.lost_wing)
+	if flight.mode == Flight.Mode.WRECKED:
+		if wreck == null:
+			_break_up()
+		dead_for += delta
+		guns.firing = false
+	else:
+		ship.update(delta)
+	if wreck: wreck.update(delta, moved)
+	if _torn: _torn.update(delta, moved)
+	var still := flight.vel if flight.mode != Flight.Mode.WRECKED else Vector3.ZERO
+	var look := _look * Basis(Vector3.UP, look_yaw) * Basis(Vector3.RIGHT, look_pitch)
+	aim = (flight.basis if absf(look_yaw) + absf(look_pitch) < 0.02 else look) * Vector3.FORWARD
+	if guns.update(delta, Transform3D(flight.basis, Vector3(0, flight.altitude, 0)), aim, still, flight.water, flight.ground):
+		sound.shot()
 	sound.air = exp(-maxf(flight.altitude, 0.0) / air_scale)
 	sound.update(delta)
 	_move_camera(delta)
+	life.update(cam.position, Vector3(0, flight.altitude, 0), flight.ground)
 	_ask_ground()
+
+
+# ------------------------------------------------------------------ crashing and going back in time
+
+func _check_trees() -> void:
+	if flight.altitude - flight.ground > 30.0 or flight.mode == Flight.Mode.WATER or flight.ground < 5.0 or flight.vel.length() < 8.0:
+		return
+	var hit := terrain.hit_tree(flight.basis, flight.altitude, flight.ground, flight.ground_normal)
+	if hit.is_empty() or (flight.lost_wing != 0.0 and signf(hit[0]) == flight.lost_wing and not hit[1]):
+		return
+	if hit[1]: flight.wreck("Hit a tree")
+	else: flight.tear_wing(signf(hit[0]))
+
+
+func _break_up() -> void:
+	ship.update(0.0)
+	var v := flight.vel
+	var in_sea := flight.ground < flight.water - 1.0
+	var into := flight.ground_normal if not in_sea else Vector3.UP
+	# the parts carry on along the surface, not through it
+	if v.dot(into) < 0.0: v = v.slide(into) * 0.42 + into * minf(-v.dot(into) * 0.16, 22.0)
+	wreck = Wreck.from_ship(ship, v, flight.omega, flight.ground, flight.water)
+	add_child(wreck)
+	wreck.explode(ship.position, v, in_sea)
+	ship.visible = false
+	dead_for = 0.0
+	_shake = 1.6
+
+
+func _clear_wreck() -> void:
+	for w: Wreck in [wreck, _torn]:
+		if w: w.queue_free()
+	wreck = null
+	_torn = null
+	dead_for = 0.0
+	guns.rounds.clear()
+	ship.whole()
+	ship.visible = true
+
+
+func _state() -> Array:
+	return [frame.ex.duplicate(), frame.ey.duplicate(), frame.ez.duplicate(), frame.travel_x, frame.travel_z,
+		flight.basis, flight.vel, flight.altitude, flight.throttle, flight.fuel, flight.sweep, flight.mode, lap, _look, flight.ground, flight.ground_normal]
+
+
+func _set_state(s: Array) -> void:
+	frame.ex = s[0].duplicate(); frame.ey = s[1].duplicate(); frame.ez = s[2].duplicate()
+	frame.travel_x = s[3]; frame.travel_z = s[4]
+	flight.basis = s[5]; flight.vel = s[6]; flight.altitude = s[7]; flight.throttle = s[8]; flight.fuel = maxf(s[9], 0.5)
+	flight.sweep = s[10]; flight.mode = s[11]; lap = s[12]; _look = s[13]; flight.ground = s[14]; flight.ground_normal = s[15]
+	flight.omega = Vector3.ZERO
+	flight.stalled = false
+	flight.stall_warning = false
+	flight.spin_dir = 0.0
+	flight.warp = 0.0
+	flight.lost_wing = 0.0
+	flight.wreck_reason = ""
+
+
+func _remember(dt: float) -> void:
+	_save_in -= dt
+	if _save_in > 0.0 or flight.lost_wing != 0.0:
+		return
+	_save_in = 0.05
+	_history.append(_state())
+	if _history.size() > 1200: # a minute, so you can go back more than once
+		_history = _history.slice(200)
+
+
+func rewind() -> void:
+	if rewinding > 0.0 or _history.size() < 4 or (flight.mode == Flight.Mode.WRECKED and dead_for < 0.4):
+		return
+	var from := maxi(_history.size() - int(REWIND_SECONDS / 0.05), 0)
+	# never wake up in a dive you cannot leave: look a little further back for calm flight
+	while from > 0 and (_history[from][7] - maxf(_history[from][14], 0.0) < 40.0 and _history[from][6].y < -12.0):
+		from -= 1
+	_replay = _history.slice(from)
+	_history = _history.slice(0, from + 1)
+	_clear_wreck()
+	rewinding = REWIND_SHOW
+	sound.rewind()
+
+
+func _step_rewind(dt: float) -> void:
+	rewinding = maxf(rewinding - dt, 0.0)
+	var k := rewinding / REWIND_SHOW
+	k = k * k * (3.0 - 2.0 * k)
+	_set_state(_replay[int(k * (_replay.size() - 1))])
+	flight.events.clear()
+	ship.update(dt)
+	sound.update(dt)
+	look_yaw = 0.0
+	look_pitch = 0.0
+	_move_camera(dt)
+	_ask_ground()
+
+
+func start_over() -> void:
+	_clear_wreck()
+	_set_state(_start)
+	flight.throttle = 0.55
+	flight.fuel = 1.0
+	_history.clear()
+	look_yaw = 0.0
+	look_pitch = 0.0
 
 
 ## Called when the game has moved the planet to a new starting place.
@@ -86,6 +256,27 @@ func placed() -> void:
 	_start_up = frame.up_dir()
 	lap = 0.0
 	flight.ground = -1e9
+	_history.clear()
+
+
+func ready_to_fly() -> void:
+	_start = _state()
+	_history.clear()
+
+
+## Shows every effect once behind the black start screen, so nothing stutters the first time.
+func warm_up() -> void:
+	ship.update(0.0)
+	var w := Wreck.from_ship(ship, Vector3.ZERO, Vector3.ZERO, flight.ground, flight.water)
+	add_child(w)
+	w.explode(cam.position - cam.basis.z * 60.0, Vector3.ZERO, true)
+	guns.rounds.append([cam.position - cam.basis.z * 80.0, -cam.basis.z * 5.0, 0.0, NAN])
+	guns.update(0.0, Transform3D(flight.basis, ship.position), aim, Vector3.ZERO, -1e9, -1e9)
+	for i in 8:
+		await get_tree().process_frame
+	guns.rounds.clear()
+	guns.update(0.0, Transform3D(flight.basis, ship.position), aim, Vector3.ZERO, -1e9, -1e9)
+	w.queue_free()
 
 
 ## Angle from the starting point, in degrees (0 again after a full lap).
@@ -93,42 +284,86 @@ func away() -> float:
 	return rad_to_deg(_start_up.angle_to(frame.up_dir()))
 
 
+# ------------------------------------------------------------------ ground and camera
+
 func _dir_at(x: float, z: float) -> Vector3:
 	var r := frame.radius
 	return Vector3(frame.ey[0] * r + frame.ex[0] * x + frame.ez[0] * z, frame.ey[1] * r + frame.ex[1] * x + frame.ez[1] * z, frame.ey[2] * r + frame.ex[2] * x + frame.ez[2] * z).normalized()
 
 
 func _ask_ground() -> void:
+	if terrain._probe_busy:
+		return
 	# answers come about three frames later, so look that far ahead
-	var x := flight.vel.x * 0.05
-	var z := flight.vel.z * 0.05
-	terrain.request_probes(PackedVector3Array([_dir_at(x, z), _dir_at(x + 6.0, z), _dir_at(x, z + 6.0), _dir_at(cam.position.x, cam.position.z)]))
+	var v := flight.vel if flight.mode != Flight.Mode.WRECKED else Vector3.ZERO
+	var x := v.x * 0.05
+	var z := v.z * 0.05
+	var ask := PackedVector3Array([_dir_at(x, z), _dir_at(x + 6.0, z), _dir_at(x, z + 6.0), _dir_at(cam.position.x, cam.position.z)])
+	_probe_round = []
+	_probe_piece = []
+	for w: Wreck in [wreck, _torn]:
+		if w:
+			for p in w.pieces:
+				if not p.still and ask.size() < 26:
+					ask.append(_dir_at(p.node.position.x + p.vel.x * 0.04, p.node.position.z + p.vel.z * 0.04))
+					_probe_piece.append(p)
+	for r in guns.rounds:
+		if ask.size() < 32:
+			ask.append(_dir_at(r[0].x + r[1].x * 0.05, r[0].z + r[1].z * 0.05))
+			_probe_round.append(r)
+	terrain.request_probes(ask)
 
 
+var _last_answer := PackedFloat32Array()
 func _read_ground() -> void:
 	var p := terrain.get_probes()
-	if p.size() < 4:
+	if p.size() < 32 or terrain._probe_busy:
 		return
-	flight.ground = p[0]
-	flight.ground_normal = Vector3(p[0] - p[1], 6.0, p[0] - p[2]).normalized()
+	if p == _last_answer:
+		return
+	_last_answer = p
+	if flight.mode != Flight.Mode.WRECKED:
+		flight.ground = p[0]
+		flight.ground_normal = Vector3(p[0] - p[1], 6.0, p[0] - p[2]).normalized()
 	_cam_ground = p[3]
+	for i in _probe_piece.size():
+		_probe_piece[i].floor_y = p[4 + i]
+	for i in _probe_round.size():
+		_probe_round[i][3] = p[4 + _probe_piece.size() + i]
 
 
 func _move_camera(dt: float) -> void:
+	var dead := flight.mode == Flight.Mode.WRECKED
 	var speed := flight.vel.length()
 	var fast := clampf((speed - 100.0) / 300.0, 0.0, 1.0)
-	# follow the nose, but only part of the bank, so the horizon stays readable and rolls look big
+	# look between the nose and where the ship is really going, so slides and stalls show
 	var fwd := flight.forward()
-	var up := flight.basis.y if flight.spin <= 0.0 else _look.y
+	if not dead and speed > 25.0 and flight.mode == Flight.Mode.FLY:
+		fwd = (fwd * 0.7 + flight.vel / speed * 0.3).normalized()
+	var rolling := flight.spin_dir != 0.0 or absf(flight.omega.z) > 2.4
+	var up := flight.basis.y if not rolling else _look.y
 	var level := Vector3.UP if absf(fwd.y) < 0.96 else _look.y
 	up = up.lerp(level, 0.62 * (1.0 - smoothstep(0.7, 0.96, absf(fwd.y))))
 	if up.length() < 0.1 or absf(up.normalized().dot(fwd)) > 0.99:
 		up = _look.y
-	_look = _look.orthonormalized().slerp(Basis.looking_at(fwd, up), 1.0 - exp(-7.5 * dt)).orthonormalized()
-	_back = lerpf(_back, 15.5 + fast * 3.5 + (3.0 if flight.boosting else 0.0) - (2.0 if flight.brake else 0.0), 1.0 - exp(-3.0 * dt))
-	_shake = lerpf(_shake, (0.05 if flight.boosting else 0.0) + (0.6 if &"crash" in flight.events else 0.0) + (0.25 if &"splash_in" in flight.events or &"skip" in flight.events else 0.0), 1.0 - exp(-7.0 * dt))
-	var pos := ship.position + _look * Vector3(0, 3.6, _back)
-	pos += _look * Vector3(sin(time * 61.0), sin(time * 47.0 + 1.0), 0) * _shake
+	if not dead:
+		_look = _look.orthonormalized().slerp(Basis.looking_at(fwd, up), 1.0 - exp(-6.5 * dt)).orthonormalized()
+	elif absf(_look.z.y) < 0.99:
+		# pull back, level out, and circle slowly
+		var calm := Basis.looking_at((-_look.z).slide(Vector3.UP).normalized() + Vector3(0, -0.32, 0), Vector3.UP)
+		_look = (Basis(Vector3.UP, 0.10 * dt) * _look.orthonormalized().slerp(calm, 1.0 - exp(-1.5 * dt))).orthonormalized()
+	_back = lerpf(_back, 46.0 if dead else 15.5 + fast * 3.5 + (3.0 if flight.boosting else 0.0) - (2.0 if flight.braking else 0.0), 1.0 - exp(-(1.4 if dead else 3.0) * dt))
+	var ev := flight.events
+	_shake = lerpf(_shake, (0.05 if flight.boosting else 0.0) + (0.10 if flight.stall_warning else 0.0) + (0.22 if flight.stalled else 0.0) + (1.2 if &"wing_off" in ev else 0.0) + (0.25 if &"splash_in" in ev or &"skip" in ev or &"land" in ev else 0.0), 1.0 - exp(-(2.2 if dead else 7.0) * dt))
+	var look := (_look * Basis(Vector3.UP, look_yaw) * Basis(Vector3.RIGHT, look_pitch)).orthonormalized()
+	var centre := Vector3(0, flight.altitude, 0)
+	if wreck: # follow the parts as they tumble on
+		_watch = _watch.lerp(wreck.middle(), 1.0 - exp(-3.5 * dt))
+		centre = _watch
+	else:
+		_watch = centre
+	var pos := centre + look * Vector3(0, 3.6, _back)
+	pos += look * Vector3(sin(time * 61.0), sin(time * 47.0 + 1.0), 0) * _shake
 	pos.y = maxf(pos.y, _cam_ground + 2.0)
 	var wave := ocean.get_wave_height(Vector3(pos.x, 0, pos.z))
 	# never sit in the surface: stay clearly above it, or clearly under once the ship is deep
@@ -136,8 +371,8 @@ func _move_camera(dt: float) -> void:
 		pos.y = maxf(pos.y, wave + 1.6)
 	elif pos.y > wave - 1.2 and _cam_ground < wave - 4.0:
 		pos.y = wave - 1.2
-	var aim := ship.position + _look * Vector3(0, 1.8, -14.0)
+	var at := centre + look * Vector3(0, 1.8 if not dead else 0.0, -14.0 if not dead else -1.0)
 	cam.position = pos
-	cam.basis = Basis.looking_at(aim - pos, _look.y)
-	cam.fov = lerpf(cam.fov, 62.0 + fast * 14.0 + (7.0 if flight.boosting else 0.0) + flight.warp * 12.0, 1.0 - exp(-3.0 * dt))
-	flight.events.clear()
+	cam.basis = Basis.looking_at(at - pos, look.y)
+	cam.fov = lerpf(cam.fov, 62.0 + fast * 14.0 + (7.0 if flight.boosting else 0.0) + flight.warp * 12.0 + (16.0 if rewinding > 0.0 else 0.0), 1.0 - exp(-3.0 * dt))
+	ev.clear()

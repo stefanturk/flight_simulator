@@ -80,7 +80,7 @@ func _ready() -> void:
 	frame.advance(deg_to_rad(float(opts.get("east", "0"))) * frame.radius, 0.0, 0.0)
 	frame.advance(0.0, deg_to_rad(float(opts.get("south", "0"))) * frame.radius, 0.0)
 	sun_planet = frame.dir_to_planet(sun_planet)
-	if not opts.has("shot") or opts.has("fly") or opts.has("keys"):
+	if not opts.has("shot") or opts.has("fly") or opts.has("keys") or opts.has("crash"):
 		_add_player()
 	if opts.has("at") or not opts.has("shot"):
 		placing = true
@@ -140,11 +140,14 @@ func _find_place(kind: String) -> void:
 		await get_tree().process_frame
 	if player:
 		player.placed()
-		player.flight.altitude = maxf(player.flight.altitude, terrain.get_probes()[0] + 60.0)
+		player.flight.altitude = maxf(player.flight.altitude, terrain.get_probes()[0] + float(opts.get("over", "60")))
+		player.ready_to_fly()
 	for w in 60:
 		await get_tree().process_frame
 		if terrain.pending == 0 and w > 12:
 			break
+	if player and (_cover.visible or opts.has("warm")):
+		await player.warm_up()
 	placing = false
 	n = 0
 
@@ -222,12 +225,12 @@ func _trial() -> void:
 		times.append((now - last_us) / 1000.0)
 	last_us = now
 	if n == 61:
-		_key(KEY_W, true)
+		_key(KEY_SHIFT, true)
 	elif n == 240:
-		_key(KEY_W, false)
-		_key(KEY_LEFT, true)
+		_key(KEY_SHIFT, false)
+		_key(KEY_A, true)
 	elif n == 330:
-		_key(KEY_LEFT, false)
+		_key(KEY_A, false)
 	if n >= int(opts.trial) * 60:
 		times.sort()
 		var late := times.filter(func(t: float) -> bool: return t > 20.0).size()
@@ -269,16 +272,17 @@ func _key(code: Key, down: bool) -> void:
 func _keys_check() -> void:
 	var f := player.flight
 	var plan := [
-		[KEY_UP, func() -> bool: return f.forward().y > 0.2, "up arrow lifts the nose"],
-		[KEY_DOWN, func() -> bool: return f.forward().y < -0.1, "down arrow drops the nose"],
-		[KEY_LEFT, func() -> bool: return f.basis.x.y > 0.3, "left arrow banks left"],
-		[KEY_RIGHT, func() -> bool: return f.basis.x.y < -0.3, "right arrow banks right"],
+		[KEY_S, func() -> bool: return f.forward().y > 0.2, "S pulls the nose up"],
+		[KEY_W, func() -> bool: return f.forward().y < -0.15, "W pushes the nose down"],
 		[KEY_A, func() -> bool: return f.basis.x.y > 0.3, "A banks left"],
 		[KEY_D, func() -> bool: return f.basis.x.y < -0.3, "D banks right"],
-		[KEY_W, func() -> bool: return f.boosting and f.sweep > 0.9 and f.vel.length() > 160.0, "W folds the wings and boosts"],
-		[KEY_S, func() -> bool: return f.brake and f.vel.length() < 130.0, "S brakes"],
-		[KEY_E, func() -> bool: return f.spin > 0.0 or _spun, "E barrel rolls"],
-		[KEY_Q, func() -> bool: return f.spin > 0.0 or _spun, "Q barrel rolls"]]
+		[KEY_SHIFT, func() -> bool: return f.throttle > 0.95 and f.vel.length() > 135.0, "Shift goes faster"],
+		[KEY_CTRL, func() -> bool: return f.throttle < 0.05 and f.vel.length() < 125.0, "Control slows"],
+		[KEY_E, func() -> bool: return _spun, "E rolls"],
+		[KEY_Q, func() -> bool: return _spun, "Q rolls"],
+		[KEY_LEFT, func() -> bool: return player.look_yaw > 1.0 and absf(f.bank()) < 0.2, "left arrow looks left and does not steer"],
+		[KEY_UP, func() -> bool: return player.look_pitch > 0.8 and absf(f.forward().y) < 0.2, "up arrow looks up and does not steer"],
+		[KEY_SPACE, func() -> bool: return player.guns.rounds.size() > 5, "Space fires"]]
 	var slot := n / 90
 	var at := n % 90
 	if slot >= plan.size():
@@ -288,19 +292,58 @@ func _keys_check() -> void:
 	if at == 1:
 		_spun = false
 		f.altitude = 3000.0
-		f.vel = Vector3(0, 0, -110)
+		f.vel = Vector3(0, 0, -130)
 		f.basis = Basis.IDENTITY
+		f.omega = Vector3.ZERO
+		f.throttle = 0.55
+		player.look_yaw = 0.0
+		player.look_pitch = 0.0
 		_key(plan[slot][0], true)
 	elif at == 80:
 		var good: bool = plan[slot][1].call()
 		_keys_fail += 0 if good else 1
 		print(("ok    " if good else "FAIL  ") + plan[slot][2])
 		_key(plan[slot][0], false)
-	elif at < 80 and f.spin > 0.0:
+	elif at < 80 and f.basis.y.y < -0.5:
 		_spun = true
 
 
 var _spun := false
+var _since := 0
+var _under := false
+
+
+## crash=1: wrecks the ship, rewinds, wrecks it again, and starts over, using real keys.
+var _crash_step := 0
+var _crash_n := 0
+func _crash_check() -> void:
+	var f := player.flight
+	_crash_n += 1
+	match _crash_step:
+		0:
+			if _crash_n == 200: _key(KEY_W, true)
+			if f.mode == Flight.Mode.WRECKED and player.dead_for > 1.0:
+				_key(KEY_W, false)
+				print("ok    wrecked: %s, %d pieces, ship hidden %s" % [f.wreck_reason, player.wreck.pieces.size(), not player.ship.visible])
+				_key(KEY_R, true); _key(KEY_R, false)
+				_crash_step = 1; _crash_n = 0
+		1:
+			if _crash_n == 150:
+				var good := f.mode == Flight.Mode.FLY and player.ship.visible and player.wreck == null and f.altitude > f.water + 30.0
+				print(("ok    " if good else "FAIL  ") + "rewound to %.0f m, %.0f m/s" % [f.altitude, f.vel.length()])
+				_keys_fail += 0 if good else 1
+				f.wreck("Test")
+			if _crash_n == 230:
+				_key(KEY_ENTER, true); _key(KEY_ENTER, false)
+			if _crash_n == 260:
+				var good := f.mode == Flight.Mode.FLY and player.wreck == null and player.away() < 1.0
+				print(("ok    " if good else "FAIL  ") + "started over at %.0f m" % f.altitude)
+				_keys_fail += 0 if good else 1
+				print("PASS crash" if _keys_fail == 0 else "FAIL crash")
+				get_tree().quit(_keys_fail)
+	if _crash_n > 2400:
+		print("FAIL crash: stuck at step %d, height %.0f" % [_crash_step, f.altitude])
+		get_tree().quit(1)
 
 
 ## profile=1: switches one part off at a time while flying and prints what each one costs.
@@ -371,6 +414,12 @@ func _process(delta: float) -> void:
 	ocean.travel_x = frame.travel_x
 	ocean.travel_z = frame.travel_z
 	terrain.update(cam)
+	# under water the air, clouds, and far shadows cannot be seen, so they are not worked out
+	var under := cam.position.y < -1.5
+	if under != _under:
+		_under = under
+		air.enabled = not under
+		sky._get_light().directional_shadow_max_distance = 260.0 if under else float(opts.get("shadow", "7000"))
 	clock += delta
 	var sun := frame.dir_to_world(sun_planet)
 	sky.sun_override = sun
@@ -403,6 +452,9 @@ func _process(delta: float) -> void:
 	if opts.has("keys"):
 		_keys_check()
 		return
+	if opts.has("crash"):
+		_crash_check()
+		return
 	if opts.has("profile"):
 		_profile()
 		return
@@ -413,6 +465,16 @@ func _process(delta: float) -> void:
 	if n > total / 2:
 		times.append((now - last_us) / 1000.0)
 	last_us = now
+	# snaps=30,60: small pictures along the way; since=wreck counts from the crash
+	if opts.has("snaps"):
+		if opts.get("since", "") == "wreck":
+			_since = _since + 1 if player.flight.mode == Flight.Mode.WRECKED else 0
+		else:
+			_since = n
+		if str(_since) in (opts.snaps as String).split(","):
+			var small := get_viewport().get_texture().get_image()
+			small.resize(960, 540)
+			small.save_jpg("res://shots/%s_%04d.jpg" % [opts.shot, _since], 0.9)
 	if n == total:
 		print("  sun colour %s sky %s exposure %.2f mode %d" % [sky.get_key_light_irradiance(), sky.get_sky_irradiance(), sky.get_effective_exposure(), get_viewport().scaling_3d_mode])
 		times.sort()

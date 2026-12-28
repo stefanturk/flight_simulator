@@ -16,6 +16,9 @@ var _gear_out := 0.0
 var _trails := [[], []]
 var _trail_mesh := ImmediateMesh.new()
 var _spray: GPUParticles3D
+var _lamp: SpotLight3D
+var _lamp_on := 0.0
+var _smoke: GPUParticles3D
 var _spray_mat: ParticleProcessMaterial
 
 
@@ -76,7 +79,19 @@ func _ready() -> void:
 	tm.material_override = mat
 	tm.custom_aabb = AABB(Vector3(-900, -900, -900), Vector3(1800, 1800, 1800))
 	add_child(tm)
+	_lamp = SpotLight3D.new()
+	_lamp.position = Vector3(0, -0.5, -6.2)
+	_lamp.rotation.x = deg_to_rad(-13.0)
+	_lamp.light_color = Color(0.82, 0.95, 1.0)
+	_lamp.spot_range = 150.0
+	_lamp.spot_angle = 33.0
+	_lamp.spot_attenuation = 0.7
+	_lamp.visible = false
+	add_child(_lamp)
 	_make_spray()
+	_smoke = Wreck.puffs(60, 1.3, [[0.0, Color(1.0, 0.5, 0.2, 0.8)], [0.15, Color(0.06, 0.05, 0.05, 0.75)], [1.0, Color(0.2, 0.2, 0.2, 0)]], 0.0, 0.7, 5.0, Vector2(0, 2), 180.0, Vector3(0, 2, 0), false)
+	_smoke.emitting = false
+	add_child(_smoke)
 
 
 func _make_spray() -> void:
@@ -133,6 +148,22 @@ func _make_spray() -> void:
 	add_child(_spray)
 
 
+func lose_wing(side: float) -> void:
+	for w in _wings:
+		if w[1] == side:
+			(w[0] as Node3D).visible = false
+	_smoke.position = Vector3(side * 1.9, 0.1, 0.6)
+	_smoke.emitting = true
+
+
+func whole() -> void:
+	for w in _wings:
+		(w[0] as Node3D).visible = true
+	_smoke.emitting = false
+	for t: Array in _trails:
+		t.clear()
+
+
 func update(dt: float) -> void:
 	basis = flight.basis
 	position = Vector3(0, flight.altitude, 0)
@@ -143,9 +174,7 @@ func update(dt: float) -> void:
 	for g in _gear:
 		(g[0] as Node3D).position = g[1] + Vector3.UP * (1.0 - _gear_out) * 0.75
 		(g[0] as Node3D).visible = _gear_out > 0.02
-	var power := 1.0 if flight.boosting else (0.6 * flight.warp + 0.16)
-	if flight.mode == Flight.Mode.LANDED:
-		power = 0.03
+	var power := 1.0 if flight.boosting else maxf(0.6 * flight.warp, 0.03 + 0.42 * flight.throttle * flight.throttle)
 	_heat = lerpf(_heat, 0.4 + power * 9.0, 1.0 - exp(-9.0 * dt))
 	_glow.set_shader_parameter(&"heat", _heat)
 	_light.light_energy = _heat * 0.5
@@ -153,6 +182,13 @@ func update(dt: float) -> void:
 		var length := lerpf(pl.scale.y, 0.5 + power * 6.5, 1.0 - exp(-10.0 * dt))
 		pl.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2.0) * Basis.from_scale(Vector3(1, length, 1)), Vector3(pl.get_meta(&"x"), 0.02, 6.5 + length * 0.5))
 		(pl.material_override as ShaderMaterial).set_shader_parameter(&"power", power)
+	# headlights come on by themselves under water
+	_lamp_on = move_toward(_lamp_on, 1.0 if flight.mode == Flight.Mode.WATER else 0.0, dt * 1.5)
+	_lamp.visible = _lamp_on > 0.01
+	_lamp.light_energy = 60.0 * _lamp_on
+	var at := to_global(_lamp.position)
+	var way := -_lamp.global_basis.z
+	TidewaterUnderwaterEffect.publish({"lamp_pos": Vector4(at.x, at.y, at.z, _lamp_on * 20.0), "lamp_dir": Vector4(way.x, way.y, way.z, cos(deg_to_rad(33.0)))})
 	_update_trails(dt)
 	_update_spray()
 
@@ -161,10 +197,11 @@ func _update_trails(dt: float) -> void:
 	# the ship stays put and the world slides past, so old points slide back
 	var slide := Vector3(flight.vel.x, 0, flight.vel.z) * dt
 	var strength := clampf((flight.g_load - 2.2) / 3.0, 0.0, 1.0) * clampf(flight.vel.length() / 120.0 - 0.4, 0.0, 1.0)
-	if flight.spin > 0.0:
-		strength = 1.0
+	if absf(flight.omega.z) > 2.6:
+		strength = maxf(strength, 0.8)
 	if flight.altitude > 14000.0 or flight.mode != Flight.Mode.FLY:
 		strength = 0.0
+	if flight.lost_wing != 0.0: strength = 0.0
 	_trail_mesh.clear_surfaces()
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0

@@ -35,6 +35,10 @@ class Tile:
 	var trees_near: MultiMesh
 	var trees_asked := false
 	var tree_list := PackedFloat32Array()
+	var reef: Array = [] # four kinds of sea growth
+	var reef_nodes: Array = []
+	var reef_frame := -1
+	var tree_cells := {} # which trees stand in which part of the tile, made when the ship comes near
 
 
 var frame: PlanetFrame
@@ -73,7 +77,7 @@ var _probe_busy := false
 var _probe_mutex := Mutex.new()
 var _probe_result := PackedFloat32Array()
 
-const PROBES := 16
+const PROBES := 32
 const TREE_REACH := 3800.0
 const TREE_NEAR := 200.0
 const TREE_MID := 850.0
@@ -86,6 +90,11 @@ var _tree_mid: ArrayMesh
 var _tree_far: ArrayMesh
 var _wood_shown: Array[Tile] = []
 var _wood_free: Array[MultiMeshInstance3D] = []
+const REEF_REACH := 300.0
+var _reef_mesh: Array[Mesh] = []
+var _reef_mat: Array[ShaderMaterial] = []
+var _reef_shown: Array[Tile] = []
+var _reef_free: Array = []
 
 
 func setup(p_frame: PlanetFrame) -> void:
@@ -170,6 +179,21 @@ func _build_forest() -> void:
 	var sh := Shader.new()
 	sh.code = _wood_material.shader.code.replace("shader_type spatial;", "shader_type spatial;\n#define NEAR")
 	_wood_material_near.shader = sh
+	_reef_mesh = [ReefMeshes.kelp(), ReefMeshes.branches(), ReefMeshes.tubes(), ReefMeshes.fan()]
+	var looks := [ # smallest, largest, sway, skin, two glow colors, brightness
+		[10.0, 34.0, 1.0, Color(0.10, 0.16, 0.05), Color(0.45, 1.0, 0.25), Color(0.1, 0.9, 0.6), 0.9],
+		[4.0, 13.0, 0.05, Color(0.36, 0.14, 0.12), Color(1.0, 0.35, 0.15), Color(1.0, 0.2, 0.6), 1.5],
+		[4.0, 15.0, 0.03, Color(0.18, 0.12, 0.30), Color(0.15, 0.8, 1.0), Color(0.6, 0.3, 1.0), 2.4],
+		[4.0, 12.0, 0.25, Color(0.30, 0.10, 0.25), Color(1.0, 0.25, 0.7), Color(0.2, 0.7, 1.0), 1.4]]
+	for l in looks:
+		var rm := ShaderMaterial.new()
+		rm.shader = load("res://src/sea/reef.gdshader")
+		rm.set_shader_parameter(&"planet_radius", frame.radius)
+		rm.set_shader_parameter(&"reach", REEF_REACH)
+		var names := ["size_min", "size_max", "sway", "flesh", "glow_a", "glow_b", "glow"]
+		for i in names.size():
+			rm.set_shader_parameter(names[i], l[i])
+		_reef_mat.append(rm)
 	_tree_near = _tree_mesh(6, 10)
 	_tree_mid = _tree_mesh(3, 5)
 	_tree_far = _tree_mesh(1, 3)
@@ -224,6 +248,49 @@ func _tree_mesh(tiers: int, sides: int) -> ArrayMesh:
 	return st.commit()
 
 
+## The tree touching a ship at the frame's centre, as [sideways offset, true if it hits the body], or empty.
+func hit_tree(at: Basis, height: float, ground: float, slope: Vector3) -> Array:
+	var dir := frame.up_dir()
+	for t in _wood_shown:
+		if t.tree_list.is_empty() or t.size <= 0.0:
+			continue
+		var f: Array = FACES[t.face]
+		var along: float = dir.dot(f[0])
+		if along <= 0.0:
+			continue
+		var gu: float = (dir.dot(f[1]) / along - t.u) / t.half * 0.5 + 0.5
+		var gv: float = (dir.dot(f[2]) / along - t.v) / t.half * 0.5 + 0.5
+		if gu < -0.02 or gu > 1.02 or gv < -0.02 or gv > 1.02:
+			continue
+		if t.tree_cells.is_empty():
+			for i in t.tree_list.size() / 16:
+				var c := Vector2i(int(t.tree_list[i * 16 + 12] * 40.0), int(t.tree_list[i * 16 + 13] * 40.0))
+				if not t.tree_cells.has(c):
+					t.tree_cells[c] = []
+				t.tree_cells[c].append(i)
+		var b := frame.basis()
+		var du: Vector3 = b * (f[1] as Vector3) * t.size
+		var dv: Vector3 = b * (f[2] as Vector3) * t.size
+		for y in range(-1, 2):
+			for x in range(-1, 2):
+				for i: int in t.tree_cells.get(Vector2i(int(gu * 40.0) + x, int(gv * 40.0) + y), []):
+					var off := du * (t.tree_list[i * 16 + 12] - gu) + dv * (t.tree_list[i * 16 + 13] - gv)
+					off.y = 0.0
+					var z: float = t.tree_list[i * 16 + 14]
+					var tall := lerpf(8.0, 21.0, z * z)
+					var foot := ground - (off.x * slope.x + off.z * slope.z) / maxf(slope.y, 0.3)
+					var up := height - foot
+					if up > tall * 0.9 or up < -4.0:
+						continue
+					var ahead := absf(off.dot(at.z))
+					var side := off.dot(at.x)
+					if ahead < 7.0 and absf(side) < 1.7:
+						return [side, true]
+					if ahead < 3.0 and absf(side) < 5.6:
+						return [side, false]
+	return []
+
+
 ## Shows the trees of a forest tile that is on screen and near enough.
 func _show_forest(t: Tile, d: float) -> void:
 	if t.trees == null:
@@ -231,6 +298,8 @@ func _show_forest(t: Tile, d: float) -> void:
 			t.trees_asked = true
 			RenderingServer.call_on_render_thread(_rt_trees.bind(_push(t), t))
 		return
+	if _cam.y < 25.0 and d < REEF_REACH and not t.reef.is_empty():
+		_show_reef(t)
 	if t.trees.instance_count == 0:
 		return
 	t.wood_frame = _frame_no
@@ -272,6 +341,36 @@ func _show_forest(t: Tile, d: float) -> void:
 	_wood_shown.append(t)
 
 
+func _show_reef(t: Tile) -> void:
+	t.reef_frame = _frame_no
+	_reef_shown.append(t)
+	if not t.reef_nodes.is_empty():
+		return
+	var set_: Array = _reef_free.pop_back() if not _reef_free.is_empty() else []
+	if set_.is_empty():
+		for k in 4:
+			var m := MultiMeshInstance3D.new()
+			m.material_override = _reef_mat[k]
+			m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(m)
+			set_.append(m)
+	t.reef_nodes = set_
+	var f: Array = FACES[t.face]
+	var c: Vector3 = f[0] + f[1] * t.u + f[2] * t.v
+	var du: Vector3 = f[1] * t.half
+	var dv: Vector3 = f[2] * t.half
+	var e := t.size + mountain_height * 1.4
+	for k in 4:
+		var m: MultiMeshInstance3D = set_[k]
+		m.multimesh = t.reef[k]
+		m.visible = t.reef[k] != null
+		m.set_instance_shader_parameter(&"tile_center", Vector4(c.x, c.y, c.z, t.layer))
+		m.set_instance_shader_parameter(&"tile_du", Vector4(du.x, du.y, du.z, 0))
+		m.set_instance_shader_parameter(&"tile_dv", Vector4(dv.x, dv.y, dv.z, 0))
+		m.custom_aabb = AABB(Vector3(-e, -e, -e), Vector3(e, e, e) * 2.0)
+
+
 func _make_tile(face: int, level: int, u: float, v: float, half: float) -> Tile:
 	var t := Tile.new()
 	t.face = face
@@ -300,13 +399,23 @@ func update(cam: Camera3D) -> void:
 	_planes.assign(cam.get_frustum())
 	var r := frame.radius
 	_horizon = sqrt(maxf(_cam.y, 5.0) * (2.0 * r + _cam.y)) + sqrt(mountain_height * 1.3 * (2.0 * r + mountain_height))
+	if _cam.y < -1.5: # nothing shows through more water than this
+		_horizon = 520.0
 	_queue.clear()
 	var last := _shown
 	_shown = []
 	var last_wood := _wood_shown
 	_wood_shown = []
+	var last_reef := _reef_shown
+	_reef_shown = []
 	for t in _roots:
 		_visit(t)
+	for t in last_reef:
+		if t.reef_frame != _frame_no and not t.reef_nodes.is_empty():
+			for m: MultiMeshInstance3D in t.reef_nodes:
+				m.visible = false
+			_reef_free.append(t.reef_nodes)
+			t.reef_nodes = []
 	for t in last:
 		if t.used_frame != _frame_no and t.node:
 			t.node.visible = false
@@ -318,6 +427,9 @@ func update(cam: Camera3D) -> void:
 			_wood_free.append(t.wood)
 			t.wood = null
 	var b := frame.basis()
+	for t in _reef_shown:
+		for m: MultiMeshInstance3D in t.reef_nodes:
+			m.transform = Transform3D(b, frame.to_world(t.c[0], t.c[1], t.c[2]))
 	for t in _wood_shown:
 		t.wood.transform = Transform3D(b, frame.to_world(t.c[0], t.c[1], t.c[2]))
 	for t in _shown:
@@ -423,7 +535,7 @@ func _evict_below(t: Tile) -> bool:
 	if t.level < 2:
 		return true
 	var touched: int = t.get_meta(&"touch", -1000)
-	if busy or t.node or t.wood or _frame_no - maxi(touched, t.ready_frame) < 60:
+	if busy or t.node or t.wood or not t.reef_nodes.is_empty() or _frame_no - maxi(touched, t.ready_frame) < 60:
 		return true
 	if t.layer >= 0:
 		_free_layers.append(t.layer)
@@ -432,6 +544,9 @@ func _evict_below(t: Tile) -> bool:
 		t.trees_near = null
 		t.trees_mid = null
 		t.trees_asked = false
+		t.reef.clear()
+		t.tree_list = PackedFloat32Array()
+		t.tree_cells = {}
 	t.kids.clear()
 	return false
 
@@ -509,6 +624,8 @@ func _publish() -> void:
 	material.set_shader_parameter(&"normals", _normals)
 	_wood_material.set_shader_parameter(&"heights", _heights)
 	_wood_material_near.set_shader_parameter(&"heights", _heights)
+	for rm in _reef_mat:
+		rm.set_shader_parameter(&"heights", _heights)
 
 
 static func _u(type: int, binding: int, rid: RID) -> RDUniform:
@@ -557,8 +674,21 @@ func _got_trees(t: Tile, data: PackedByteArray) -> void:
 	if t.layer < 0:
 		return
 	var count := mini(data.decode_u32(0), TREE_TRIES)
-	t.tree_list = data.slice(64, 64 + count * 64).to_float32_array()
-	t.trees = _tree_set(_tree_far, t.tree_list)
+	var all := data.slice(64, 64 + count * 64).to_float32_array()
+	var land := PackedFloat32Array()
+	var kinds: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
+	for i in count:
+		var one := all.slice(i * 16, i * 16 + 16)
+		if one[14] < 0.0:
+			one[14] = -one[14]
+			kinds[int(one[15] * 3.999)].append_array(one)
+		else:
+			land.append_array(one)
+	t.tree_list = land
+	t.trees = _tree_set(_tree_far, land)
+	t.reef.clear()
+	for k in 4:
+		t.reef.append(_tree_set(_reef_mesh[k], kinds[k]) if not kinds[k].is_empty() else null)
 
 
 func _rt_probe(data: PackedByteArray) -> void:
@@ -573,7 +703,7 @@ func _rt_probe(data: PackedByteArray) -> void:
 	_rd.compute_list_bind_compute_pipeline(l, _pipe[&"probe"])
 	_rd.compute_list_bind_uniform_set(l, _sets[&"probe"], 0)
 	_rd.compute_list_set_push_constant(l, b, b.size())
-	_rd.compute_list_dispatch(l, 1, 1, 1)
+	_rd.compute_list_dispatch(l, ceili(PROBES / 16.0), 1, 1)
 	_rd.compute_list_end()
 	_rd.buffer_get_data_async(_probe_out, _rt_probe_done)
 
@@ -594,6 +724,8 @@ func _exit_tree() -> void:
 	material.set_shader_parameter(&"normals", null)
 	_wood_material.set_shader_parameter(&"heights", null)
 	_wood_material_near.set_shader_parameter(&"heights", null)
+	for rm in _reef_mat:
+		rm.set_shader_parameter(&"heights", null)
 	RenderingServer.call_on_render_thread(func() -> void:
 		for v in _sets: _rd.free_rid(_sets[v])
 		for r in [_h_tex, _n_tex, _probe_in, _probe_out]:

@@ -25,6 +25,8 @@ layout(set = 0, binding = 0, std140) uniform Params {
 	vec4 state; // screen width, height, amplitude, debug
 	vec4 offset_x; // travelled distance modulo each tile (round planet, local change)
 	vec4 offset_z;
+	vec4 lamp_pos; // ship headlights (local change): position, brightness
+	vec4 lamp_dir; // direction, cosine of the edge
 } params;
 
 layout(set = 0, binding = 1, rgba16f) uniform restrict image2D color_image;
@@ -99,8 +101,9 @@ void main() {
 	}
 
 	if (under > 0.0) {
-		vec3 sigma_a = params.absorption.rgb;
-		vec3 sigma_s = params.scattering.rgb;
+		// clearer than the surface suggests: about 150 m of sight (local change)
+		vec3 sigma_a = params.absorption.rgb * vec3(0.13, 0.30, 0.42);
+		vec3 sigma_s = params.scattering.rgb * 0.55;
 		vec3 sigma_t = sigma_a + sigma_s;
 		dist *= params.sun_color.w;
 		// depth of the path below the surface (camera end and far end)
@@ -111,12 +114,30 @@ void main() {
 		// sunlight refracted into the water travels down along a steeper direction
 		vec3 lr = refract(-l, vec3(0.0, 1.0, 0.0), 1.0 / 1.333);
 		float down = max(-lr.y, 0.2);
-		vec3 sun_at = params.sun_color.rgb * exp(-sigma_t * z_mid / down);
+		vec3 sun_at = params.sun_color.rgb * exp(-sigma_t * z_mid * 0.45 / down);
 		vec3 sky_at = params.sky_irradiance.rgb * PI * exp(-sigma_t * z_mid);
 		float phase = mix(hg(dot(ray, -lr), 0.75), 1.0 / (4.0 * PI), 0.4);
 		vec3 inscatter = sigma_s / max(sigma_t, vec3(1e-5)) * (sun_at * phase + sky_at / (4.0 * PI) * 1.5);
 		vec3 T = exp(-sigma_t * dist);
+		// daylight never quite dies, so the deep stays blue instead of black (local change)
+		inscatter += sigma_s / max(sigma_t, vec3(1e-5)) * params.sky_irradiance.rgb * exp(-sigma_t * z_mid * 0.35) * 0.55;
 		col.rgb = col.rgb * T + inscatter * (1.0 - T);
+		if (params.lamp_pos.w > 0.0) {
+			// light scattered by the water inside the headlight beam
+			float far = min(dist, 110.0);
+			float jit = fract(52.9829189 * fract(dot(vec2(px), vec2(0.06711056, 0.00583715))));
+			vec3 sum = vec3(0.0);
+			const int N = 14;
+			for (int i = 0; i < N; i++) {
+				float t = far * (float(i) + jit) / float(N);
+				vec3 p = cam + ray * t - params.lamp_pos.xyz;
+				float d = length(p);
+				float c = dot(p / max(d, 0.01), params.lamp_dir.xyz);
+				float k = smoothstep(params.lamp_dir.w, mix(params.lamp_dir.w, 1.0, 0.7), c);
+				sum += k * exp(-sigma_t * (d + t)) / (26.0 + d * d * 0.02);
+			}
+			col.rgb += sum * vec3(0.75, 0.95, 1.0) * params.lamp_pos.w * far / float(N) * 0.02;
+		}
 	}
 	// meniscus: a thin dark, slightly blue line where the water crosses the lens
 	float meniscus = 1.0 - smoothstep(0.0, line_w, abs(under));
