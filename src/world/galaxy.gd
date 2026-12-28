@@ -24,10 +24,15 @@ class Star:
 	var halo := false
 	var hollow := false
 	var serpent := false
+	var gates := false
+	var warden := false
+	var odd := "" # something silly to find: banana or disco
 	var links: Array[int] = []
 
 static var FILE := "user://galaxy.json" # tests point this somewhere else
 const COUNT := 28
+const SECRET := 28 # one more world, that no map shows until you hold enough keys
+const KEYS := 5
 static var stars: Array[Star] = []
 static var here := 0
 static var home_star := -1 # your own place, while you visit a friend's world
@@ -93,6 +98,63 @@ static func make() -> void:
 	for s: Star in stars.filter(func(x: Star) -> bool: return x.number > 0 and not x.boss and (x.kind == "ocean" or x.number in [9, 21])):
 		s.serpent = true
 		s.clue += ", something moving under the waves"
+	# old gates: at home, and on six more worlds. Each course flown gives a key.
+	for i: int in [0, 3, 6, 10, 15, 19, 24]:
+		stars[i].gates = true
+		stars[i].clue += ", old gates hanging in the air"
+	stars[11].odd = "banana"
+	stars[11].clue += ", something yellow"
+	stars[17].odd = "disco"
+	stars[17].hour = 17.7
+	stars[17].clue += ", music from nowhere"
+	stars.append(_secret())
+	unveil()
+
+
+## The world the gates were built to hide.
+static func _secret() -> Star:
+	var s := Star.new()
+	s.number = SECRET
+	s.seed_ = 4242
+	s.title = "The Quiet"
+	s.kind = "quiet"
+	s.radius = 40000.0
+	s.hostile = true
+	s.warden = true
+	s.hour = 17.2
+	s.clouds = 0.34
+	s.peaks = 1.6
+	s.air = Vector3(0.75, 0.42, 1.25)
+	s.flora = Vector3(0.75, 0.72, 0.95)
+	s.rock = Vector3(0.55, 0.52, 0.60)
+	s.sea = Vector3(0.30, 0.11, 0.05)
+	s.clue = "No radio, no towns, no birds.  Something here is awake"
+	var best := -1.0
+	for i in 200: # an empty patch of map not far from home
+		var p := stars[0].at + Vector2.from_angle(i * 2.4) * (0.2 + 0.0015 * i)
+		if absf(p.x) > 1.0 or absf(p.y) > 0.6: continue
+		var room := 9.0
+		for o in stars: room = minf(room, o.at.distance_to(p))
+		if room > best + 0.01:
+			best = room
+			s.at = p
+		if best > 0.19: break
+	return s
+
+
+static func keys() -> int:
+	return taken.values().filter(func(t: Dictionary) -> bool: return t.has("Gates")).size()
+
+
+static func unveiled() -> bool:
+	return SECRET in stars[0].links
+
+
+## With enough keys the last world appears, one jump from home. True when it has just appeared.
+static func unveil() -> bool:
+	if keys() < KEYS or unveiled(): return false
+	_link(stars[0], stars[SECRET])
+	return true
 
 
 static func _link(a: Star, b: Star) -> void:
@@ -169,7 +231,7 @@ static func start() -> void:
 	if not FileAccess.file_exists(FILE): return
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	if not d is Dictionary: return
-	here = clampi(int(d.get("here", 0)), 0, COUNT - 1)
+	here = clampi(int(d.get("here", 0)), 0, stars.size() - 1)
 	done = _numbers(d.get("done", {}))
 	taken = _numbers(d.get("taken", {}))
 	weapons = d.get("weapons", [])
@@ -177,6 +239,7 @@ static func start() -> void:
 	using = clampi(int(d.get("using", 0)), 0, weapons.size() - 1)
 	abilities = d.get("abilities", [])
 	wing = d.get("wing", [])
+	unveil()
 
 
 static func _numbers(d: Dictionary) -> Dictionary: # JSON turns the star numbers into text
@@ -208,12 +271,21 @@ static func won_site(title: String, friendly: bool, rank: int) -> Dictionary:
 	return g
 
 
+static func found_odd(what: String) -> Dictionary:
+	taken.get_or_add(here, {})["Odd"] = "friend"
+	var g: Dictionary = Gear.FOUND[what].duplicate()
+	weapons.append(g)
+	save()
+	return g
+
+
 ## Every stronghold here is settled. Returns the new ability, or "" if you have them all.
 static func won_world(friendly: bool) -> String:
 	if done.has(here): return ""
 	done[here] = "friend" if friendly else "won"
 	var got := ""
-	var order := ["skim", "mender", "echo", "sling", "long_burn", "phase", "salvo", "spite"] if friendly else ["sling", "phase", "salvo", "skim", "spite", "mender", "echo", "long_burn"]
+	var order := ["skim", "mender", "graze", "echo", "sling", "long_burn", "phase", "salvo", "spite"] if friendly else ["sling", "graze", "phase", "salvo", "skim", "spite", "mender", "echo", "long_burn"]
+	if here == SECRET: order = ["bend"]
 	for a: String in order:
 		if not a in abilities:
 			got = a

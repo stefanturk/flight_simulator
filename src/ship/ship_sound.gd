@@ -14,6 +14,7 @@ var _once := AudioStreamPlayer.new()
 var _alarm := AudioStreamPlayer.new()
 var _hits := AudioStreamPlayer.new()
 var _warn := AudioStreamPlayer.new()
+var _bell := AudioStreamPlayer.new()
 var _far: Array[AudioStreamPlayer] = []
 var _far_n := 0
 var war: War
@@ -54,12 +55,15 @@ func _ready() -> void:
 	_hits.stream = load("res://assets/sounds/hit.wav")
 	_hits.max_polyphony = 3
 	_warn.volume_linear = 0.2
+	_bell.stream = load("res://assets/sounds/bell.wav")
+	_bell.max_polyphony = 4
+	_bell.volume_linear = 0.5
 	for i in 6:
 		var p := AudioStreamPlayer.new()
 		p.bus = &"Outside"
 		add_child(p)
 		_far.append(p)
-	for p: AudioStreamPlayer in [_shots, _once, _alarm, _hits, _warn]:
+	for p: AudioStreamPlayer in [_shots, _once, _alarm, _hits, _warn, _bell]:
 		add_child(p)
 
 
@@ -72,6 +76,16 @@ func hit(much: float) -> void:
 	_hits.pitch_scale = randf_range(0.85, 1.2) * (0.7 if much > 15.0 else 1.0)
 	_hits.volume_linear = clampf(0.25 + much * 0.03, 0.0, 1.0)
 	_hits.play()
+
+
+## One note higher for every gate.
+func chime(step: int) -> void:
+	_bell.pitch_scale = pow(2.0, [0, 2, 4, 7, 9, 12, 14, 16, 19][clampi(step - 1, 0, 8)] / 12.0) * 0.75
+	_bell.play()
+
+
+func wake() -> void:
+	_play("wake", 0.9)
 
 
 func rewind() -> void:

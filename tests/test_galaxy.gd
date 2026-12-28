@@ -9,7 +9,7 @@ func _initialize() -> void:
 	Galaxy.FILE = "user://test_galaxy.json"
 	DirAccess.remove_absolute(Galaxy.FILE)
 	Galaxy.make()
-	ok(Galaxy.stars.size() == Galaxy.COUNT and Galaxy.reach(0).size() == Galaxy.COUNT, "every world can be reached from home")
+	ok(Galaxy.stars.size() == Galaxy.COUNT + 1 and Galaxy.reach(0).size() == Galaxy.COUNT, "every world can be reached from home")
 	ok(Galaxy.stars.filter(func(s: Galaxy.Star) -> bool: return s.boss).size() == 1, "one world has the big ship")
 	var kinds := {}
 	for s in Galaxy.stars: kinds[s.kind] = kinds.get(s.kind, 0) + 1

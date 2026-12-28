@@ -307,6 +307,7 @@ func _process(dt: float) -> void:
 	if player == null or star != Galaxy.here: return
 	player.war.locals_hostile = hostile
 	if player.war.beast: player.war.beast.lag = clock - player.war.clock
+	if player.war.warden: player.war.warden.lag = clock - player.war.clock
 
 
 @rpc("authority", "unreliable") func _units(star: int, a: PackedFloat64Array) -> void:

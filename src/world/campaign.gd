@@ -31,6 +31,7 @@ var accent := Color(0.1, 0.75, 0.8)
 var lane := 0.0
 var great := false # the raiders' great ship is here
 var serpent := false # a leviathan lives here
+var warden := false # nobody lives here but the Warden
 var _hits := 0
 var _kits := {}
 signal site_won(s: Site, friendly: bool)
@@ -72,6 +73,7 @@ func find_sites() -> void:
 	var here := [frame.ey[0], frame.ey[1], frame.ey[2]]
 	# kind, nearest and farthest distance (km)
 	var plans := [["base", 4.5, 8.0], ["port", 5.0, 14.0], ["base", 13.0, 26.0], ["sky", 12.0, 24.0], ["base", 26.0, 46.0]]
+	if warden: plans = [["warden", 14.0, 17.0]]
 	if great: plans.append(["capital", 9.0, 17.0])
 	if serpent: plans.append(["beast", 6.0, 20.0])
 	for plan: Array in plans:
@@ -107,6 +109,7 @@ func find_sites() -> void:
 				if plan[0] == "beast": # wide, deep water
 					score = minf(-high, 160.0) - (9000.0 if high > -45.0 else 0.0)
 				if plan[0] == "sky": score = high * 0.3
+				if plan[0] == "warden": score = -maxf(high, 0.0) * 0.01
 				if plan[0] == "capital": score = -maxf(high, 0.0) * 0.02
 				for s in sites:
 					if _apart(s.dir, spots[i]) < 3800.0 * k: score -= 9000.0
@@ -115,10 +118,10 @@ func find_sites() -> void:
 					pick = Site.new()
 					pick.kind = plan[0]
 					pick.dir = spots[i].duplicate()
-					pick.height = maxf(sum, 6.0) if plan[0] == "base" else (maxf(high, 0.0) + 1100.0 if plan[0] == "capital" else 0.0)
+					pick.height = maxf(sum, 6.0) if plan[0] == "base" else (maxf(high, 0.0) + 1100.0 if plan[0] == "capital" else (maxf(high, 0.0) + 1700.0 if plan[0] == "warden" else 0.0))
 			if best > -30.0: break
 		if pick and best > -4000.0:
-			pick.title = ("Dreadnought " if pick.kind == "capital" else ("Leviathan " if pick.kind == "beast" else "")) + make_name(rng)
+			pick.title = "The Warden" if pick.kind == "warden" else ("Dreadnought " if pick.kind == "capital" else ("Leviathan " if pick.kind == "beast" else "")) + make_name(rng)
 			sites.append(pick)
 	var pads := []
 	for s in sites:
@@ -249,6 +252,13 @@ func _wake(s: Site) -> void:
 			s.boss.setup(self, s)
 			war.beast = s.boss
 			say("Something huge is moving in the water.  Burst its glowing sacs", 9.0)
+		"warden":
+			s.boss = Warden.new()
+			add_child(s.boss)
+			s.boss.transform = Transform3D(frame.basis() * _axes(s), place(s))
+			s.boss.setup(self, s)
+			war.warden = s.boss
+			say("The Warden wakes.  Break the six seals on its rings", 10.0)
 		"sky":
 			put.call("heavy", 0.0, 0.0, 1500.0, 1)
 			for i in 3: put.call("fighter", -300.0 + i * 300.0, 250.0, 1450.0 + i * 50.0, 1)
@@ -415,10 +425,15 @@ func _on_killed(u: Unit, by_you: bool) -> void:
 	Galaxy.save()
 
 
+static func ending(s: Site, friendly: bool) -> String:
+	return {"capital": "is destroyed", "beast": "is dead", "warden": "is quiet at last"}.get(s.kind, "is your friend" if friendly else "is yours")
+
+
 func _no_boss(s: Site) -> void:
 	if s.boss == null: return
 	if war.big == s.boss: war.big = null
 	if war.beast == s.boss: war.beast = null
+	if war.warden == s.boss: war.warden = null
 	s.boss.queue_free()
 	s.boss = null
 
@@ -471,7 +486,7 @@ func update(dt: float) -> void:
 		if s.state == "clear" and (s.kind != "base" or _landed(s, alone, p)):
 			var friendly := not war.locals_hostile
 			s.state = "friend" if friendly else "won"
-			say("%s  %s" % [s.title, "is destroyed" if s.kind == "capital" else "is dead" if s.kind == "beast" else ("is your friend" if friendly else "is yours")], 8.0)
+			say("%s  %s" % [s.title, ending(s, friendly)], 8.0)
 			if player.net: player.net.site_event(s.state, sites.find(s))
 			site_won.emit(s, friendly)
 

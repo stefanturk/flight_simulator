@@ -24,3 +24,5 @@ a=t(1.1); n=rng.standard_normal(len(a)); save("flares", sum(np.where(a>k*.07,ban
 a=t(1.3); n=rng.standard_normal(len(a)); save("flak", low(n,700)*np.exp(-a*9)*5+low(n,150)*np.exp(-a*4)*8)
 a=t(.6); save("warn_lock", np.where((a%.3)<.07,np.sin(2*np.pi*880*a),0)+1e-5)
 a=t(.4); save("warn_missile", np.where((a%.1)<.055,np.sin(2*np.pi*1250*a)+.4*np.sin(2*np.pi*2500*a),0)+1e-5)
+a=t(2.6); save("bell", sum(np.sin(2*np.pi*392*m*a)*np.exp(-a*d)*g for m,d,g in ((1,1.7,1),(2.0,2.4,.55),(2.76,3.6,.35),(5.4,6,.22),(8.9,9,.1),(.5,1.3,.4)))*np.minimum(a*400,1))
+a=t(3.0); save("wake", (np.sin(2*np.pi*(49*a-3*a*a/3))+.6*np.sin(2*np.pi*73.4*a+1.5*np.sin(2*np.pi*3*a))+.4*np.sin(2*np.pi*98.6*a))*np.minimum(a*2.5,1)*np.exp(-a*.9)+low(rng.standard_normal(len(a)),240)*np.exp(-a*1.6)*3)

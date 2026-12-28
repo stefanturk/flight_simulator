@@ -105,7 +105,7 @@ func _battle(s: Vector2, k: float) -> void:
 	if cam:
 		var g := cam.goal()
 		if g:
-			var gp := cam.place(g) + Vector3(0, 260.0 if g.kind == "base" else ({"port": 120.0, "capital": 240.0, "beast": 260.0}.get(g.kind, 1500.0)), 0)
+			var gp := cam.place(g) + Vector3(0, 260.0 if g.kind == "base" else ({"port": 120.0, "capital": 240.0, "beast": 260.0, "warden": 0.0}.get(g.kind, 1500.0)), 0)
 			var gc := _on_screen(gp, s)
 			var away := (cam.place(g) - war.me()).length()
 			var tone := Color(1, 0.86, 0.5, 0.9)
@@ -114,6 +114,13 @@ func _battle(s: Vector2, k: float) -> void:
 				draw_polyline(PackedVector2Array([gc + Vector2(0, -q), gc + Vector2(q, 0), gc + Vector2(0, q), gc + Vector2(-q, 0), gc + Vector2(0, -q)]), tone, 1.8 * k, true)
 				_text(gc + Vector2(-150 * k, -16 * k), "%s  %.1f km" % [g.title, away / 1000.0], int(17 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 			else: _edge(gp, s, k, Color(tone, 0.7), 10.0, 0.40)
+		if player.gates and player.gates.next >= 0: # the gate to fly through now, and the seconds left
+			var np := player.gates.mark()
+			var nc := _on_screen(np, s)
+			var gold := Color(1.0, 0.8, 0.4, 0.95)
+			if nc.x >= 0.0 and Rect2(Vector2.ZERO, s).grow(-40 * k).has_point(nc): draw_arc(nc, 26 * k, 0, TAU, 32, gold, 2.4 * k, true)
+			else: _edge(np, s, k, gold, 15.0, 0.30)
+			_text(Vector2(0, s.y * 0.19), "Gate %d of %d      %.1f" % [player.gates.passed + 1, Gates.COUNT, player.gates.left], int(24 * k), 0.9, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 		if cam.said_for > 0.0: _text(Vector2(0, s.y * 0.13), cam.said, int(27 * k), 0.95 * clampf(cam.said_for, 0.0, 1.0), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	# weapon, its heat, and its quirk for a few seconds
 	var gun := player.guns
@@ -153,6 +160,7 @@ func _map(s: Vector2, k: float) -> void:
 				var lit := st.number == Galaxy.here or n == Galaxy.here
 				draw_line(put.call(st.at), put.call(Galaxy.stars[n].at), Color(0.6, 0.75, 1.0, 0.55 if lit else 0.13), (1.6 if lit else 1.0) * k, true)
 	for st in Galaxy.stars:
+		if st.links.is_empty(): continue # nobody knows about it yet
 		var c: Vector2 = put.call(st.at)
 		var tone := Color(0.45, 0.6, 0.95)
 		match st.kind:
@@ -161,6 +169,7 @@ func _map(s: Vector2, k: float) -> void:
 			"violet": tone = Color(0.85, 0.5, 1.0)
 			"pale": tone = Color(0.9, 0.92, 1.0)
 			"ember": tone = Color(1.0, 0.38, 0.22)
+			"quiet": tone = Color(0.75, 0.7, 0.95)
 			"green": tone = Color(0.55, 0.95, 0.5)
 		var r := (4.0 + st.radius / 16000.0) * k
 		draw_circle(c, r * 2.6, Color(tone, 0.10))
@@ -177,7 +186,7 @@ func _map(s: Vector2, k: float) -> void:
 	if map_pick == Galaxy.here: how = "You are here        Arrows  choose        M  close"
 	elif not map_pick in Galaxy.now().links: how = "Too far for one jump        Arrows  choose        M  close"
 	_text(Vector2(0, s.y * 0.88 + 68 * k), how, int(17 * k), 0.6, HORIZONTAL_ALIGNMENT_CENTER, s.x)
-	_text(Vector2(64 * k, 64 * k), "%d of %d worlds settled" % [Galaxy.done.size(), Galaxy.COUNT], int(20 * k), 0.8)
+	_text(Vector2(64 * k, 64 * k), "%d of %d worlds settled" % [Galaxy.done.size(), Galaxy.COUNT + int(Galaxy.unveiled())] + ("" if Galaxy.keys() == 0 else "        Keys  %d of %d" % [mini(Galaxy.keys(), Galaxy.KEYS), Galaxy.KEYS]), int(20 * k), 0.8)
 	for i in Galaxy.abilities.size():
 		var a: Dictionary = Gear.ABILITIES[Galaxy.abilities[i]]
 		_text(Vector2(64 * k, (98 + i * 28) * k), "%s:  %s" % [a.name, a.say], int(16 * k), 0.65)
@@ -192,7 +201,7 @@ func map_move(d: Vector2) -> void:
 	var pick := map_pick
 	for st in Galaxy.stars:
 		var v := st.at - from
-		if v.length() < 0.001 or v.normalized().dot(d) < 0.5: continue
+		if st.links.is_empty() or v.length() < 0.001 or v.normalized().dot(d) < 0.5: continue
 		var score := v.length() * (2.0 - v.normalized().dot(d))
 		if score < best:
 			best = score

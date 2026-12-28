@@ -41,6 +41,7 @@ var copying := false
 var by_wing := false # this hit came from a wingman, not from you
 var big: Capital # the great ship, when there is one
 var beast: Leviathan # and the great serpent
+var warden: Warden # and the old machine
 
 # what you have locked, for the sight and the missiles
 var mark: Unit
@@ -206,6 +207,9 @@ func end_unit(u: Unit, by: int) -> void:
 		_:
 			_gone(u)
 			fx.boom("ground", u.pos + Vector3(0, 1, 0), 1.25)
+			if u.kind in ["sac", "seal", "eye"]: # nothing of these is left hanging in the air
+				killed.emit(u, by == Unit.Team.YOU)
+				return
 			for mi: MeshInstance3D in u.find_children("*", "MeshInstance3D", true, false): mi.material_overlay = _burnt
 			if u.turret: u.turret.rotation.z = randf_range(-0.3, 0.3)
 			u.visible = true # the burnt shell stays
@@ -559,7 +563,7 @@ func _think_land(u: Unit, dt: float) -> void:
 
 ## Guns bolted to the great ship.
 func _think_fixed(u: Unit, dt: float) -> void:
-	if u.kind == "sac": return # carried by the leviathan
+	if u.kind in ["sac", "seal", "eye"]: return # carried by the leviathan or the Warden
 	u.vel = Vector3.ZERO
 	if u.kind in ["generator", "core"] or not u.hunting: return
 	var rel := place_of(u.target) - u.pos
@@ -659,7 +663,7 @@ func hits(a: Vector3, b: Vector3, team: int, much: float, wide := 0.0, yours := 
 			fx.boom("hit", near[0], 1.0)
 			hurt_unit(u, much, team)
 			return true
-	if big and big.stops(b) or beast and beast.stops(b):
+	if big and big.stops(b) or beast and beast.stops(b) or warden and warden.stops(b):
 		fx.boom("hit", a, 1.2)
 		return true
 	return false
@@ -690,6 +694,10 @@ func _step_rounds(dt: float, moved: Vector3) -> void:
 				fx.boom("hit", c, 0.8)
 				player.hurt(r[4], a)
 				continue
+			if r.size() == 7 and c.distance_to(mine) < 17.0 and Galaxy.has("graze"): # a near miss, counted once
+				r.append(true)
+				missiles_left = minf(missiles_left + 0.12, 4.0)
+				flares_ready = minf(flares_ready + 0.1, 1.0)
 		by_wing = r[3] == Unit.Team.YOU
 		var struck := hits(a - moved, b, r[3], r[4])
 		by_wing = false
@@ -869,7 +877,7 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 		if not m.wet and m.pos.y < player.flight.water - 1.0 and player.flight.ground < 0.0: bang = true
 		if m.wet and m.pos.y > player.flight.water: m.vel.y = minf(m.vel.y, -4.0)
 		if m.age > 0.6 and player.flight.ground > 0.0 and m.pos.length() < 2500.0 and m.pos.y < player.flight.ground - 60.0: bang = true
-		if m.age > 0.4 and (big and big.stops(m.pos) or beast and beast.stops(m.pos)): bang = true
+		if m.age > 0.4 and (big and big.stops(m.pos) or beast and beast.stops(m.pos) or warden and warden.stops(m.pos)): bang = true
 		if bang:
 			fx.boom("splash" if m.wet or m.pos.y < 1.0 else "air", m.pos, 0.65)
 			m.trail.on = false

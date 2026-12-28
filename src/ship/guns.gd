@@ -98,6 +98,10 @@ func update(dt: float, ship: Transform3D, aim: Vector3, ship_vel: Vector3, water
 			var way := ((to - from).normalized() + Vector3(randfn(0, s), randfn(0, s), randfn(0, s))).normalized()
 			rounds.append([from, way * speed + ship_vel, 0.0, NAN])
 		heat += float(gear.heat)
+		if gear.has("party"):
+			var c := Color.from_hsv(randf(), 0.85, 1.0)
+			_paint.albedo_color = c * 9.0
+			_light.light_color = c
 		if heat >= 1.0: jammed = true
 		kick += float(gear.kick)
 		_light.position = from
@@ -107,9 +111,16 @@ func update(dt: float, ship: Transform3D, aim: Vector3, ship_vel: Vector3, water
 	for p in _puffs:
 		p.position -= slide
 	var keep := []
+	var bend := war != null and Galaxy.has("bend")
 	for r in rounds:
 		r[1] += Vector3(0, -9.81 * float(gear.drop), 0) * dt
 		if r[0].y < water: r[1] *= exp(-5.0 * dt)
+		if bend and war.mark:
+			var to := war.mark.pos - (r[0] as Vector3)
+			var v: Vector3 = r[1]
+			to += war.mark.vel * (to.length() / maxf(v.length(), 1.0))
+			var off := v.angle_to(to)
+			if off < 0.6 and off > 1e-4: r[1] = v.rotated(v.cross(to).normalized(), minf(off, 1.1 * dt))
 		var before: Vector3 = r[0]
 		r[0] += r[1] * dt - slide
 		r[2] += dt

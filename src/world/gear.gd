@@ -23,7 +23,15 @@ const ABILITIES := {
 	"long_burn": {"name": "Long burn", "say": "The afterburner lasts twice as long"},
 	"phase": {"name": "Phase roll", "say": "Rounds pass through you while you roll"},
 	"salvo": {"name": "Salvo", "say": "Missiles launch in pairs"},
+	"graze": {"name": "Graze", "say": "Rounds that just miss you reload your missiles and flares"},
+	"bend": {"name": "Bend", "say": "Your rounds curve toward whatever you have marked"},
 	"spite": {"name": "Spite", "say": "Shots hit harder the more hurt you are"},
+}
+
+## Not made from numbers: these are only found.
+const FOUND := {
+	"banana": {"name": "Banana Split", "family": "scatter", "note": "two bunches at once, very slippery", "every": 0.5, "speed": 760.0, "hurt": 6.5, "count": 14, "spread": 0.03, "drop": 1.6, "heat": 0.0, "spin": 0.0, "kick": -2.0, "size": 2.2, "color": [1.0, 0.85, 0.1]},
+	"disco": {"name": "Disco Ray", "family": "lance", "note": "never the same colour twice", "every": 0.06, "speed": 3000.0, "hurt": 5.2, "count": 1, "spread": 0.0, "drop": 0.0, "heat": 0.022, "spin": 0.0, "kick": 0.0, "size": 1.8, "color": [1.0, 0.2, 0.8], "party": 1.0},
 }
 
 

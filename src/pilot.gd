@@ -86,6 +86,48 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 					p.flight.vel = way * (100.0 if what == "beast" else 85.0)
 					p._look = p.flight.basis
 				_hold(p.flight, p.flight.altitude)
+		"gates_far", "gates_in", "warden_far", "warden_near", "warden_eye", "warden_end", "odd_far", "odd_near": # pictures of the newer things
+			var up_ := [false]
+			return func(p: Player) -> void:
+				if not up_[0]:
+					var node: Node3D = null
+					var from := Vector3.ZERO
+					var look := Vector3.ZERO
+					if what.begins_with("gates") and p.gates:
+						node = p.gates._rings[0]
+						from = Vector3(-260, 60, -900) if what == "gates_far" else Vector3(6, 4, -330)
+						look = Vector3(0, 0, 900)
+					elif what.begins_with("odd") and p.oddity:
+						node = p.oddity
+						from = Vector3(500, 60, 900) if what == "odd_far" else Vector3(150, 90, 420)
+					elif what.begins_with("warden") and p.war.warden:
+						node = p.war.warden
+						from = {"warden_far": Vector3(700, -250, 2300), "warden_near": Vector3(500, 120, 1150), "warden_eye": Vector3(-250, 60, 900), "warden_end": Vector3(500, 0, 2000)}[what]
+						var w := p.war.warden
+						if what in ["warden_eye", "warden_end"]:
+							for u in w.seals: p.war.hurt_unit(u, 9999.0, 0)
+							for u in w.seals: u.died -= 5.0
+						if what == "warden_end":
+							w.eye.safe = false
+							p.war.hurt_unit(w.eye, 9999.0, 0)
+						else: w.eye.born -= 5.0
+					if node == null: return
+					up_[0] = true
+					for i in 4:
+						if p.gates: p.gates.update(0.0, p)
+						if p.oddity: p.oddity.update(0.0, p)
+						p.campaign.update(0.0)
+						var w := node.position + node.global_basis.orthonormalized() * from
+						p.frame.advance(w.x, w.z, 0.0)
+						p.flight.altitude = w.y
+					if p.gates: p.gates.update(0.0, p)
+					if p.oddity: p.oddity.update(0.0, p)
+					p.campaign.update(0.0)
+					var way := (node.position + node.global_basis.orthonormalized() * look - Vector3(0, p.flight.altitude, 0)).slide(Vector3.UP).normalized()
+					p.flight.basis = Basis.looking_at(way)
+					p.flight.vel = way * 100.0
+					p._look = p.flight.basis
+				_hold(p.flight, p.flight.altitude)
 		"halo_far", "halo_near": # pictures of the great ring
 			var set_ := [false]
 			return func(p: Player) -> void:

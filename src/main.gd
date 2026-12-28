@@ -150,6 +150,7 @@ func _find_place(kind: String) -> void:
 		c.site_won.connect(_site_won.bind(c))
 		c.great = star.boss
 		c.serpent = star.serpent
+		c.warden = star.warden
 		await c.find_sites()
 		if opts.has("site"): # begin beside a stronghold, for pictures and tests
 			var s: Campaign.Site = c.sites[int(opts.site)]
@@ -175,6 +176,23 @@ func _find_place(kind: String) -> void:
 			player.hollow.reached.connect(func() -> void:
 				var g := Galaxy.won_site("Hollow", true, 7)
 				c.say("The crystal turns into a weapon:  %s   (G to switch)" % g.name, 11.0))
+		if star.gates:
+			player.gates = Gates.new()
+			add_child(player.gates)
+			await player.gates.setup(c, star)
+			player.gates.finished.connect(func() -> void:
+				var g := Galaxy.won_site("Gates", true, 6)
+				var k := Galaxy.keys()
+				if Galaxy.unveil(): c.say("The last key turns.  A world that was on no map is now one jump from Home", 14.0)
+				elif k < Galaxy.KEYS: c.say("The gates wake.  Key %d of %d, and a weapon:  %s   (G to switch)" % [k, Galaxy.KEYS, g.name], 11.0)
+				else: c.say("The gates wake, and give you a weapon:  %s   (G to switch)" % g.name, 11.0))
+		if star.odd != "":
+			player.oddity = Oddity.new()
+			add_child(player.oddity)
+			await player.oddity.setup(c, star)
+			player.oddity.found.connect(func() -> void:
+				var g := Galaxy.found_odd(star.odd)
+				c.say("You found it.  It gives you the  %s   (G to switch)" % g.name, 11.0))
 		player.sky_life = SkyLife.new()
 		add_child(player.sky_life)
 		player.sky_life.setup(frame, star)
@@ -521,7 +539,7 @@ func _profile() -> void:
 func _site_won(s: Campaign.Site, friendly: bool, c: Campaign) -> void:
 	var g := Galaxy.won_site(s.title, friendly, c.sites.find(s))
 	var joins := Galaxy.new_pilot() if friendly and Galaxy.wing.is_empty() else ""
-	c.say("%s  %s.   New weapon:  %s   (G to switch)%s" % [s.title, "is destroyed" if s.kind == "capital" else "is dead" if s.kind == "beast" else ("is your friend" if friendly else "is yours"), g.name, "      %s joins you as wingman" % joins if joins != "" else ""], 11.0)
+	c.say("%s  %s.   New weapon:  %s   (G to switch)%s" % [s.title, Campaign.ending(s, friendly), g.name, "      %s joins you as wingman" % joins if joins != "" else ""], 11.0)
 	if c.sites.all(func(x: Campaign.Site) -> bool: return x.state in ["won", "friend"]):
 		var a := Galaxy.won_world(friendly)
 		if friendly and joins == "": joins = Galaxy.new_pilot()
@@ -531,7 +549,7 @@ func _site_won(s: Campaign.Site, friendly: bool, c: Campaign) -> void:
 
 
 func _jump_to(where: int) -> void:
-	if Jump.now or where < 0 or where >= Galaxy.COUNT: return
+	if Jump.now or where < 0 or where >= Galaxy.stars.size(): return
 	Galaxy.here = where
 	Galaxy.save()
 	Jump.go(get_tree(), Galaxy.now())

@@ -13,6 +13,8 @@ const KINDS := {
 	"friend": {"hp": 100.0, "r": 5.5, "half": 3.0, "move": "friend", "say": "Friend"},
 	"generator": {"hp": 110.0, "r": 12.0, "half": 0.0, "move": "fixed", "say": "Shield generator"},
 	"sac": {"hp": 85.0, "r": 9.0, "half": 0.0, "move": "fixed", "say": "Glowing sac"},
+	"seal": {"hp": 150.0, "r": 26.0, "half": 0.0, "move": "fixed", "say": "Seal"},
+	"eye": {"hp": 700.0, "r": 84.0, "half": 0.0, "move": "fixed", "say": "The eye"},
 	"core": {"hp": 160.0, "r": 15.0, "half": 0.0, "move": "fixed", "say": "Core"},
 	"deckgun": {"hp": 90.0, "r": 11.0, "half": 0.0, "move": "fixed", "say": "Deck gun", "model": "artillery", "scale": 2.2, "muzzle": 15.0, "gun": 2.6},
 	"decklauncher": {"hp": 70.0, "r": 10.0, "half": 0.0, "move": "fixed", "say": "Launcher", "model": "launcher", "scale": 2.2, "muzzle": 2.6, "gun": 2.7},
@@ -99,8 +101,9 @@ static func make(what: String, whose: int, paint: Color, accent: Color) -> Unit:
 		mi.mesh = ball
 		u.add_child(mi)
 		return u
-	if what in ["generator", "core"]:
-		u._orb(7.0 if what == "generator" else 13.0, accent)
+	if what == "eye": return u # the Warden draws it
+	if what in ["generator", "core", "seal"]:
+		u._orb({"generator": 7.0, "core": 13.0, "seal": 17.0}[what], accent)
 		return u
 	var file: String = u.spec.get("model", what)
 	if not _models.has(file):
