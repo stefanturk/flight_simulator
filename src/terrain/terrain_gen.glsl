@@ -3,6 +3,7 @@
 height = "#define PASS_HEIGHT";
 normal = "#define PASS_NORMAL";
 probe = "#define PASS_PROBE";
+trees = "#define PASS_TREES";
 
 #[compute]
 #version 450
@@ -139,7 +140,7 @@ float planet_height(vec3 dir, float texel, out float mask) {
 		strength *= 0.93;
 	}
 	// rolling ground and small bumps, faded out below what a texel can hold
-	float w = 900.0, ha = 26.0 * (0.25 + land);
+	float w = 1500.0, ha = 58.0 * (0.2 + land);
 	for (int o = 0; o < 9; o++) {
 		if (w < texel * 2.0) break;
 		height += noised(p / w + float(o) * 3.7).x * ha * smoothstep(texel * 2.0, texel * 4.0, w);
@@ -195,6 +196,38 @@ void main() {
 	n /= abs(n.x) + abs(n.y) + abs(n.z);
 	vec2 e = n.z >= 0.0 ? n.xy : (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
 	imageStore(io_n, ivec3(px, l), vec4(e, clamp(moist * 0.6 + 0.5, 0.0, 1.0), imageLoad(io_n, ivec3(px, l)).a));
+}
+#elif defined(PASS_TREES)
+// Lists the trees that really grow on a forest tile, in the layout a MultiMesh wants
+// (12 floats of transform, then u, v, size, random). The first 16 floats hold the count.
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 0, r32f) uniform restrict readonly image2DArray in_h;
+layout(set = 0, binding = 1, rgba16f) uniform restrict readonly image2DArray in_n;
+layout(set = 1, binding = 0, std430) restrict buffer Out { uint count; uint pad[15]; float data[]; };
+const uint TRIES = 1600u;
+void main() {
+	uint i = gl_GlobalInvocationID.x;
+	if (i >= TRIES) return;
+	int l = int(pc.du.w);
+	uvec3 s = uvec3(i, floatBitsToUint(pc.origin.x) ^ floatBitsToUint(pc.origin.y), floatBitsToUint(pc.origin.z) + 77u);
+	vec3 r = vec3(pcg(s)) / 4294967295.0;
+	vec3 r2 = vec3(pcg(s + 991u)) / 4294967295.0;
+	vec2 uv = (vec2(float(i % 40u), float(i / 40u)) + r.xy) / 40.0;
+	ivec3 px = ivec3(ivec2(uv * 128.0 + 1.5), l);
+	float h = imageLoad(in_h, px).r;
+	vec4 nm = imageLoad(in_n, px);
+	vec3 n = vec3(nm.xy, 1.0 - abs(nm.x) - abs(nm.y));
+	float t = max(-n.z, 0.0);
+	n.x += n.x >= 0.0 ? -t : t; n.y += n.y >= 0.0 ? -t : t;
+	vec2 g = uv * 128.0;
+	vec3 dir = normalize(pc.origin.xyz + pc.du.xyz * g.x + pc.dv.xyz * g.y);
+	float f = dot(normalize(n), dir);
+	float snow = pc.shape.y * 0.52;
+	float grow = smoothstep(0.44, 0.66, nm.z) * smoothstep(0.80, 0.90, f) * smoothstep(14.0, 30.0, h) * smoothstep(snow * 0.85, snow * 0.6, h);
+	if (r2.x >= grow) return;
+	uint k = atomicAdd(count, 1u) * 16u;
+	for (uint j = 0u; j < 12u; j++) data[k + j] = (j == 0u || j == 5u || j == 10u) ? 1.0 : 0.0;
+	data[k + 12u] = uv.x; data[k + 13u] = uv.y; data[k + 14u] = r.z; data[k + 15u] = r2.y;
 }
 #else
 layout(local_size_x = 16) in;

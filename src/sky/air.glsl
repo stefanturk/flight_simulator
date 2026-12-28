@@ -261,7 +261,7 @@ void main() {
 		if (!passed) { Lc = La; Tc = T; }
 		Lout = La * ct + Lc * (1.0 - ct) + cl * Tc;
 		Tout = T * ct;
-		if (surf < 1e8 && surf < 60000.0) Tout *= mix(0.32, 1.0, cloud_shadow(rd * surf, cam, 5, jit));
+		if (surf < 1e8 && surf < 60000.0) Tout *= mix(0.42, 1.0, cloud_shadow(rd * surf, cam, 5, jit));
 	}
 	imageStore(out_l, px, vec4(Lout, 1.0));
 	imageStore(out_t, px, vec4(Tout, surf));

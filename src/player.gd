@@ -76,6 +76,13 @@ func step(delta: float) -> void:
 	_ask_ground()
 
 
+## Called when the game has moved the planet to a new starting place.
+func placed() -> void:
+	_start_up = frame.up_dir()
+	lap = 0.0
+	flight.ground = -1e9
+
+
 ## Angle from the starting point, in degrees (0 again after a full lap).
 func away() -> float:
 	return rad_to_deg(_start_up.angle_to(frame.up_dir()))

@@ -17,6 +17,7 @@ instance uniform vec4 tile_dv; // cube-space half edge v, w = morph end (m)
 instance uniform vec4 tile_wrap; // planet-space centre modulo the texture period, w = height at centre
 
 const float PERIOD = 1024.0;
+const float GRID = 32.0; // quads per tile edge, as in planet_terrain.gd
 const int ROCK = 0; const int AERIAL_ROCK = 1; const int SAND = 2; const int GRASS = 3; const int SNOW = 4; const int GROUND = 5;
 
 varying vec3 v_pp; // planet-space position modulo PERIOD
@@ -28,17 +29,17 @@ varying vec3 v_world;
 vec2 tex_uv(vec2 uv) { return (uv * 128.0 + 1.5) / 131.0; }
 
 void vertex() {
-	// VERTEX.xz: 0..64 grid, VERTEX.y: 1 on the skirt
+	// VERTEX.xz: 0..32 grid, VERTEX.y: 1 on the skirt
 	vec2 g = VERTEX.xz;
 	float layer = tile_center.w;
 	vec3 c0 = tile_center.xyz;
 	float L0 = length(c0);
-	vec2 uv = g / 64.0;
+	vec2 uv = g / GRID;
 	mat3 rot = mat3(MODEL_MATRIX);
 	// geomorph toward the parent grid with distance
 	vec3 rough_p = MODEL_MATRIX[3].xyz + rot * ((tile_du.xyz * (uv.x * 2.0 - 1.0) + tile_dv.xyz * (uv.y * 2.0 - 1.0)) * planet_radius / L0);
 	float k = clamp((distance(rough_p, CAMERA_POSITION_WORLD) - tile_du.w) / max(tile_dv.w - tile_du.w, 1.0), 0.0, 1.0);
-	uv = (g - fract(g * 0.5) * 2.0 * k) / 64.0;
+	uv = (g - fract(g * 0.5) * 2.0 * k) / GRID;
 	float h = textureLod(heights, vec3(tex_uv(uv), layer), 0.0).r;
 	// exact small difference between two points on the sphere (no 100 km numbers involved)
 	vec3 d = tile_du.xyz * (uv.x * 2.0 - 1.0) + tile_dv.xyz * (uv.y * 2.0 - 1.0);
@@ -156,9 +157,12 @@ void fragment() {
 		if (far_k > 0.01 && far_k < 0.99) g = mix_mat(g, tri(GROUND, 128.0, w, calm), far_k);
 		float lum = dot(g.alb, vec3(0.3, 0.6, 0.1));
 		float wet_k = clamp(moist + ragged * 0.6 - erosion * 0.12, 0.0, 1.0);
-		vec3 dry = vec3(1.55, 1.22, 0.72), mid = vec3(0.82, 0.92, 0.40), lush = vec3(0.34, 0.58, 0.20);
+		vec3 dry = vec3(2.1, 1.62, 0.92), mid = vec3(1.28, 1.42, 0.60), lush = vec3(0.62, 1.02, 0.34);
 		vec3 tint = wet_k < 0.5 ? mix(dry, mid, wet_k * 2.0) : mix(mid, lush, wet_k * 2.0 - 1.0);
 		g.alb = mix(g.alb, tint * lum, 0.8);
+		// forest floor, and the forest itself where trees are too far away to draw
+		float wood = smoothstep(0.44, 0.66, moist) * smoothstep(0.80, 0.90, flat_) * smoothstep(14.0, 30.0, v_h) * smoothstep(snow_line * 0.85, snow_line * 0.6, v_h);
+		g.alb = mix(g.alb, vec3(0.034, 0.052, 0.020) * (0.6 + big), wood * mix(0.35, 0.85, smoothstep(1500.0, 4500.0, dist)));
 		m = grass_k > 0.99 ? g : mix_mat(m, g, grass_k);
 	}
 	if (sand_k > 0.01) m = mix_mat(m, tri(SAND, 16.0, w, calm), sand_k);

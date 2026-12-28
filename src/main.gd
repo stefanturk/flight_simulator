@@ -18,6 +18,8 @@ var times: Array[float] = []
 var last_us := 0
 var player: Player
 var hud: Hud
+var placing := false
+var _cover: ColorRect
 ## Kept between restarts of the scene, when you pick another planet size.
 static var picked_radius := 0.0
 
@@ -66,6 +68,9 @@ func _ready() -> void:
 	ocean.planet_radius = frame.radius
 	ocean.camera = cam
 	ocean.lod_levels = 14
+	# clear tropical water, so a dive stays blue instead of going black
+	ocean.appearance = TidewaterWaterAppearance.new()
+	ocean.appearance.absorption = Vector3(0.24, 0.036, 0.013)
 	add_child(ocean)
 	terrain = PlanetTerrain.new()
 	add_child(terrain)
@@ -77,8 +82,63 @@ func _ready() -> void:
 	sun_planet = frame.dir_to_planet(sun_planet)
 	if not opts.has("shot") or opts.has("fly"):
 		_add_player()
+	if opts.has("at") or not opts.has("shot"):
+		placing = true
+		_find_place(opts.get("at", "coast"))
 	if opts.has("shot"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+
+
+## Looks for a good place to be: at=coast (sea, with mountains ahead), at=sea, or at=forest.
+func _find_place(kind: String) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(opts.get("seed", "7")) + int(opts.get("place", "0")) * 100
+	var best := -1e9
+	var home := [frame.ex.duplicate(), frame.ey.duplicate(), frame.ez.duplicate()]
+	var pick := home
+	for round_no in 14:
+		var spots := []
+		var dirs := PackedVector3Array()
+		for i in 4:
+			var f := PlanetFrame.new()
+			f.radius = frame.radius
+			f.ex = home[0].duplicate(); f.ey = home[1].duplicate(); f.ez = home[2].duplicate()
+			var a := rng.randf() * TAU
+			f.advance(cos(a) * rng.randf() * PI * f.radius, sin(a) * rng.randf() * PI * f.radius, 0.0)
+			spots.append([f.ex.duplicate(), f.ey.duplicate(), f.ez.duplicate()])
+			for stride: float in [0.0, 1500.0, 5500.0, 6000.0]:
+				f.advance(0.0, -stride * minf(f.radius / 60000.0, 1.0), 0.0)
+				dirs.append(f.up_dir())
+		while terrain._probe_busy:
+			await get_tree().process_frame
+		terrain.request_probes(dirs)
+		await get_tree().process_frame
+		while terrain._probe_busy: # the answer to exactly this question
+			await get_tree().process_frame
+		var h := terrain.get_probes()
+		if h.size() < 16:
+			continue
+		var m := terrain.mountain_height
+		for i in 4:
+			var g := [h[i * 4], h[i * 4 + 1], h[i * 4 + 2], h[i * 4 + 3]]
+			var score := 0.0
+			match kind:
+				"sea": score = -maxf(maxf(g[0], g[1]), maxf(g[2], g[3]))
+				"forest": score = -absf(g[0] - m * 0.12) - absf(g[1] - m * 0.14)
+				_: score = (0.0 if g[0] < -8.0 and g[0] > -m * 0.35 else -m) + (0.0 if g[1] < 0.0 else -m * 0.3) + minf(g[2], m * 0.5) + minf(g[3], m * 0.9)
+			if score > best:
+				best = score
+				pick = spots[i]
+	frame.ex = pick[0]; frame.ey = pick[1]; frame.ez = pick[2]
+	sun_planet = frame.dir_to_planet(TidewaterSky.sun_direction_from_time(sky.time_of_day))
+	if player:
+		player.placed()
+	for w in 60:
+		await get_tree().process_frame
+		if terrain.pending == 0 and w > 12:
+			break
+	placing = false
+	n = 0
 
 
 func _add_player() -> void:
@@ -97,6 +157,12 @@ func _add_player() -> void:
 	hud.world_name = "%d km world" % int(frame.radius / 1000.0)
 	var layer := CanvasLayer.new()
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	_cover = ColorRect.new()
+	_cover.color = Color.BLACK
+	_cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cover.visible = not opts.has("shot")
+	layer.add_child(_cover)
 	layer.add_child(hud)
 	add_child(layer)
 	if opts.has("shot"):
@@ -107,8 +173,73 @@ func _add_player() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if not opts.has("window") else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
+## lap=1: the test pilot flies once around the planet, several flight steps per picture.
+var _lap_log := {"slow": 0, "holes": 0, "top": 0.0, "far": 0.0, "hits": 0}
+func _lap_check() -> void:
+	var f := player.flight
+	_lap_log.top = maxf(_lap_log.top, f.vel.length())
+	_lap_log.far = maxf(_lap_log.far, player.away())
+	if n > 30 and terrain.visible_tiles < 6:
+		_lap_log.holes += 1
+	if n % 300 == 0:
+		print("  %5.1f%% around, %.1f km up, %.0f m/s, tiles %d waiting %d" % [player.lap / (TAU * frame.radius) * 100.0, f.altitude / 1000.0, f.vel.length(), terrain.visible_tiles, terrain.pending])
+	if player.lap >= TAU * frame.radius or n > 6000:
+		var ok: bool = player.lap >= TAU * frame.radius and player.away() < 3.0 and _lap_log.far > 170.0 and _lap_log.holes == 0
+		print("%s lap: %.0f km in %.0f s of flight, ended %.2f degrees from the start, farthest %.0f, top %.0f m/s, pictures without ground %d" % ["PASS" if ok else "FAIL", player.lap / 1000.0, player.time, player.away(), _lap_log.far, _lap_log.top, _lap_log.holes])
+		get_tree().quit(0 if ok else 1)
+	for i in int(opts.lap) - 1:
+		player.step(1.0 / 60.0)
+
+
+## keys=1: presses real keys through Godot's input and checks the ship answers.
+var _keys_fail := 0
+func _key(code: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.keycode = code
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+func _keys_check() -> void:
+	var f := player.flight
+	var plan := [
+		[KEY_UP, func() -> bool: return f.forward().y > 0.2, "up arrow lifts the nose"],
+		[KEY_DOWN, func() -> bool: return f.forward().y < -0.1, "down arrow drops the nose"],
+		[KEY_LEFT, func() -> bool: return f.basis.x.y > 0.3, "left arrow banks left"],
+		[KEY_RIGHT, func() -> bool: return f.basis.x.y < -0.3, "right arrow banks right"],
+		[KEY_A, func() -> bool: return f.basis.x.y > 0.3, "A banks left"],
+		[KEY_D, func() -> bool: return f.basis.x.y < -0.3, "D banks right"],
+		[KEY_W, func() -> bool: return f.boosting and f.sweep > 0.9 and f.vel.length() > 160.0, "W folds the wings and boosts"],
+		[KEY_S, func() -> bool: return f.brake and f.vel.length() < 130.0, "S brakes"],
+		[KEY_E, func() -> bool: return f.spin > 0.0 or _spun, "E barrel rolls"],
+		[KEY_Q, func() -> bool: return f.spin > 0.0 or _spun, "Q barrel rolls"]]
+	var slot := n / 90
+	var at := n % 90
+	if slot >= plan.size():
+		print("PASS keys" if _keys_fail == 0 else "FAIL %d keys" % _keys_fail)
+		get_tree().quit(_keys_fail)
+		return
+	if at == 1:
+		_spun = false
+		f.altitude = 3000.0
+		f.vel = Vector3(0, 0, -110)
+		f.basis = Basis.IDENTITY
+		_key(plan[slot][0], true)
+	elif at == 80:
+		var good: bool = plan[slot][1].call()
+		_keys_fail += 0 if good else 1
+		print(("ok    " if good else "FAIL  ") + plan[slot][2])
+		_key(plan[slot][0], false)
+	elif at < 80 and f.spin > 0.0:
+		_spun = true
+
+
+var _spun := false
+
+
 ## profile=1: switches one part off at a time while flying and prints what each one costs.
-const PARTS := ["all", "clouds", "air", "sun shadows", "sea", "land", "ship", "underwater pass", "reflection sky", "sea waves", "everything", "all again"]
+const PARTS := ["all", "clouds", "air", "sun shadows", "sea", "land", "ship", "underwater pass", "reflection sky", "sea waves", "trees", "half pixels", "everything", "all again"]
 func _profile() -> void:
 	var now := Time.get_ticks_usec()
 	var part := (n - 60) / 70
@@ -124,6 +255,8 @@ func _profile() -> void:
 		var none := off == "everything"
 		sky.set_process(off != "reflection sky" and not none)
 		ocean.set_process(off != "sea waves" and not none)
+		terrain.forests = off != "trees"
+		get_viewport().scaling_3d_scale = 0.5 if off == "half pixels" else 0.6
 		air.clouds_on = off != "clouds"
 		air.enabled = off != "air" and not none
 		sky.shadows = off != "sun shadows"
@@ -163,7 +296,9 @@ func _process(delta: float) -> void:
 		return
 	var sp := float(opts.get("speed", "0"))
 	var fwd := -cam.global_basis.z
-	if player:
+	if placing:
+		pass
+	elif player:
 		# test flights use an even step so every run is the same
 		player.step(1.0 / 60.0 if opts.has("shot") else delta)
 	else:
@@ -177,8 +312,12 @@ func _process(delta: float) -> void:
 	air.update(frame, cam.global_position, sun, sky.sun_illuminance, sky.get_sky_irradiance(), clock)
 	if sky._sky_material:
 		sky._sky_material.set_shader_parameter(&"star_basis", frame.basis().transposed())
-	if player == null:
+	if player == null and not placing:
 		terrain.request_probes(PackedVector3Array([frame.up_dir()]))
+	if _cover and not placing:
+		_cover.color.a = maxf(_cover.color.a - delta * 0.8, 0.0)
+	if placing:
+		return
 	n += 1
 	match opts.get("debug", ""):
 		"nosun": sky._get_light().visible = false
@@ -186,6 +325,12 @@ func _process(delta: float) -> void:
 			sky._get_environment().ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 			sky._get_environment().reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 		"noshadow": sky.shadows = false
+	if opts.has("lap"):
+		_lap_check()
+		return
+	if opts.has("keys"):
+		_keys_check()
+		return
 	if opts.has("profile"):
 		_profile()
 		return

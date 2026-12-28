@@ -28,16 +28,22 @@ class Tile:
 	var used_frame := -1
 	var kids: Array = []
 	var node: MeshInstance3D
+	var wood: MultiMeshInstance3D # trees, only on tiles of the forest level
+	var wood_frame := -1
+	var trees: MultiMesh # null until the list arrives, empty where nothing grows
+	var trees_near: MultiMesh
+	var trees_asked := false
 
 
 var frame: PlanetFrame
 var seed_value := 7.0
 var mountain_height := 2600.0
 var max_level := 11
-var split_factor := 2.2
+var split_factor := 2.3
 var material: ShaderMaterial
 var visible_tiles := 0
 var pending := 0
+var forests := true
 
 var _roots: Array[Tile] = []
 var _queue: Array = []
@@ -66,6 +72,16 @@ var _probe_mutex := Mutex.new()
 var _probe_result := PackedFloat32Array()
 
 const PROBES := 16
+const TREE_REACH := 4500.0
+const TREE_NEAR := 160.0
+const TREE_TRIES := 1600
+var _wood_level := 8
+var _wood_material: ShaderMaterial
+var _wood_material_near: ShaderMaterial # with ragged needles
+var _tree_near: ArrayMesh
+var _tree_far: ArrayMesh
+var _wood_shown: Array[Tile] = []
+var _wood_free: Array[MultiMeshInstance3D] = []
 
 
 func setup(p_frame: PlanetFrame) -> void:
@@ -83,6 +99,7 @@ func setup(p_frame: PlanetFrame) -> void:
 	material.set_shader_parameter(&"tex_albedo", _load_array(["diff", "col"], true))
 	material.set_shader_parameter(&"tex_normal", _load_array(["nor_gl"], false))
 	material.set_shader_parameter(&"tex_arm", _load_array(["arm"], false))
+	_build_forest()
 	RenderingServer.call_on_render_thread(_rt_setup)
 	for f in 6:
 		_roots.append(_make_tile(f, 0, 0.0, 0.0, 1.0))
@@ -109,7 +126,7 @@ func _load_array(kinds: Array, _srgb: bool) -> Texture2DArray:
 
 
 func _build_mesh() -> void:
-	const N := 64
+	const N := 32 # shading detail comes from the 128-texel normals, so the mesh can stay light
 	var v := PackedVector3Array()
 	var idx := PackedInt32Array()
 	for j in N + 1:
@@ -137,6 +154,106 @@ func _build_mesh() -> void:
 	arrays[Mesh.ARRAY_INDEX] = idx
 	_mesh = ArrayMesh.new()
 	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+
+func _build_forest() -> void:
+	_wood_level = clampi(roundi(log(frame.radius * 1.6 / 600.0) / log(2.0)), 2, max_level)
+	_wood_material = ShaderMaterial.new()
+	_wood_material.shader = load("res://src/terrain/forest.gdshader")
+	_wood_material.set_shader_parameter(&"planet_radius", frame.radius)
+	_wood_material.set_shader_parameter(&"reach", TREE_REACH)
+	_wood_material_near = _wood_material.duplicate()
+	var sh := Shader.new()
+	sh.code = _wood_material.shader.code.replace("shader_type spatial;", "shader_type spatial;\n#define NEAR")
+	_wood_material_near.shader = sh
+	_tree_near = _tree_mesh(6, 10)
+	_tree_far = _tree_mesh(2, 4)
+
+
+func _tree_set(mesh: Mesh, list: PackedFloat32Array) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = mesh
+	mm.instance_count = list.size() / 16
+	if not list.is_empty():
+		mm.buffer = list
+	return mm
+
+
+## A conifer 1 m tall: ragged skirts of branches on a trunk. Vertex red = how exposed the needle is.
+func _tree_mesh(tiers: int, sides: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for s in (4 if tiers > 2 else 0):
+		var a := TAU * s / 4.0
+		var b := TAU * (s + 1) / 4.0
+		for p: Vector3 in [Vector3(cos(a) * 0.018, 0, sin(a) * 0.018), Vector3(cos(b) * 0.018, 0, sin(b) * 0.018), Vector3(0, 0.3, 0)]:
+			st.set_uv(Vector2.ZERO)
+			st.set_color(Color(0.4, 0, 0))
+			st.set_normal(Vector3(cos(a), 0, sin(a)))
+			st.add_vertex(p * Vector3(1, 0.99, 1))
+	for t in tiers:
+		var f := float(t) / tiers
+		var low := lerpf(0.11, 0.84, f)
+		var high := minf(low + 1.55 / (tiers + 1.0), 1.0) if t < tiers - 1 else 1.0
+		var r := lerpf(0.21, 0.055, f)
+		var spin := rng.randf() * TAU
+		var ring: Array[Vector3] = []
+		for s in sides:
+			var a := spin + TAU * s / sides
+			var out := r * (1.0 if s % 2 == 0 or sides < 8 else 0.62) * rng.randf_range(0.85, 1.15)
+			ring.append(Vector3(cos(a) * out, low + (0.0 if s % 2 == 0 else 0.03) + rng.randf_range(-0.012, 0.012), sin(a) * out))
+		for s in sides:
+			var p0 := ring[s]
+			var p1 := ring[(s + 1) % sides]
+			for p in [[p0, 1.0, float(s)], [p1, 1.0, s + 1.0], [Vector3(0, high, 0), 0.25, s + 0.5]]:
+				var v: Vector3 = p[0]
+				st.set_uv(Vector2(p[2], 1.0 if p[1] > 0.5 else 0.0))
+				var side := (p0 + p1) * Vector3(0.5, 0, 0.5) if p[1] < 0.5 else v * Vector3(1, 0, 1)
+				st.set_color(Color(p[1] * lerpf(0.75, 1.0, f), 0, 0))
+				st.set_normal((side.normalized() + Vector3(0, 0.7, 0)).normalized())
+				st.add_vertex(v)
+	return st.commit()
+
+
+## Shows the trees of a forest tile that is on screen and near enough.
+func _show_forest(t: Tile, d: float) -> void:
+	if t.trees == null:
+		if not t.trees_asked:
+			t.trees_asked = true
+			RenderingServer.call_on_render_thread(_rt_trees.bind(_push(t), t))
+		return
+	if t.trees.instance_count == 0:
+		return
+	t.wood_frame = _frame_no
+	if t.wood == null:
+		if _wood_free.is_empty():
+			var m := MultiMeshInstance3D.new()
+			m.material_override = _wood_material
+			m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			add_child(m)
+			_wood_free.append(m)
+		t.wood = _wood_free.pop_back()
+		t.wood.visible = true
+		var f: Array = FACES[t.face]
+		var c: Vector3 = f[0] + f[1] * t.u + f[2] * t.v
+		var du: Vector3 = f[1] * t.half
+		var dv: Vector3 = f[2] * t.half
+		t.wood.set_instance_shader_parameter(&"tile_center", Vector4(c.x, c.y, c.z, t.layer))
+		t.wood.set_instance_shader_parameter(&"tile_du", Vector4(du.x, du.y, du.z, 0))
+		t.wood.set_instance_shader_parameter(&"tile_dv", Vector4(dv.x, dv.y, dv.z, 0))
+		var e := t.size + mountain_height * 1.4
+		t.wood.custom_aabb = AABB(Vector3(-e, -e, -e), Vector3(e, e, e) * 2.0)
+	var near := d < TREE_NEAR
+	if near and t.trees_near == null:
+		t.trees_near = _tree_set(_tree_near, t.trees.buffer)
+	t.wood.multimesh = t.trees_near if near else t.trees
+	t.wood.material_override = _wood_material_near if near else _wood_material
+	t.wood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_wood_shown.append(t)
 
 
 func _make_tile(face: int, level: int, u: float, v: float, half: float) -> Tile:
@@ -170,6 +287,8 @@ func update(cam: Camera3D) -> void:
 	_queue.clear()
 	var last := _shown
 	_shown = []
+	var last_wood := _wood_shown
+	_wood_shown = []
 	for t in _roots:
 		_visit(t)
 	for t in last:
@@ -177,7 +296,14 @@ func update(cam: Camera3D) -> void:
 			t.node.visible = false
 			_free_nodes.append(t.node)
 			t.node = null
+	for t in last_wood:
+		if t.wood_frame != _frame_no and t.wood:
+			t.wood.visible = false
+			_wood_free.append(t.wood)
+			t.wood = null
 	var b := frame.basis()
+	for t in _wood_shown:
+		t.wood.transform = Transform3D(b, frame.to_world(t.c[0], t.c[1], t.c[2]))
 	for t in _shown:
 		t.node.transform = Transform3D(b, frame.to_world(t.c[0], t.c[1], t.c[2]))
 	visible_tiles = _shown.size()
@@ -215,6 +341,8 @@ func _visit(t: Tile) -> void:
 		_request(t, d)
 		return
 	t.used_frame = _frame_no if t.node else t.used_frame
+	if forests and t.level == _wood_level and d < TREE_REACH and t.ready_frame <= _frame_no:
+		_show_forest(t, d)
 	if t.level < max_level and d < t.size * split_factor:
 		if t.kids.is_empty():
 			var h := t.half * 0.5
@@ -279,11 +407,14 @@ func _evict_below(t: Tile) -> bool:
 	if t.level < 2:
 		return true
 	var touched: int = t.get_meta(&"touch", -1000)
-	if busy or t.node or _frame_no - maxi(touched, t.ready_frame) < 60:
+	if busy or t.node or t.wood or _frame_no - maxi(touched, t.ready_frame) < 60:
 		return true
 	if t.layer >= 0:
 		_free_layers.append(t.layer)
 		t.layer = -1
+		t.trees = null
+		t.trees_near = null
+		t.trees_asked = false
 	t.kids.clear()
 	return false
 
@@ -329,7 +460,7 @@ func get_probes() -> PackedFloat32Array:
 func _rt_setup() -> void:
 	_rd = RenderingServer.get_rendering_device()
 	var file: RDShaderFile = load("res://src/terrain/terrain_gen.glsl")
-	for v in [&"height", &"normal", &"probe"]:
+	for v in [&"height", &"normal", &"probe", &"trees"]:
 		var sp := file.get_spirv(v)
 		if sp.compile_error_compute != "":
 			push_error("terrain_gen %s: %s" % [v, sp.compile_error_compute])
@@ -346,7 +477,7 @@ func _rt_setup() -> void:
 	_h_tex = _rd.texture_create(fmt, RDTextureView.new())
 	fmt.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
 	_n_tex = _rd.texture_create(fmt, RDTextureView.new())
-	for v in [&"height", &"normal"]:
+	for v in [&"height", &"normal", &"trees"]:
 		_sets[v] = _rd.uniform_set_create([_u(RenderingDevice.UNIFORM_TYPE_IMAGE, 0, _h_tex), _u(RenderingDevice.UNIFORM_TYPE_IMAGE, 1, _n_tex)], _shader[v], 0)
 	_probe_in = _rd.storage_buffer_create(PROBES * 16)
 	_probe_out = _rd.storage_buffer_create(PROBES * 4)
@@ -359,6 +490,8 @@ func _publish() -> void:
 	_normals.texture_rd_rid = _n_tex
 	material.set_shader_parameter(&"heights", _heights)
 	material.set_shader_parameter(&"normals", _normals)
+	_wood_material.set_shader_parameter(&"heights", _heights)
+	_wood_material_near.set_shader_parameter(&"heights", _heights)
 
 
 static func _u(type: int, binding: int, rid: RID) -> RDUniform:
@@ -370,7 +503,7 @@ static func _u(type: int, binding: int, rid: RID) -> RDUniform:
 
 
 func _rt_generate(jobs: Array) -> void:
-	if _pipe.size() < 3:
+	if _pipe.size() < 4:
 		return
 	for v in [&"height", &"normal"]:
 		var l := _rd.compute_list_begin()
@@ -382,8 +515,36 @@ func _rt_generate(jobs: Array) -> void:
 		_rd.compute_list_end()
 
 
+func _rt_trees(push: PackedByteArray, t: Tile) -> void:
+	if _pipe.size() < 4:
+		t.trees_asked = false
+		return
+	var empty := PackedByteArray()
+	empty.resize(64 + TREE_TRIES * 64)
+	var buf := _rd.storage_buffer_create(empty.size(), empty)
+	var set1 := _rd.uniform_set_create([_u(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 0, buf)], _shader[&"trees"], 1)
+	var l := _rd.compute_list_begin()
+	_rd.compute_list_bind_compute_pipeline(l, _pipe[&"trees"])
+	_rd.compute_list_bind_uniform_set(l, _sets[&"trees"], 0)
+	_rd.compute_list_bind_uniform_set(l, set1, 1)
+	_rd.compute_list_set_push_constant(l, push, push.size())
+	_rd.compute_list_dispatch(l, ceili(TREE_TRIES / 64.0), 1, 1)
+	_rd.compute_list_end()
+	var rd := _rd
+	_rd.buffer_get_data_async(buf, func(data: PackedByteArray) -> void:
+		_got_trees.call_deferred(t, data)
+		RenderingServer.call_on_render_thread(func() -> void: rd.free_rid(buf)))
+
+
+func _got_trees(t: Tile, data: PackedByteArray) -> void:
+	if t.layer < 0:
+		return
+	var count := mini(data.decode_u32(0), TREE_TRIES)
+	t.trees = _tree_set(_tree_far, data.slice(64, 64 + count * 64).to_float32_array())
+
+
 func _rt_probe(data: PackedByteArray) -> void:
-	if _pipe.size() < 3:
+	if _pipe.size() < 4:
 		_probe_busy = false
 		return
 	_rd.buffer_update(_probe_in, 0, data.size(), data)
@@ -413,6 +574,8 @@ func _rt_probe_done(data: PackedByteArray) -> void:
 func _exit_tree() -> void:
 	material.set_shader_parameter(&"heights", null)
 	material.set_shader_parameter(&"normals", null)
+	_wood_material.set_shader_parameter(&"heights", null)
+	_wood_material_near.set_shader_parameter(&"heights", null)
 	RenderingServer.call_on_render_thread(func() -> void:
 		for v in _sets: _rd.free_rid(_sets[v])
 		for r in [_h_tex, _n_tex, _probe_in, _probe_out]:

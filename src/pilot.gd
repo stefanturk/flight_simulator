@@ -30,6 +30,15 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 			return func(p: Player) -> void:
 				p.flight.wings_open = p.flight.mode == Flight.Mode.WATER
 				p.flight.pitch = -1.0 if p.flight.forward().y > -0.7 and p.flight.altitude > 0.0 else (0.6 if p.flight.altitude < -14.0 and p.flight.forward().y < 0.05 else 0.0)
+		"lap": # climb, cruise once around the planet, and come back down where it started
+			return func(p: Player) -> void:
+				var fl := p.flight
+				var whole := TAU * p.frame.radius
+				var done := p.lap > whole * 0.985
+				fl.boost = not done or fl.altitude > 4000.0 and fl.vel.length() < 150.0
+				fl.wings_open = not fl.boost
+				fl.cruise = fl.boost and fl.altitude > 6000.0 and not done
+				_hold(fl, 1500.0 if done else 17000.0)
 	return func(_p: Player) -> void: pass
 
 
