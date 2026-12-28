@@ -161,15 +161,17 @@ func _add_heart(rng: RandomNumberGenerator, glow: Color) -> void:
 	var lamp := OmniLight3D.new()
 	lamp.light_color = glow.lerp(Color.WHITE, 0.3)
 	lamp.omni_range = 1500.0
-	lamp.omni_attenuation = 0.6
-	lamp.light_energy = 5.0
+	lamp.omni_attenuation = 1.1
+	lamp.light_energy = 14.0
 	add_child(lamp)
 	var shine := StandardMaterial3D.new()
-	shine.albedo_color = glow.darkened(0.3)
+	shine.albedo_color = glow.lerp(Color.WHITE, 0.25)
 	shine.roughness = 0.12
 	shine.emission_enabled = true
 	shine.emission = glow
-	shine.emission_energy_multiplier = 0.9
+	shine.emission_energy_multiplier = 0.35
+	shine.rim_enabled = true
+	shine.rim = 1.0
 	for i in 11: # a star of crystals
 		var pin := CylinderMesh.new()
 		pin.radial_segments = 6

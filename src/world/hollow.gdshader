@@ -29,6 +29,8 @@ void fragment() {
 	ROUGHNESS = 0.93;
 	SPECULAR = 0.3;
 	float v = abs(tri_noise_tex(p / 620.0 + 0.37, w).r - 0.5);
-	float vein = (1.0 - smoothstep(0.004, 0.022, v)) * smoothstep(0.42, 0.6, n);
-	EMISSION = glow * COLOR.r * (vein * 1.7 + 0.012);
+	float vein = (1.0 - smoothstep(0.004, 0.022, v)) * smoothstep(0.52, 0.64, n);
+	AO = mix(1.0, 0.16, COLOR.r); // little daylight gets in
+	AO_LIGHT_AFFECT = 0.0;
+	EMISSION = glow * COLOR.r * (vein * 1.3 + 0.004);
 }
