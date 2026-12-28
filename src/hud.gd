@@ -228,7 +228,9 @@ func _draw() -> void:
 	draw_rect(Rect2(tb.position, Vector2(tb.size.x * f.throttle, tb.size.y)), Color(1, 1, 1, 0.9))
 	var bar := Rect2(left, base - 74 * k, 340 * k, 3 * k)
 	draw_rect(bar, Color(0, 0, 0, 0.35))
-	var c := Color(0.55, 0.8, 1.0, 0.95) if f.fuel > 0.2 else Color(1.0, 0.5, 0.25, 0.95)
+	if f.sling > 0.0: # the dive's charge
+		draw_rect(Rect2(left, base - 98 * k, 340 * k * f.sling, 4 * k), Color(1.0, 0.8, 0.35, 0.95 if f.sling > 0.3 else 0.5))
+	var c := Color(0.75, 1.0, 0.85, 1.0) if f.skimming else Color(0.55, 0.8, 1.0, 0.95) if f.fuel > 0.2 else Color(1.0, 0.5, 0.25, 0.95)
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * f.fuel, bar.size.y)), c)
 	var say := ""
 	if f.mode == Flight.Mode.LANDED:

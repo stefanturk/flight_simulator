@@ -30,14 +30,14 @@ func _initialize() -> void:
 	ok(Galaxy.keep and Galaxy.weapons.size() == 1, "a new game starts with one weapon")
 	Galaxy.won_site("Oruk", true, 1)
 	var a := Galaxy.won_world(true)
-	ok(a == "mender" and Galaxy.has("mender"), "befriending a world gives %s" % a)
+	ok(a == "skim" and Galaxy.has("skim"), "befriending a world gives %s" % a)
 	Galaxy.here = 3
 	Galaxy.using = 1
 	Galaxy.save()
 	var gun: String = Galaxy.weapons[1].name
 	Galaxy.here = 0; Galaxy.using = 0; Galaxy.done = {}; Galaxy.taken = {}; Galaxy.weapons = [Gear.FIRST]; Galaxy.abilities = []
 	Galaxy.start()
-	ok(Galaxy.here == 3 and Galaxy.done.get(0) == "friend" and Galaxy.taken.get(0, {}).get("Oruk") == "friend" and Galaxy.weapons[Galaxy.using].name == gun and Galaxy.has("mender"), "saved and loaded: at %s with %s" % [Galaxy.now().title, gun])
+	ok(Galaxy.here == 3 and Galaxy.done.get(0) == "friend" and Galaxy.taken.get(0, {}).get("Oruk") == "friend" and Galaxy.weapons[Galaxy.using].name == gun and Galaxy.has("skim"), "saved and loaded: at %s with %s" % [Galaxy.now().title, gun])
 	FileAccess.open(Galaxy.FILE, FileAccess.WRITE).store_string("{broken")
 	Galaxy.start()
 	ok(true, "a damaged save does not crash the game")

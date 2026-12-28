@@ -16,6 +16,8 @@ const WORDS := ["Ember", "Hollow", "Glass", "Thunder", "Pale", "Iron", "Mirror",
 
 ## Won whole worlds give one of these. The first three come from friends, the others from conquest.
 const ABILITIES := {
+	"skim": {"name": "Skim", "say": "Fly very low and the afterburner refills, even while it burns"},
+	"sling": {"name": "Sling", "say": "Dive to build up charge, then pull level to be thrown forward"},
 	"mender": {"name": "Mender", "say": "Your hull heals three times faster"},
 	"echo": {"name": "Echo flares", "say": "Flares stun every enemy close by"},
 	"long_burn": {"name": "Long burn", "say": "The afterburner lasts twice as long"},

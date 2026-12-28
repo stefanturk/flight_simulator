@@ -35,6 +35,8 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Wingmen:** making friends can bring pilots along, up to three. They get better with every enemy they shoot down.
 - **The great ship:** the world farthest from home has one. Shoot out its four generators, fly in through the bow, destroy the core, and get out before it blows.
 - **Halos:** five worlds have a ring 12 km across. Fly through the light at its heart for a gift.
+- **Hollow moons:** six worlds have one in the sky. In one end, out of the other, and touch the crystal on the way.
+- **Abilities** need no buttons. Skim: fly very low and the afterburner refills. Sling: dive to charge the yellow bar, pull level to be thrown forward.
 - **Sky rays and birds** are harmless.
 - Your hull mends a few seconds after the last hit.
 
@@ -51,7 +53,7 @@ macOS uses Control + arrow keys to switch desktops, so do not press those togeth
 
 ## For building
 - **Never run more than one copy of the game at once.** It most likely crashed the Mac's graphics driver twice (2026-12-28). `tools/try.sh` and `tools/shot.sh` refuse to start a second copy.
-- Tests without graphics: `tools/battles.sh`, and `TEST=test_campaign`, `test_galaxy`, `test_flight`, `test_capital`, `test_wing`, `test_halo` or `test_net` before it
+- Tests without graphics: `tools/battles.sh`, and `TEST=test_campaign`, `test_galaxy`, `test_flight`, `test_capital`, `test_wing`, `test_halo`, `test_hollow` or `test_net` before it
 - Build the app: `godot --headless --path . --export-release Mac`
 - Checks in the real game: `godot --path . -- shot=x keys=1 at=sea alt=3000`, `crash=1`, `lap=8`, `switch=1`, `trial=12`; `friend=1` adds a pretend friend
 - Pictures: `tools/shot.sh "shot=name at=coast fly=reef alt=-60"`; manoeuvres are in `src/pilot.gd`

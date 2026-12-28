@@ -122,7 +122,7 @@ func update(dt: float) -> void:
 	if (flight.stall_warning or flight.stalled) and not dead:
 		if not _alarm.playing: _alarm.play()
 	(_loops.engine as AudioStreamPlayer).pitch_scale = 0.65 + 0.45 * flight.throttle + 0.25 * fast + 0.4 * flight.warp
-	_set_level("boost", 0.75 if flight.boosting else 0.5 * flight.warp, dt, 9.0)
+	_set_level("boost", 1.0 if flight.slinging > 0.0 else 0.75 if flight.boosting else 0.5 * flight.warp, dt, 9.0)
 	(_loops.boost as AudioStreamPlayer).pitch_scale = 0.9 + 0.35 * fast
 	# space is quiet: only the hull carries the engines
 	var gust := fast * fast * 0.7 + clampf(absf(flight.omega.z) * 0.08, 0.0, 0.35) + (0.25 if flight.braking and speed > 60.0 else 0.0) + (0.4 if flight.stalled else 0.0)
@@ -135,6 +135,7 @@ func update(dt: float) -> void:
 		if e == &"wreck": _play("explosion", 1.0)
 		elif e == &"wing_off": _play("tear", 0.9)
 		elif e == &"scrape": _play("tear", 0.2)
+		elif e == &"sling": _play("missile", 0.9)
 		if e in [&"splash_in", &"splash_out", &"skip"]:
 			_splash.stream = _splashes.pick_random()
 			_splash.pitch_scale = randf_range(0.6, 0.8)

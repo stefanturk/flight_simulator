@@ -208,7 +208,7 @@ static func won_world(friendly: bool) -> String:
 	if done.has(here): return ""
 	done[here] = "friend" if friendly else "won"
 	var got := ""
-	var order := ["mender", "echo", "long_burn", "phase", "salvo", "spite"] if friendly else ["phase", "salvo", "spite", "mender", "echo", "long_burn"]
+	var order := ["skim", "mender", "echo", "sling", "long_burn", "phase", "salvo", "spite"] if friendly else ["sling", "phase", "salvo", "skim", "spite", "mender", "echo", "long_burn"]
 	for a: String in order:
 		if not a in abilities:
 			got = a

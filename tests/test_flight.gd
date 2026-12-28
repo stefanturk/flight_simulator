@@ -56,6 +56,27 @@ func _init() -> void:
 	f = Flight.new(); f.tear_wing(1.0); fly(f, 3.0); ok(f.altitude < 1500.0 and f.basis.is_finite(), "losing a wing brings it down: %.0f m in 3 s" % (f.altitude - 1500.0))
 	f = Flight.new(); f.altitude = 16000.0; f.throttle = 1.0; f.faster = true; fly(f, 12.0)
 	ok(f.vel.length() > 4000.0, "cruise reaches %.0f m/s" % f.vel.length()); f.faster = false; fly(f, 4.0); ok(f.vel.length() < 520.0, "leaving cruise slows to %.0f m/s" % f.vel.length())
+	# Skim: burning low over the sea never runs dry; high up it does
+	var tank := []
+	for high: float in [15.0, 600.0]:
+		f = Flight.new(); f.can_skim = true; f.altitude = high; f.throttle = 1.0; f.faster = true
+		fly(f, 9.0, func(x: Flight) -> void:
+			x.altitude = high; x.vel.y = 0.0)
+		tank.append(f.fuel)
+	ok(tank[0] > 0.9 and tank[1] == 0.0, "skim keeps the afterburner full down low (%.2f) but not up high (%.2f)" % tank)
+	# Sling: the same dive and pull-out, with and without it
+	var fast := []
+	for on: bool in [false, true]:
+		f = Flight.new(); f.altitude = 3000.0; f.can_sling = on; f.pitch = -1.0
+		fly(f, 3.6, func(x: Flight) -> void: x.pitch = -1.0 if x.forward().y > -0.7 else 0.0)
+		f.pitch = 1.0
+		fly(f, 3.0, func(x: Flight) -> void: x.pitch = 1.0 if x.forward().y < 0.0 else 0.0)
+		f.pitch = 0.0
+		var peak := [0.0]
+		fly(f, 3.0, func(x: Flight) -> void: peak[0] = maxf(peak[0], x.vel.length()))
+		fast.append(peak[0])
+	ok(fast[1] > fast[0] + 60.0 and fast[1] < 480.0, "sling throws you out of a dive: %.0f m/s against %.0f" % [fast[1], fast[0]])
+	f = Flight.new(); f.can_sling = true; f.turn = 1.0; fly(f, 6.0); ok(not &"sling" in f.events, "ordinary flying does not set it off")
 	var worst := 0.0
 	for s in 6:
 		f = Flight.new(); f.altitude = 9000.0; seed(s); fly(f, 60.0, func(x: Flight) -> void:

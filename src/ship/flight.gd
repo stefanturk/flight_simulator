@@ -14,6 +14,11 @@ const STALL := deg_to_rad(16.0)
 const THRUST := 22.0
 const BURNER := 38.0
 var burn_time := 7.0
+var can_skim := false # flying very low refills the afterburner
+var can_sling := false # a dive builds charge, pulling out lets it go
+var sling := 0.0 # charge, 0 to 1
+var slinging := 0.0 # seconds of push left
+var skimming := false
 
 var basis := Basis.IDENTITY
 var vel := Vector3(0, 0, -130.0)
@@ -143,6 +148,21 @@ func _engine(dt: float) -> void:
 	elif not faster or cruising:
 		fuel = minf(fuel + dt / 6.0, 1.0)
 	warp = move_toward(warp, 1.0 if cruising else 0.0, dt * (0.5 if cruising else 1.2))
+	var over := altitude - maxf(ground, water)
+	skimming = can_skim and mode == Mode.FLY and over < 28.0 and over > 0.0 and vel.length() > 90.0
+	if skimming: fuel = minf(fuel + dt / 3.0, 1.0)
+	slinging = maxf(slinging - dt, 0.0)
+	if not can_sling or mode != Mode.FLY or lost_wing != 0.0:
+		sling = 0.0
+	elif stalled: # pulling too hard leaks it
+		sling = maxf(sling - dt * 0.35, 0.0)
+	elif forward().y < -0.42 and slinging == 0.0: # nose more than 25 degrees down
+		sling = minf(sling + dt / 2.6, 1.0)
+	elif forward().y > -0.06:
+		if sling > 0.3:
+			slinging = 0.5 + sling * 1.3
+			events.append(&"sling")
+		sling = 0.0
 
 
 func _step_air(dt: float, dens: float) -> void:
@@ -214,7 +234,7 @@ func _step_air(dt: float, dens: float) -> void:
 
 	# ---- forces
 	var acc := Vector3.DOWN * G * clampf(1.0 - (altitude - 20000.0) / 30000.0, 0.0, 1.0) * (1.0 - warp)
-	acc += fwd * (throttle * THRUST + (BURNER if boosting else 0.0)) * lerpf(0.7, 1.0, air)
+	acc += fwd * (throttle * THRUST + (BURNER if boosting else 0.0) + (75.0 if slinging > 0.0 else 0.0)) * lerpf(0.7, 1.0, air)
 	var cl := lift_curve(alpha) * lerpf(1.0, 0.8, sweep) * (0.55 if lost_wing != 0.0 else 1.0)
 	if speed > 1.0:
 		var way := vel / speed

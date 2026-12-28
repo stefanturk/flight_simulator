@@ -60,4 +60,5 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - Trees draw nearer or farther by themselves to hold 60 fps (PlanetTerrain.tune_trees). The raid with forest and three wingmen is the heaviest scene: 16.5 ms uncapped, so no room there.
 - Two players: the host runs all enemies, the guest copies them, each game decides its own player's hits. Lower random number hosts.
 - Checked only inside one process (tests/test_net.gd, friend=1). NOT tried between two real Macs: finding each other by broadcast, the macOS permission, and wifi delay are open.
-- NEXT: hollow worlds, asteroids and moons, more bosses, ruins and secrets, fuel, quirky abilities.
+- Hollow moons with rocks: src/world/hollow.gd (pictures: star=8 fly=moon_far|moon_mouth|moon_in). Skim and Sling are in flight.gd.
+- NEXT: more bosses, ruins and secrets, then a try between two real Macs.

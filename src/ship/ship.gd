@@ -174,7 +174,7 @@ func update(dt: float) -> void:
 	for g in _gear:
 		(g[0] as Node3D).position = g[1] + Vector3.UP * (1.0 - _gear_out) * 0.75
 		(g[0] as Node3D).visible = _gear_out > 0.02
-	var power := 1.0 if flight.boosting else maxf(0.6 * flight.warp, 0.03 + 0.42 * flight.throttle * flight.throttle)
+	var power := 1.0 if flight.boosting or flight.slinging > 0.0 else maxf(0.6 * flight.warp, 0.03 + 0.42 * flight.throttle * flight.throttle)
 	_heat = lerpf(_heat, 0.4 + power * 9.0, 1.0 - exp(-9.0 * dt))
 	_glow.set_shader_parameter(&"heat", _heat)
 	_light.light_energy = _heat * 0.5

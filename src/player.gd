@@ -201,6 +201,8 @@ func take_gear() -> void:
 	guns.use(Galaxy.weapons[Galaxy.using])
 	named_for = 5.0
 	flight.burn_time = 14.0 if Galaxy.has("long_burn") else 7.0
+	flight.can_skim = Galaxy.has("skim")
+	flight.can_sling = Galaxy.has("sling")
 
 
 ## Something hit you.
@@ -443,7 +445,7 @@ func _move_camera(dt: float) -> void:
 		_look = (Basis(Vector3.UP, 0.10 * dt) * _look.orthonormalized().slerp(calm, 1.0 - exp(-1.5 * dt))).orthonormalized()
 	_back = lerpf(_back, 46.0 if dead else 15.5 + fast * 3.5 + (3.0 if flight.boosting else 0.0) - (2.0 if flight.braking else 0.0), 1.0 - exp(-(1.4 if dead else 3.0) * dt))
 	var ev := flight.events
-	_shake = lerpf(_shake, (0.05 if flight.boosting else 0.0) + (0.10 if flight.stall_warning else 0.0) + (0.22 if flight.stalled else 0.0) + (1.2 if &"wing_off" in ev else 0.0) + (0.25 if &"splash_in" in ev or &"skip" in ev or &"land" in ev else 0.0), 1.0 - exp(-(2.2 if dead else 7.0) * dt))
+	_shake = lerpf(_shake, (0.05 if flight.boosting else 0.0) + (0.10 if flight.stall_warning else 0.0) + (0.22 if flight.stalled else 0.0) + (1.2 if &"wing_off" in ev else 0.0) + (0.25 if &"splash_in" in ev or &"skip" in ev or &"sling" in ev or &"land" in ev else 0.0), 1.0 - exp(-(2.2 if dead else 7.0) * dt))
 	var look := (_look * Basis(Vector3.UP, look_yaw) * Basis(Vector3.RIGHT, look_pitch)).orthonormalized()
 	var centre := Vector3(0, flight.altitude, 0)
 	if wreck: # follow the parts as they tumble on
@@ -463,5 +465,5 @@ func _move_camera(dt: float) -> void:
 	var at := centre + look * Vector3(0, 1.8 if not dead else 0.0, -14.0 if not dead else -1.0)
 	cam.position = pos
 	cam.basis = Basis.looking_at(at - pos, look.y)
-	cam.fov = lerpf(cam.fov, 62.0 + fast * 14.0 + (7.0 if flight.boosting else 0.0) + flight.warp * 12.0 + (16.0 if rewinding > 0.0 else 0.0), 1.0 - exp(-3.0 * dt))
+	cam.fov = lerpf(cam.fov, 62.0 + fast * 14.0 + (7.0 if flight.boosting else 0.0) + (13.0 if flight.slinging > 0.0 else 0.0) + flight.warp * 12.0 + (16.0 if rewinding > 0.0 else 0.0), 1.0 - exp(-3.0 * dt))
 	ev.clear()
