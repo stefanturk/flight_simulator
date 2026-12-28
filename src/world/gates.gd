@@ -97,7 +97,7 @@ func _build(rng: RandomNumberGenerator) -> void:
 		m.material_override = mat
 		add_child(m)
 		_rings.append(m)
-		var l := Ancient.beam(3200.0, 7.0, glow)
+		var l := Ancient.beam(2600.0, 6.0, glow)
 		add_child(l)
 		_beams.append(l)
 		_was.append(Vector3.INF)
@@ -129,21 +129,21 @@ func update(dt: float, player: Player) -> void:
 		near = minf(near, far)
 		n.visible = far < 20000.0
 		var up := (n.position + Vector3(0, frame.radius, 0)).normalized()
-		_beams[i].position = n.position + up * (1600.0 + OUT)
+		_beams[i].position = n.position + up * (1300.0 + OUT)
 		_beams[i].basis = Basis(Quaternion(Vector3.UP, up)) if up.y > -0.99 else Basis.IDENTITY
 		# which ones shine: all when woken, both ends while waiting, and on a run those behind you and the next
 		var want := 0.10
 		var ray := 0.0
 		if open:
 			want = 3.0
-			ray = 0.55
+			ray = 1.6
 		elif next < 0:
 			if i == 0 or i == COUNT - 1:
 				want = 2.2
-				ray = 0.75
+				ray = 2.0
 		elif i == next:
 			want = 5.0
-			ray = 1.0
+			ray = 3.0
 		elif (next - i) * way > 0: want = 3.0
 		_lit[i] = lerpf(_lit[i], want, 1.0 - exp(-4.0 * maxf(dt, 0.001)))
 		n.set_instance_shader_parameter(&"lit", _lit[i])

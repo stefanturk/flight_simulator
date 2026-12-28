@@ -53,10 +53,11 @@ static func block(st: SurfaceTool, r0: float, r1: float, deep: float, a0: float,
 			for k: int in ([0, 1, 2] if turn.dot(n) > 0.0 else [0, 2, 1]): put.call(t[k], n, Vector2.ZERO, 0.0)
 
 
-static func beam(long: float, wide: float, glow: Color, fades := 1.0) -> MeshInstance3D:
+## A bar of light along y. point: how thin the far end is, 0 for a needle.
+static func beam(long: float, wide: float, glow: Color, point := 0.0) -> MeshInstance3D:
 	var c := CylinderMesh.new()
 	c.height = long
-	c.top_radius = wide
+	c.top_radius = wide * point
 	c.bottom_radius = wide
 	c.cap_top = false
 	c.cap_bottom = false
@@ -65,8 +66,6 @@ static func beam(long: float, wide: float, glow: Color, fades := 1.0) -> MeshIns
 	var m := ShaderMaterial.new()
 	m.shader = load("res://src/world/beam.gdshader")
 	m.set_shader_parameter(&"glow", glow)
-	m.set_shader_parameter(&"fade_end", fades)
-	m.render_priority = 9
 	c.material = m
 	var n := MeshInstance3D.new()
 	n.mesh = c

@@ -124,7 +124,7 @@ static func _secret() -> Star:
 	s.hour = 17.2
 	s.clouds = 0.34
 	s.peaks = 1.6
-	s.air = Vector3(0.75, 0.42, 1.25)
+	s.air = Vector3(1.05, 0.62, 0.72)
 	s.flora = Vector3(0.75, 0.72, 0.95)
 	s.rock = Vector3(0.55, 0.52, 0.60)
 	s.sea = Vector3(0.30, 0.11, 0.05)

@@ -99,7 +99,7 @@ func _ball() -> void:
 	_body.add_child(mi)
 	for i in 14:
 		var c := Color.from_hsv(i / 14.0 * 3.0 - floorf(i / 14.0 * 3.0), 0.85, 1.0)
-		var r := Ancient.beam(1500.0, 11.0, c)
+		var r := Ancient.beam(1500.0, 7.0, c)
 		var y := 1.0 - 2.0 * (i + 0.5) / 14.0
 		var way := Vector3(cos(i * 2.4) * sqrt(1.0 - y * y), y, sin(i * 2.4) * sqrt(1.0 - y * y))
 		r.position = way * (750.0 + BALL * 0.9)
@@ -120,7 +120,10 @@ func update(dt: float, player: Player) -> void:
 	basis = frame.basis() * axes
 	visible = position.length() < 40000.0
 	_body.basis = Basis(Vector3.UP, _spin)
-	for i in _rays.size(): _rays[i].set_instance_shader_parameter(&"lit", 0.7 * pow(0.5 + 0.5 * sin(_spin * 40.0 + i * 1.7), 2.0))
+	for i in _rays.size(): # they come and go to a beat
+		var on := pow(0.5 + 0.5 * sin(_spin * 20.0 + i * 1.7), 2.0)
+		_rays[i].visible = on > 0.06
+		_rays[i].set_instance_shader_parameter(&"lit", 0.4 + 2.0 * on)
 	for i in _lamps.size():
 		var a := _spin * 3.0 + i * TAU / 3.0
 		_lamps[i].position = Vector3(cos(a) * 260.0, -170.0, sin(a) * 260.0)

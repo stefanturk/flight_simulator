@@ -73,7 +73,7 @@ func setup(c: Campaign, s: Campaign.Site) -> void:
 	_lamp.light_energy = 12.0
 	add_child(_lamp)
 	for i in BEAMS:
-		var b := Ancient.beam(REACH - EYE, WIDE, Color(0.75, 0.30, 1.0), 0.0)
+		var b := Ancient.beam(REACH - EYE, WIDE, Color(0.75, 0.25, 1.0), 1.0)
 		b.visible = false
 		add_child(b)
 		_beams.append(b)
@@ -150,7 +150,7 @@ func _place() -> void:
 		n.position = d * (EYE + (REACH - EYE) * 0.5)
 		var thin := 0.12 if h < 1.0 else 1.0
 		n.basis = Basis(Quaternion(Vector3.UP, d)) * Basis.from_scale(Vector3(thin, 1, thin)) if d.y > -0.999 else Basis.IDENTITY
-		n.set_instance_shader_parameter(&"lit", 0.8 + 0.6 * sin(war.clock * 30.0) if h < 1.0 else 2.6)
+		n.set_instance_shader_parameter(&"lit", 1.2 + 0.7 * sin(war.clock * 30.0) if h < 1.0 else 3.0)
 	var back := campaign._axes(site)
 	if not (campaign.player.net and campaign.player.net.guest()):
 		var r := campaign.frame.radius + site.height

@@ -103,7 +103,7 @@ static func make(what: String, whose: int, paint: Color, accent: Color) -> Unit:
 		return u
 	if what == "eye": return u # the Warden draws it
 	if what in ["generator", "core", "seal"]:
-		u._orb({"generator": 7.0, "core": 13.0, "seal": 17.0}[what], accent)
+		u._orb({"generator": 7.0, "core": 13.0, "seal": 22.0}[what], accent)
 		return u
 	var file: String = u.spec.get("model", what)
 	if not _models.has(file):
