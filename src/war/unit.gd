@@ -68,6 +68,7 @@ var burst := 0
 var wait_missile := 6.0
 var lock := 0.0
 var side := 1.0
+var stale := 0.0 # seconds of chasing without a shot
 var phase_slot := 0 # a wingman's place beside you
 var turning := Vector3.ZERO
 var phase := 0.0

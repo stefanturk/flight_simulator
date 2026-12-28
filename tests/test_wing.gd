@@ -3,6 +3,7 @@ extends "res://tests/test_campaign.gd"
 
 func _initialize() -> void:
 	await process_frame
+	seed(5)
 	Galaxy.wing = []
 	for i in 4: Galaxy.new_pilot()
 	ok(Galaxy.wing.size() == 3 and Galaxy.wing[0].name != Galaxy.wing[1].name, "at most three pilots: %s" % str(Galaxy.wing.map(func(x: Dictionary) -> String: return x.name)))

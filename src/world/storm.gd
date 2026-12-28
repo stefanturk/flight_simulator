@@ -10,6 +10,7 @@ const HURT := 26.0
 var player: Player
 var frame: PlanetFrame
 var base := 1300.0 # where the clouds begin
+var daylight := Vector3.ONE
 var flash := 0.0 # how bright the sky is lit just now
 var strikes := 0
 var charge := -1.0 # seconds until it hits you
@@ -50,11 +51,11 @@ func setup(p: Player) -> void:
 	add_child(_light)
 	# streaks in a box that moves with the camera and wraps around
 	var streak := BoxMesh.new()
-	streak.size = Vector3(0.012, 1.5, 0.012)
+	streak.size = Vector3(0.014, 1.7, 0.014)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = streak
-	mm.instance_count = 2600
+	mm.instance_count = 4200
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	for i in mm.instance_count: mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(rng.randf(), rng.randf(), rng.randf())))
@@ -83,7 +84,7 @@ func _shape(from: Vector3, to: Vector3) -> Mesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var far := ((from + to) * 0.5 - player.cam.position).length()
-	_branch(st, from, to, clampf(far * 0.0016, 0.8, 9.0), 0)
+	_branch(st, from, to, clampf(far * 0.0045, 1.0, 22.0), 0)
 	return st.commit()
 
 
@@ -153,7 +154,7 @@ func update(dt: float, moved: Vector3) -> void:
 	_mat.set_shader_parameter(&"way", v.normalized())
 	_mat.set_shader_parameter(&"stretch", clampf(v.length() / 60.0, 0.8, 2.6))
 	_mat.set_shader_parameter(&"much", wet)
-	_mat.set_shader_parameter(&"tone", Color(0.30, 0.34, 0.40).lerp(Color(1.4, 1.5, 1.9), flash * 0.7))
+	_mat.set_shader_parameter(&"tone", Color(0.88, 0.95, 1.08) * ((daylight.x + daylight.y + daylight.z) / 3.0 + 0.03) * (2.6 + flash * 5.0))
 	_patter.volume_linear = lerpf(_patter.volume_linear, 0.14 * wet, 1.0 - exp(-3.0 * dt))
 	_wait -= dt
 	if _wait <= 0.0:

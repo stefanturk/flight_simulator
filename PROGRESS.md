@@ -62,4 +62,12 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - Checked only inside one process (tests/test_net.gd, friend=1). NOT tried between two real Macs: finding each other by broadcast, the macOS permission, and wifi delay are open.
 - Hollow moons with rocks: src/world/hollow.gd (pictures: star=8 fly=moon_far|moon_mouth|moon_in). Skim and Sling are in flight.gd.
 - Leviathan: src/war/leviathan.gd, worlds 4, 9, 21 (pictures: star=4 at=sea site=-1 back=3000 fly=beast|beast_near). Its path is worked out from war.clock and must match leviathan.gdshader.
-- NEXT: ruins and secrets, another boss, a try between two real Macs.
+
+## Gates, the Warden, storms, asteroids (2026-12-28)
+- SPOILERS. Old gates (src/world/gates.gd): worlds 0, 3, 6, 10, 15, 19, 24. Five keys link star 28, The Quiet, to Home (Galaxy.unveil). Its boss is src/war/warden.gd: six seals, then the eye. Winning gives Bend.
+- Oddities (src/world/oddity.gd): golden banana on 11, mirror ball on 17. Each gives a weapon from Gear.FOUND.
+- Storms (src/world/storm.gd): worlds 4, 12, 22. Asteroids, radius 3 km: worlds 7 and 25; the camera tips down there (Player._move_camera).
+- See-through things vanish in front of the sky, because the air effect is painted after them. Beams and rain are therefore solid.
+- Pictures need at=coast, or the world stays empty: fly=gates_far|gates_in|warden_far|warden_near|warden_eye|warden_end|odd_far|odd_near|storm.
+- Wingmen used to circle for ever with an equal enemy; now they pull harder until they get a shot (tests/diag_wing.gd shows nine fights).
+- NEXT: solid reefs, more bosses or ruins on the ground, a try between two real Macs.

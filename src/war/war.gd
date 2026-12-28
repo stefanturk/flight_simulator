@@ -348,6 +348,7 @@ func _pick(u: Unit, dt: float) -> void:
 	for o in units:
 		if o.alive and o.falling < 0.0 and not o.safe and hostile(u.team, o.team):
 			var d := u.pos.distance_to(o.pos) * (1.0 if o.spec.move == "air" else 1.5)
+			if u.team == Unit.Team.YOU and o == u.target: d *= 0.6 # stays with the one it is after
 			if d < best:
 				best = d
 				who = o
@@ -382,6 +383,7 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 		var chased := t_way.dot(-rel / maxf(far, 1.0)) > 0.93 and far < 1100.0
 		if u.mood == "patrol":
 			u.mood = "attack" if u.target != null or u.kind == "heavy" or attackers < MOST_ATTACKERS else "wait"
+			u.stale = 0.0
 			if u.mood == "attack" and u.target == null and u.kind == "fighter": attackers += 1
 			u.mood_for = 6.0
 		if u.mood == "wait" and attackers < MOST_ATTACKERS:
@@ -397,7 +399,9 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 				"attack":
 					var aim := _lead(u.pos, u.vel, u.target, 720.0).normalized()
 					want = aim
-					hard = 1.0
+					u.stale += dt
+					# two equal planes would circle for ever: your wingmen pull harder until they get a shot
+					hard = 1.0 + (minf(u.stale * 0.12, 1.4) if u.team == Unit.Team.YOU else 0.0)
 					fast = clampf(tv.length() + (far - 250.0) * 0.14, float(u.spec.slow), float(u.spec.fast))
 					if chased and u.target == null and u.level > 0:
 						u.mood = "dodge"
@@ -408,6 +412,7 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 						u.mood_for = randf_range(3.0, 5.5)
 						u.side = -1.0 if randf() < 0.5 else 1.0
 					elif way.angle_to(aim) < 0.075 and far < 1000.0:
+						u.stale = maxf(u.stale - dt * 6.0, 0.0)
 						_shoot_nose(u, aim, dt)
 					_try_missile(u, rel, far, dt, 13.0)
 				"dodge": # break hard, changing sides

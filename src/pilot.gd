@@ -128,6 +128,13 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 					p.flight.vel = way * 100.0
 					p._look = p.flight.basis
 				_hold(p.flight, p.flight.altitude)
+		"storm": # lightning ahead, again and again
+			var h3 := f.altitude
+			return func(p: Player) -> void:
+				if p.storm and int(p.time * 60.0) % 40 == 0:
+					var ahead := (-p._look.z).slide(Vector3.UP).normalized().rotated(Vector3.UP, sin(p.time * 2.3) * 0.45)
+					p.storm.strike(ahead * (1300.0 + 1500.0 * absf(sin(p.time * 5.0))))
+				_hold(p.flight, h3 if h3 < 1300.0 else 400.0)
 		"halo_far", "halo_near": # pictures of the great ring
 			var set_ := [false]
 			return func(p: Player) -> void:

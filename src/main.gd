@@ -50,6 +50,7 @@ func _ready() -> void:
 	sky.time_of_day = float(opts.get("time", str(star.hour)))
 	sky.camera = cam
 	sky.haze_distance = 0.0
+	if star.storm: sky.sun_illuminance *= 0.42 # hardly any sun gets through
 	# this sky is only seen in reflections and ambient light, so it can be small and slow
 	sky.clouds_quality = 0
 	sky.clouds_refresh_frames = 16
@@ -58,6 +59,7 @@ func _ready() -> void:
 	air.coverage = float(opts.get("clouds", str(star.clouds)))
 	air.tint = star.air
 	air.clouds_on = air.coverage > 0.0
+	if star.storm: air.haze = 1.5
 	cam.compositor = Compositor.new()
 	cam.compositor.compositor_effects = [air]
 	add_child(sky)
@@ -642,9 +644,10 @@ func _process(delta: float) -> void:
 		sky._get_light().directional_shadow_max_distance = 260.0 if under else float(opts.get("shadow", "7000"))
 	clock += delta
 	var sun := frame.dir_to_world(sun_planet)
+	if player and player.storm: player.storm.daylight = sky.get_sky_irradiance()
 	sky.sun_override = sun
 	if player: player.sun_height = sun.y
-	air.update(frame, cam.global_position, sun, sky.sun_illuminance, sky.get_sky_irradiance() * (1.0 + (player.storm.flash * 7.0 if player and player.storm else 0.0)), clock)
+	air.update(frame, cam.global_position, sun, sky.sun_illuminance, sky.get_sky_irradiance() * (1.0 + (player.storm.flash * 1.3 if player and player.storm else 0.0)), clock)
 	# light from the whole sky, clouds included, so shade is never black
 	var env := sky._get_environment()
 	var glow := sky.get_sky_irradiance()

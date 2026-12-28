@@ -453,6 +453,9 @@ func _move_camera(dt: float) -> void:
 	var ev := flight.events
 	_shake = lerpf(_shake, (0.05 if flight.boosting else 0.0) + (0.10 if flight.stall_warning else 0.0) + (0.22 if flight.stalled else 0.0) + (1.2 if &"wing_off" in ev else 0.0) + (0.25 if &"splash_in" in ev or &"skip" in ev or &"sling" in ev or &"land" in ev else 0.0), 1.0 - exp(-(2.2 if dead else 7.0) * dt))
 	var look := (_look * Basis(Vector3.UP, look_yaw) * Basis(Vector3.RIGHT, look_pitch)).orthonormalized()
+	if not dead and frame.radius < 20000.0: # the ground of a tiny world drops away: tip the view down to keep it in sight
+		var dip := acos(clampf(frame.radius / (frame.radius + maxf(flight.altitude, 0.0)), 0.0, 1.0))
+		look = look * Basis(Vector3.RIGHT, -minf(dip * 0.62, 0.6) * smoothstep(20000.0, 6000.0, frame.radius) * maxf(look.y.y, 0.0) * clampf(1.0 + fwd.y * 1.6, 0.0, 1.0))
 	var centre := Vector3(0, flight.altitude, 0)
 	if wreck: # follow the parts as they tumble on
 		_watch = _watch.lerp(wreck.middle(), 1.0 - exp(-3.5 * dt))
