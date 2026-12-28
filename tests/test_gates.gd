@@ -132,7 +132,7 @@ func _initialize() -> void:
 		u.enter(p.frame, p.frame.basis())
 		p.war.mark = u
 		p.guns.use(Gear.FIRST)
-		p.guns.rounds = [[p.war.me(), Vector3(-0.2, 0, -1).normalized() * 950.0, 0.0, NAN]]
+		p.guns.rounds = [[p.war.me(), Vector3(-0.2, 0, -1).normalized() * 950.0, 0.0, NAN, null, Color.WHITE]]
 		var near := 1e9
 		for i in 110:
 			p.guns.firing = false

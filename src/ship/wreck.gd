@@ -164,13 +164,13 @@ static func puffs(count: int, life: float, colors: Array, glow: float, size0: fl
 		var s := StandardMaterial3D.new()
 		s.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		s.billboard_keep_scale = true
-		s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		s.alpha_scissor_threshold = 0.4
 		s.vertex_color_use_as_albedo = true
 		s.albedo_texture = soft_dot()
 		s.render_priority = 12
 		s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		s.albedo_color = Color(glow, glow, glow)
-		s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		q.material = s
 	else:
 		var s := ShaderMaterial.new()

@@ -235,6 +235,52 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 					p.hull = 34.0 if what == "hurt" else 15.0
 					p.flight.pull = 1.0
 				_hold(p.flight, 900.0)
+		"down": # a plane shot down ahead of you, for pictures
+			return func(p: Player) -> void:
+				_hold(p.flight, 900.0)
+				if p.time > 1.0 and not p.has_meta("shot"):
+					p.set_meta("shot", true)
+					for i in 2:
+						var d := p.frame.dir_to_planet(p.war.me() + Vector3(-60.0 + i * 100.0, 30.0 + i * 25.0, -220.0 - i * 90.0) + Vector3(0, p.frame.radius, 0))
+						var u := p.war.add("fighter", Unit.Team.RAIDERS, [float(d.x), float(d.y), float(d.z)], p.flight.vel, Campaign.RAIDER, Campaign.RAIDER_GLOW)
+						u._pv = p.frame.basis().transposed() * p.flight.vel
+						p.set_meta("u%d" % i, u)
+				if p.time > 1.25 and not p.has_meta("hit"):
+					p.set_meta("hit", true)
+					for i in 2:
+						var u: Unit = p.get_meta("u%d" % i)
+						p.war.fx.boom("air", u.pos, 0.75)
+						u.falling = 9.0
+						u.smoke = p.war.fx.trail(3.0, 6.0, Color(0.05, 0.045, 0.045, 0.9), 2.0)
+		"guns": # fires one kind of gun after another, for pictures
+			return func(p: Player) -> void:
+				_hold(p.flight, 700.0)
+				if not p.has_meta("armed"):
+					p.set_meta("armed", true)
+					var fam: String = p.get_meta("gun", "cannon")
+					var g: Dictionary = Gear.FAMILIES.get(fam, Gear.FAMILIES.cannon).duplicate()
+					g.family = fam if Gear.FAMILIES.has(fam) else "cannon"
+					g.name = "Quiet Cannons" if fam == "quiet" else "Plain Guns"
+					g.color = [[1.0, 0.45, 0.12], [0.2, 1.0, 0.45], [0.3, 0.6, 1.0], [1.0, 0.25, 0.8]][absi(hash(fam)) % 4]
+					p.guns.use(g)
+				p.guns.firing = p.time > 1.0
+		"topple": # shells rain on the first town, for pictures
+			return func(p: Player) -> void:
+				_hold(p.flight, p.get_meta("high", 560.0))
+				var s: Campaign.Site = p.campaign.sites[0]
+				var n := int(p.time * 2.0)
+				if s.node and p.time > 2.0 and n != p.get_meta("felled", -1):
+					p.set_meta("felled", n)
+					var best := -1
+					for i in s.solids.size():
+						if s.solids[i][5] < 0.0 and (best < 0 or s.solids[i][3] > s.solids[best][3]): best = i
+					if best >= 0: p.campaign.fell(s, best)
+		"blast": # things blowing up against the sky and over the land, for pictures
+			return func(p: Player) -> void:
+				_hold(p.flight, 900.0)
+				if p.time > 1.5 and not p.has_meta("bang"):
+					p.set_meta("bang", true)
+					for i in 3: p.war.fx.boom("air", p.war.me() + Vector3([-70, 40, 10][i], [35, 60, -30][i], [-260, -330, -200][i]) + p.flight.vel * 1.0, [1.0, 1.9, 1.0][i])
 		"loop": # half a loop, then let go: for pictures upside down
 			return func(p: Player) -> void:
 				p.flight.pitch = 1.0 if p.time > 0.5 and not p.has_meta("over") else 0.0

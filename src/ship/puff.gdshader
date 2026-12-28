@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
+render_mode cull_disabled, depth_draw_always, blend_mix, shadows_disabled;
+uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 // Smoke, fire, and water mist. Ragged edges come from noise that eats into each puff as it ages.
 // COLOR.rgb = smoke color, COLOR.a = thickness, fire = how hot a young puff glows.
 uniform float fire = 0.0;
@@ -42,5 +43,17 @@ void fragment() {
 		EMISSION = hot * fire;
 		a = min(a * (1.0 + heat), 1.0);
 	}
-	ALPHA = a;
+	// Over land the smoke blends as usual and softens where it meets the ground. Over the sky it is made of solid
+	// specks, because the air is painted later onto everything that has no depth.
+	float behind = textureLod(depth_tex, SCREEN_UV, 0.0).r;
+	if (behind > FRAGCOORD.z) discard;
+	if (behind <= 0.0) {
+		if (a <= fract(52.9829189 * fract(dot(FRAGCOORD.xy + 5.588 * mod(floor(TIME * 60.0), 64.0), vec2(0.06711056, 0.00583715))))) discard;
+		ALPHA = 1.0;
+		DEPTH = FRAGCOORD.z;
+	} else {
+		vec4 q = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, behind, 1.0);
+		ALPHA = a * clamp((VERTEX.z - q.z / q.w) * 0.35, 0.0, 1.0);
+		DEPTH = behind;
+	}
 }

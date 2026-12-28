@@ -11,6 +11,7 @@ var air := AirEffect.new()
 ## Toward the sun, fixed in planet space: flying around the planet changes the time of day.
 var sun_planet := Vector3.UP
 var clock := 0.0
+var film: Film
 var cam: Camera3D
 var opts := {}
 var n := 0
@@ -63,6 +64,10 @@ func _ready() -> void:
 	cam.compositor = Compositor.new()
 	cam.compositor.compositor_effects = [air]
 	add_child(sky)
+	if not opts.has("nofilm"):
+		film = Film.new()
+		add_child(film)
+		Film.glow(sky._get_environment())
 	var sl := sky._get_light()
 	sl.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sl.directional_shadow_max_distance = float(opts.get("shadow", "7000"))
@@ -257,6 +262,7 @@ func _add_player() -> void:
 	player.flight.altitude = float(opts.get("alt", "1400"))
 	add_child(player)
 	if opts.has("fly"):
+		if opts.has("gun"): player.set_meta("gun", opts.gun)
 		player.autopilot = Pilot.get_pilot(opts.fly, player)
 	hud = Hud.new()
 	hud.player = player
@@ -648,6 +654,10 @@ func _process(delta: float) -> void:
 	sky.sun_override = sun
 	if player: player.sun_height = sun.y
 	air.update(frame, cam.global_position, sun, sky.sun_illuminance, sky.get_sky_irradiance() * (1.0 + (player.storm.flash * 1.3 if player and player.storm else 0.0)), clock)
+	if film and player:
+		for b: Array in player.war.fx.bangs: film.wave(b[0], b[1])
+		player.war.fx.bangs.clear()
+	if film: film.update(delta, player.war.slid if player else Vector3.ZERO, cam, sun, Vector3(1.0, 0.9, 0.76).lerp(Vector3(1.0, 0.6, 0.35), clampf(1.0 - sun.y * 3.0, 0.0, 1.0)), player.flight if player else null)
 	# light from the whole sky, clouds included, so shade is never black
 	var env := sky._get_environment()
 	var glow := sky.get_sky_irradiance()

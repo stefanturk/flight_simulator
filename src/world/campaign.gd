@@ -16,7 +16,8 @@ class Site:
 	var wave := 0 # waves of raiders that have come so far
 	var next_wave := 0.0 # seconds until the next one
 	var node: Node3D
-	var solids: Array = [] # [x, z, radius, height] in site space
+	var solids: Array = [] # [x, z, radius, height, hp, when it fell or -1, its MultiMesh, number in it, turn and size] in site space
+	var falling: Array = [] # [solid, mesh, way it leans, rubble, next puff]
 
 var player: Player
 var war: War
@@ -189,14 +190,18 @@ func _build(s: Site) -> void:
 		for o in s.solids: free = free and Vector2(x - o[0], z - o[1]).length() > float(made[1]) + float(o[2]) + 5.0
 		if not free: continue
 		var size := rng.randf_range(0.8, 1.15)
-		s.solids.append([x, z, float(made[1]) * size, float(made[2]) * size])
-		spots.get_or_add([kind, n], []).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, -(x * x + z * z) / (2.0 * frame.radius), z)))
+		var stand := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, -(x * x + z * z) / (2.0 * frame.radius), z))
+		s.solids.append([x, z, float(made[1]) * size, float(made[2]) * size, _tough(float(made[1]) * size, float(made[2]) * size), -1.0, null, 0, stand])
+		spots.get_or_add([kind, n], []).append(s.solids[-1])
 	for key: Array in spots:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = _kits[key[0]][key[1]][0]
 		mm.instance_count = spots[key].size()
-		for i in spots[key].size(): mm.set_instance_transform(i, spots[key][i])
+		for i in spots[key].size():
+			mm.set_instance_transform(i, spots[key][i][8])
+			spots[key][i][6] = mm
+			spots[key][i][7] = i
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		s.node.add_child(mi)
@@ -205,13 +210,118 @@ func _build(s: Site) -> void:
 	s.node.add_child(run)
 
 
+# ------------------------------------------------------------------ buildings that come down
+
+const RUBBLE_DUST := Color(0.34, 0.31, 0.27, 1.0)
+const FALL_TIME := 4.2
+
+static func _tough(r: float, h: float) -> float:
+	return clampf(r * h * 0.10, 60.0, 420.0)
+
+
+## A shot flies from a to b. Did it hit a building? People do not shoot down their own homes.
+func struck(a: Vector3, b: Vector3, much: float, team: int) -> bool:
+	if team == Unit.Team.LOCALS: return false
+	for s in sites:
+		if s.node == null or s.solids.is_empty(): continue
+		var room := s.pad * 1.2
+		if (b - s.node.position).length_squared() > (room + 240.0) * (room + 240.0): continue
+		var turn := s.node.basis.transposed()
+		var p := turn * (a - s.node.position)
+		var q := turn * (b - s.node.position)
+		if minf(p.y, q.y) > tallest(s): continue
+		var from := Vector2(p.x, p.z)
+		var way := Vector2(q.x, q.z) - from
+		var len2 := maxf(way.length_squared(), 1e-4)
+		for i in s.solids.size():
+			var o: Array = s.solids[i]
+			if o[5] >= 0.0: continue
+			var c := Vector2(o[0], o[1])
+			var k := clampf((c - from).dot(way) / len2, 0.0, 1.0)
+			var y := lerpf(p.y, q.y, k)
+			if y > float(o[3]) or y < -20.0: continue
+			var wide := float(o[2]) * (1.0 - 0.45 * clampf(y / float(o[3]), 0.0, 1.0))
+			if c.distance_squared_to(from + way * k) > wide * wide: continue
+			o[4] -= much
+			if o[4] <= 0.0: fell(s, i, team)
+			return true
+	return false
+
+
+func tallest(s: Site) -> float:
+	var most := 0.0
+	for o: Array in s.solids: most = maxf(most, o[3])
+	return most
+
+
+## A building starts to come down.
+func fell(s: Site, i: int, team := Unit.Team.RAIDERS) -> void:
+	var o: Array = s.solids[i]
+	if o[5] >= 0.0 or o[6] == null: return
+	o[5] = war.clock
+	var mm: MultiMesh = o[6]
+	mm.set_instance_transform(o[7], (o[8] as Transform3D).scaled_local(Vector3.ONE * 0.0001))
+	var m := MeshInstance3D.new()
+	m.mesh = mm.mesh
+	m.transform = o[8]
+	s.node.add_child(m)
+	if _heap == null: _heap = builder.heap()
+	var h := MeshInstance3D.new()
+	h.mesh = _heap
+	h.transform = Transform3D(Basis(Vector3.UP, i * 1.7).scaled(Vector3(o[2] * 1.25, minf(float(o[3]) * 0.28, o[2] * 0.9), o[2] * 1.25)), (o[8] as Transform3D).origin - Vector3(0, 0.5, 0))
+	h.visible = false
+	s.node.add_child(h)
+	var lean := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * (0.55 if o[3] > 60.0 else 0.12)
+	s.falling.append([o, m, lean, h, 0.0])
+	var at := s.node.transform * ((o[8] as Transform3D).origin + Vector3(0, float(o[3]) * 0.35, 0))
+	war.fx.boom("ground", at, clampf(float(o[2]) / 11.0, 0.9, 2.2))
+	war.fx.rubble(at, clampf(float(o[2]) / 9.0, 0.8, 2.4))
+	war.fx.heard.append(["collapse", at, 2.0])
+	if team == Unit.Team.YOU and not war.locals_hostile and s.state != "won":
+		for n in 3: _on_locals_hit()
+	if player.net: player.net.site_event("fell%d" % i, sites.find(s))
+
+
+var _heap: ArrayMesh
+
+func _step_falling(s: Site, dt: float) -> void:
+	for x: Array in s.falling.duplicate():
+		var o: Array = x[0]
+		var stand: Transform3D = o[8]
+		if o[5] > war.clock: # gone back to before it fell
+			o[5] = -1.0
+			o[4] = _tough(o[2], o[3])
+			(o[6] as MultiMesh).set_instance_transform(o[7], stand)
+			(x[1] as Node3D).queue_free()
+			(x[3] as Node3D).queue_free()
+			s.falling.erase(x)
+			continue
+		var k := clampf((war.clock - float(o[5])) / FALL_TIME, 0.0, 1.0)
+		var m: MeshInstance3D = x[1]
+		m.visible = k < 1.0
+		x[3].visible = k > 0.25
+		if k >= 1.0: continue
+		var drop := k * k * (float(o[3]) * 1.1 + 6.0)
+		var lean: Vector3 = x[2]
+		var shake := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 0.35 * (1.0 - k)
+		m.transform = Transform3D(Basis(Vector3(lean.z, 0, -lean.x).normalized(), k * k * lean.length()) * stand.basis, stand.origin + Vector3(0, -drop, 0) + shake)
+		x[4] -= dt
+		if x[4] <= 0.0 and dt > 0.0: # dust rolls out along the ground, and floors burst on the way down
+			x[4] = 0.32
+			var r := float(o[2])
+			war.fx.fireball(s.node.transform * (stand.origin + Vector3(randf_range(-r, r) * 0.7, r * 0.3, randf_range(-r, r) * 0.7)), r * 1.25, 2, 1.5, 5.5, 2.5, RUBBLE_DUST)
+			if k < 0.6 and randf() < 0.4: war.fx.boom("pop", s.node.transform * (stand.origin + Vector3(0, (float(o[3]) - drop) * randf_range(0.3, 0.8), 0)), r / 9.0)
+			if k > 0.75: war.fx.blaze(s.node.transform * (stand.origin + Vector3(0, r * 0.3, 0)), 26.0, clampf(r / 9.0, 0.8, 2.2))
+
+
 ## Did the ship fly into a building?
 func _check_solids(s: Site) -> void:
 	var f := player.flight
 	if f.mode == Flight.Mode.WRECKED or s.solids.is_empty(): return
 	var l := s.node.basis.transposed() * (war.me() - s.node.position)
-	if l.y > 240.0 or l.y < -20.0 or Vector2(l.x, l.z).length() > s.pad * 1.3: return
+	if l.y > tallest(s) or l.y < -20.0 or Vector2(l.x, l.z).length() > s.pad * 1.3: return
 	for o in s.solids:
+		if o[5] >= 0.0: continue
 		var narrow := 1.0 - 0.5 * clampf(l.y / float(o[3]), 0.0, 1.0)
 		if l.y < float(o[3]) and Vector2(l.x - o[0], l.z - o[1]).length() < float(o[2]) * narrow + 2.5:
 			f.wreck("Hit a building")
@@ -361,6 +471,10 @@ func copy_sites(list: Array, hostile: bool) -> void:
 func copy_event(what: String, i: int) -> void:
 	if i < 0 or i >= sites.size(): return
 	var s := sites[i]
+	if what.begins_with("fell"):
+		var n := int(what.substr(4))
+		if s.node and n < s.solids.size(): fell(s, n)
+		return
 	match what:
 		"wake":
 			if s.guards.is_empty() and s.boss == null: _wake(s)
@@ -477,7 +591,8 @@ func update(dt: float) -> void:
 		if s.node:
 			s.node.visible = far < 30000.0
 			s.node.transform = Transform3D(b * _axes(s), p)
-		if far < 900.0: _check_solids(s)
+		if far < s.pad + 600.0: _check_solids(s)
+		if not s.falling.is_empty(): _step_falling(s, dt)
 		if s.boss:
 			s.boss.transform = Transform3D(b * _axes(s), p)
 			if dt > 0.0: s.boss.step(dt)

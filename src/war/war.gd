@@ -59,6 +59,7 @@ var _flare_nodes: Array[MeshInstance3D] = []
 var _asked: Array = []
 var _ask_from := 0
 var _burnt := StandardMaterial3D.new()
+var _gun_heard := 0.0
 static var _body_mesh: Mesh
 
 const SEE := 7000.0
@@ -74,10 +75,8 @@ func _ready() -> void:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.vertex_color_use_as_albedo = true
-	m.albedo_color = Color(7, 7, 7)
-	m.render_priority = 11
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(16, 16, 16)
+	m.vertex_color_use_as_albedo = true
 	box.material = m
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_mm.use_colors = true
@@ -196,10 +195,11 @@ func end_unit(u: Unit, by: int) -> void:
 	u.smoke = null
 	match u.spec.move:
 		"air":
-			if randf() < 0.6 and u.height > 60.0: # burns all the way down
+			if randf() < 0.7 and u.height > 60.0: # burns all the way down
 				u.falling = 9.0
-				u.smoke = fx.trail(2.4, 4.5, Color(0.05, 0.045, 0.045, 0.85), 1.0)
-				fx.boom("air", u.pos, 0.6)
+				u.smoke = fx.trail(3.0, 6.0, Color(0.05, 0.045, 0.045, 0.9), 2.0)
+				fx.boom("air", u.pos, 0.75)
+				fx.heard.append(["falling", u.pos, 1.0])
 			else:
 				_gone(u)
 				fx.boom("air", u.pos, 1.0 if u.kind == "fighter" else 1.9)
@@ -211,6 +211,7 @@ func end_unit(u: Unit, by: int) -> void:
 		_:
 			_gone(u)
 			fx.boom("ground", u.pos + Vector3(0, 1, 0), 1.25)
+			if not u.kind in ["sac", "seal", "eye", "generator", "core"]: fx.blaze(u.pos, 24.0)
 			if u.kind in ["sac", "seal", "eye"]: # nothing of these is left hanging in the air
 				killed.emit(u, by == Unit.Team.YOU)
 				return
@@ -230,11 +231,13 @@ func _gone(u: Unit) -> void:
 
 func _scatter(u: Unit) -> void:
 	# burning bits, drawn as short thick smoke trails
-	for i in 4:
-		flares.append([u.pos, u.vel * 0.7 + Vector3(randf_range(-1, 1), randf_range(-0.2, 1), randf_range(-1, 1)) * 34.0, 0.0, fx.trail(0.9, 1.6, Color(0.06, 0.055, 0.05, 0.75), 1.0)])
+	for i in 7:
+		flares.append([u.pos, u.vel * 0.7 + Vector3(randf_range(-1, 1), randf_range(-0.2, 1), randf_range(-1, 1)) * 34.0, 0.0, fx.trail(0.9, 1.6, Color(0.06, 0.055, 0.05, 0.85), 2.5)])
 
 
+var slid := Vector3.ZERO # how far the world moved under us this frame
 func step(dt: float, moved: Vector3) -> void:
+	slid = moved
 	clock += dt
 	jam = maxf(jam - dt, 0.0)
 	missiles_left = minf(missiles_left + dt / 7.0, 4.0)
@@ -280,6 +283,7 @@ func step(dt: float, moved: Vector3) -> void:
 	_step_missiles(dt, moved)
 	_step_flares(dt, moved)
 	_step_mark(dt)
+	fx.pyres(units.filter(func(u: Unit) -> bool: return u.alive and u.falling >= 0.0 and u.spec.move == "air" and u.pos.length() < 5000.0).map(func(u: Unit) -> Array: return [u.pos, u.vel.normalized(), 1.0 if u.kind == "fighter" else 1.8]))
 	fx.update(dt, moved, player.cam.position)
 	# forget the long dead
 	for i in range(units.size() - 1, -1, -1):
@@ -313,12 +317,16 @@ func _fall(u: Unit, dt: float) -> void:
 	var floor_y := maxf(u.ground if not is_nan(u.ground) else 0.0, 0.0)
 	if u.spec.move == "air":
 		u.vel += Vector3(0, -13.0, 0) * dt
+		if randf() < dt * 0.9: # it keeps coming apart on the way
+			fx.boom("pop", u.pos, randf_range(0.7, 1.3))
+			flares.append([u.pos, u.vel * 0.8 + Vector3(randf_range(-1, 1), randf_range(-0.5, 1), randf_range(-1, 1)) * 22.0, 0.0, fx.trail(0.7, 1.5, Color(0.06, 0.055, 0.05, 0.8), 2.0)])
 		u.vel *= exp(-0.12 * dt)
 		u.rot = (Basis(u.vel.normalized(), 3.2 * u.side * dt) * u.rot.orthonormalized().slerp(Basis.looking_at(u.vel.normalized(), u.rot.y), 1.0 - exp(-1.2 * dt))).orthonormalized()
 		if u.height < floor_y + 3.0 or u.falling <= 0.0:
 			if u.smoke: u.smoke.on = false
 			u.smoke = null
-			fx.boom("splash" if floor_y <= 0.5 and u.height < 8.0 else ("ground" if u.height < floor_y + 8.0 else "air"), u.pos, 1.2 if u.kind == "fighter" else 2.0)
+			fx.boom("splash" if floor_y <= 0.5 and u.height < 8.0 else ("ground" if u.height < floor_y + 8.0 else "air"), u.pos, 1.7 if u.kind == "fighter" else 2.8)
+			if floor_y > 0.5 and u.height < floor_y + 8.0: fx.blaze(Vector3(u.pos.x, u.pos.y - u.height + floor_y, u.pos.z), 30.0, 1.4)
 			_gone(u)
 	else: # roll over and go down slowly
 		u.vel = u.vel * exp(-0.6 * dt)
@@ -660,6 +668,9 @@ func _think_sub(u: Unit, dt: float) -> void:
 
 func _fire(from: Vector3, v: Vector3, team: int, hurt: float, fuse: float, size: float) -> void:
 	if rounds.size() < 210: rounds.append([from, v, 0.0, team, hurt, fuse, size])
+	if from.length_squared() < 810000.0 and clock > _gun_heard: # their guns, when they are near enough to hear
+		_gun_heard = clock + 0.07
+		fx.heard.append(["gunfire", from, size])
 	if player.net: player.net.shot(from, v, team, hurt, fuse, size)
 
 
@@ -677,6 +688,9 @@ func hits(a: Vector3, b: Vector3, team: int, much: float, wide := 0.0, yours := 
 			fx.boom("hit", near[0], 1.0)
 			hurt_unit(u, much, team)
 			return true
+	if player.campaign and player.campaign.struck(a, b, much, team):
+		fx.boom("hit", b, 1.0)
+		return true
 	if big and big.stops(b) or beast and beast.stops(b) or warden and warden.stops(b):
 		fx.boom("hit", a, 1.2)
 		return true
@@ -780,7 +794,7 @@ func launch(from: Vector3, own: Vector3, way: Vector3, team: int, target: Object
 		m.push = 420.0
 		m.hurt = 70.0
 	m.node = _missile_node()
-	m.trail = fx.trail(0.8, 3.6, Color(0.82, 0.82, 0.84, 0.75), 1.0, 5.0)
+	m.trail = fx.trail(0.8, 4.6, Color(0.82, 0.82, 0.84, 0.8), 3.0, 5.0)
 	m.copy = copying
 	if copying and team == Unit.Team.YOU and not at_you: m.hurt = 0.0
 	missiles.append(m)
@@ -894,8 +908,9 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 		if m.wet and m.pos.y > player.flight.water: m.vel.y = minf(m.vel.y, -4.0)
 		if m.age > 0.6 and player.flight.ground > 0.0 and m.pos.length() < 2500.0 and m.pos.y < player.flight.ground - 60.0: bang = true
 		if m.age > 0.4 and (big and big.stops(m.pos) or beast and beast.stops(m.pos) or warden and warden.stops(m.pos)): bang = true
+		if m.age > 0.3 and player.campaign and player.campaign.struck(a, m.pos, m.hurt * 2.2, m.team): bang = true
 		if bang:
-			fx.boom("splash" if m.wet or m.pos.y < 1.0 else "air", m.pos, 0.65)
+			fx.boom("splash" if m.wet or m.pos.y < 1.0 else "air", m.pos, 0.8)
 			m.trail.on = false
 			m.node.visible = false
 			_spare.append(m.node)
@@ -1031,6 +1046,7 @@ func restore(shot: Array) -> void:
 			unmade.emit(u)
 			drop(u)
 	clock = when
+	_gun_heard = 0.0
 	var b := frame.basis()
 	for u in units:
 		u.enter(frame, b)

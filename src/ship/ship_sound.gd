@@ -48,7 +48,7 @@ func _ready() -> void:
 		_splashes.append(load("res://assets/sounds/splash_%s.ogg" % n))
 	add_child(_splash)
 	_shots.stream = load("res://assets/sounds/gun.wav")
-	_shots.max_polyphony = 4
+	_shots.max_polyphony = 6
 	_shots.volume_linear = 0.35
 	_alarm.stream = load("res://assets/sounds/stall.wav")
 	_alarm.volume_linear = 0.22
@@ -58,7 +58,7 @@ func _ready() -> void:
 	_bell.stream = load("res://assets/sounds/bell.wav")
 	_bell.max_polyphony = 4
 	_bell.volume_linear = 0.5
-	for i in 6:
+	for i in 10:
 		var p := AudioStreamPlayer.new()
 		p.bus = &"Outside"
 		add_child(p)
@@ -67,8 +67,14 @@ func _ready() -> void:
 		add_child(p)
 
 
-func shot() -> void:
-	_shots.pitch_scale = randf_range(0.93, 1.07)
+var _gun := ""
+
+func shot(look: Dictionary) -> void:
+	if _gun != look.sound:
+		_gun = look.sound
+		_shots.stream = load("res://assets/sounds/%s.wav" % _gun)
+	_shots.volume_linear = clampf(look.loud, 0.0, 1.0)
+	_shots.pitch_scale = float(look.pitch) * randf_range(0.94, 1.06)
 	_shots.play()
 
 
@@ -111,9 +117,13 @@ func _battle(dead: bool) -> void:
 		if h[0] == "hit" or far > 3500.0: continue
 		var loud := clampf(1.0 / (1.0 + far / 260.0), 0.0, 1.0) * float(h[2])
 		var p := _far[_far_n]
-		if p.playing and loud < 0.2: continue
+		if p.playing and (loud < 0.2 or h[0] == "gunfire"): continue
 		_far_n = (_far_n + 1) % _far.size()
-		p.stream = load("res://assets/sounds/%s.wav" % {"missile": "missile", "flares": "flares", "splash": "flak", "flak": "flak"}.get(h[0], "explosion"))
+		var what: String = {"missile": "missile", "flares": "flares", "splash": "flak", "flak": "flak", "gunfire": "gun", "falling": "falling", "pop": "pop", "collapse": "collapse", "ground": "crash", "huge": "blast_huge"}.get(h[0], ["explosion", "explosion_2", "explosion_3"].pick_random())
+		if far > 1100.0 and what.begins_with("explosion") or far > 1600.0 and what == "crash": what = "boom_far" # only the low part carries
+		if what == "gun": loud *= 0.35
+		if what == "boom_far": loud *= 2.0
+		p.stream = load("res://assets/sounds/%s.wav" % what)
 		p.pitch_scale = randf_range(0.85, 1.2) * lerpf(1.0, 0.75, clampf(far / 2500.0, 0.0, 1.0))
 		p.volume_linear = minf(loud, 1.0) * 0.8
 		p.play()

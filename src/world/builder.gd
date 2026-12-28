@@ -99,6 +99,18 @@ func block() -> Array:
 	return [_done(st), 24.0, most]
 
 
+## What is left of a building: broken slabs in a heap, about 1 m across at size 1.
+func heap() -> ArrayMesh:
+	var st: SurfaceTool = null
+	for i in 26:
+		var a := rng.randf() * TAU
+		var d := sqrt(rng.randf()) * 0.95
+		var r := rng.randf_range(0.10, 0.30)
+		var h := (1.0 - d * 0.75) * rng.randf_range(0.10, 0.42)
+		st = lathe([[-0.2, r, 0, 0], [h, r * rng.randf_range(0.6, 1.0), 0, 0], [h + 0.02, 0.01, 0, 0]], rng.randi_range(3, 5), rng.randf_range(-0.5, 0.5), rng.randf_range(0.4, 1.0), Vector3(cos(a) * d, 0, sin(a) * d), st)
+	return _done(st)
+
+
 ## A slim mast with floating-looking discs.
 func mast() -> Array:
 	var h := rng.randf_range(45.0, 80.0)

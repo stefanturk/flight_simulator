@@ -204,7 +204,7 @@ func step(delta: float) -> void:
 		var lead := war.lead_for(war.mark)
 		if lead.length() < 1900.0 and aim.angle_to(lead) < 0.13: shoot = lead.normalized()
 	if guns.update(delta, Transform3D(flight.basis, Vector3(0, flight.altitude, 0)), shoot, still, flight.water, flight.ground):
-		sound.shot()
+		sound.shot(guns.look)
 		flight.vel -= flight.forward() * guns.kick
 		if guns.kick > 3.0: _shake = maxf(_shake, 0.5)
 	sound.air = exp(-maxf(flight.altitude, 0.0) / air_scale)
@@ -409,7 +409,7 @@ func warm_up() -> void:
 	var w := Wreck.from_ship(ship, Vector3.ZERO, Vector3.ZERO, flight.ground, flight.water)
 	add_child(w)
 	w.explode(cam.position - cam.basis.z * 60.0, Vector3.ZERO, true)
-	guns.rounds.append([cam.position - cam.basis.z * 80.0, -cam.basis.z * 5.0, 0.0, NAN])
+	guns.rounds.append([cam.position - cam.basis.z * 80.0, -cam.basis.z * 5.0, 0.0, NAN, null, Color.WHITE])
 	guns.update(0.0, Transform3D(flight.basis, ship.position), aim, Vector3.ZERO, -1e9, -1e9)
 	war.fx.boom("huge", cam.position - cam.basis.z * 500.0)
 	for i in 8:
@@ -506,6 +506,8 @@ func _move_camera(dt: float) -> void:
 		_look = (Basis(Vector3.UP, 0.10 * dt) * _look.orthonormalized().slerp(calm, 1.0 - exp(-1.5 * dt))).orthonormalized()
 	_back = lerpf(_back, 46.0 if dead else 15.5 + fast * 3.5 + (3.0 if flight.boosting else 0.0) - (2.0 if flight.braking else 0.0), 1.0 - exp(-(1.4 if dead else 3.0) * dt))
 	var ev := flight.events
+	_shake = maxf(_shake, war.fx.shake)
+	war.fx.shake = 0.0
 	_shake = lerpf(_shake, (0.05 if flight.boosting else 0.0) + (0.10 if flight.stall_warning else 0.0) + (0.22 if flight.stalled else 0.0) + (1.2 if &"wing_off" in ev else 0.0) + (0.25 if &"splash_in" in ev or &"skip" in ev or &"sling" in ev or &"land" in ev else 0.0), 1.0 - exp(-(2.2 if dead else 7.0) * dt))
 	var look := (_look * Basis(Vector3.UP, look_yaw) * Basis(Vector3.RIGHT, look_pitch)).orthonormalized()
 	if not dead and frame.radius < 20000.0: # the ground of a tiny world drops away: tip the view down to keep it in sight
