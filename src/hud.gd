@@ -118,7 +118,7 @@ func _battle(s: Vector2, k: float) -> void:
 	elif player.hull <= 22.0: state = "GOING DOWN.  Glide to a landing"
 	elif player.hull <= 45.0: state = "Badly hit.  Land to repair"
 	elif player.hull <= 70.0: state = "Damaged"
-	if state != "": _text(Vector2(0, s.y * 0.72), state, int(24 * k), 0.95 if player.hull <= 45.0 or player.mending > 0.0 else 0.7, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	if state != "": _text(Vector2(0, s.y * 0.87), state, int(24 * k), 0.95 if player.hull <= 45.0 or player.mending > 0.0 else 0.7, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	var cam := player.campaign
 	if cam and player.hull <= 60.0: # the way to the nearest runway that will take you
 		var help_at := cam.nearest_help()

@@ -229,10 +229,10 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 				if p.war.lock >= 1.0 and fmod(p.time, 3.0) < 0.02: p.war.fire_missile()
 				var m := p.war.incoming()
 				if not m.is_empty() and m[0].pos.distance_to(p.war.me()) < 900.0: p.war.drop_flares()
-		"hurt": # badly hit, for pictures
+		"hurt", "dying": # badly hit, for pictures
 			return func(p: Player) -> void:
 				if p.time < 0.1:
-					p.hull = 34.0
+					p.hull = 34.0 if what == "hurt" else 15.0
 					p.flight.pull = 1.0
 				_hold(p.flight, 900.0)
 		"loop": # half a loop, then let go: for pictures upside down

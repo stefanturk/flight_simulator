@@ -25,6 +25,7 @@ var hit_from := Vector3.ZERO
 var mending := 0.0 # seconds to keep showing that you are being repaired
 var _smoke: Fx.Trail
 var _smoke_kind := 0
+var _puffs: Array[GPUParticles3D] = [] # grey, black, fire: streaming off the torn engine, where you can see them
 var _safe_for := 9.0
 var named_for := 0.0 # seconds to keep showing the weapon's quirk
 var frame: PlanetFrame
@@ -83,6 +84,16 @@ func _ready() -> void:
 	take_gear()
 	_look = flight.basis
 	_start_up = frame.up_dir()
+	for look: Array in [
+			[22, 0.9, [[0.0, Color(0.5, 0.5, 0.52, 0.0)], [0.12, Color(0.55, 0.55, 0.57, 0.38)], [1.0, Color(0.7, 0.7, 0.7, 0)]], 0.0],
+			[34, 1.0, [[0.0, Color(0.10, 0.09, 0.09, 0.0)], [0.1, Color(0.10, 0.095, 0.09, 0.75)], [1.0, Color(0.25, 0.25, 0.25, 0)]], 0.0],
+			[44, 0.9, [[0.0, Color(0.09, 0.07, 0.06, 0.9)], [0.35, Color(0.05, 0.045, 0.04, 0.85)], [1.0, Color(0.15, 0.15, 0.15, 0)]], 4.0]]:
+		var g := Wreck.puffs(look[0], look[1], look[2], look[3], 0.7, 3.2, Vector2(13, 19), 7.0, Vector3(0, 1.5, 0), false)
+		g.local_coords = true
+		g.emitting = false
+		g.rotation.x = PI / 2.0 # they stream straight back
+		ship.add_child(g)
+		_puffs.append(g)
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -241,7 +252,10 @@ func _trail_smoke(dt: float) -> void:
 			1: _smoke = war.fx.trail(0.5, 1.6, Color(0.55, 0.55, 0.57, 0.35))
 			2: _smoke = war.fx.trail(1.0, 3.0, Color(0.14, 0.13, 0.13, 0.65))
 			3: _smoke = war.fx.trail(1.6, 4.5, Color(0.05, 0.045, 0.045, 0.85), 1.0)
-	if _smoke: war.fx.feed(_smoke, war.me() + flight.basis * Vector3(1.5 if flight.pull >= 0.0 else -1.5, 0.2, 7.0), dt)
+	for i in 3:
+		_puffs[i].emitting = kind == i + 1
+		_puffs[i].position = Vector3(1.6 if flight.pull >= 0.0 else -1.6, 0.4, 4.2)
+	if _smoke: war.fx.feed(_smoke, war.me() + flight.basis * Vector3(1.5 if flight.pull >= 0.0 else -1.5, 0.2, 26.0), dt) # starts behind the camera; the puffs are what you see
 
 
 ## Something hit you.

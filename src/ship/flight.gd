@@ -239,7 +239,8 @@ func _step_air(dt: float, dens: float) -> void:
 			want.x += clampf((need - alpha) * 4.0, 0.0, 0.7) * hold * flat * air * absf(_t) * (1.0 - _p)
 	if not stalled and spin_dir == 0.0 and absf(_r) < 0.05 and absf(_p) < 0.05 and absf(fwd.y) < 0.3:
 		# hands off it holds its height, upside down too
-		want.x += clampf(-vel.y / maxf(speed, 30.0), -0.25, 0.25) * 1.5 * hold * air * clampf(basis.y.y * 3.0, -1.0, 1.0)
+		var fall := 13.0 * smoothstep(0.68, 0.9, damage) # too torn to stay up
+		want.x += clampf((-fall - vel.y) / maxf(speed, 30.0), -0.25, 0.25) * 1.5 * hold * air * clampf(basis.y.y * 3.0, -1.0, 1.0)
 	# the tail turns the nose into the wind
 	var vane := maxf(clampf(q, 0.0, 1.0), 0.45) * air
 	want.y -= beta * 2.2 * vane
@@ -256,7 +257,7 @@ func _step_air(dt: float, dens: float) -> void:
 	want += Vector3(sin(_clock * 1.7) * sin(_clock * 0.61), 0.0, sin(_clock * 1.3 + 2.0) * sin(_clock * 0.83)) * 0.05 * low
 	if damage > 0.15:
 		# the torn wing drags: it drops, and the nose follows it round
-		want.z -= pull * hurt * 2.2 * bite
+		want.z -= pull * smoothstep(0.15, 0.3, damage) * (0.45 + 0.75 * hurt) * hold
 		want.y -= pull * hurt * 0.12 * bite
 		want += Vector3(sin(_clock * 37.0), 0.0, sin(_clock * 29.0)) * 0.12 * smoothstep(0.4, 0.9, damage) * air
 	if lost_wing != 0.0:
@@ -284,6 +285,7 @@ func _step_air(dt: float, dens: float) -> void:
 		drag += G * minf(q, 3.0) * (0.008 * cl * cl + (2.4 * s * s if stalled else 0.0))
 		if braking: drag += 0.0011 * dens * speed * speed + 2.0 * air
 		if lost_wing != 0.0: drag += 4.0 * q
+		drag += 1.9 * smoothstep(0.65, 0.9, damage) * minf(q, 1.5) # torn skin
 		acc -= way * minf(drag, speed * 4.0)
 		g_load = lerpf(g_load, lift / G, 1.0 - exp(-8.0 * dt))
 	# close to the ground the air under the wings cushions a slow, level ship

@@ -88,6 +88,9 @@ func _init() -> void:
 	ok(fell[1] > -120 and drift[1] > 8.0 and drift[1] < 170.0, "a light hit pulls it off course (%.0f degrees in 20 s) but it holds height (%d m)" % [drift[1], fell[1]])
 	ok(spun[1] < spun[0] and spun[2] < spun[1] and spun[3] < spun[2], "pulling up gets weaker with damage: %s degrees in 1.5 s" % str(spun.map(func(x: float) -> int: return int(x))))
 	ok(fell[3] < -150 and fell[3] > -1450, "hit hard it sinks even at full power: %d m in 20 s, against %d m whole" % [fell[3], fell[0]])
+	f = Flight.new(); f.damage = 0.9; f.pull = 1.0; fly(f, 6.0)
+	var lean := absf(f.bank()); f.turn = -0.6; fly(f, 1.5)
+	ok(lean > 0.2 and lean < 0.9 and f.bank() < 0.1, "nearly dead it leans %.0f degrees by itself, and A still brings it back" % rad_to_deg(lean))
 	# agility: pulling and turning at an ordinary speed, without stalling
 	f = Flight.new(); f.pitch = 1.0; var way0 := f.vel.normalized(); var most_a := [0.0, false, 0.0]
 	fly(f, 2.0, func(x: Flight) -> void: most_a[0] = maxf(most_a[0], x.g_load); most_a[1] = most_a[1] or x.stalled)
