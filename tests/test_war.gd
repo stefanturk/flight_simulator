@@ -1,0 +1,70 @@
+extends SceneTree
+## Battles without graphics. Run: godot --headless --path . -s tests/test_war.gd
+## Flat ground and calm sea stand in for the real ones, so the graphics chip is never used.
+
+class FlatGround extends PlanetTerrain:
+	var level := 0.0
+	func request_probes(_d: PackedVector3Array) -> void: pass
+	func get_probes() -> PackedFloat32Array:
+		_n += 1
+		var a := PackedFloat32Array()
+		a.resize(PROBES)
+		a.fill(level + (_n % 2) * 0.001) # never the same twice, so every answer is read
+		return a
+	func hit_tree(_a: Basis, _h: float, _g: float, _s: Vector3) -> Array: return []
+	func _exit_tree() -> void: pass
+	var _n := 0
+
+class CalmSea extends TidewaterOcean:
+	func _init() -> void: pass
+	func _ready() -> void: pass
+	func _process(_d: float) -> void: pass
+	func get_wave_height(_p: Vector3, _a = null, _b = null) -> float: return 0.0
+
+const FIGHTS := {
+	"air": [-200.0, 900.0, [["fighter", -600, -2200], ["fighter", -200, -2200], ["fighter", 200, -2200], ["heavy", 0, -2800]]],
+	"base": [60.0, 760.0, [["tank", -160, -1500], ["tank", 0, -1500], ["launcher", -260, -1750], ["artillery", 120, -1850]]],
+	"sea": [-200.0, 500.0, [["gunboat", -500, -1500], ["gunboat", 400, -1500], ["submarine", 100, -1000]]]}
+
+
+func _initialize() -> void:
+	var fails := 0
+	for what: String in FIGHTS:
+		seed(3)
+		var set_: Array = FIGHTS[what]
+		var p := Player.new()
+		p.frame = PlanetFrame.new()
+		var land := FlatGround.new()
+		land.level = set_[0]
+		p.terrain = land
+		p.ocean = CalmSea.new()
+		p.cam = Camera3D.new()
+		p.flight.altitude = set_[1]
+		root.add_child(p.cam)
+		root.add_child(p)
+		p.autopilot = Pilot.get_pilot("fight", p)
+		await process_frame
+		var here := [p.frame.ey[0], p.frame.ey[1], p.frame.ey[2]]
+		for e: Array in set_[2]:
+			var air: bool = Unit.KINDS[e[0]].move == "air"
+			p.war.add(e[0], Unit.Team.LOCALS, Unit.spot(p.frame, here, e[1], e[2], set_[1] if air else maxf(set_[0], 0.0)), Vector3.BACK, Color.GRAY, Color.CYAN)
+		var tally := {"downed": 0, "deaths": 0, "hurt": 0.0, "last": 100.0}
+		p.war.killed.connect(func(_u: Unit, mine: bool) -> void: tally.downed += int(mine))
+		var sane := true
+		for i in 60 * 60:
+			p.step(1.0 / 60.0)
+			tally.hurt += maxf(tally.last - p.hull, 0.0)
+			tally.last = p.hull
+			if p.flight.mode == Flight.Mode.WRECKED and p.dead_for > 1.0:
+				tally.deaths += 1
+				p.rewind()
+			for u in p.war.units: sane = sane and u.pos.is_finite() and u.vel.is_finite()
+		var good: bool = sane and tally.downed > 0 and tally.hurt > 0.0
+		fails += int(not good)
+		print("%s %s: you downed %d of %d, took %.0f damage, died %d times, places sane %s" % ["ok   " if good else "FAIL ", what, tally.downed, set_[2].size(), tally.hurt, tally.deaths, sane])
+		p.ocean.free()
+		land.free()
+		p.queue_free()
+		await process_frame
+	print("PASS" if fails == 0 else "%d FAILED" % fails)
+	quit(fails)

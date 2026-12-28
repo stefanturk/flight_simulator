@@ -42,3 +42,9 @@ Rules: work on main, commit each working step, no push, stop after stage 1.
 - Frame times at 1080p: reef 13, sea 15, forest 12, landing 13-16, crash 13-18 ms (short spikes near 36 while the sea explosion starts).
 - Known: rounds only hit ground and sea, nothing to shoot yet; reefs and sea animals are not solid; ship is black at dusk; faint dot pattern in blue sky; feel and sounds not judged by a person.
 - NEXT (plan, "A busy world"): enemies in sea, land, and air with lock-on; buildings and huge organic shapes. Wait for Stefan to play first.
+
+## Combat (2026-12-28), in progress
+- src/war: Unit, War, Fx. One 60 s air fight gave: 1 fighter downed, hull 44, 0.24 ms per step. Later AI changes, land, and sea fights are UNTESTED.
+- THE MAC PANICKED TWICE (7:43 and 8:25) in the GPU driver ("No free block found for SKU stream") while tools/try.sh ran three copies at once. Likely cause, not proven; the new effects could be part of it.
+- Rules since then: one copy at a time, 60 fps cap, 60 s limit, battles in tests/test_war.gd without graphics. Commit before every launch with graphics.
+- NEXT: run test_war.gd, then one short graphics run, then pictures and frame times, then bases on planets, conquer or befriend, generated weapons, galaxy.

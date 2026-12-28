@@ -25,6 +25,8 @@ macOS uses Control + arrow keys to switch desktops, so do not press those togeth
 (or turn it off in System Settings > Keyboard > Keyboard Shortcuts > Mission Control).
 
 ## For building
+- **Never run more than one copy of the game at once.** It most likely crashed the Mac's graphics driver twice (2026-12-28). `tools/try.sh` and `tools/shot.sh` refuse to start a second copy.
+- Battles without graphics: `godot --headless --path . -s tests/test_war.gd`
 - Build the app: `godot --headless --path . --export-release Mac`
 - Tests: `godot --headless --path . -s tests/test_flight.gd` and `tests/test_frame.gd`
 - Checks in the real game: `godot --path . -- shot=x keys=1 at=sea alt=3000`, `crash=1`, `lap=8`, `switch=1`, `trial=12`

@@ -87,6 +87,8 @@ func _ready() -> void:
 		_find_place(opts.get("at", "coast"))
 	if opts.has("shot"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		# flat-out drawing is only for measuring frame time, with uncapped=1 and one copy running
+		if not opts.has("uncapped"): Engine.max_fps = 60
 
 
 ## Looks for a good place to be: at=coast (sea, with mountains ahead), at=sea, or at=forest.
