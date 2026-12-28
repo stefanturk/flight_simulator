@@ -71,13 +71,18 @@ var _pipe := {}
 var _h_tex: RID
 var _n_tex: RID
 var _sets := {}
+var _pads: RID
+var _pad_data := PackedFloat32Array()
+## While true no ground is made: used until the flat places for bases are known.
+var hold := false
 var _probe_in: RID
 var _probe_out: RID
 var _probe_busy := false
 var _probe_mutex := Mutex.new()
 var _probe_result := PackedFloat32Array()
 
-const PROBES := 32
+const PROBES := 96
+const PADS := 24
 const TREE_REACH := 3800.0
 const TREE_NEAR := 200.0
 const TREE_MID := 850.0
@@ -394,6 +399,7 @@ func _make_tile(face: int, level: int, u: float, v: float, half: float) -> Tile:
 # ------------------------------------------------------------------ per frame
 
 func update(cam: Camera3D) -> void:
+	if hold: return
 	_frame_no += 1
 	_cam = cam.global_position
 	_planes.assign(cam.get_frustum())
@@ -567,6 +573,17 @@ func _push(t: Tile) -> PackedByteArray:
 
 # ------------------------------------------------------------------ height probes (collision)
 
+## Flat places: each is [direction, radius (m), height (m)]. Set before any ground is made.
+func set_pads(list: Array) -> void:
+	var a := PackedFloat32Array()
+	a.resize(PADS * 8)
+	for i in mini(list.size(), PADS):
+		var d: Vector3 = list[i][0]
+		a[i * 8] = d.x; a[i * 8 + 1] = d.y; a[i * 8 + 2] = d.z; a[i * 8 + 3] = list[i][1]; a[i * 8 + 4] = list[i][2]
+	var b := a.to_byte_array()
+	RenderingServer.call_on_render_thread(func() -> void: _rd.buffer_update(_pads, 0, b.size(), b))
+
+
 ## Asks for the ground height at up to PROBES planet-space directions. The answer arrives a few
 ## frames later in get_probes().
 func request_probes(dirs: PackedVector3Array) -> void:
@@ -609,11 +626,14 @@ func _rt_setup() -> void:
 	_h_tex = _rd.texture_create(fmt, RDTextureView.new())
 	fmt.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
 	_n_tex = _rd.texture_create(fmt, RDTextureView.new())
+	var none := PackedByteArray()
+	none.resize(PADS * 32)
+	_pads = _rd.storage_buffer_create(none.size(), none)
 	for v in [&"height", &"normal", &"trees"]:
-		_sets[v] = _rd.uniform_set_create([_u(RenderingDevice.UNIFORM_TYPE_IMAGE, 0, _h_tex), _u(RenderingDevice.UNIFORM_TYPE_IMAGE, 1, _n_tex)], _shader[v], 0)
+		_sets[v] = _rd.uniform_set_create([_u(RenderingDevice.UNIFORM_TYPE_IMAGE, 0, _h_tex), _u(RenderingDevice.UNIFORM_TYPE_IMAGE, 1, _n_tex)] + ([_u(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 2, _pads)] if v != &"trees" else []), _shader[v], 0)
 	_probe_in = _rd.storage_buffer_create(PROBES * 16)
 	_probe_out = _rd.storage_buffer_create(PROBES * 4)
-	_sets[&"probe"] = _rd.uniform_set_create([_u(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 0, _probe_in), _u(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 1, _probe_out)], _shader[&"probe"], 0)
+	_sets[&"probe"] = _rd.uniform_set_create([_u(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 0, _probe_in), _u(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 1, _probe_out), _u(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 2, _pads)], _shader[&"probe"], 0)
 	_publish.call_deferred()
 
 
@@ -656,7 +676,7 @@ func _rt_trees(push: PackedByteArray, t: Tile) -> void:
 	var empty := PackedByteArray()
 	empty.resize(64 + TREE_TRIES * 64)
 	var buf := _rd.storage_buffer_create(empty.size(), empty)
-	var set1 := _rd.uniform_set_create([_u(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 0, buf)], _shader[&"trees"], 1)
+	var set1 := _rd.uniform_set_create([_u(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 0, buf), _u(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 1, _pads)], _shader[&"trees"], 1)
 	var l := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(l, _pipe[&"trees"])
 	_rd.compute_list_bind_uniform_set(l, _sets[&"trees"], 0)
@@ -728,6 +748,6 @@ func _exit_tree() -> void:
 		rm.set_shader_parameter(&"heights", null)
 	RenderingServer.call_on_render_thread(func() -> void:
 		for v in _sets: _rd.free_rid(_sets[v])
-		for r in [_h_tex, _n_tex, _probe_in, _probe_out]:
+		for r in [_h_tex, _n_tex, _probe_in, _probe_out, _pads]:
 			if r.is_valid(): _rd.free_rid(r)
 		for v in _shader: _rd.free_rid(_shader[v]))

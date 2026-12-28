@@ -1,0 +1,864 @@
+class_name War
+extends Node3D
+## Runs every fighting unit, round, and missile. Units think here; Unit knows how to move and look.
+## A null target always means you.
+
+class Missile:
+	var pos: Vector3
+	var vel: Vector3
+	var team := 0
+	var target: Object
+	var at_you := false
+	var fooled := false
+	var bait := Vector3.ZERO
+	var age := 0.0
+	var life := 9.0
+	var agile := 1.0
+	var top := 330.0
+	var hurt := 45.0
+	var wet := false
+	var node: Node3D
+	var trail: Fx.Trail
+
+signal killed(u: Unit, by_you: bool)
+
+var player: Player
+var frame: PlanetFrame
+var fx := Fx.new()
+var units: Array[Unit] = []
+var rounds: Array = [] # [position, velocity, age, team, damage, fuse seconds or 0, size]
+var missiles: Array[Missile] = []
+var flares: Array = [] # [position, velocity, age]
+var clock := 0.0
+## Are the people of this world fighting you?
+var locals_hostile := true
+var skill := 1.0
+
+# what you have locked, for the sight and the missiles
+var mark: Unit
+var lock := 0.0
+var missiles_left := 4.0
+var flares_ready := 1.0
+var locking := 0.0 # an enemy is locking on to you, 0..1
+var jam := 0.0
+var _side := 1.0
+var _mm := MultiMesh.new()
+var _spare: Array[Node3D] = []
+var _flare_nodes: Array[MeshInstance3D] = []
+var _asked: Array = []
+var _ask_from := 0
+var _burnt := StandardMaterial3D.new()
+static var _body_mesh: Mesh
+
+const SEE := 7000.0
+const LOCK_FAR := 4500.0
+const MOST_ATTACKERS := 2
+
+
+func _ready() -> void:
+	frame = player.frame
+	add_child(fx)
+	var box := BoxMesh.new()
+	box.size = Vector3(0.16, 0.16, 11.0)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = Color(7, 7, 7)
+	m.render_priority = 11
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	box.material = m
+	_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_mm.use_colors = true
+	_mm.mesh = box
+	_mm.instance_count = 220
+	_mm.visible_instance_count = 0
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = _mm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.custom_aabb = AABB(Vector3(-9000, -9000, -9000), Vector3(18000, 18000, 18000))
+	add_child(mi)
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.albedo_color = Color(14, 9, 5)
+	var ball := SphereMesh.new()
+	ball.radius = 0.35
+	ball.height = 0.7
+	ball.radial_segments = 8
+	ball.rings = 4
+	ball.material = fm
+	for i in 16:
+		var f := MeshInstance3D.new()
+		f.mesh = ball
+		f.visible = false
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(f)
+		_flare_nodes.append(f)
+	_burnt.albedo_color = Color(0.025, 0.022, 0.02)
+	_burnt.roughness = 0.95
+
+
+# ------------------------------------------------------------------ units
+
+func add(kind: String, team: int, at: Array, heading: Vector3, paint: Color, accent: Color) -> Unit:
+	var u := Unit.make(kind, team, paint, accent)
+	u.at = at.duplicate()
+	u.home = at.duplicate()
+	u.born = clock
+	u.ask = u.spec.move != "air" or true
+	var b := frame.basis()
+	u.enter(frame, b)
+	var up := u.up(frame)
+	var way := heading.slide(up).normalized()
+	if way.length() < 0.5: way = up.cross(Vector3.RIGHT).normalized()
+	u.rot = Basis.looking_at(way, up)
+	u.vel = way * (float(u.spec.slow) * 1.2 if u.spec.move == "air" else 0.0)
+	u.leave(frame, b.transposed(), 0.0)
+	units.append(u)
+	add_child(u)
+	return u
+
+
+func alive(team := -1) -> Array[Unit]:
+	var out: Array[Unit] = []
+	for u in units:
+		if u.alive and u.falling < 0.0 and (team < 0 or u.team == team): out.append(u)
+	return out
+
+
+func hostile(a: int, b: int) -> bool:
+	if a == b: return false
+	if a == Unit.Team.RAIDERS or b == Unit.Team.RAIDERS: return true
+	return locals_hostile
+
+
+func you_can_be_seen() -> bool:
+	return player.flight.mode != Flight.Mode.WRECKED and player.rewinding <= 0.0
+
+
+func me() -> Vector3:
+	return Vector3(0, player.flight.altitude, 0)
+
+
+func place_of(t: Object) -> Vector3:
+	return me() if t == null else (t as Unit).pos
+
+
+func speed_of(t: Object) -> Vector3:
+	return player.flight.vel if t == null else (t as Unit).vel
+
+
+func hurt_unit(u: Unit, much: float, by: int) -> void:
+	if not u.alive or u.falling >= 0.0: return
+	u.hp -= much
+	u.flash = 1.0
+	if by == Unit.Team.YOU: u.hunting = true
+	if u.spec.move == "air" and u.hp < float(u.spec.hp) * 0.55 and u.smoke == null:
+		u.smoke = fx.trail(1.2, 2.6, Color(0.16, 0.15, 0.15, 0.5))
+	if u.hp > 0.0: return
+	var last := u.smoke
+	if last: last.on = false
+	u.smoke = null
+	match u.spec.move:
+		"air":
+			if randf() < 0.6 and u.height > 60.0: # burns all the way down
+				u.falling = 9.0
+				u.smoke = fx.trail(2.4, 4.5, Color(0.05, 0.045, 0.045, 0.85), 1.0)
+				fx.boom("air", u.pos, 0.6)
+			else:
+				_gone(u)
+				fx.boom("air", u.pos, 1.0 if u.kind == "fighter" else 1.9)
+				_scatter(u)
+		"sea", "deep":
+			u.falling = 26.0
+			fx.boom("ground" if u.height > -3.0 else "splash", u.pos + Vector3(0, 3, 0), 1.7)
+			u.smoke = fx.trail(5.0, 7.0, Color(0.05, 0.045, 0.045, 0.8), 0.6)
+		_:
+			_gone(u)
+			fx.boom("ground", u.pos + Vector3(0, 1, 0), 1.25)
+			for mi: MeshInstance3D in u.find_children("*", "MeshInstance3D", true, false): mi.material_overlay = _burnt
+			if u.turret: u.turret.rotation.z = randf_range(-0.3, 0.3)
+			u.visible = true # the burnt shell stays
+			u.smoke = fx.trail(2.5, 7.0, Color(0.06, 0.055, 0.05, 0.7), 0.4, 6.0)
+	killed.emit(u, by == Unit.Team.YOU)
+
+
+func _gone(u: Unit) -> void:
+	u.alive = false
+	u.died = clock
+	u.visible = false
+	if mark == u: mark = null
+
+
+func _scatter(u: Unit) -> void:
+	# burning bits, drawn as short thick smoke trails
+	for i in 4:
+		flares.append([u.pos, u.vel * 0.7 + Vector3(randf_range(-1, 1), randf_range(-0.2, 1), randf_range(-1, 1)) * 34.0, 0.0, fx.trail(0.9, 1.6, Color(0.06, 0.055, 0.05, 0.75), 1.0)])
+
+
+func step(dt: float, moved: Vector3) -> void:
+	clock += dt
+	jam = maxf(jam - dt, 0.0)
+	missiles_left = minf(missiles_left + dt / 7.0, 4.0)
+	flares_ready = minf(flares_ready + dt / 6.0, 1.0)
+	var b := frame.basis()
+	var back := b.transposed()
+	var attackers := 0
+	for u in units:
+		if u.alive and u.spec.move == "air" and u.mood == "attack" and u.target == null and u.hunting: attackers += 1
+	var worst := 0.0
+	for u in units:
+		u.enter(frame, b)
+		if u.alive:
+			if u.falling >= 0.0: _fall(u, dt)
+			else:
+				u.flash = maxf(u.flash - dt * 5.0, 0.0)
+				_pick(u, dt)
+				match u.spec.move:
+					"air": attackers = _think_air(u, dt, attackers)
+					"land", "still": _think_land(u, dt)
+					"sea": _think_boat(u, dt)
+					"deep": _think_sub(u, dt)
+				if u.target == null and u.hunting: worst = maxf(worst, u.lock)
+		u.leave(frame, back, dt if u.alive else 0.0)
+		if u.smoke: fx.feed(u.smoke, u.pos + (Vector3(0, 2.0 + randf(), 0) if not u.alive else Vector3.ZERO), dt)
+		if u.smoke and not u.alive and clock - u.died > 40.0:
+			u.smoke.on = false
+			u.smoke = null
+	locking = worst if you_can_be_seen() else 0.0
+	_step_rounds(dt, moved)
+	_step_missiles(dt, moved)
+	_step_flares(dt, moved)
+	_step_mark(dt)
+	fx.update(dt, moved, player.cam.position)
+	# forget the long dead
+	for i in range(units.size() - 1, -1, -1):
+		var u := units[i]
+		if not u.alive and clock - u.died > 65.0 and (u.spec.move == "air" or u.pos.length() > 9000.0):
+			drop(u)
+
+
+func drop(u: Unit) -> void:
+	if u.smoke: u.smoke.on = false
+	if mark == u: mark = null
+	for o in units:
+		if o.target == u: o.target = null; o.hunting = false
+	for m in missiles:
+		if m.target == u: m.target = null; m.fooled = true; m.bait = m.pos + m.vel * 9.0
+	units.erase(u)
+	u.queue_free()
+
+
+func _fall(u: Unit, dt: float) -> void:
+	u.falling -= dt
+	var floor_y := maxf(u.ground if not is_nan(u.ground) else 0.0, 0.0)
+	if u.spec.move == "air":
+		u.vel += Vector3(0, -13.0, 0) * dt
+		u.vel *= exp(-0.12 * dt)
+		u.rot = (Basis(u.vel.normalized(), 3.2 * u.side * dt) * u.rot.orthonormalized().slerp(Basis.looking_at(u.vel.normalized(), u.rot.y), 1.0 - exp(-1.2 * dt))).orthonormalized()
+		if u.height < floor_y + 3.0 or u.falling <= 0.0:
+			if u.smoke: u.smoke.on = false
+			u.smoke = null
+			fx.boom("splash" if floor_y <= 0.5 and u.height < 8.0 else ("ground" if u.height < floor_y + 8.0 else "air"), u.pos, 1.2 if u.kind == "fighter" else 2.0)
+			_gone(u)
+	else: # roll over and go down slowly
+		u.vel = u.vel * exp(-0.6 * dt)
+		u.vel.y = -0.9 - (26.0 - u.falling) * 0.12
+		u.rot = (Basis(u.rot.z, 0.05 * u.side * dt) * Basis(u.rot.x, 0.022 * dt) * u.rot).orthonormalized()
+		if u.height < -12.0 and u.smoke:
+			u.smoke.on = false
+			u.smoke = null
+		if u.falling <= 0.0: _gone(u)
+
+
+# ------------------------------------------------------------------ thinking
+
+## Chooses whom to fight: a look round every second or so.
+func _pick(u: Unit, dt: float) -> void:
+	u.mood_for -= dt
+	u.phase += dt
+	if u.hunting and u.target != null and (not is_instance_valid(u.target) or not (u.target as Unit).alive or (u.target as Unit).falling >= 0.0):
+		u.hunting = false
+		u.target = null
+	if fmod(u.phase, 1.0) > dt: return
+	var best := SEE
+	var found := false
+	var who: Object = null
+	if hostile(u.team, Unit.Team.YOU) and you_can_be_seen():
+		var d := u.pos.distance_to(me()) * (0.8 if u.team == Unit.Team.LOCALS else 1.0)
+		if d < best:
+			best = d
+			found = true
+	for o in units:
+		if o.alive and o.falling < 0.0 and hostile(u.team, o.team):
+			var d := u.pos.distance_to(o.pos) * (1.0 if o.spec.move == "air" else 1.5)
+			if d < best:
+				best = d
+				who = o
+				found = true
+	if found and who != u.target: u.lock = 0.0
+	u.hunting = found
+	u.target = who if found else null
+
+
+func _lead(from: Vector3, own: Vector3, t: Object, speed: float) -> Vector3:
+	var rel := place_of(t) - from
+	var v := speed_of(t) - own
+	var time := rel.length() / speed
+	for i in 2: time = (rel + v * time).length() / speed
+	return rel + v * time + Vector3(0, 4.905 * time * time, 0)
+
+
+func _think_air(u: Unit, dt: float, attackers: int) -> int:
+	var up := u.up(frame)
+	var way := u.vel.normalized()
+	var floor_y := maxf(u.ground if not is_nan(u.ground) else 0.0, 0.0)
+	var over := u.height - floor_y
+	var fast: float = u.spec.fast
+	var want := way
+	var hard := 0.6
+	var target_ok := u.hunting
+	if target_ok:
+		var rel := place_of(u.target) - u.pos
+		var far := rel.length()
+		var tv := speed_of(u.target)
+		var t_way := tv.normalized() if tv.length() > 5.0 else Vector3.ZERO
+		var chased := t_way.dot(-rel / maxf(far, 1.0)) > 0.93 and far < 1100.0
+		if u.mood == "patrol":
+			u.mood = "attack" if u.target != null or attackers < MOST_ATTACKERS else "wait"
+			if u.mood == "attack" and u.target == null: attackers += 1
+			u.mood_for = 6.0
+		if u.mood == "wait" and attackers < MOST_ATTACKERS:
+			u.mood = "attack"
+			attackers += 1
+		if u.kind == "heavy":
+			# keeps its distance and lets the turret work
+			want = (rel.slide(up).normalized() * (1.0 if far > 1500.0 else -0.2) + up.cross(rel.normalized()) * u.side).normalized()
+			_shoot_turret(u, dt, 620.0, 1500.0, 0.16, 5.0)
+			_try_missile(u, rel, far, dt, 15.0)
+		else:
+			match u.mood:
+				"attack":
+					var aim := _lead(u.pos, u.vel, u.target, 720.0).normalized()
+					want = aim
+					hard = 1.0
+					fast = clampf(tv.length() + (far - 250.0) * 0.14, float(u.spec.slow), float(u.spec.fast))
+					if chased and u.target == null and u.level > 0:
+						u.mood = "dodge"
+						u.mood_for = randf_range(2.5, 4.0)
+						u.side = -u.side
+					if far < 170.0 + maxf(-rel.normalized().dot(tv - u.vel), 0.0) * 0.35:
+						u.mood = "extend"
+						u.mood_for = randf_range(3.0, 5.5)
+						u.side = -1.0 if randf() < 0.5 else 1.0
+					elif way.angle_to(aim) < 0.075 and far < 1000.0:
+						_shoot_nose(u, aim, dt)
+					_try_missile(u, rel, far, dt, 13.0)
+				"dodge": # break hard, changing sides
+					var sw := signf(sin(u.phase * 2.4))
+					want = (way + way.cross(up).normalized() * 1.3 * sw + up * 0.45 * cos(u.phase * 1.3)).normalized()
+					hard = 1.1
+					if u.mood_for <= 0.0: u.mood = "attack"
+				"extend":
+					want = (way - rel.normalized() * 0.4 + way.cross(up).normalized() * 0.6 * u.side + up * 0.28).normalized()
+					if u.mood_for <= 0.0: u.mood = "attack"
+				_: # hang around outside until it is their turn
+					want = (rel.slide(up).normalized() * clampf((far - 1700.0) / 900.0, -1.0, 1.0) + up.cross(rel.normalized()) * u.side + up * clampf((rel.y + 250.0) / 800.0, -0.4, 0.4)).normalized()
+					fast *= 0.85
+	else:
+		u.mood = "patrol"
+		u.lock = maxf(u.lock - dt, 0.0)
+		var rel := frame.to_world(u.home[0], u.home[1], u.home[2]) - u.pos
+		var flat := rel.slide(up)
+		want = (flat.normalized() * clampf((flat.length() - 1100.0) / 700.0, -0.6, 1.0) + up.cross(flat.normalized()) * u.side).normalized()
+		want = (want + up * clampf(rel.dot(up) / 500.0, -0.35, 0.35)).normalized()
+		fast = float(u.spec.slow) * 1.15
+	# keep apart, and never into the ground
+	for o in units:
+		if o != u and o.alive and o.spec.move == "air":
+			var gap := u.pos - o.pos
+			if gap.length_squared() < 4900.0: want += gap.normalized() * 0.6
+	# fights stay low, where there is something to see
+	var roof := maxf(floor_y + 2200.0, place_of(u.target).y - 200.0 if u.hunting and u.target == null else 0.0)
+	if u.height > roof: want = want.slide(up).normalized() - up * clampf((u.height - roof) / 900.0, 0.0, 0.5)
+	var sink := -u.vel.dot(up)
+	var room := 130.0 + maxf(sink, 0.0) * 3.2
+	if over < room or is_nan(u.ground) and u.height < 500.0:
+		want = want.slide(up).normalized() + up * clampf((room - over) / room * 2.2, 0.15, 1.6)
+		hard = 1.25
+	u.fly_toward(want.normalized(), fast, up, dt, hard)
+	return attackers
+
+
+func _shoot_nose(u: Unit, aim: Vector3, dt: float) -> void:
+	u.wait_gun -= dt
+	if u.wait_gun > 0.0: return
+	if u.burst <= 0:
+		u.burst = 9
+	u.burst -= 1
+	u.wait_gun = 0.095 if u.burst > 0 else randf_range(0.7, 1.6)
+	u.side = u.side
+	_side = -_side
+	var miss := 0.017 / skill
+	var d := (aim + Vector3(randfn(0, miss), randfn(0, miss), randfn(0, miss))).normalized()
+	_fire(u.pos + u.rot * Vector3(1.5 * _side, -0.24, -4.0), d * 720.0 + u.vel, u.team, 4.0, 0.0, 1.0)
+
+
+func _shoot_turret(u: Unit, dt: float, speed: float, reach: float, every: float, hurt: float) -> void:
+	if not u.hunting: return
+	var from := u.muzzle()
+	var aim := _lead(from, u.vel, u.target, speed)
+	var off := u.aim_gun(aim.normalized(), dt)
+	u.wait_gun -= dt
+	if aim.length() > reach or off > 0.09 or u.wait_gun > 0.0: return
+	if u.burst <= 0: u.burst = 7
+	u.burst -= 1
+	u.wait_gun = every if u.burst > 0 else randf_range(1.0, 2.0)
+	var miss := 0.02 / skill
+	_fire(from, (aim.normalized() + Vector3(randfn(0, miss), randfn(0, miss), randfn(0, miss))).normalized() * speed + u.vel, u.team, hurt, 0.0, 1.2)
+
+
+func _try_missile(u: Unit, rel: Vector3, far: float, dt: float, every: float) -> void:
+	u.wait_missile -= dt
+	var nose := (-u.rot.z).dot(rel / maxf(far, 1.0))
+	var sees := far > 500.0 and far < 3200.0 and (nose > 0.8 or u.kind != "fighter") and jam <= 0.0
+	if u.target == null and player.flight.mode == Flight.Mode.WATER: sees = false
+	if not sees or u.wait_missile > 0.0:
+		u.lock = maxf(u.lock - dt * 0.8, 0.0)
+		return
+	u.lock += dt / 2.6
+	if u.lock >= 1.0:
+		u.lock = 0.0
+		u.wait_missile = every * randf_range(0.8, 1.5) / skill
+		launch(u.pos - u.rot.y * 1.5 + Vector3(0, 4.0 if u.spec.move != "air" else 0.0, 0), u.vel, -u.rot.z if u.spec.move == "air" else (rel.normalized() + Vector3.UP * 0.9).normalized(), u.team, u.target, u.target == null)
+
+
+func _think_land(u: Unit, dt: float) -> void:
+	if is_nan(u.ground): return
+	var up := u.up(frame)
+	var y := u.ground
+	if u.spec.move == "land":
+		# a slow patrol circle around its post
+		var rel := frame.to_world(u.home[0], u.home[1], u.home[2]) - u.pos
+		var flat := rel.slide(up)
+		var want := (flat.normalized() * clampf((flat.length() - 45.0) / 30.0, -0.5, 1.0) + up.cross(flat.normalized()) * u.side).normalized() if flat.length() > 2.0 else -u.rot.z
+		var ang := (-u.rot.z).signed_angle_to(want, up)
+		u.rot = Basis(up, clampf(ang, -0.5, 0.5) * dt) * u.rot
+		u.vel = (-u.rot.z).slide(up).normalized() * 6.0
+	u.rot = u.rot.orthonormalized().slerp(Basis.looking_at((-u.rot.z).slide(up).normalized(), up), 1.0 - exp(-4.0 * dt))
+	u.set_height(frame, y)
+	u.pos = frame.to_world(u.at[0], u.at[1], u.at[2])
+	if not u.hunting:
+		u.lock = maxf(u.lock - dt, 0.0)
+		return
+	var rel2 := place_of(u.target) - u.pos
+	var far := rel2.length()
+	match u.kind:
+		"tank": _shoot_turret(u, dt, 560.0, 1500.0, 0.42, 7.0)
+		"launcher":
+			u.aim_gun((rel2 + Vector3(0, far * 0.12, 0)).normalized(), dt, 0.9)
+			_try_missile(u, rel2, far, dt, 11.0)
+		"artillery": _flak(u, dt, 3600.0, 2.4)
+
+
+## Big guns: shells timed to burst where you are going to be.
+func _flak(u: Unit, dt: float, reach: float, every: float) -> void:
+	var from := u.muzzle()
+	var aim := _lead(from, Vector3.ZERO, u.target, 620.0)
+	var off := u.aim_gun(aim.normalized(), dt, 0.55)
+	u.wait_gun -= dt
+	if aim.length() > reach or aim.length() < 250.0 or off > 0.12 or u.wait_gun > 0.0: return
+	u.wait_gun = every * randf_range(0.8, 1.3)
+	var miss := 0.018 / skill
+	var d := (aim.normalized() + Vector3(randfn(0, miss), randfn(0, miss), randfn(0, miss))).normalized()
+	_fire(from, d * 620.0, u.team, 22.0, aim.length() / 620.0 * randf_range(0.95, 1.03), 3.0)
+	fx.boom("flak", from, 0.7)
+
+
+func _sail(u: Unit, dt: float, speed: float, y: float) -> void:
+	var up := u.up(frame)
+	var rel := frame.to_world(u.home[0], u.home[1], u.home[2]) - u.pos
+	var flat := rel.slide(up)
+	var want := (flat.normalized() * clampf((flat.length() - 420.0) / 200.0, -0.5, 1.0) + up.cross(flat.normalized()) * u.side).normalized() if flat.length() > 2.0 else -u.rot.z
+	if not is_nan(u.ground) and u.ground > y - 9.0: want = flat.normalized() if flat.length() > 30.0 else want
+	var way := (-u.rot.z).slide(up).normalized()
+	var ang := way.signed_angle_to(want, up)
+	way = way.rotated(up, clampf(ang * 0.5, -0.16, 0.16) * dt)
+	var bob := Vector3(sin(u.phase * 0.71) * 0.02, 0, sin(u.phase * 0.53) * 0.035 - clampf(ang, -1, 1) * 0.06)
+	u.rot = Basis.looking_at(way, up) * Basis.from_euler(bob)
+	u.vel = way * speed
+	u.set_height(frame, lerpf(u.height, y, 1.0 - exp(-0.7 * dt)))
+	u.pos = frame.to_world(u.at[0], u.at[1], u.at[2])
+
+
+func _think_boat(u: Unit, dt: float) -> void:
+	var wave := player.ocean.get_wave_height(Vector3(u.pos.x, 0, u.pos.z)) * 0.6 if u.pos.length() < 1500.0 else 0.0
+	_sail(u, dt, 13.0, wave)
+	if not u.hunting: return
+	var rel := place_of(u.target) - u.pos
+	if u.target == null and player.flight.altitude < -6.0: # rolls depth charges when you hide below it
+		u.wait_gun -= dt
+		if rel.length() < 260.0 and u.wait_gun <= 0.0:
+			u.wait_gun = 2.2
+			flares.append([u.pos, Vector3(randf_range(-6, 6), 4, randf_range(-6, 6)), 0.0, null, clampf(player.flight.altitude, -70.0, -14.0), u.team])
+		return
+	_shoot_turret(u, dt, 640.0, 1700.0, 0.12, 4.0)
+	_try_missile(u, rel, rel.length(), dt, 16.0)
+
+
+func _think_sub(u: Unit, dt: float) -> void:
+	var under := u.target == null and player.flight.mode == Flight.Mode.WATER or u.target != null and (u.target as Unit).height < -4.0
+	var y := -34.0 if under or not u.hunting else -3.4 # comes up to fire at things in the sky
+	if not is_nan(u.ground): y = maxf(y, minf(u.ground + 14.0, -3.4))
+	_sail(u, dt, 11.0, y)
+	if not u.hunting: return
+	var rel := place_of(u.target) - u.pos
+	var far := rel.length()
+	if under:
+		u.wait_missile -= dt
+		if far < 750.0 and far > 60.0: u.lock += dt / 2.5
+		if u.lock >= 1.0 and u.wait_missile <= 0.0:
+			u.lock = 0.0
+			u.wait_missile = 8.0 / skill
+			var m := launch(u.pos - u.rot.z * 34.0, u.vel, (rel.normalized() - u.rot.z).normalized(), u.team, u.target, u.target == null)
+			m.wet = true
+			m.top = 62.0
+			m.life = 14.0
+			m.agile = 0.55
+	elif u.height > -6.0:
+		_try_missile(u, rel, far, dt, 12.0)
+
+
+# ------------------------------------------------------------------ rounds and missiles
+
+func _fire(from: Vector3, v: Vector3, team: int, hurt: float, fuse: float, size: float) -> void:
+	if rounds.size() < 210: rounds.append([from, v, 0.0, team, hurt, fuse, size])
+
+
+## Tests one flying round against everything it could hurt. Returns true if it hit.
+func hits(a: Vector3, b: Vector3, team: int, much: float) -> bool:
+	for u in units:
+		if not u.alive or u.team == team or u.falling >= 0.0 or not (hostile(team, u.team) or team == Unit.Team.YOU): continue
+		var r: float = u.spec.r
+		var h: float = u.spec.half
+		var reach := r + h + 20.0
+		if (u.pos - b).length_squared() > reach * reach: continue
+		var mid := u.pos + u.rot.y * (r * 0.4 if u.spec.move in ["land", "still", "sea"] else 0.0)
+		var near := Geometry3D.get_closest_points_between_segments(a, b, mid - u.rot.z * h, mid + u.rot.z * (h + 0.01))
+		if near[0].distance_to(near[1]) < r:
+			fx.boom("hit", near[0], 1.0)
+			hurt_unit(u, much, team)
+			return true
+	return false
+
+
+func _step_rounds(dt: float, moved: Vector3) -> void:
+	var keep := []
+	var mine := me()
+	var can := you_can_be_seen()
+	var sea := player.flight.water
+	for r in rounds:
+		var a: Vector3 = r[0]
+		r[1] += Vector3(0, -9.81 * dt, 0)
+		r[0] += r[1] * dt - moved
+		r[2] += dt
+		var b: Vector3 = r[0]
+		if r[5] > 0.0:
+			if r[2] >= r[5]:
+				fx.boom("flak", b, 1.3)
+				var near := b.distance_to(mine)
+				if can and near < 42.0 and hostile(r[3], Unit.Team.YOU): player.hurt(float(r[4]) * (1.0 - near / 60.0), b)
+				for u in units:
+					if u.alive and hostile(r[3], u.team) and u.pos.distance_to(b) < 40.0: hurt_unit(u, r[4], r[3])
+				continue
+		elif can and hostile(r[3], Unit.Team.YOU) and (b - mine).length_squared() < 1600.0:
+			var c := Geometry3D.get_closest_point_to_segment(mine, a - moved, b)
+			if c.distance_to(mine) < 4.2:
+				fx.boom("hit", c, 0.8)
+				player.hurt(r[4], a)
+				continue
+		if r[3] != Unit.Team.YOU and hits(a - moved, b, r[3], r[4]): continue
+		if b.y < sea and a.y >= sea and player.flight.ground < sea:
+			if b.length() < 900.0: fx.boom("splash", b, 0.22 * float(r[6]))
+			continue
+		if r[2] < (3.4 if r[5] == 0.0 else 9.0): keep.append(r)
+	rounds = keep
+	var n := mini(rounds.size(), 220)
+	_mm.visible_instance_count = n
+	for i in n:
+		var r: Array = rounds[i]
+		var d: Vector3 = ((r[1] as Vector3) - player.flight.vel * (1.0 if can else 0.0)).normalized()
+		_mm.set_instance_transform(i, Transform3D(Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.98 else Vector3.RIGHT) * Basis.from_scale(Vector3(r[6], r[6], 1.0)), r[0]))
+		_mm.set_instance_color(i, [Color(1, 0.55, 0.2), Color(0.35, 1.0, 0.5), Color(1.0, 0.25, 0.2)][r[3]])
+
+
+func _missile_node() -> Node3D:
+	if not _spare.is_empty():
+		var s: Node3D = _spare.pop_back()
+		s.visible = true
+		return s
+	if _body_mesh == null:
+		var st := SurfaceTool.new()
+		var tube := CylinderMesh.new()
+		tube.top_radius = 0.13
+		tube.bottom_radius = 0.13
+		tube.height = 2.6
+		tube.radial_segments = 12
+		var tip := CylinderMesh.new()
+		tip.top_radius = 0.0
+		tip.bottom_radius = 0.13
+		tip.height = 0.5
+		tip.radial_segments = 12
+		var lie := Basis(Vector3.RIGHT, -PI / 2.0)
+		st.append_from(tube, 0, Transform3D(lie, Vector3.ZERO))
+		st.append_from(tip, 0, Transform3D(lie, Vector3(0, 0, -1.55)))
+		var fin := BoxMesh.new()
+		fin.size = Vector3(0.9, 0.03, 0.4)
+		st.append_from(fin, 0, Transform3D(Basis.IDENTITY, Vector3(0, 0, 1.1)))
+		st.append_from(fin, 0, Transform3D(Basis(Vector3.FORWARD, PI / 2.0), Vector3(0, 0, 1.1)))
+		_body_mesh = st.commit()
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.7, 0.7, 0.68)
+		mat.roughness = 0.4
+		mat.metallic = 0.3
+		_body_mesh.surface_set_material(0, mat)
+	var n := MeshInstance3D.new()
+	n.mesh = _body_mesh
+	add_child(n)
+	return n
+
+
+func launch(from: Vector3, own: Vector3, way: Vector3, team: int, target: Object, at_you: bool) -> Missile:
+	var m := Missile.new()
+	m.pos = from
+	m.vel = own + way * 35.0
+	m.team = team
+	m.target = target
+	m.at_you = at_you
+	if team == Unit.Team.YOU:
+		m.agile = 1.9
+		m.top = 430.0
+		m.hurt = 70.0
+	m.node = _missile_node()
+	m.trail = fx.trail(0.8, 3.6, Color(0.82, 0.82, 0.84, 0.75), 1.0, 5.0)
+	missiles.append(m)
+	fx.heard.append(["missile", from, 1.0])
+	return m
+
+
+## Your missile: goes for the marked target, or straight ahead without one.
+func fire_missile() -> void:
+	if missiles_left < 1.0 or not you_can_be_seen(): return
+	missiles_left -= 1.0
+	_side = -_side
+	var f := player.flight
+	var m := launch(me() + f.basis * Vector3(2.4 * _side, -0.6, -1.0), f.vel, player.aim, Unit.Team.YOU, mark if lock >= 1.0 else null, false)
+	if m.target == null:
+		m.fooled = true
+		m.bait = me() + player.aim * 6000.0
+	if f.mode == Flight.Mode.WATER:
+		m.wet = true
+		m.top = 95.0
+
+
+func drop_flares() -> void:
+	if flares_ready < 1.0 or not you_can_be_seen(): return
+	flares_ready = 0.0
+	jam = 2.5
+	var f := player.flight
+	for i in 8:
+		var a := (i - 3.5) * 0.32
+		flares.append([me() - f.forward() * 5.0, f.vel * 0.8 + f.basis * Vector3(sin(a) * 34.0, -9.0 + absf(sin(a)) * 16.0, 12.0), 0.0, fx.trail(0.6, 1.8, Color(0.75, 0.75, 0.75, 0.45), 0.6)])
+	for m in missiles:
+		if m.at_you and not m.fooled and m.pos.distance_to(me()) < 2600.0 and randf() < 0.88:
+			m.fooled = true
+			m.bait = me() - f.forward() * 60.0 + Vector3(0, -60, 0)
+	fx.heard.append(["flares", me(), 1.0])
+
+
+func _step_flares(dt: float, moved: Vector3) -> void:
+	var keep := []
+	for f in flares:
+		var sinking: bool = f.size() > 4 # a depth charge
+		if sinking and f[0].y < 0.0: f[1] = Vector3(f[1].x * exp(-dt), -14.0, f[1].z * exp(-dt))
+		else:
+			f[1] += Vector3(0, -9.81, 0) * dt
+			f[1] *= exp(-(0.6 if not sinking else 0.0) * dt)
+		f[0] += f[1] * dt - moved
+		f[2] += dt
+		if f[3]: fx.feed(f[3], f[0], dt)
+		if sinking and f[0].y <= f[4]:
+			fx.boom("splash", f[0], 1.3)
+			var near: float = f[0].distance_to(me())
+			if near < 45.0 and you_can_be_seen(): player.hurt(34.0 * (1.0 - near / 60.0), f[0])
+			continue
+		if f[2] < (3.2 if not sinking else 20.0): keep.append(f)
+		elif f[3]: f[3].on = false
+	flares = keep
+	for i in _flare_nodes.size():
+		_flare_nodes[i].visible = i < flares.size()
+		if i < flares.size(): _flare_nodes[i].position = flares[i][0]
+
+
+func _step_missiles(dt: float, moved: Vector3) -> void:
+	var keep: Array[Missile] = []
+	for m in missiles:
+		m.age += dt
+		var goal := m.bait
+		var gv := Vector3.ZERO
+		var have := m.at_you and you_can_be_seen() or m.target != null and is_instance_valid(m.target) and (m.target as Unit).alive
+		if not m.fooled and not have:
+			m.fooled = true
+			m.bait = m.pos + m.vel * 9.0
+			goal = m.bait
+		if not m.fooled:
+			goal = me() if m.at_you else (m.target as Unit).pos
+			gv = player.flight.vel if m.at_you else (m.target as Unit).vel
+		else: m.bait -= moved
+		var rel := goal - m.pos
+		var far := rel.length()
+		var speed := move_toward(m.vel.length(), m.top, (150.0 if not m.wet else 40.0) * dt)
+		var tgo := clampf(far / maxf(speed - gv.dot(rel / maxf(far, 1.0)), 60.0), 0.0, 6.0)
+		var want := (rel + gv * tgo * 0.85).normalized()
+		var way := m.vel.normalized()
+		var axis := way.cross(want)
+		if axis.length() > 1e-5: way = way.rotated(axis.normalized(), minf(way.angle_to(want), m.agile * dt * clampf(m.age * 2.0, 0.1, 1.0)))
+		m.vel = way * speed
+		var a := m.pos - moved
+		m.pos += m.vel * dt - moved
+		m.node.transform = Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT), m.pos)
+		if not m.wet or fmod(m.age, 0.1) < dt: fx.feed(m.trail, m.pos - way * 1.6, dt)
+		var bang := m.age > m.life
+		var close := (m.pos if m.fooled else Geometry3D.get_closest_point_to_segment(goal, a, m.pos)).distance_to(goal)
+		var size := 8.0 if m.at_you else float((m.target as Unit).spec.r) + float((m.target as Unit).spec.half) * 0.6 + 4.0 if m.target else 10.0
+		if close < size and (m.age > 0.35 or not m.at_you):
+			bang = true
+			if not m.fooled:
+				if m.at_you: player.hurt(m.hurt, m.pos)
+				else: hurt_unit(m.target, m.hurt, m.team)
+		if m.team == Unit.Team.YOU and m.fooled and hits(a, m.pos, m.team, m.hurt): bang = true
+		if not m.wet and m.pos.y < player.flight.water - 1.0 and player.flight.ground < 0.0: bang = true
+		if m.wet and m.pos.y > player.flight.water: m.vel.y = minf(m.vel.y, -4.0)
+		if m.age > 0.6 and player.flight.ground > 0.0 and m.pos.length() < 2500.0 and m.pos.y < player.flight.ground - 60.0: bang = true
+		if bang:
+			fx.boom("splash" if m.wet or m.pos.y < 1.0 else "air", m.pos, 0.65)
+			m.trail.on = false
+			m.node.visible = false
+			_spare.append(m.node)
+		else: keep.append(m)
+	missiles = keep
+
+
+## Missiles coming at you, nearest first.
+func incoming() -> Array[Missile]:
+	var out: Array[Missile] = []
+	for m in missiles:
+		if m.at_you and not m.fooled: out.append(m)
+	out.sort_custom(func(a: Missile, b: Missile) -> bool: return a.pos.distance_to(me()) < b.pos.distance_to(me()))
+	return out
+
+
+# ------------------------------------------------------------------ your sight
+
+func _step_mark(dt: float) -> void:
+	var best := 1e9
+	var pick: Unit = null
+	for u in units:
+		if not u.alive or u.falling >= 0.0 or not hostile(Unit.Team.YOU, u.team): continue
+		var rel := u.pos - me()
+		var far := rel.length()
+		if far > LOCK_FAR: continue
+		var off := player.aim.angle_to(rel)
+		if off > 0.55: continue
+		var score := off * 2.2 + far / LOCK_FAR - (0.35 if u == mark else 0.0)
+		if score < best:
+			best = score
+			pick = u
+	if pick != mark:
+		mark = pick
+		lock = 0.0
+	if mark: lock = minf(lock + dt / 0.9, 1.0)
+
+
+## Where to shoot so a round meets the marked target, or zero.
+func lead_for(u: Unit, speed: float) -> Vector3:
+	return _lead(me(), player.flight.vel, u, speed)
+
+
+# ------------------------------------------------------------------ ground heights for units, and rewinding
+
+func wanted_probes(most: int) -> Array[Vector3]:
+	_asked.clear()
+	var out: Array[Vector3] = []
+	var n := units.size()
+	for k in n:
+		if out.size() >= most: break
+		var u := units[(_ask_from + k) % n]
+		if not u.alive or (u.spec.move == "still" and not is_nan(u.ground)): continue
+		out.append(u.dir() if u.vel.length() < 20.0 else frame.dir_to_planet((u.pos + u.vel * 0.5 + Vector3(0, frame.radius, 0)).normalized()))
+		_asked.append(u)
+	if n > 0: _ask_from = (_ask_from + most) % n
+	return out
+
+
+func got_probes(p: PackedFloat32Array, from: int) -> void:
+	for i in _asked.size():
+		if is_instance_valid(_asked[i]) and from + i < p.size():
+			var u: Unit = _asked[i]
+			var first := is_nan(u.ground)
+			u.ground = p[from + i]
+			if first and u.spec.move in ["land", "still"]: u.set_height(frame, u.ground)
+
+
+func snapshot() -> Array:
+	var s := {}
+	for u in units:
+		if u.alive: s[u] = u.save()
+	return [clock, s]
+
+
+func restore(shot: Array) -> void:
+	var when: float = shot[0]
+	var s: Dictionary = shot[1]
+	for i in range(units.size() - 1, -1, -1):
+		var u := units[i]
+		if s.has(u):
+			if not u.alive:
+				for mi: MeshInstance3D in u.find_children("*", "MeshInstance3D", true, false): mi.material_overlay = null
+			if u.smoke and s[u][4] < 0.0:
+				u.smoke.on = false
+				u.smoke = null
+			u.restore(s[u])
+		elif u.born > when: drop(u)
+	clock = when
+	var b := frame.basis()
+	for u in units:
+		u.enter(frame, b)
+		u.position = u.pos
+		u.basis = u.rot
+
+
+func clear_shots() -> void:
+	rounds.clear()
+	flares.clear()
+	for m in missiles:
+		m.node.visible = false
+		_spare.append(m.node)
+	missiles.clear()
+	fx.clear()
+	for u in units:
+		u.smoke = null
+		u.lock = 0.0
+		u.wait_missile = maxf(u.wait_missile, 4.0)
+	_mm.visible_instance_count = 0
+	for f in _flare_nodes: f.visible = false
+	missiles_left = 4.0
+	flares_ready = 1.0
+	lock = 0.0
+
+
+func clear_all() -> void:
+	clear_shots()
+	for u in units: u.queue_free()
+	units.clear()
+	mark = null

@@ -19,6 +19,13 @@ layout(push_constant, std430) uniform Push {
 	vec4 shape; // continent wavelength, mountain height, sea bias, texel size (m)
 } pc;
 
+#if defined(PASS_TREES)
+layout(set = 1, binding = 1, std430) restrict readonly buffer Pads { vec4 pads[48]; }; // direction, radius | height
+#else
+layout(set = 0, binding = 2, std430) restrict readonly buffer Pads { vec4 pads[48]; };
+#endif
+const int PAD_COUNT = 24;
+
 const int RES = 131; // 129 samples plus a border of 1
 
 float hash_u(uvec3 v) { return float(v.x) * (1.0 / 4294967295.0); }
@@ -149,6 +156,13 @@ float planet_height(vec3 dir, float texel, out float mask) {
 	// beaches: flatten the last metres above and below the waterline
 	float t = height / 14.0;
 	height = abs(t) < 1.0 ? height * mix(0.28, 1.0, t * t) : height;
+	// level ground for bases, with sloping edges
+	for (int i = 0; i < PAD_COUNT; i++) {
+		float r = pads[i * 2].w;
+		if (r <= 0.0) break;
+		float far_ = length(dir - pads[i * 2].xyz) * R;
+		if (far_ < r * 1.7) height = mix(pads[i * 2 + 1].x, height, smoothstep(r, r * 1.7, far_));
+	}
 	return height;
 }
 
@@ -234,6 +248,10 @@ void main() {
 		vec3 q = dir * pc.origin.w;
 		float patch_ = noised(q / 170.0 + 3.0).x + noised(q / 61.0 + 8.0).x * 0.5;
 		grow = smoothstep(-0.10, 0.45, patch_) * 0.95 + 0.05;
+	}
+	for (int i = 0; i < PAD_COUNT; i++) {
+		if (pads[i * 2].w <= 0.0) break;
+		if (length(dir - pads[i * 2].xyz) * pc.origin.w < pads[i * 2].w * 1.25) return;
 	}
 	if (r2.x >= grow) return;
 	uint k = atomicAdd(count, 1u) * 16u;

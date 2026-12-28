@@ -1,0 +1,213 @@
+class_name Unit
+extends Node3D
+## Anything that can fight or be shot: planes, tanks, launchers, guns, boats, submarines.
+## Its place is kept in planet space with 64-bit numbers; pos, vel, and rot are the same in world space.
+
+const KINDS := {
+	"fighter": {"hp": 38.0, "r": 4.5, "half": 3.0, "move": "air", "slow": 105.0, "fast": 205.0, "g": 6.5, "say": "Fighter"},
+	"heavy": {"hp": 170.0, "r": 6.0, "half": 6.0, "move": "air", "slow": 85.0, "fast": 130.0, "g": 2.4, "say": "Heavy", "muzzle": 3.0},
+	"tank": {"hp": 55.0, "r": 3.6, "half": 2.0, "move": "land", "say": "Tank", "muzzle": 6.6, "gun": 1.75},
+	"launcher": {"hp": 50.0, "r": 4.2, "half": 0.0, "move": "still", "say": "Launcher", "muzzle": 2.6, "gun": 2.7},
+	"artillery": {"hp": 95.0, "r": 5.0, "half": 2.0, "move": "still", "say": "Artillery", "muzzle": 15.0, "gun": 2.6},
+	"gunboat": {"hp": 230.0, "r": 5.5, "half": 19.0, "move": "sea", "say": "Gunboat", "muzzle": 6.5, "gun": 3.8},
+	"submarine": {"hp": 240.0, "r": 5.0, "half": 26.0, "move": "deep", "say": "Submarine"},
+}
+enum Team { YOU, LOCALS, RAIDERS }
+
+var kind := ""
+var spec := {}
+var team := Team.LOCALS
+var at := [0.0, 1.0, 0.0] # planet space, metres from the centre
+var pos := Vector3.ZERO
+var vel := Vector3.ZERO
+var rot := Basis.IDENTITY
+var _pv := Vector3.ZERO
+var _pr := Basis.IDENTITY
+var ground := NAN
+var height := 0.0 # above sea level
+var hp := 1.0
+var alive := true
+var falling := -1.0 # seconds left of a burning plane going down
+var born := 0.0
+var died := 0.0
+var level := 1
+var home := [0.0, 1.0, 0.0] # where it belongs, planet space
+var site: Object
+var ask := true # still needs its ground height
+var smoke: Fx.Trail
+var flash := 0.0
+
+# thinking
+var mood := "patrol"
+var mood_for := 0.0
+var target: Object # a Unit, or null for you
+var hunting := false
+var wait_gun := 0.0
+var burst := 0
+var wait_missile := 6.0
+var lock := 0.0
+var side := 1.0
+var turning := Vector3.ZERO
+var phase := 0.0
+var turret: Node3D
+var barrel: Node3D
+
+static var _models := {}
+static var _paints := {}
+
+
+static func make(what: String, whose: int, paint: Color, accent: Color) -> Unit:
+	var u := Unit.new()
+	u.kind = what
+	u.spec = KINDS[what]
+	u.team = whose as Team
+	u.hp = u.spec.hp
+	u.phase = randf() * TAU
+	u.side = -1.0 if randf() < 0.5 else 1.0
+	if not _models.has(what):
+		_models[what] = load("res://assets/units/%s.glb" % what)
+	var m: Node3D = _models[what].instantiate()
+	u.add_child(m)
+	for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+		u._dress(mi, what, paint, accent)
+		if mi.name == "Turret": u.turret = mi
+		if mi.name == "Barrel": u.barrel = mi
+	if u.barrel and u.turret: # the gun tips up and down inside the turning turret
+		u.barrel.owner = null
+		u.barrel.position -= u.turret.position
+		u.barrel.get_parent().remove_child(u.barrel)
+		u.turret.add_child(u.barrel)
+	return u
+
+
+func _dress(mi: MeshInstance3D, what: String, paint: Color, accent: Color) -> void:
+	for i in mi.mesh.get_surface_count():
+		var old := mi.mesh.surface_get_material(i)
+		var part := old.resource_name if old else ""
+		var key := "%s|%s|%s|%s|%s" % [what, mi.name, part, paint, accent]
+		if not _paints.has(key):
+			var made: Material = null
+			if part in ["Hull", "Accent"]:
+				var s := ShaderMaterial.new()
+				s.shader = load("res://src/ship/hull.gdshader")
+				s.set_shader_parameter(&"part_offset", mi.position)
+				s.set_shader_parameter(&"paint", paint if part == "Hull" else accent)
+				s.set_shader_parameter(&"paint2", paint.darkened(0.45))
+				s.set_shader_parameter(&"two_tone", 1.0 if part == "Hull" else 0.0)
+				s.set_shader_parameter(&"soot_on", 0.0)
+				s.set_shader_parameter(&"panel", 2.4 if what in ["gunboat", "submarine"] else (1.4 if what == "heavy" else 1.0))
+				made = s
+			elif part == "Glow":
+				var g := StandardMaterial3D.new()
+				g.albedo_color = Color.BLACK
+				g.emission_enabled = true
+				g.emission = accent.lightened(0.25)
+				g.emission_energy_multiplier = 14.0
+				made = g
+			_paints[key] = made
+		if _paints[key]: mi.set_surface_override_material(i, _paints[key])
+
+
+# ------------------------------------------------------------------ place
+
+static func spot(f: PlanetFrame, dir: Array, x: float, z: float, h: float) -> Array:
+	# x, z metres sideways from a direction, on the sphere, h above the sea
+	var d := [dir[0], dir[1], dir[2]]
+	PlanetFrame._normalize(d)
+	var a := [d[1], -d[0], 0.0] if absf(d[2]) > 0.9 else [d[1], -d[0], 0.0]
+	if absf(a[0]) + absf(a[1]) < 1e-6: a = [1.0, 0.0, 0.0]
+	PlanetFrame._normalize(a)
+	var b := [d[1] * a[2] - d[2] * a[1], d[2] * a[0] - d[0] * a[2], d[0] * a[1] - d[1] * a[0]]
+	var o := [0.0, 0.0, 0.0]
+	for i in 3: o[i] = d[i] * f.radius + a[i] * x + b[i] * z
+	PlanetFrame._normalize(o)
+	for i in 3: o[i] *= f.radius + h
+	return o
+
+
+func enter(f: PlanetFrame, b: Basis) -> void:
+	pos = f.to_world(at[0], at[1], at[2])
+	vel = b * _pv
+	rot = b * _pr
+
+
+func leave(f: PlanetFrame, back: Basis, dt: float) -> void:
+	var d := back * (vel * dt)
+	for i in 3: at[i] += float(d[i])
+	_pv = back * vel
+	_pr = back * rot
+	height = sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2]) - f.radius
+	pos += vel * dt
+	position = pos
+	basis = rot
+
+
+## Puts it at a height above the sea without moving it sideways.
+func set_height(f: PlanetFrame, h: float) -> void:
+	var l := sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2])
+	for i in 3: at[i] *= (f.radius + h) / l
+	height = h
+
+
+func up(f: PlanetFrame) -> Vector3:
+	return (pos + Vector3(0, f.radius, 0)).normalized()
+
+
+func dir() -> Vector3:
+	var d := [at[0], at[1], at[2]]
+	PlanetFrame._normalize(d)
+	return Vector3(d[0], d[1], d[2])
+
+
+func save() -> Array:
+	return [at.duplicate(), _pv, _pr, hp, falling, height, mood]
+
+
+func restore(s: Array) -> void:
+	at = s[0].duplicate()
+	_pv = s[1]
+	_pr = s[2]
+	hp = s[3]
+	falling = s[4]
+	height = s[5]
+	mood = s[6]
+	alive = true
+	visible = true
+	lock = 0.0
+
+
+# ------------------------------------------------------------------ moving and aiming
+
+## Flies toward a direction like a plane: limited g, banking into the turn.
+func fly_toward(want: Vector3, fast: float, u: Vector3, dt: float, hard := 1.0) -> void:
+	var speed := maxf(vel.length(), 20.0)
+	var way := vel / speed
+	var axis := way.cross(want)
+	var ang := way.angle_to(want)
+	var most: float = minf(float(spec.g) * hard * 9.81 / speed, 1.3)
+	var rate := axis.normalized() * minf(ang * 2.2, most) if axis.length() > 1e-5 else Vector3.ZERO
+	if ang > 3.0: rate = u * most * side
+	turning = turning.lerp(rate, 1.0 - exp(-3.5 * dt))
+	var a := turning.length() * dt
+	if a > 1e-7: way = way.rotated(turning.normalized(), a).normalized()
+	speed = move_toward(speed, fast, (16.0 if fast > speed else 22.0) * dt)
+	vel = way * speed
+	var lift := u * 9.81 + turning.cross(way) * speed
+	if lift.length() < 0.5 or absf(lift.normalized().dot(way)) > 0.98: lift = rot.y
+	rot = rot.orthonormalized().slerp(Basis.looking_at(way, lift), 1.0 - exp(-4.0 * dt)).orthonormalized()
+
+
+## Turns the gun toward a world direction. Returns how far off it still is (radians).
+func aim_gun(d: Vector3, dt: float, quick := 1.1) -> float:
+	if turret == null: return 9.0
+	var l := rot.transposed() * d
+	var yaw := atan2(-l.x, -l.z)
+	var pitch := clampf(asin(clampf(l.normalized().y, -1.0, 1.0)), -0.12, 1.4)
+	turret.rotation.y = rotate_toward(turret.rotation.y, yaw, quick * dt)
+	if barrel: barrel.rotation.x = rotate_toward(barrel.rotation.x, pitch, quick * dt)
+	return absf(angle_difference(turret.rotation.y, yaw)) + (absf(barrel.rotation.x - pitch) if barrel else 0.0)
+
+
+func muzzle() -> Vector3:
+	if barrel: return barrel.global_position - barrel.global_basis.z * float(spec.get("muzzle", 2.0))
+	return pos - rot.z * 5.5

@@ -3,6 +3,8 @@ shader_type spatial;
 uniform vec3 paint : source_color = vec3(0.50, 0.53, 0.56);
 uniform vec3 paint2 : source_color = vec3(0.24, 0.27, 0.31);
 uniform float two_tone = 1.0;
+uniform float soot_on = 1.0;
+uniform float panel = 1.0; // size of the plates: larger on ships and buildings
 uniform vec3 part_offset = vec3(0.0); // wings have their own origin
 varying vec3 p_obj;
 varying vec3 n_obj;
@@ -20,6 +22,7 @@ void fragment() {
 	vec3 an = abs(n_obj);
 	// u runs along the ship, v across it
 	vec2 uv = an.y > an.x ? vec2(p_obj.z, p_obj.x) : vec2(p_obj.z, p_obj.y + 31.0);
+	uv /= panel;
 	float px = max(length(fwidth(uv)), 1e-4);
 	// staggered panels
 	float row = floor(uv.y / 0.62);
@@ -50,7 +53,7 @@ void fragment() {
 	metal = mix(metal, 0.95, wear);
 	rough = mix(rough, 0.3, wear);
 	// soot around the engines, streaked backward
-	float soot = smoothstep(2.6, 5.8, p_obj.z) * smoothstep(0.25, 0.7, fbm(vec2(p_obj.z * 0.7, uv.y * 7.0)) + smoothstep(4.0, 6.0, p_obj.z) * 0.35) * (1.0 - smoothstep(1.9, 2.8, abs(p_obj.x)));
+	float soot = soot_on * smoothstep(2.6, 5.8, p_obj.z) * smoothstep(0.25, 0.7, fbm(vec2(p_obj.z * 0.7, uv.y * 7.0)) + smoothstep(4.0, 6.0, p_obj.z) * 0.35) * (1.0 - smoothstep(1.9, 2.8, abs(p_obj.x)));
 	col = mix(col, vec3(0.025, 0.022, 0.02), soot * 0.85);
 	rough = mix(rough, 0.85, soot);
 	metal *= 1.0 - soot;

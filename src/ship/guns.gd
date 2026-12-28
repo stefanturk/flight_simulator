@@ -15,6 +15,8 @@ var _mm := MultiMesh.new()
 var _light: OmniLight3D
 var _puffs: Array[GPUParticles3D] = []
 var _next := 0
+var war: War
+var hurt := 5.0
 
 
 func _ready() -> void:
@@ -44,6 +46,7 @@ func _ready() -> void:
 	for i in 10:
 		var p := Wreck.puffs(16, 0.9, [[0.0, Color(0.8, 0.75, 0.7, 0.7)], [1.0, Color(0.6, 0.58, 0.55, 0)]], 0.0, 0.8, 6.0, Vector2(6, 22), 24.0, Vector3(0, -14, 0), true)
 		p.emitting = false
+		p.local_coords = true
 		add_child(p)
 		_puffs.append(p)
 
@@ -81,6 +84,9 @@ func update(dt: float, ship: Transform3D, aim: Vector3, ship_vel: Vector3, water
 		var before: Vector3 = r[0]
 		r[0] += r[1] * dt - slide
 		r[2] += dt
+		if war and war.hits(before - slide, r[0], Unit.Team.YOU, hurt):
+			hits += 1
+			continue
 		var g: float = r[3] if not is_nan(r[3]) else (ground_near if r[0].length() < 150.0 else -1e9)
 		var floor_y := maxf(g, water)
 		if before.y > water and r[0].y <= floor_y:

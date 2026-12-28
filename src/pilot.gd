@@ -45,6 +45,34 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 				p.look_yaw = 0.35
 				p.look_pitch = -0.12
 				p.guns.firing = true
+		"fight": # hunts whatever is marked, dodges missiles, stays out of the ground
+			return func(p: Player) -> void:
+				var fl := p.flight
+				var u: Unit = p.war.mark
+				if u == null:
+					var near := 1e9
+					for o in p.war.alive():
+						if p.war.hostile(0, o.team) and o.pos.distance_to(p.war.me()) < near:
+							near = o.pos.distance_to(p.war.me())
+							u = o
+				var low := maxf(fl.ground, fl.water) + 180.0
+				fl.throttle = 0.8
+				p.guns.firing = false
+				if u == null:
+					_hold(fl, maxf(low, 700.0))
+					fl.turn = 0.0
+					return
+				var to := p.war.lead_for(u, Guns.SPEED)
+				var l := fl.basis.transposed() * to.normalized()
+				fl.turn = clampf(l.x * 4.0 if l.z < 0.0 else signf(l.x), -1.0, 1.0)
+				_hold(fl, clampf(u.pos.y, low, maxf(low, 2000.0)))
+				if l.z < -0.5 and fl.altitude < 2600.0: fl.pitch = clampf(l.y * 5.0, -1.0, 1.0)
+				if absf(fl.bank()) > 0.6 and absf(fl.forward().y) < 0.3: fl.pitch = maxf(fl.pitch, 0.7)
+				if fl.altitude < low: _hold(fl, low + 200.0)
+				p.guns.firing = to.length() < 1300.0 and p.aim.angle_to(to) < 0.13
+				if p.war.lock >= 1.0 and fmod(p.time, 3.0) < 0.02: p.war.fire_missile()
+				var m := p.war.incoming()
+				if not m.is_empty() and m[0].pos.distance_to(p.war.me()) < 900.0: p.war.drop_flares()
 		"roll":
 			return func(p: Player) -> void:
 				if p.time > 1.6 and p.time < 1.65:

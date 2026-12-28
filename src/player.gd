@@ -8,6 +8,11 @@ var ship := Ship.new()
 var sound := ShipSound.new()
 var guns := Guns.new()
 var life := SeaLife.new()
+var war := War.new()
+var hull := 100.0
+var hit_flash := 0.0
+var hit_from := Vector3.ZERO
+var _safe_for := 9.0
 var frame: PlanetFrame
 var terrain: PlanetTerrain
 var ocean: TidewaterOcean
@@ -44,6 +49,7 @@ var _start: Array = []
 var _torn: Wreck
 var _probe_round: Array = []
 var _probe_piece: Array = []
+var _probe_war := 0
 
 
 func _ready() -> void:
@@ -54,6 +60,10 @@ func _ready() -> void:
 	add_child(guns)
 	life.frame = frame
 	add_child(life)
+	war.player = self
+	add_child(war)
+	guns.war = war
+	sound.war = war
 	_look = flight.basis
 	_start_up = frame.up_dir()
 
@@ -67,6 +77,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_E: flight.barrel_roll(1.0)
 		KEY_I: flip_pitch = not flip_pitch
 		KEY_R: rewind()
+		KEY_F: war.fire_missile()
+		KEY_C: war.drop_flares()
 		KEY_ENTER, KEY_KP_ENTER:
 			if flight.mode == Flight.Mode.WRECKED and dead_for > 0.4: start_over()
 
@@ -132,12 +144,21 @@ func step(delta: float) -> void:
 		guns.firing = false
 	else:
 		ship.update(delta)
+	hit_flash = maxf(hit_flash - delta * 2.2, 0.0)
+	_safe_for += delta
+	if _safe_for > 6.0: hull = minf(hull + delta * 9.0, 100.0) # the hull mends itself out of danger
 	if wreck: wreck.update(delta, moved)
 	if _torn: _torn.update(delta, moved)
 	var still := flight.vel if flight.mode != Flight.Mode.WRECKED else Vector3.ZERO
 	var look := _look * Basis(Vector3.UP, look_yaw) * Basis(Vector3.RIGHT, look_pitch)
 	aim = (flight.basis if absf(look_yaw) + absf(look_pitch) < 0.02 else look) * Vector3.FORWARD
-	if guns.update(delta, Transform3D(flight.basis, Vector3(0, flight.altitude, 0)), aim, still, flight.water, flight.ground):
+	war.step(delta, moved)
+	# the cannons swivel a little: near the lead mark, they shoot at it
+	var shoot := aim
+	if war.mark:
+		var lead := war.lead_for(war.mark, Guns.SPEED)
+		if lead.length() < 1900.0 and aim.angle_to(lead) < 0.13: shoot = lead.normalized()
+	if guns.update(delta, Transform3D(flight.basis, Vector3(0, flight.altitude, 0)), shoot, still, flight.water, flight.ground):
 		sound.shot()
 	sound.air = exp(-maxf(flight.altitude, 0.0) / air_scale)
 	sound.update(delta)
@@ -147,6 +168,20 @@ func step(delta: float) -> void:
 
 
 # ------------------------------------------------------------------ crashing and going back in time
+
+## Something hit you.
+func hurt(much: float, from: Vector3) -> void:
+	if flight.mode == Flight.Mode.WRECKED or rewinding > 0.0: return
+	hull -= much
+	_safe_for = 0.0
+	hit_flash = minf(hit_flash + 0.25 + much * 0.02, 1.0)
+	hit_from = from
+	_shake = maxf(_shake, minf(0.12 + much * 0.018, 0.9))
+	sound.hit(much)
+	if hull <= 0.0:
+		hull = 0.0
+		flight.wreck("Shot down")
+
 
 func _check_trees() -> void:
 	if flight.altitude - flight.ground > 30.0 or flight.mode == Flight.Mode.WATER or flight.ground < 5.0 or flight.vel.length() < 8.0:
@@ -186,7 +221,7 @@ func _clear_wreck() -> void:
 
 func _state() -> Array:
 	return [frame.ex.duplicate(), frame.ey.duplicate(), frame.ez.duplicate(), frame.travel_x, frame.travel_z,
-		flight.basis, flight.vel, flight.altitude, flight.throttle, flight.fuel, flight.sweep, flight.mode, lap, _look, flight.ground, flight.ground_normal]
+		flight.basis, flight.vel, flight.altitude, flight.throttle, flight.fuel, flight.sweep, flight.mode, lap, _look, flight.ground, flight.ground_normal, war.snapshot(), hull]
 
 
 func _set_state(s: Array) -> void:
@@ -194,6 +229,8 @@ func _set_state(s: Array) -> void:
 	frame.travel_x = s[3]; frame.travel_z = s[4]
 	flight.basis = s[5]; flight.vel = s[6]; flight.altitude = s[7]; flight.throttle = s[8]; flight.fuel = maxf(s[9], 0.5)
 	flight.sweep = s[10]; flight.mode = s[11]; lap = s[12]; _look = s[13]; flight.ground = s[14]; flight.ground_normal = s[15]
+	war.restore(s[16])
+	hull = maxf(s[17], 60.0)
 	flight.omega = Vector3.ZERO
 	flight.stalled = false
 	flight.stall_warning = false
@@ -223,6 +260,7 @@ func rewind() -> void:
 	_replay = _history.slice(from)
 	_history = _history.slice(0, from + 1)
 	_clear_wreck()
+	war.clear_shots()
 	rewinding = REWIND_SHOW
 	sound.rewind()
 
@@ -243,7 +281,10 @@ func _step_rewind(dt: float) -> void:
 
 func start_over() -> void:
 	_clear_wreck()
+	war.clear_shots()
+	_start[16] = war.snapshot() # what you have beaten stays beaten
 	_set_state(_start)
+	hull = 100.0
 	flight.throttle = 0.55
 	flight.fuel = 1.0
 	_history.clear()
@@ -311,6 +352,8 @@ func _ask_ground() -> void:
 		if ask.size() < 32:
 			ask.append(_dir_at(r[0].x + r[1].x * 0.05, r[0].z + r[1].z * 0.05))
 			_probe_round.append(r)
+	_probe_war = ask.size()
+	ask.append_array(PackedVector3Array(war.wanted_probes(PlanetTerrain.PROBES - ask.size())))
 	terrain.request_probes(ask)
 
 
@@ -326,6 +369,7 @@ func _read_ground() -> void:
 		flight.ground = p[0]
 		flight.ground_normal = Vector3(p[0] - p[1], 6.0, p[0] - p[2]).normalized()
 	_cam_ground = p[3]
+	if _probe_war > 0: war.got_probes(p, _probe_war)
 	for i in _probe_piece.size():
 		_probe_piece[i].floor_y = p[4 + i]
 	for i in _probe_round.size():

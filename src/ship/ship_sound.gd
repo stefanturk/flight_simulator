@@ -12,6 +12,11 @@ var _level := {}
 var _shots := AudioStreamPlayer.new()
 var _once := AudioStreamPlayer.new()
 var _alarm := AudioStreamPlayer.new()
+var _hits := AudioStreamPlayer.new()
+var _warn := AudioStreamPlayer.new()
+var _far: Array[AudioStreamPlayer] = []
+var _far_n := 0
+var war: War
 
 
 func _ready() -> void:
@@ -46,13 +51,27 @@ func _ready() -> void:
 	_shots.volume_linear = 0.35
 	_alarm.stream = load("res://assets/sounds/stall.wav")
 	_alarm.volume_linear = 0.22
-	for p: AudioStreamPlayer in [_shots, _once, _alarm]:
+	_hits.stream = load("res://assets/sounds/hit.wav")
+	_hits.max_polyphony = 3
+	_warn.volume_linear = 0.2
+	for i in 6:
+		var p := AudioStreamPlayer.new()
+		p.bus = &"Outside"
+		add_child(p)
+		_far.append(p)
+	for p: AudioStreamPlayer in [_shots, _once, _alarm, _hits, _warn]:
 		add_child(p)
 
 
 func shot() -> void:
 	_shots.pitch_scale = randf_range(0.93, 1.07)
 	_shots.play()
+
+
+func hit(much: float) -> void:
+	_hits.pitch_scale = randf_range(0.85, 1.2) * (0.7 if much > 15.0 else 1.0)
+	_hits.volume_linear = clampf(0.25 + much * 0.03, 0.0, 1.0)
+	_hits.play()
 
 
 func rewind() -> void:
@@ -63,6 +82,30 @@ func _play(what: String, loud: float) -> void:
 	_once.stream = load("res://assets/sounds/%s.wav" % what)
 	_once.volume_linear = loud
 	_once.play()
+
+
+## Distant explosions and launches, and the lock and missile warnings.
+func _battle(dead: bool) -> void:
+	for h: Array in war.fx.heard:
+		var far := war.me().distance_to(h[1])
+		if h[0] == "hit" or far > 3500.0: continue
+		var loud := clampf(1.0 / (1.0 + far / 260.0), 0.0, 1.0) * float(h[2])
+		var p := _far[_far_n]
+		if p.playing and loud < 0.2: continue
+		_far_n = (_far_n + 1) % _far.size()
+		p.stream = load("res://assets/sounds/%s.wav" % {"missile": "missile", "flares": "flares", "splash": "flak", "flak": "flak"}.get(h[0], "explosion"))
+		p.pitch_scale = randf_range(0.85, 1.2) * lerpf(1.0, 0.75, clampf(far / 2500.0, 0.0, 1.0))
+		p.volume_linear = minf(loud, 1.0) * 0.8
+		p.play()
+	war.fx.heard.clear()
+	var want := ""
+	if not dead:
+		if not war.incoming().is_empty(): want = "warn_missile"
+		elif war.locking > 0.25: want = "warn_lock"
+	if want == "": _warn.stop()
+	elif not _warn.playing:
+		_warn.stream = load("res://assets/sounds/%s.wav" % want)
+		_warn.play()
 
 
 func _set_level(k: String, v: float, dt: float, rate := 5.0) -> void:
@@ -87,6 +130,7 @@ func update(dt: float) -> void:
 	(_loops.wind as AudioStreamPlayer).pitch_scale = 0.75 + 0.6 * fast
 	_set_level("underwater", 0.7 if wet else 0.0, dt, 7.0)
 	_muffle.cutoff_hz = lerpf(_muffle.cutoff_hz, 500.0 if wet else lerpf(2500.0, 20000.0, clampf(air * 3.0, 0.0, 1.0)), 1.0 - exp(-10.0 * dt))
+	if war: _battle(dead)
 	for e in flight.events:
 		if e == &"wreck": _play("explosion", 1.0)
 		elif e == &"wing_off": _play("tear", 0.9)

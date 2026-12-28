@@ -177,6 +177,7 @@ func _add_player() -> void:
 	layer.add_child(_cover)
 	layer.add_child(hud)
 	add_child(layer)
+	if opts.has("war"): _test_war.call_deferred(opts.war)
 	if opts.has("shot"):
 		hud.help = 0.0
 		hud.visible = opts.has("hud")
@@ -190,6 +191,69 @@ func _add_player() -> void:
 		win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 		win.content_scale_size = Vector2i(1920, 1080)
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if not opts.has("window") else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+## war=<what>: puts a small fight around the ship. duel, air, base, sea, or show (a line-up for pictures).
+func _test_war(what: String) -> void:
+	while placing: await get_tree().process_frame
+	var w := player.war
+	var here := [frame.ey[0], frame.ey[1], frame.ey[2]]
+	var h := maxf(player.flight.altitude, 300.0)
+	var put := func(kind: String, x: float, z: float, y: float, team := 1) -> Unit:
+		return w.add(kind, team, Unit.spot(frame, here, x, z, y), Vector3(0.3, 0, 1), Color(0.34, 0.30, 0.26) if team == 1 else Color(0.09, 0.09, 0.10), Color(0.1, 0.75, 0.8) if team == 1 else Color(0.95, 0.12, 0.05))
+	match what:
+		"duel": put.call("fighter", 200.0, -1500.0, h)
+		"air":
+			for i in 4: put.call("fighter", -600.0 + i * 400.0, -2200.0, h + i * 60.0)
+			put.call("heavy", 0.0, -2800.0, h + 100.0)
+		"raid":
+			for i in 3: put.call("fighter", -600.0 + i * 400.0, -1500.0, h + i * 60.0)
+			for i in 3: put.call("fighter", -600.0 + i * 400.0, -2600.0, h + i * 60.0, 2)
+			w.locals_hostile = false
+		"base":
+			for i in 3: put.call("tank", -160.0 + i * 160.0, -1500.0, 0.0)
+			put.call("launcher", -260.0, -1750.0, 0.0)
+			put.call("artillery", 120.0, -1850.0, 0.0)
+		"sea":
+			for i in 2: put.call("gunboat", -500.0 + i * 900.0, -1500.0, 0.0)
+			put.call("submarine", 100.0, -1000.0, -20.0)
+	if what == "show":
+		var kinds := ["fighter", "heavy", "tank", "launcher", "artillery", "gunboat", "submarine"]
+		for i in kinds.size():
+			var u := Unit.make(kinds[i], 1, Color(0.34, 0.30, 0.26), Color(0.1, 0.75, 0.8))
+			u.position = Vector3([-13, 16, -16, -5, 6, -30, 40][i], player.flight.altitude + [4, 3, -8, -8, -8, -2, -4][i], [-24, -40, -26, -28, -30, -95, -105][i])
+			u.rotation.y = 2.5
+			add_child(u)
+	w.killed.connect(func(u: Unit, mine: bool) -> void: print("  %.1f s: %s down%s" % [w.clock, u.kind, " (by you)" if mine else ""]))
+
+
+## battle=<seconds>: the test pilot fights as fast as the computer can work it out, then reports.
+func _battle_check() -> void:
+	var w := player.war
+	var t0 := Time.get_ticks_usec()
+	if n == 1: # nobody is watching: draw as little as possible
+		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		get_viewport().scaling_3d_scale = 0.25
+		air.enabled = false
+		terrain.forests = false
+		ocean.visible = false
+		sky._get_light().shadow_enabled = false
+		sky.shadows = false
+	if n % 100 == 0 and opts.has("log"):
+		for u in w.alive():
+			print("    %s team %d %s hunting %s after %s: %.0f m away, %.0f up, ground %.0f, speed %.0f, lock %.1f gun %.1f missile %.1f" % [u.kind, u.team, u.mood, u.hunting, u.target, u.pos.distance_to(w.me()), u.height, u.ground, u.vel.length(), u.lock, u.wait_gun, u.wait_missile])
+	for i in 5:
+		player.step(1.0 / 60.0)
+		if player.flight.mode == Flight.Mode.WRECKED and player.dead_for > 1.0:
+			_deaths += 1
+			print("  %.1f s: you: %s" % [player.time, player.flight.wreck_reason])
+			player.rewind()
+	_cost += (Time.get_ticks_usec() - t0) / 5000.0
+	if player.time > float(opts.battle) or n > 9000:
+		print("battle: %.0f s, enemies left %d, deaths %d, hull %.0f, one step %.2f ms, rounds %d missiles %d" % [player.time, w.alive().filter(func(u: Unit) -> bool: return w.hostile(0, u.team)).size(), _deaths, player.hull, _cost / n, w.rounds.size(), w.missiles.size()])
+		get_tree().quit()
+var _deaths := 0
+var _cost := 0.0
 
 
 ## switch=1: changes planets, pauses, and moves the sun with real key presses.
@@ -447,6 +511,9 @@ func _process(delta: float) -> void:
 			sky._get_environment().ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 			sky._get_environment().reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 		"noshadow": sky.shadows = false
+	if opts.has("battle"):
+		_battle_check()
+		return
 	if opts.has("lap"):
 		_lap_check()
 		return
