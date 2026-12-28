@@ -33,6 +33,8 @@ static var taken := {} # star number -> {site title: "friend" or "won"}
 static var weapons: Array = [Gear.FIRST]
 static var using := 0
 static var abilities: Array = []
+static var wing: Array = [] # [{name, kills}], pilots who fly with you
+const MOST_WING := 3
 
 
 static func make() -> void:
@@ -153,6 +155,7 @@ static func start() -> void:
 	if weapons.is_empty(): weapons = [Gear.FIRST]
 	using = clampi(int(d.get("using", 0)), 0, weapons.size() - 1)
 	abilities = d.get("abilities", [])
+	wing = d.get("wing", [])
 
 
 static func _numbers(d: Dictionary) -> Dictionary: # JSON turns the star numbers into text
@@ -166,7 +169,7 @@ static func save() -> void:
 	# write beside it first, so a crash can never leave half a save
 	var f := FileAccess.open(FILE + ".new", FileAccess.WRITE)
 	if f == null: return
-	f.store_string(JSON.stringify({"here": here, "done": done, "taken": taken, "weapons": weapons, "using": using, "abilities": abilities}))
+	f.store_string(JSON.stringify({"here": here, "done": done, "taken": taken, "weapons": weapons, "using": using, "abilities": abilities, "wing": wing}))
 	f.close()
 	DirAccess.rename_absolute(FILE + ".new", FILE)
 
@@ -197,6 +200,22 @@ static func won_world(friendly: bool) -> String:
 			break
 	save()
 	return got
+
+
+## A pilot joins you: with your first friends, and then with every world you befriend.
+static func new_pilot() -> String:
+	if wing.size() >= MOST_WING: return ""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = here * 91 + wing.size() * 17 + 3
+	var called := Campaign.make_name(rng)
+	wing.append({"name": called, "kills": 0})
+	save()
+	return called
+
+
+## Every four kills make a wingman better, five times over.
+static func rank(i: int) -> int:
+	return clampi(int(wing[i].kills) / 4, 0, 5)
 
 
 static func has(a: String) -> bool:

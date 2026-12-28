@@ -19,6 +19,7 @@ class Missile:
 	var wet := false
 	var node: Node3D
 	var trail: Fx.Trail
+	var wing := false # fired by a wingman
 
 signal locals_hit
 signal unmade(u: Unit) # going back in time to before it came
@@ -35,6 +36,7 @@ var clock := 0.0
 ## Are the people of this world fighting you?
 var locals_hostile := true
 var skill := 1.0
+var by_wing := false # this hit came from a wingman, not from you
 var big: Capital # the great ship, when there is one
 
 # what you have locked, for the sight and the missiles
@@ -153,7 +155,7 @@ func speed_of(t: Object) -> Vector3:
 
 func hurt_unit(u: Unit, much: float, by: int) -> void:
 	if not u.alive or u.falling >= 0.0 or u.safe: return
-	if by == Unit.Team.YOU and u.team == Unit.Team.LOCALS: locals_hit.emit()
+	if by == Unit.Team.YOU and not by_wing and u.team == Unit.Team.LOCALS: locals_hit.emit()
 	u.hp -= much
 	u.flash = 1.0
 	if by == Unit.Team.YOU: u.hunting = true
@@ -223,7 +225,9 @@ func step(dt: float, moved: Vector3) -> void:
 					u.hunting = false
 					u.lock = 0.0
 				match u.spec.move:
-					"air": attackers = _think_air(u, dt, attackers)
+					"air":
+						if u.team == Unit.Team.YOU and not u.hunting: _think_wing(u, dt)
+						else: attackers = _think_air(u, dt, attackers)
 					"land", "still": _think_land(u, dt)
 					"sea": _think_boat(u, dt)
 					"deep": _think_sub(u, dt)
@@ -290,7 +294,8 @@ func _pick(u: Unit, dt: float) -> void:
 		u.hunting = false
 		u.target = null
 	if fmod(u.phase, 1.0) > dt: return
-	var best := SEE
+	var best := SEE if u.team != Unit.Team.YOU else 2800.0 # wingmen stay near you
+	if u.team == Unit.Team.YOU and (u.pos.distance_to(me()) > 4200.0 or player.flight.mode == Flight.Mode.LANDED): best = 0.0
 	var found := false
 	var who: Object = null
 	if hostile(u.team, Unit.Team.YOU) and you_can_be_seen():
@@ -400,6 +405,47 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 	return attackers
 
 
+## Where your wingmen fly when there is nobody to fight, in your ship's own directions.
+const SLOTS := [Vector3(-26, -3, 24), Vector3(26, -3, 24), Vector3(0, 7, 52)]
+
+func _think_wing(u: Unit, dt: float) -> void:
+	var f := player.flight
+	var up := u.up(frame)
+	u.mood = "patrol"
+	u.lock = 0.0
+	var floor_y := maxf(u.ground if not is_nan(u.ground) else 0.0, 0.0)
+	if f.mode != Flight.Mode.FLY or f.vel.length() < 75.0: # circle above while you land, dive, or hang around
+		var rel := me() + Vector3(0, maxf(260.0, floor_y + 200.0 - f.altitude), 0) - u.pos
+		var flat := rel.slide(up)
+		var want := (flat.normalized() * clampf((flat.length() - 420.0) / 250.0, -0.6, 1.0) + up.cross(flat.normalized()) * u.side + up * clampf(rel.dot(up) / 200.0, -0.4, 0.5)).normalized()
+		u.fly_toward(want, 120.0, up, dt, 1.0)
+		return
+	var look := Basis.looking_at(f.vel.normalized(), Vector3.UP if absf(f.vel.normalized().y) < 0.95 else f.basis.y)
+	var slot := me() + look * (SLOTS[u.phase_slot] as Vector3)
+	slot.y = maxf(slot.y, floor_y + 28.0)
+	var rel := slot - u.pos
+	var far := rel.length()
+	if far > 5200.0: # left behind by your engines: catches up out of sight
+		var p := me() + look * Vector3(SLOTS[u.phase_slot].x * 4.0, 60.0, 900.0)
+		var d := frame.dir_to_planet(p + Vector3(0, frame.radius, 0))
+		u.at = [float(d.x), float(d.y), float(d.z)]
+		u.pos = p
+		u.vel = f.vel
+		return
+	# settle in: match your speed and close the gap smoothly
+	var want_v := f.vel + rel * clampf(1.3 - far / 900.0, 0.5, 1.3)
+	var most := f.vel.length() + clampf(far * 0.6, 12.0, 130.0)
+	want_v = want_v.limit_length(most)
+	if big: want_v += big.shove(u.pos) * 90.0
+	u.vel = u.vel.lerp(want_v, 1.0 - exp(-(2.2 if far < 300.0 else 1.2) * dt))
+	var way := u.vel.normalized()
+	var near := clampf(1.0 - far / 120.0, 0.0, 1.0)
+	var lean := up + (u.vel - f.vel).slide(up) * 0.012 * (1.0 - near)
+	var pose := Basis.looking_at(way, lean.normalized() if absf(lean.normalized().dot(way)) < 0.98 else u.rot.y)
+	if near > 0.0 and f.spin_dir == 0.0: pose = pose.slerp(f.basis.orthonormalized(), near * 0.9) # banks when you bank
+	u.rot = u.rot.orthonormalized().slerp(pose, 1.0 - exp(-5.0 * dt)).orthonormalized()
+
+
 func _shoot_nose(u: Unit, aim: Vector3, dt: float) -> void:
 	u.wait_gun -= dt
 	if u.wait_gun > 0.0: return
@@ -409,9 +455,9 @@ func _shoot_nose(u: Unit, aim: Vector3, dt: float) -> void:
 	u.wait_gun = 0.095 if u.burst > 0 else randf_range(0.7, 1.6)
 	u.side = u.side
 	_side = -_side
-	var miss := 0.011 / skill
+	var miss := 0.011 / skill if u.team != Unit.Team.YOU else 0.007 / (1.0 + u.level * 0.2)
 	var d := (aim + Vector3(randfn(0, miss), randfn(0, miss), randfn(0, miss))).normalized()
-	_fire(u.pos + u.rot * Vector3(1.5 * _side, -0.24, -4.0), d * 720.0 + u.vel, u.team, 4.0, 0.0, 1.0)
+	_fire(u.pos + u.rot * Vector3(1.5 * _side, -0.24, -4.0), d * 720.0 + u.vel, u.team, 4.0 if u.team != Unit.Team.YOU else 6.0 + u.level, 0.0, 1.0)
 
 
 func _shoot_turret(u: Unit, dt: float, speed: float, reach: float, every: float, hurt: float) -> void:
@@ -440,7 +486,8 @@ func _try_missile(u: Unit, rel: Vector3, far: float, dt: float, every: float) ->
 	if u.lock >= 1.0:
 		u.lock = 0.0
 		u.wait_missile = every * randf_range(0.8, 1.5) / skill
-		launch(u.pos - u.rot.y * 1.5 + Vector3(0, 4.0 if u.spec.move != "air" else 0.0, 0), u.vel, -u.rot.z if u.spec.move == "air" else (rel.normalized() + Vector3.UP * 0.9).normalized(), u.team, u.target, u.target == null)
+		var m := launch(u.pos - u.rot.y * 1.5 + Vector3(0, 4.0 if u.spec.move != "air" else 0.0, 0), u.vel, -u.rot.z if u.spec.move == "air" else (rel.normalized() + Vector3.UP * 0.9).normalized(), u.team, u.target, u.target == null)
+		m.wing = u.team == Unit.Team.YOU
 
 
 func _think_land(u: Unit, dt: float) -> void:
@@ -557,9 +604,9 @@ func _fire(from: Vector3, v: Vector3, team: int, hurt: float, fuse: float, size:
 
 
 ## Tests one flying round against everything it could hurt. Returns true if it hit.
-func hits(a: Vector3, b: Vector3, team: int, much: float, wide := 0.0) -> bool:
+func hits(a: Vector3, b: Vector3, team: int, much: float, wide := 0.0, yours := false) -> bool:
 	for u in units:
-		if not u.alive or u.team == team or u.falling >= 0.0 or not (hostile(team, u.team) or team == Unit.Team.YOU): continue
+		if not u.alive or u.team == team or u.falling >= 0.0 or not (hostile(team, u.team) or yours): continue
 		var r: float = float(u.spec.r) + wide
 		var h: float = u.spec.half
 		var reach := r + h + 20.0
@@ -601,7 +648,10 @@ func _step_rounds(dt: float, moved: Vector3) -> void:
 				fx.boom("hit", c, 0.8)
 				player.hurt(r[4], a)
 				continue
-		if r[3] != Unit.Team.YOU and hits(a - moved, b, r[3], r[4]): continue
+		by_wing = r[3] == Unit.Team.YOU
+		var struck := hits(a - moved, b, r[3], r[4])
+		by_wing = false
+		if struck: continue
 		if b.y < sea and a.y >= sea and player.flight.ground < sea:
 			if b.length() < 900.0: fx.boom("splash", b, 0.22 * float(r[6]))
 			continue
@@ -757,6 +807,7 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 		var axis := way.cross(want)
 		if axis.length() > 1e-5: way = way.rotated(axis.normalized(), minf(way.angle_to(want), m.agile * dt * clampf(m.age * 2.0, 0.1, 1.0)))
 		m.vel = way * speed
+		by_wing = m.wing
 		var a := m.pos - moved
 		m.pos += m.vel * dt - moved
 		m.node.transform = Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT), m.pos)
@@ -769,7 +820,7 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 			if not m.fooled:
 				if m.at_you: player.hurt(m.hurt, m.pos)
 				else: hurt_unit(m.target, m.hurt, m.team)
-		if m.team == Unit.Team.YOU and m.fooled and hits(a, m.pos, m.team, m.hurt): bang = true
+		if m.team == Unit.Team.YOU and m.fooled and hits(a, m.pos, m.team, m.hurt, 0.0, not m.wing): bang = true
 		if not m.wet and m.pos.y < player.flight.water - 1.0 and player.flight.ground < 0.0: bang = true
 		if m.wet and m.pos.y > player.flight.water: m.vel.y = minf(m.vel.y, -4.0)
 		if m.age > 0.6 and player.flight.ground > 0.0 and m.pos.length() < 2500.0 and m.pos.y < player.flight.ground - 60.0: bang = true
@@ -780,6 +831,7 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 			m.node.visible = false
 			_spare.append(m.node)
 		else: keep.append(m)
+	by_wing = false
 	missiles = keep
 
 

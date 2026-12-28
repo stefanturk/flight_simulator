@@ -72,7 +72,8 @@ func _battle(s: Vector2, k: float) -> void:
 		if c.x >= 0.0 and Rect2(Vector2.ZERO, s).has_point(c):
 			var q := 6.0 * k
 			draw_polyline(PackedVector2Array([c + Vector2(-q, -q * 2.4), c + Vector2(0, -q * 1.4), c + Vector2(q, -q * 2.4)]), Color(col, clampf(1.2 - far / 6500.0, 0.25, 0.9)), 2.0 * k, true)
-		elif foe and far < 2600.0 and u.hunting and u.target == null: # someone behind or beside you
+		if not foe and u.title != "" and c.x >= 0.0: _text(c + Vector2(-60 * k, -20 * k), u.title, int(14 * k), 0.6, HORIZONTAL_ALIGNMENT_CENTER, 120 * k)
+		elif foe and c.x < 0.0 and far < 2600.0 and u.hunting and u.target == null: # someone behind or beside you
 			_edge(u.pos, s, k, Color(col, 0.7), 9.0)
 	for m in war.incoming():
 		var far := m.pos.distance_to(war.me())
@@ -177,6 +178,8 @@ func _map(s: Vector2, k: float) -> void:
 	for i in Galaxy.abilities.size():
 		var a: Dictionary = Gear.ABILITIES[Galaxy.abilities[i]]
 		_text(Vector2(64 * k, (98 + i * 28) * k), "%s:  %s" % [a.name, a.say], int(16 * k), 0.65)
+	for i in Galaxy.wing.size():
+		_text(Vector2(s.x - 464 * k, (64 + i * 28) * k), "Wingman  %s     rank %d,  %d kills" % [Galaxy.wing[i].name, Galaxy.rank(i) + 1, int(Galaxy.wing[i].kills)], int(17 * k), 0.75, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k)
 
 
 ## Moves the choice to the nearest star that way.

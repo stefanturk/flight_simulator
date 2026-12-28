@@ -113,7 +113,7 @@ func update(dt: float, ship: Transform3D, aim: Vector3, ship_vel: Vector3, water
 		var before: Vector3 = r[0]
 		r[0] += r[1] * dt - slide
 		r[2] += dt
-		if war and war.hits(before - slide, r[0], Unit.Team.YOU, float(gear.hurt) * power, float(gear.get("wide", 0.0))):
+		if war and war.hits(before - slide, r[0], Unit.Team.YOU, float(gear.hurt) * power, float(gear.get("wide", 0.0)), true):
 			hits += 1
 			continue
 		var g: float = r[3] if not is_nan(r[3]) else (ground_near if r[0].length() < 150.0 else -1e9)

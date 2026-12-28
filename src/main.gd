@@ -160,6 +160,10 @@ func _find_place(kind: String) -> void:
 		player.landmarks = Landmarks.new()
 		add_child(player.landmarks)
 		player.landmarks.setup(c, star)
+		player.sky_life = SkyLife.new()
+		add_child(player.sky_life)
+		player.sky_life.setup(frame, star)
+		for i in int(opts.get("wing", "0")): Galaxy.new_pilot() # for pictures and tests
 		if opts.has("mark"): # begin beside a giant landmark, for pictures and tests
 			var lm := player.landmarks.nearest(opts.mark)
 			if lm:
@@ -489,11 +493,13 @@ func _profile() -> void:
 ## A stronghold is settled: a new weapon, and an ability when it was the last one here.
 func _site_won(s: Campaign.Site, friendly: bool, c: Campaign) -> void:
 	var g := Galaxy.won_site(s.title, friendly, c.sites.find(s))
-	c.say("%s  %s.   New weapon:  %s   (G to switch)" % [s.title, "is destroyed" if s.kind == "capital" else ("is your friend" if friendly else "is yours"), g.name], 11.0)
+	var joins := Galaxy.new_pilot() if friendly and Galaxy.wing.is_empty() else ""
+	c.say("%s  %s.   New weapon:  %s   (G to switch)%s" % [s.title, "is destroyed" if s.kind == "capital" else ("is your friend" if friendly else "is yours"), g.name, "      %s joins you as wingman" % joins if joins != "" else ""], 11.0)
 	if c.sites.all(func(x: Campaign.Site) -> bool: return x.state in ["won", "friend"]):
 		var a := Galaxy.won_world(friendly)
+		if friendly and joins == "": joins = Galaxy.new_pilot()
 		player.take_gear()
-		if a != "": c.say("%s is %s.   New ability:  %s.  %s" % [star.title, "your ally" if friendly else "conquered", Gear.ABILITIES[a].name, Gear.ABILITIES[a].say], 14.0)
+		if a != "": c.say("%s is %s.   New ability:  %s.  %s" % [star.title, "your ally" if friendly else "conquered", Gear.ABILITIES[a].name, Gear.ABILITIES[a].say + ("      %s joins you" % joins if joins != "" else "")], 14.0)
 		else: c.say("%s is %s" % [star.title, "your ally" if friendly else "conquered"], 10.0)
 
 

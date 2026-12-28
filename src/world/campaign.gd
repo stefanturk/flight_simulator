@@ -53,6 +53,7 @@ func setup(p: Player, seed_: int) -> void:
 	war.locals_hostile = rng.randf() < 0.35 and seed_ != 7
 	war.locals_hit.connect(_on_locals_hit)
 	war.unmade.connect(_on_unmade)
+	war.killed.connect(_on_killed)
 
 
 static func make_name(rng: RandomNumberGenerator) -> String:
@@ -268,6 +269,58 @@ func _on_unmade(u: Unit) -> void:
 		if s.state == "clear": s.state = "busy"
 
 
+# ------------------------------------------------------------------ wingmen
+
+var wing: Array[Unit] = [null, null, null]
+var _wing_wait := [1.0, 1.0, 1.0]
+
+func _step_wing(dt: float) -> void:
+	var f := player.flight
+	for i in mini(Galaxy.wing.size(), wing.size()):
+		var u := wing[i]
+		if is_instance_valid(u) and u in war.units and u.alive and u.falling < 0.0:
+			_wing_wait[i] = 40.0
+			if u.hp < u.spec.hp and not u.hunting: u.hp = minf(u.hp + dt * 4.0, u.spec.hp)
+			continue
+		if is_instance_valid(u) and u in war.units and _wing_wait[i] == 40.0:
+			say("%s is down, and will be back" % Galaxy.wing[i].name)
+		elif not (is_instance_valid(u) and u in war.units): _wing_wait[i] = minf(_wing_wait[i], 1.0) # gone back in time
+		_wing_wait[i] -= dt
+		if _wing_wait[i] > 0.0 or f.mode != Flight.Mode.FLY or player.rewinding > 0.0 or f.altitude < maxf(f.ground, 0.0) + 60.0: continue
+		var p := war.me() - f.vel.normalized() * 420.0 + Vector3(-60.0 + i * 60.0, 50.0, 0)
+		var d := frame.dir_to_planet(p + Vector3(0, frame.radius, 0))
+		var n := war.add("fighter", Unit.Team.YOU, [float(d.x), float(d.y), float(d.z)], f.vel, Color(0.30, 0.33, 0.38), Color(0.1, 0.75, 1.0))
+		n._pv = frame.basis().transposed() * f.vel
+		n.title = Galaxy.wing[i].name
+		n.phase_slot = i
+		n.level = Galaxy.rank(i)
+		n.spec = n.spec.duplicate()
+		n.spec.hp = 60.0 + 14.0 * n.level
+		n.hp = n.spec.hp
+		wing[i] = n
+		_wing_wait[i] = 40.0
+
+
+func _on_killed(u: Unit, by_you: bool) -> void:
+	if not by_you or not war.by_wing: return
+	var who := -1 # whoever was after it, or else the nearest
+	var best := 1e9
+	for i in mini(Galaxy.wing.size(), wing.size()):
+		var w := wing[i]
+		if not (is_instance_valid(w) and w in war.units and w.alive): continue
+		var d := w.pos.distance_to(u.pos) - (1e6 if w.target == u else 0.0)
+		if d < best:
+			best = d
+			who = i
+	if who < 0: return
+	var before := Galaxy.rank(who)
+	Galaxy.wing[who].kills = int(Galaxy.wing[who].kills) + 1
+	wing[who].level = Galaxy.rank(who)
+	if wing[who].level > before: say("%s is now rank %d" % [wing[who].title, wing[who].level + 1])
+	else: say("%s got one" % wing[who].title, 3.0)
+	Galaxy.save()
+
+
 func _no_boss(s: Site) -> void:
 	if s.boss == null: return
 	if war.big == s.boss: war.big = null
@@ -286,6 +339,7 @@ func _on_locals_hit() -> void:
 
 func update(dt: float) -> void:
 	said_for = maxf(said_for - dt, 0.0)
+	_step_wing(dt)
 	var sun_up := player.sun_height
 	builder.material.set_shader_parameter(&"night", smoothstep(0.16, -0.06, sun_up))
 	var b := frame.basis()

@@ -11,6 +11,7 @@ var life := SeaLife.new()
 var war := War.new()
 var campaign: Campaign
 var landmarks: Landmarks
+var sky_life: SkyLife
 var sun_height := 1.0
 var hull := 100.0
 var hit_flash := 0.0
@@ -55,6 +56,7 @@ var _probe_round: Array = []
 var _probe_piece: Array = []
 var _probe_war := 0
 var _probe_land := 0
+var _probe_sky := 0
 
 
 func _ready() -> void:
@@ -163,6 +165,7 @@ func step(delta: float) -> void:
 	war.step(delta, moved)
 	if campaign: campaign.update(delta)
 	if landmarks: landmarks.update(self)
+	if sky_life: sky_life.update(delta, self)
 	# the cannons swivel a little: near the lead mark, they shoot at it
 	var shoot := aim
 	guns.power = 1.0 + (1.0 - hull / 100.0) * 0.9 if Galaxy.has("spite") else 1.0
@@ -385,6 +388,8 @@ func _ask_ground() -> void:
 			_probe_round.append(r)
 	_probe_war = ask.size()
 	ask.append_array(PackedVector3Array(war.wanted_probes(PlanetTerrain.PROBES - ask.size())))
+	_probe_sky = ask.size()
+	if sky_life: ask.append_array(PackedVector3Array(sky_life.wanted_probes(mini(7, PlanetTerrain.PROBES - ask.size()))))
 	_probe_land = ask.size()
 	if landmarks: ask.append_array(PackedVector3Array(landmarks.wanted_probes(PlanetTerrain.PROBES - ask.size())))
 	terrain.request_probes(ask)
@@ -404,6 +409,7 @@ func _read_ground() -> void:
 	_cam_ground = p[3]
 	if _probe_war > 0: war.got_probes(p, _probe_war)
 	if landmarks: landmarks.got_probes(p, _probe_land)
+	if sky_life: sky_life.got_probes(p, _probe_sky)
 	for i in _probe_piece.size():
 		_probe_piece[i].floor_y = p[4 + i]
 	for i in _probe_round.size():
