@@ -406,7 +406,7 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 
 
 ## Where your wingmen fly when there is nobody to fight, in your ship's own directions.
-const SLOTS := [Vector3(-26, -3, 24), Vector3(26, -3, 24), Vector3(0, 7, 52)]
+const SLOTS := [Vector3(-34, -2, -36), Vector3(34, -2, -36), Vector3(62, 4, -78)] # ahead of the camera, so you see them
 
 func _think_wing(u: Unit, dt: float) -> void:
 	var f := player.flight

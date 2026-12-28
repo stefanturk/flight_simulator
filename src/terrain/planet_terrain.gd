@@ -32,6 +32,7 @@ class Tile:
 	var wood_frame := -1
 	var trees: MultiMesh # null until the list arrives, empty where nothing grows
 	var trees_mid: MultiMesh
+	var trees_thin: MultiMesh # half as many, a little larger, for far away
 	var trees_near: MultiMesh
 	var trees_asked := false
 	var tree_list := PackedFloat32Array()
@@ -88,8 +89,10 @@ var _probe_result := PackedFloat32Array()
 const PROBES := 96
 const PADS := 24
 const TREE_REACH := 3800.0
+var tree_reach := TREE_REACH # drawn in when a scene is too heavy, see tune_trees
 const TREE_NEAR := 200.0
 const TREE_MID := 850.0
+const TREE_THIN := 1900.0
 const TREE_TRIES := 1600
 var _wood_level := 8
 var _wood_material: ShaderMaterial
@@ -97,6 +100,7 @@ var _wood_material_near: ShaderMaterial # with ragged needles
 var _tree_near: ArrayMesh
 var _tree_mid: ArrayMesh
 var _tree_far: ArrayMesh
+var _tree_thin: ArrayMesh
 var _wood_shown: Array[Tile] = []
 var _wood_free: Array[MultiMeshInstance3D] = []
 const REEF_REACH := 300.0
@@ -209,6 +213,10 @@ func _build_forest() -> void:
 	_tree_near = _tree_mesh(6, 10)
 	_tree_mid = _tree_mesh(3, 5)
 	_tree_far = _tree_mesh(1, 3)
+	# the same tree, 1.35 times wider and a little taller
+	var wide := SurfaceTool.new()
+	wide.append_from(_tree_far, 0, Transform3D(Basis.from_scale(Vector3(1.38, 1.08, 1.38)), Vector3.ZERO))
+	_tree_thin = wide.commit()
 
 
 func _tree_set(mesh: Mesh, list: PackedFloat32Array) -> MultiMesh:
@@ -303,6 +311,17 @@ func hit_tree(at: Basis, height: float, ground: float, slope: Vector3) -> Array:
 	return []
 
 
+## Keeps the frame rate steady: gpu_ms is how long the last pictures took to draw.
+var _busy_ms := 14.0
+func tune_trees(gpu_ms: float, dt: float) -> void:
+	if gpu_ms <= 0.0 or gpu_ms > 60.0: return
+	_busy_ms = lerpf(_busy_ms, gpu_ms, 1.0 - exp(-1.5 * dt))
+	var go := clampf((13.9 - _busy_ms) / 1.0, -1.0, 1.0)
+	if absf(go) < 0.35: return
+	tree_reach = clampf(tree_reach + go * 420.0 * dt, 1700.0, TREE_REACH)
+	for m: ShaderMaterial in [_wood_material, _wood_material_near]: m.set_shader_parameter(&"reach", tree_reach)
+
+
 ## Shows the trees of a forest tile that is on screen and near enough.
 func _show_forest(t: Tile, d: float) -> void:
 	if t.trees == null:
@@ -355,7 +374,14 @@ func _show_forest(t: Tile, d: float) -> void:
 	var mid := d < TREE_MID
 	if mid and t.trees_mid == null:
 		t.trees_mid = _tree_set(_tree_mid, t.tree_list)
-	t.wood.multimesh = t.trees_near if near else (t.trees_mid if mid else t.trees)
+	var thin := d > TREE_THIN
+	if thin and t.trees_thin == null:
+		var few := PackedFloat32Array()
+		for i in range(0, t.tree_list.size() - 15, 32):
+			var one := t.tree_list.slice(i, i + 16)
+			few.append_array(one)
+		t.trees_thin = _tree_set(_tree_thin, few)
+	t.wood.multimesh = t.trees_near if near else (t.trees_mid if mid else (t.trees_thin if thin and t.trees_thin.instance_count > 0 else t.trees))
 	t.wood.material_override = _wood_material_near if near else _wood_material
 	var shade := t.wood.get_child(0) as MultiMeshInstance3D
 	shade.multimesh = t.trees_mid
@@ -492,7 +518,7 @@ func _visit(t: Tile) -> void:
 		_request(t, d)
 		return
 	t.used_frame = _frame_no if t.node else t.used_frame
-	if forests and t.level == _wood_level and d < TREE_REACH and t.ready_frame <= _frame_no:
+	if forests and t.level == _wood_level and d < tree_reach and t.ready_frame <= _frame_no:
 		_show_forest(t, d)
 	if t.level < max_level and d < t.size * split_factor:
 		if t.kids.is_empty():
@@ -564,6 +590,7 @@ func _evict_below(t: Tile) -> bool:
 		_free_layers.append(t.layer)
 		t.layer = -1
 		t.trees = null
+		t.trees_thin = null
 		t.trees_near = null
 		t.trees_mid = null
 		t.trees_asked = false

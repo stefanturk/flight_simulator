@@ -14,7 +14,7 @@ func _initialize() -> void:
 	_fly(p, 14.0)
 	var worst := 0.0
 	for u in c.wing: worst = maxf(worst, u.pos.distance_to(p.war.me()) if u else 1e9)
-	ok(worst < 75.0, "they join up beside you, the farthest %.0f m away" % worst)
+	ok(worst < 125.0, "they join up beside you, the farthest %.0f m away" % worst)
 	p.autopilot = func(x: Player) -> void: x.flight.turn = 1.0
 	_fly(p, 8.0)
 	worst = 0.0

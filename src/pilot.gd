@@ -42,6 +42,23 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 						p.war.hurt_unit(b.core, 999.0, 0)
 				if what == "great_blow" and b.core.alive == false and not b.dead: b.core.died = minf(b.core.died, p.war.clock - 11.4)
 				_hold(p.flight, p.flight.altitude)
+		"see_birds", "see_rays": # flies toward the nearest flock, for pictures
+			return func(p: Player) -> void:
+				var best: SkyLife.Group = null
+				for g in p.sky_life.groups:
+					if g.giant == (what == "see_rays") and g.node.visible and (best == null or g.node.position.length() < best.node.position.length()): best = g
+				if best == null: return
+				if not best.has_meta(&"met"):
+					best.set_meta(&"met", true)
+					var b := best.node.position
+					var off := Vector3(60, 0, 420) if what == "see_rays" else Vector3(16, 0, 150)
+					p.frame.advance(b.x + off.x, b.z + off.z, 0.0)
+					p.flight.altitude = best.height + (45.0 if what == "see_rays" else 4.0)
+					best.way = p.frame.dir_to_planet(Vector3(0.15, 0, -1).normalized())
+					p.flight.basis = Basis.IDENTITY
+					p._look = Basis.IDENTITY
+					p.flight.vel = Vector3(0, 0, -90)
+				_hold(p.flight, best.height + (45.0 if what == "see_rays" else 4.0))
 		"turn":
 			return func(p: Player) -> void:
 				p.flight.turn = 1.0

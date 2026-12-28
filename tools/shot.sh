@@ -8,6 +8,6 @@ if [ -n "$bad" ]; then echo "$bad"; exit 1; fi
 for a in "$@"; do
   out=$(mktemp)
   run_one "${MOST:-60}" "$out" godot --path . --resolution 1920x1080 --quit-after 1500 -- frames=170 $a
-  grep -E "median|ERROR|STOPPED|  at:" "$out" | head -8; rm "$out"
+  grep -E "median|drawing|ERROR|STOPPED|  at:" "$out" | head -8; rm "$out"
   sleep 2
 done
