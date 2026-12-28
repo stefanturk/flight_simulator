@@ -154,19 +154,19 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 			return func(p: Player) -> void:
 				var best: SkyLife.Group = null
 				for g in p.sky_life.groups:
-					if g.giant == (what == "see_rays") and g.node.visible and (best == null or g.node.position.length() < best.node.position.length()): best = g
+					if g.ray == (what == "see_rays") and g.node.visible and (best == null or g.node.position.length() < best.node.position.length()): best = g
 				if best == null: return
 				if not best.has_meta(&"met"):
 					best.set_meta(&"met", true)
 					var b := best.node.position
-					var off := Vector3(60, 0, 420) if what == "see_rays" else Vector3(16, 0, 150)
+					var off := Vector3(8, 0, 95) if what == "see_rays" else Vector3(16, 0, 150)
 					p.frame.advance(b.x + off.x, b.z + off.z, 0.0)
-					p.flight.altitude = best.height + (45.0 if what == "see_rays" else 4.0)
+					p.flight.altitude = best.height + (9.0 if what == "see_rays" else 4.0)
 					best.way = p.frame.dir_to_planet(Vector3(0.15, 0, -1).normalized())
 					p.flight.basis = Basis.IDENTITY
 					p._look = Basis.IDENTITY
-					p.flight.vel = Vector3(0, 0, -90)
-				_hold(p.flight, best.height + (45.0 if what == "see_rays" else 4.0))
+					p.flight.vel = Vector3(0, 0, -30 if what == "see_rays" else -90)
+				_hold(p.flight, best.height + (9.0 if what == "see_rays" else 4.0))
 		"turn":
 			return func(p: Player) -> void:
 				p.flight.turn = 1.0
@@ -229,6 +229,16 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 				if p.war.lock >= 1.0 and fmod(p.time, 3.0) < 0.02: p.war.fire_missile()
 				var m := p.war.incoming()
 				if not m.is_empty() and m[0].pos.distance_to(p.war.me()) < 900.0: p.war.drop_flares()
+		"hurt": # badly hit, for pictures
+			return func(p: Player) -> void:
+				if p.time < 0.1:
+					p.hull = 34.0
+					p.flight.pull = 1.0
+				_hold(p.flight, 900.0)
+		"loop": # half a loop, then let go: for pictures upside down
+			return func(p: Player) -> void:
+				p.flight.pitch = 1.0 if p.time > 0.5 and not p.has_meta("over") else 0.0
+				if p.flight.basis.y.y < -0.97: p.set_meta("over", true)
 		"roll":
 			return func(p: Player) -> void:
 				if p.time > 1.6 and p.time < 1.65:

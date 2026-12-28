@@ -438,6 +438,11 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 		want = (flat.normalized() * clampf((flat.length() - 1100.0) / 700.0, -0.6, 1.0) + up.cross(flat.normalized()) * u.side).normalized()
 		want = (want + up * clampf(rel.dot(up) / 500.0, -0.35, 0.35)).normalized()
 		fast = float(u.spec.slow) * 1.15
+	if u.wave > 0: # raiders came for the town: they never let a chase take them far from it
+		var back := (frame.to_world(u.home[0], u.home[1], u.home[2]) - u.pos).slide(up)
+		if back.length() > 5000.0:
+			want = back.normalized()
+			fast = u.spec.fast
 	if big: want += big.shove(u.pos) * 1.6
 	# keep apart, and never into the ground
 	for o in units:

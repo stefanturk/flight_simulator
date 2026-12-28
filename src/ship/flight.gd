@@ -51,6 +51,9 @@ var free := false # you rolled or looped it yourself: it stays the way you left 
 var stall_warning := false
 var alpha := 0.0
 var g_load := 1.0
+var damage := 0.0 # 0 whole, 1 finished: pulls to one side, then loses power, then lift
+var pull := 0.0 # which wing took the hits, -1 left, 1 right
+var power := 1.0 # what the damage leaves of the engines
 var lost_wing := 0.0 # -1 left, 1 right
 var wreck_reason := ""
 var events: Array[StringName] = []
@@ -143,7 +146,9 @@ func _engine(dt: float) -> void:
 	if slower: throttle = maxf(throttle - dt * 0.8, 0.0)
 	braking = slower and throttle <= 0.0
 	cruising = faster and was_full and cruise_limit() > 50.0 and mode == Mode.FLY and lost_wing == 0.0
-	boosting = faster and was_full and fuel > 0.0 and not cruising and mode != Mode.LANDED
+	power = 1.0 - 0.45 * smoothstep(0.35, 0.7, damage) - 0.4 * smoothstep(0.72, 0.92, damage)
+	if damage > 0.5 and mode != Mode.LANDED and sin(_clock * 3.1) * sin(_clock * 7.7) > 0.45: power *= 0.4 # coughs
+	boosting = faster and was_full and fuel > 0.0 and damage < 0.75 and not cruising and mode != Mode.LANDED
 	if boosting:
 		fuel = maxf(fuel - dt / burn_time, 0.0)
 		if fuel == 0.0: events.append(&"boost_empty")
@@ -188,14 +193,15 @@ func _step_air(dt: float, dens: float) -> void:
 	# ---- turning
 	var bite := clampf(sqrt(q) * 1.15, 0.10, 1.0)
 	bite = lerpf(0.55, bite, air)
-	var hold := bite * (0.3 if stalled else 1.0)
+	var hurt := smoothstep(0.15, 0.9, damage)
+	var hold := bite * (0.3 if stalled else 1.0) * (1.0 - 0.4 * hurt)
 	var fwd := forward()
 	var want := Vector3.ZERO
 	# holding the stick back asks for more g. With speed in hand the ship stops just short of a stall;
 	# slow, nothing protects you
 	want.x = _p * minf(2.2 * hold, 20.0 * G / maxf(speed, 30.0) if air > 0.5 else 1.6)
 	if not stalled and signf(want.x) == signf(alpha):
-		var room := clampf((STALL * 0.98 - absf(alpha)) / (STALL * 0.45), 0.0, 1.0)
+		var room := clampf((STALL * (0.98 - 0.42 * hurt) - absf(alpha)) / (STALL * 0.45), 0.0, 1.0)
 		want.x *= lerpf(1.0, room, smoothstep(68.0, 88.0, speed) * air)
 	var near := altitude - maxf(ground, water)
 	if want.x < 0.0 and near < 60.0 and speed < 110.0 and basis.y.y > 0.5: want.x *= lerpf(0.22, 1.0, near / 60.0) # gentle hands for landing
@@ -248,6 +254,11 @@ func _step_air(dt: float, dens: float) -> void:
 	# rough air near the ground
 	var low := clampf(1.0 - (altitude - maxf(ground, water)) / 900.0, 0.0, 1.0) * air
 	want += Vector3(sin(_clock * 1.7) * sin(_clock * 0.61), 0.0, sin(_clock * 1.3 + 2.0) * sin(_clock * 0.83)) * 0.05 * low
+	if damage > 0.15:
+		# the torn wing drags: it drops, and the nose follows it round
+		want.z -= pull * hurt * 2.2 * bite
+		want.y -= pull * hurt * 0.12 * bite
+		want += Vector3(sin(_clock * 37.0), 0.0, sin(_clock * 29.0)) * 0.12 * smoothstep(0.4, 0.9, damage) * air
 	if lost_wing != 0.0:
 		want.z -= lost_wing * (1.2 + 3.2 * clampf(q, 0.0, 1.0))
 		want.x -= 0.25
@@ -260,8 +271,8 @@ func _step_air(dt: float, dens: float) -> void:
 
 	# ---- forces
 	var acc := Vector3.DOWN * G * clampf(1.0 - (altitude - 20000.0) / 30000.0, 0.0, 1.0) * (1.0 - warp)
-	acc += fwd * (throttle * THRUST + (BURNER if boosting else 0.0) + (75.0 if slinging > 0.0 else 0.0)) * lerpf(0.7, 1.0, air)
-	var cl := lift_curve(alpha) * lerpf(1.0, 0.8, sweep) * (0.55 if lost_wing != 0.0 else 1.0)
+	acc += fwd * ((throttle * THRUST + (BURNER if boosting else 0.0)) * power + (75.0 if slinging > 0.0 else 0.0)) * lerpf(0.7, 1.0, air)
+	var cl := lift_curve(alpha) * lerpf(1.0, 0.8, sweep) * (0.55 if lost_wing != 0.0 else 1.0) * (1.0 - 0.45 * smoothstep(0.6, 0.95, damage))
 	if speed > 1.0:
 		var way := vel / speed
 		var up := (basis.y - way * basis.y.dot(way)).normalized()
@@ -306,7 +317,7 @@ func _step_water(dt: float) -> void:
 	_rotate(dt)
 	var fwd := forward()
 	var depth := water - altitude
-	var acc := fwd * (4.0 + throttle * 20.0 + (42.0 if boosting else 0.0))
+	var acc := fwd * (4.0 + (throttle * 20.0 + (42.0 if boosting else 0.0)) * power)
 	acc += Vector3.UP * minf(1.5 + depth * 0.03, 4.0) # still wants back up, gently, so you can explore
 	acc -= vel * (0.32 + speed * 0.0042 + (0.7 if braking else 0.0))
 	vel += acc * dt

@@ -328,10 +328,24 @@ func _touch(c: Cluster, player: Player, me: Vector3) -> void:
 		if o.length() > 175.0 * size: continue
 		var q := Basis(Vector3.UP, t[4]).transposed() * o / size
 		for part: Array in shapes[t[0]][1]:
-			var path: Array = part[0]
-			for i in path.size() - 1:
-				var near := Geometry3D.get_closest_point_to_segment(q, path[i], path[i + 1])
-				var k: float = near.distance_to(path[i]) / maxf(path[i].distance_to(path[i + 1]), 0.01)
-				if near.distance_to(q) < lerpf(part[1][i], part[1][i + 1], k) * 0.95 + 1.8 / size:
-					player.flight.wreck({"arch": "Hit an arch", "canopy": "Hit a giant tree", "spire": "Hit a spire", "ribs": "Hit old bones", "crystal": "Hit a crystal"}[shapes[t[0]][2]])
-					return
+			if inside(part, q, 1.8 / size):
+				player.flight.wreck({"arch": "Hit an arch", "canopy": "Hit a giant tree", "spire": "Hit a spire", "ribs": "Hit old bones", "crystal": "Hit a crystal"}[shapes[t[0]][2]])
+				return
+
+
+## Is a point inside one swept part, or closer to it than `near_by`?
+static func inside(part: Array, q: Vector3, near_by: float) -> bool:
+	var path: Array = part[0]
+	var radii: Array = part[1]
+	# a treetop is far wider than it is thick: only its real thickness counts, so you can fly under it
+	var disc: bool = float(radii.max()) > (path[0] as Vector3).distance_to(path[-1])
+	for i in path.size() - 1:
+		var a: Vector3 = path[i]
+		var way: Vector3 = path[i + 1] - a
+		var k := (q - a).dot(way) / maxf(way.length_squared(), 1e-4)
+		if disc and (k < 0.0 and -k * way.length() > near_by or k > 1.0 and (k - 1.0) * way.length() > near_by): continue
+		k = clampf(k, 0.0, 1.0)
+		var off := q - (a + way * k)
+		if disc: off -= way * (off.dot(way) / maxf(way.length_squared(), 1e-4))
+		if off.length() < lerpf(radii[i], radii[i + 1], k) * 0.95 + near_by: return true
+	return false

@@ -113,7 +113,23 @@ func _battle(s: Vector2, k: float) -> void:
 	draw_rect(hb, Color(0, 0, 0, 0.35))
 	var hurt := player.hull / 100.0
 	draw_rect(Rect2(hb.position + Vector2(hb.size.x * (1.0 - hurt), 0), Vector2(hb.size.x * hurt, hb.size.y)), Color(1, 1, 1, 0.9) if hurt > 0.35 else Color(1, 0.35, 0.2))
+	var state := ""
+	if player.mending > 0.0: state = "Repairing  %d%%" % int(player.hull) if player.hull < 100.0 else "Repaired"
+	elif player.hull <= 22.0: state = "GOING DOWN.  Glide to a landing"
+	elif player.hull <= 45.0: state = "Badly hit.  Land to repair"
+	elif player.hull <= 70.0: state = "Damaged"
+	if state != "": _text(Vector2(0, s.y * 0.72), state, int(24 * k), 0.95 if player.hull <= 45.0 or player.mending > 0.0 else 0.7, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	var cam := player.campaign
+	if cam and player.hull <= 60.0: # the way to the nearest runway that will take you
+		var help_at := cam.nearest_help()
+		if help_at:
+			var hp := cam.place(help_at) + Vector3(0, 30, 0)
+			var hc := _on_screen(hp, s)
+			if hc.x >= 0.0 and Rect2(Vector2.ZERO, s).grow(-40 * k).has_point(hc):
+				draw_line(hc - Vector2(8 * k, 0), hc + Vector2(8 * k, 0), PAL, 3.0 * k)
+				draw_line(hc - Vector2(0, 8 * k), hc + Vector2(0, 8 * k), PAL, 3.0 * k)
+				_text(hc + Vector2(-150 * k, 28 * k), "repairs  %.1f km" % (hp.distance_to(war.me()) / 1000.0), int(17 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
+			else: _edge(hp, s, k, Color(PAL, 0.9), 12.0, 0.33)
 	if player.net and player.net.state != "off":
 		var line := "Looking for a friend on this wifi.  Press N on the other Mac too" if player.net.state == "looking" else ("Duel" if player.net.duel else "Flying together")
 		_text(Vector2(s.x - 764 * k, 54 * k), line, int(18 * k), 0.8, HORIZONTAL_ALIGNMENT_RIGHT, 700 * k)

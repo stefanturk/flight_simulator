@@ -43,8 +43,9 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Asteroids:** two worlds are so small you can lap them in a couple of minutes.
 - **Two worlds hide something that should not be there.**
 - **Abilities** need no buttons. Graze: rounds that just miss you reload missiles and flares. Skim: fly very low and the afterburner refills. Sling: dive to charge the yellow bar, pull level to be thrown forward.
-- **Sky rays and birds** are harmless.
-- Your hull mends a few seconds after the last hit.
+- **Birds, and the manta rays in the sea,** are harmless, but a ray is solid and will bump you.
+- **Damage stays.** Light hits make the plane pull to one side and turn slower. Badly hit, the engines cough and lose power. Below about a fifth you are going down: glide to a landing.
+- **Repairs:** land in any town that is not your enemy (the green cross shows the nearest one) for a full repair. Beating a raid wave gives back a quarter, every old gate some, and all nine gates everything. Landing on open ground only patches you up to 60%.
 
 ## With a friend
 1. Send them `build/Flight Simulator.zip` (they need a Mac with an Apple chip). They unzip it and open the app. macOS blocks it the first time, because it is not from the App Store:

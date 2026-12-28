@@ -84,6 +84,12 @@ func _initialize() -> void:
 	ok(sizes[0] >= 3 and sizes[2] > sizes[0], "waves of %s" % str(sizes))
 	ok(s.state == "clear", "raid beaten: %s" % c.said)
 	_land(p, c, s)
+	p.hull = 15.0
+	for i in 60 * 4: c.update(1.0 / 60.0)
+	ok(p.hull == 100.0 and c.nearest_help() == s, "standing on a town's runway repairs everything")
+	p.war.locals_hostile = true
+	ok(c.mends(s) and not c.mends(c.sites[2]), "but only towns that are not your enemies")
+	p.war.locals_hostile = false
 	ok(s.state == "friend", "landing makes friends: %s" % c.said)
 	ok(c.goal() != s and c.goal() != null, "the marker moves on to %s" % (c.goal().title if c.goal() else "nothing"))
 	# enemies: shoot the locals, beat them, land

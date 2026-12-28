@@ -22,6 +22,9 @@ var sun_height := 1.0
 var hull := 100.0
 var hit_flash := 0.0
 var hit_from := Vector3.ZERO
+var mending := 0.0 # seconds to keep showing that you are being repaired
+var _smoke: Fx.Trail
+var _smoke_kind := 0
 var _safe_for := 9.0
 var named_for := 0.0 # seconds to keep showing the weapon's quirk
 var frame: PlanetFrame
@@ -163,7 +166,12 @@ func step(delta: float) -> void:
 	hit_flash = maxf(hit_flash - delta * 2.2, 0.0)
 	_safe_for += delta
 	named_for = maxf(named_for - delta, 0.0)
-	if _safe_for > 6.0: hull = minf(hull + delta * (27.0 if Galaxy.has("mender") else 9.0), 100.0) # the hull mends itself out of danger
+	mending = maxf(mending - delta, 0.0)
+	# damage stays until it is repaired: at a town, by flying gates, by beating raids
+	if _safe_for > 6.0 and Galaxy.has("mender"): repair(delta * 2.0)
+	if flight.mode == Flight.Mode.LANDED and flight.vel.length() < 4.0: repair(delta * 6.0, 60.0) # a patch in the field, no more
+	flight.damage = clampf(1.0 - hull / 100.0, 0.0, 1.0)
+	_trail_smoke(delta)
 	if wreck: wreck.update(delta, moved)
 	if _torn: _torn.update(delta, moved)
 	var still := flight.vel if flight.mode != Flight.Mode.WRECKED else Vector3.ZERO
@@ -212,11 +220,37 @@ func take_gear() -> void:
 	flight.can_sling = Galaxy.has("sling")
 
 
+## Mends the ship, but never past `most`.
+func repair(much: float, most := 100.0) -> void:
+	if hull >= most or flight.mode == Flight.Mode.WRECKED: return
+	hull = minf(hull + much, most)
+	mending = 1.2
+	if hull >= 100.0:
+		flight.pull = 0.0
+		sound.chime(6)
+
+
+## Grey smoke when hurt, thick black when badly hit, fire when going down.
+func _trail_smoke(dt: float) -> void:
+	var kind := 0 if flight.mode in [Flight.Mode.WRECKED, Flight.Mode.WATER] or hull > 70.0 else (1 if hull > 45.0 else (2 if hull > 22.0 else 3))
+	if kind != _smoke_kind or _smoke and not _smoke in war.fx.trails:
+		if _smoke: _smoke.on = false
+		_smoke = null
+		_smoke_kind = kind
+		match kind:
+			1: _smoke = war.fx.trail(0.5, 1.6, Color(0.55, 0.55, 0.57, 0.35))
+			2: _smoke = war.fx.trail(1.0, 3.0, Color(0.14, 0.13, 0.13, 0.65))
+			3: _smoke = war.fx.trail(1.6, 4.5, Color(0.05, 0.045, 0.045, 0.85), 1.0)
+	if _smoke: war.fx.feed(_smoke, war.me() + flight.basis * Vector3(1.5 if flight.pull >= 0.0 else -1.5, 0.2, 7.0), dt)
+
+
 ## Something hit you.
 func hurt(much: float, from: Vector3) -> void:
 	if flight.mode == Flight.Mode.WRECKED or rewinding > 0.0: return
 	if Galaxy.has("phase") and much < 20.0 and absf(flight.omega.z) > 2.6: return
 	hull -= much
+	var side := (flight.basis.transposed() * (from - war.me())).normalized().x
+	flight.pull = clampf(flight.pull + (side if absf(side) > 0.2 else randf_range(-1.0, 1.0)) * much / 30.0, -1.0, 1.0)
 	_safe_for = 0.0
 	hit_flash = minf(hit_flash + 0.25 + much * 0.02, 1.0)
 	hit_from = from
@@ -275,7 +309,9 @@ func _set_state(s: Array) -> void:
 	flight.basis = s[5]; flight.vel = s[6]; flight.altitude = s[7]; flight.throttle = s[8]; flight.fuel = maxf(s[9], 0.5)
 	flight.sweep = s[10]; flight.mode = s[11]; lap = s[12]; _look = s[13]; flight.ground = s[14]; flight.ground_normal = s[15]
 	if not (net and net.linked()): war.restore(s[16]) # with a friend, only you go back
-	hull = maxf(s[17], 60.0)
+	hull = maxf(s[17], 76.0)
+	flight.damage = clampf(1.0 - hull / 100.0, 0.0, 1.0)
+	flight.pull *= 0.5
 	flight.omega = Vector3.ZERO
 	flight.stalled = false
 	flight.stall_warning = false
@@ -331,6 +367,8 @@ func start_over() -> void:
 	_start[16] = war.snapshot() # what you have beaten stays beaten
 	_set_state(_start)
 	hull = 100.0
+	flight.damage = 0.0
+	flight.pull = 0.0
 	flight.throttle = 0.55
 	flight.fuel = 1.0
 	_history.clear()

@@ -481,6 +481,7 @@ func update(dt: float) -> void:
 		if s.boss:
 			s.boss.transform = Transform3D(b * _axes(s), p)
 			if dt > 0.0: s.boss.step(dt)
+		if far < s.pad * 1.25 and mends(s) and player.flight.mode == Flight.Mode.LANDED and player.flight.vel.length() < 12.0: player.repair(dt * 28.0)
 		if s.state == "won" or s.state == "friend": continue
 		if player.net and player.net.guest(): continue # the host runs the fights
 		var alone := far
@@ -497,6 +498,7 @@ func update(dt: float) -> void:
 			if s.wave == 0:
 				if far < minf(3500.0, reach * 0.6): _raid(s)
 			elif raiders == 0:
+				if s.next_wave >= BREATH: player.repair(25.0) # the town looks after whoever helps it
 				s.next_wave -= dt
 				if s.next_wave <= 0.0: _raid(s)
 			raiders = _left(s.raiders)
@@ -504,6 +506,7 @@ func update(dt: float) -> void:
 		if s.boss: beaten = s.boss.dead
 		if beaten and s.state == "busy":
 			s.state = "clear"
+			if s.wave > 0: player.repair(25.0)
 			if s.kind == "base": say("%s  is open.  Land there to take it" % s.title if war.locals_hostile else "The raid is over.  Land at  %s  to make friends" % s.title, 9.0)
 		elif not beaten and s.state == "clear": s.state = "busy" # after going back in time
 		if s.state == "clear" and (s.kind != "base" or _landed(s, alone, p)):
@@ -519,6 +522,23 @@ func _left(list: Array[Unit]) -> int:
 	for u in list:
 		if is_instance_valid(u) and u.alive and u.falling < 0.0: n += 1
 	return n
+
+
+## Would this place repair your ship?
+func mends(s: Site) -> bool:
+	return s.kind == "base" and (not war.locals_hostile or s.state in ["won", "friend"])
+
+
+## The nearest town that would, or null.
+func nearest_help() -> Site:
+	var best := 1e12
+	var pick: Site = null
+	for s in sites:
+		var d := (place(s) - war.me()).length()
+		if mends(s) and d < best:
+			best = d
+			pick = s
+	return pick
 
 
 ## The raid going on near you, or null.

@@ -180,6 +180,7 @@ func _through(i: int, player: Player) -> void:
 	elif i != next: return
 	passed += 1
 	left = TIME
+	player.repair(12.0 if passed < COUNT else 100.0)
 	player.sound.chime(passed)
 	if passed == COUNT:
 		open = true

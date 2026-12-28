@@ -48,6 +48,7 @@ func _initialize() -> void:
 	p.sky_life = life
 	_fly(p, 40.0)
 	var seen := life.groups.filter(func(g: SkyLife.Group) -> bool: return g.node.visible and g.height > 60.0 and g.node.position.is_finite())
-	ok(seen.size() >= life.groups.size() - 2, "%d of %d flocks are in the sky" % [seen.size(), life.groups.size()])
+	var birds := life.groups.filter(func(g: SkyLife.Group) -> bool: return not g.ray)
+	ok(seen.size() >= birds.size() - 1 and seen.all(func(g: SkyLife.Group) -> bool: return not g.ray), "%d of %d flocks are in the sky, and no rays" % [seen.size(), birds.size()])
 	print("PASS" if fails == 0 else "%d FAILED" % fails)
 	quit(fails)

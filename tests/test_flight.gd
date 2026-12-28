@@ -77,6 +77,17 @@ func _init() -> void:
 		fast.append(peak[0])
 	ok(fast[1] > fast[0] + 60.0 and fast[1] < 480.0, "sling throws you out of a dive: %.0f m/s against %.0f" % [fast[1], fast[0]])
 	f = Flight.new(); f.can_sling = true; f.turn = 1.0; fly(f, 6.0); ok(not &"sling" in f.events, "ordinary flying does not set it off")
+	# damage: the more of it, the worse it flies
+	var fell := []
+	var drift := []
+	var spun := []
+	for d: float in [0.0, 0.35, 0.6, 0.9]:
+		f = Flight.new(); f.damage = d; f.pull = 1.0; f.throttle = 1.0; fly(f, 20.0)
+		fell.append(int(f.altitude - 1500.0)); drift.append(absf(heading(f)))
+		f = Flight.new(); f.damage = d; f.pitch = 1.0; var w1 := f.vel.normalized(); fly(f, 1.5); spun.append(rad_to_deg(w1.angle_to(f.vel)))
+	ok(fell[1] > -120 and drift[1] > 8.0 and drift[1] < 170.0, "a light hit pulls it off course (%.0f degrees in 20 s) but it holds height (%d m)" % [drift[1], fell[1]])
+	ok(spun[1] < spun[0] and spun[2] < spun[1] and spun[3] < spun[2], "pulling up gets weaker with damage: %s degrees in 1.5 s" % str(spun.map(func(x: float) -> int: return int(x))))
+	ok(fell[3] < -150 and fell[3] > -1450, "hit hard it sinks even at full power: %d m in 20 s, against %d m whole" % [fell[3], fell[0]])
 	# agility: pulling and turning at an ordinary speed, without stalling
 	f = Flight.new(); f.pitch = 1.0; var way0 := f.vel.normalized(); var most_a := [0.0, false, 0.0]
 	fly(f, 2.0, func(x: Flight) -> void: most_a[0] = maxf(most_a[0], x.g_load); most_a[1] = most_a[1] or x.stalled)
