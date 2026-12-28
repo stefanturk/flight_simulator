@@ -7,7 +7,7 @@ func ok(c: bool, what: String) -> void:
 	print(("ok    " if c else "FAIL  ") + what)
 	fails += int(not c)
 
-func _world(seed_: int, level: float) -> Array:
+func _world(seed_: int, level: float, great := false) -> Array:
 	var p := Player.new()
 	p.frame = PlanetFrame.new()
 	var land := W.FlatGround.new()
@@ -23,6 +23,7 @@ func _world(seed_: int, level: float) -> Array:
 	p.autopilot = func(x: Player) -> void: Pilot._hold(x.flight, level + 600.0)
 	var c := Campaign.new()
 	root.add_child(c)
+	c.great = great
 	c.setup(p, seed_)
 	await c.find_sites()
 	p.campaign = c
@@ -83,6 +84,8 @@ func _initialize() -> void:
 	if s3:
 		_go(p, c, s3, 3000.0)
 		p.flight.altitude = s3.height + 900.0
+		_fly(p, 0.5)
+		p._history.clear() # only times when they were awake
 		_fly(p, 3.0)
 		var before := c._left(s3.guards)
 		var one: Unit = s3.guards[0]
@@ -92,5 +95,19 @@ func _initialize() -> void:
 		_fly(p, 2.0)
 		ok(c._left(s3.guards) >= before and one.alive, "going back in time revives them: %d of %d" % [c._left(s3.guards), before])
 		ok(s.state == "friend", "friends stay friends")
+	var s4: Campaign.Site = null
+	for x in c.sites: if x.state == "new": s4 = x
+	if s4 == null: s4 = s3
+	if s4:
+		p._history.clear()
+		_go(p, c, s4, 60000.0) # far away, then beside it, then back to before it woke
+		_fly(p, 1.0)
+		var asleep := s4.state
+		_go(p, c, s4, 3000.0)
+		_fly(p, 1.0)
+		var woke := s4.guards.size()
+		p.rewind()
+		_fly(p, 1.6)
+		ok(asleep == "new" and woke > 0 and s4.state == "new" and s4.guards.is_empty(), "going back to before it woke puts it to sleep, not in your hands (%s, %d, %s)" % [asleep, woke, s4.state])
 	print("PASS" if fails == 0 else "%d FAILED" % fails)
 	quit(fails)

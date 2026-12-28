@@ -10,6 +10,10 @@ const KINDS := {
 	"launcher": {"hp": 50.0, "r": 4.2, "half": 0.0, "move": "still", "say": "Launcher", "muzzle": 2.6, "gun": 2.7},
 	"artillery": {"hp": 75.0, "r": 5.0, "half": 2.0, "move": "still", "say": "Artillery", "muzzle": 15.0, "gun": 2.6},
 	"gunboat": {"hp": 130.0, "r": 5.5, "half": 19.0, "move": "sea", "say": "Gunboat", "muzzle": 6.5, "gun": 3.8},
+	"generator": {"hp": 110.0, "r": 12.0, "half": 0.0, "move": "fixed", "say": "Shield generator"},
+	"core": {"hp": 160.0, "r": 15.0, "half": 0.0, "move": "fixed", "say": "Core"},
+	"deckgun": {"hp": 90.0, "r": 11.0, "half": 0.0, "move": "fixed", "say": "Deck gun", "model": "artillery", "scale": 2.2, "muzzle": 15.0, "gun": 2.6},
+	"decklauncher": {"hp": 70.0, "r": 10.0, "half": 0.0, "move": "fixed", "say": "Launcher", "model": "launcher", "scale": 2.2, "muzzle": 2.6, "gun": 2.7},
 	"submarine": {"hp": 140.0, "r": 5.0, "half": 26.0, "move": "deep", "say": "Submarine"},
 }
 enum Team { YOU, LOCALS, RAIDERS }
@@ -37,6 +41,7 @@ var ask := true # still needs its ground height
 var smoke: Fx.Trail
 var flash := 0.0
 var stunned := 0.0
+var safe := false # cannot be hurt or marked now
 
 # thinking
 var mood := "patrol"
@@ -65,9 +70,14 @@ static func make(what: String, whose: int, paint: Color, accent: Color) -> Unit:
 	u.hp = u.spec.hp
 	u.phase = randf() * TAU
 	u.side = -1.0 if randf() < 0.5 else 1.0
-	if not _models.has(what):
-		_models[what] = load("res://assets/units/%s.glb" % what)
-	var m: Node3D = _models[what].instantiate()
+	if what in ["generator", "core"]:
+		u._orb(7.0 if what == "generator" else 13.0, accent)
+		return u
+	var file: String = u.spec.get("model", what)
+	if not _models.has(file):
+		_models[file] = load("res://assets/units/%s.glb" % file)
+	var m: Node3D = _models[file].instantiate()
+	m.scale = Vector3.ONE * float(u.spec.get("scale", 1.0))
 	u.add_child(m)
 	for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
 		u._dress(mi, what, paint, accent)
@@ -79,6 +89,34 @@ static func make(what: String, whose: int, paint: Color, accent: Color) -> Unit:
 		u.barrel.get_parent().remove_child(u.barrel)
 		u.turret.add_child(u.barrel)
 	return u
+
+
+## A glowing ball in metal rings: shield generators and the great ship's core.
+func _orb(r: float, glow: Color) -> void:
+	var hot := StandardMaterial3D.new()
+	hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hot.albedo_color = Color(glow.r * 7.0 + 0.6, glow.g * 7.0 + 0.9, glow.b * 7.0 + 0.5)
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color(0.16, 0.16, 0.18)
+	iron.metallic = 0.7
+	iron.roughness = 0.4
+	var ball := SphereMesh.new()
+	ball.radius = r
+	ball.height = r * 2.0
+	ball.material = hot
+	var b := MeshInstance3D.new()
+	b.mesh = ball
+	add_child(b)
+	for i in 2:
+		var t := TorusMesh.new()
+		t.inner_radius = r * 1.12
+		t.outer_radius = r * 1.38
+		t.material = iron
+		var m := MeshInstance3D.new()
+		m.name = "Ring%d" % i
+		m.mesh = t
+		m.rotation.x = PI / 2.0 * i
+		add_child(m)
 
 
 func _dress(mi: MeshInstance3D, what: String, paint: Color, accent: Color) -> void:

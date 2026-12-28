@@ -21,6 +21,7 @@ class Missile:
 	var trail: Fx.Trail
 
 signal locals_hit
+signal unmade(u: Unit) # going back in time to before it came
 signal killed(u: Unit, by_you: bool)
 
 var player: Player
@@ -34,6 +35,7 @@ var clock := 0.0
 ## Are the people of this world fighting you?
 var locals_hostile := true
 var skill := 1.0
+var big: Capital # the great ship, when there is one
 
 # what you have locked, for the sight and the missiles
 var mark: Unit
@@ -134,7 +136,7 @@ func hostile(a: int, b: int) -> bool:
 
 
 func you_can_be_seen() -> bool:
-	return player.flight.mode != Flight.Mode.WRECKED and player.rewinding <= 0.0
+	return player.flight.mode != Flight.Mode.WRECKED and player.rewinding <= 0.0 and not (big and big.you_inside)
 
 
 func me() -> Vector3:
@@ -150,7 +152,7 @@ func speed_of(t: Object) -> Vector3:
 
 
 func hurt_unit(u: Unit, much: float, by: int) -> void:
-	if not u.alive or u.falling >= 0.0: return
+	if not u.alive or u.falling >= 0.0 or u.safe: return
 	if by == Unit.Team.YOU and u.team == Unit.Team.LOCALS: locals_hit.emit()
 	u.hp -= much
 	u.flash = 1.0
@@ -225,6 +227,7 @@ func step(dt: float, moved: Vector3) -> void:
 					"land", "still": _think_land(u, dt)
 					"sea": _think_boat(u, dt)
 					"deep": _think_sub(u, dt)
+					"fixed": _think_fixed(u, dt)
 				if u.target == null and u.hunting: worst = maxf(worst, u.lock)
 		u.leave(frame, back, dt if u.alive else 0.0)
 		if u.smoke: fx.feed(u.smoke, u.pos + (Vector3(0, 2.0 + randf(), 0) if not u.alive else Vector3.ZERO), dt)
@@ -296,7 +299,7 @@ func _pick(u: Unit, dt: float) -> void:
 			best = d
 			found = true
 	for o in units:
-		if o.alive and o.falling < 0.0 and hostile(u.team, o.team):
+		if o.alive and o.falling < 0.0 and not o.safe and hostile(u.team, o.team):
 			var d := u.pos.distance_to(o.pos) * (1.0 if o.spec.move == "air" else 1.5)
 			if d < best:
 				best = d
@@ -379,6 +382,7 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 		want = (flat.normalized() * clampf((flat.length() - 1100.0) / 700.0, -0.6, 1.0) + up.cross(flat.normalized()) * u.side).normalized()
 		want = (want + up * clampf(rel.dot(up) / 500.0, -0.35, 0.35)).normalized()
 		fast = float(u.spec.slow) * 1.15
+	if big: want += big.shove(u.pos) * 1.6
 	# keep apart, and never into the ground
 	for o in units:
 		if o != u and o.alive and o.spec.move == "air":
@@ -465,6 +469,17 @@ func _think_land(u: Unit, dt: float) -> void:
 			u.aim_gun((rel2 + Vector3(0, far * 0.12, 0)).normalized(), dt, 0.9)
 			_try_missile(u, rel2, far, dt, 11.0)
 		"artillery": _flak(u, dt, 3600.0, 2.4)
+
+
+## Guns bolted to the great ship.
+func _think_fixed(u: Unit, dt: float) -> void:
+	u.vel = Vector3.ZERO
+	if u.kind in ["generator", "core"] or not u.hunting: return
+	var rel := place_of(u.target) - u.pos
+	if u.kind == "deckgun": _flak(u, dt, 3200.0, 2.8)
+	else:
+		u.aim_gun((rel + Vector3(0, rel.length() * 0.12, 0)).normalized(), dt, 0.9)
+		_try_missile(u, rel, rel.length(), dt, 14.0)
 
 
 ## Big guns: shells timed to burst where you are going to be.
@@ -555,6 +570,9 @@ func hits(a: Vector3, b: Vector3, team: int, much: float, wide := 0.0) -> bool:
 			fx.boom("hit", near[0], 1.0)
 			hurt_unit(u, much, team)
 			return true
+	if big and big.stops(b):
+		fx.boom("hit", a, 1.2)
+		return true
 	return false
 
 
@@ -755,6 +773,7 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 		if not m.wet and m.pos.y < player.flight.water - 1.0 and player.flight.ground < 0.0: bang = true
 		if m.wet and m.pos.y > player.flight.water: m.vel.y = minf(m.vel.y, -4.0)
 		if m.age > 0.6 and player.flight.ground > 0.0 and m.pos.length() < 2500.0 and m.pos.y < player.flight.ground - 60.0: bang = true
+		if big and m.age > 0.4 and big.stops(m.pos): bang = true
 		if bang:
 			fx.boom("splash" if m.wet or m.pos.y < 1.0 else "air", m.pos, 0.65)
 			m.trail.on = false
@@ -779,13 +798,14 @@ func _step_mark(dt: float) -> void:
 	var best := 1e9
 	var pick: Unit = null
 	for u in units:
-		if not u.alive or u.falling >= 0.0 or not hostile(Unit.Team.YOU, u.team): continue
+		if not u.alive or u.falling >= 0.0 or u.safe or not hostile(Unit.Team.YOU, u.team): continue
+		if big and big.you_inside and u.kind != "core": continue # not through the walls
 		var rel := u.pos - me()
 		var far := rel.length()
 		if far > LOCK_FAR: continue
 		var off := player.aim.angle_to(rel)
 		if off > 0.55: continue
-		var score := off * 2.2 + far / LOCK_FAR - (0.35 if u == mark else 0.0)
+		var score := off * 2.2 + far / LOCK_FAR - (0.35 if u == mark else 0.0) - (1.5 if u.kind == "core" else 0.0)
 		if score < best:
 			best = score
 			pick = u
@@ -844,7 +864,9 @@ func restore(shot: Array) -> void:
 				u.smoke.on = false
 				u.smoke = null
 			u.restore(s[u])
-		elif u.born > when: drop(u)
+		elif u.born > when:
+			unmade.emit(u)
+			drop(u)
 	clock = when
 	var b := frame.basis()
 	for u in units:

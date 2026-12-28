@@ -4,7 +4,8 @@ extends Node3D
 ## Beat a raid and land: friends. Shoot the locals: they fight you, and you must beat them and land.
 
 class Site:
-	var kind := "base" # base, port, sky
+	var kind := "base" # base, port, sky, capital
+	var boss: Capital
 	var title := ""
 	var dir := [0.0, 1.0, 0.0]
 	var height := 0.0
@@ -28,6 +29,7 @@ var builder: Builder
 var paint := Color(0.42, 0.40, 0.37)
 var accent := Color(0.1, 0.75, 0.8)
 var lane := 0.0
+var great := false # the raiders' great ship is here
 var _hits := 0
 var _kits := {}
 signal site_won(s: Site, friendly: bool)
@@ -50,6 +52,7 @@ func setup(p: Player, seed_: int) -> void:
 	builder = Builder.new(seed_, accent)
 	war.locals_hostile = rng.randf() < 0.35 and seed_ != 7
 	war.locals_hit.connect(_on_locals_hit)
+	war.unmade.connect(_on_unmade)
 
 
 static func make_name(rng: RandomNumberGenerator) -> String:
@@ -66,7 +69,9 @@ func find_sites() -> void:
 	var k := clampf(frame.radius / 100000.0, 0.16, 1.0)
 	var here := [frame.ey[0], frame.ey[1], frame.ey[2]]
 	# kind, nearest and farthest distance (km)
-	for plan: Array in [["base", 4.5, 8.0], ["port", 5.0, 14.0], ["base", 13.0, 26.0], ["sky", 12.0, 24.0], ["base", 26.0, 46.0]]:
+	var plans := [["base", 4.5, 8.0], ["port", 5.0, 14.0], ["base", 13.0, 26.0], ["sky", 12.0, 24.0], ["base", 26.0, 46.0]]
+	if great: plans.append(["capital", 9.0, 17.0])
+	for plan: Array in plans:
 		var best := -1e9
 		var pick: Site = null
 		for round_no in 6:
@@ -97,6 +102,7 @@ func find_sites() -> void:
 				if plan[0] == "base" and (low < 12.0 or high > terrain.mountain_height * 0.45): score -= 5000.0
 				if plan[0] == "port" and high > -30.0: score -= 5000.0 + high
 				if plan[0] == "sky": score = high * 0.3
+				if plan[0] == "capital": score = -maxf(high, 0.0) * 0.02
 				for s in sites:
 					if _apart(s.dir, spots[i]) < 3800.0 * k: score -= 9000.0
 				if score > best:
@@ -104,10 +110,10 @@ func find_sites() -> void:
 					pick = Site.new()
 					pick.kind = plan[0]
 					pick.dir = spots[i].duplicate()
-					pick.height = maxf(sum, 6.0) if plan[0] == "base" else 0.0
+					pick.height = maxf(sum, 6.0) if plan[0] == "base" else (maxf(high, 0.0) + 1100.0 if plan[0] == "capital" else 0.0)
 			if best > -30.0: break
 		if pick and best > -4000.0:
-			pick.title = make_name(rng)
+			pick.title = ("Dreadnought " if pick.kind == "capital" else "") + make_name(rng)
 			sites.append(pick)
 	var pads := []
 	for s in sites:
@@ -224,10 +230,17 @@ func _wake(s: Site) -> void:
 			for i in 2: put.call("gunboat", -350.0 + i * 700.0, 0.0, 0.0, 1)
 			put.call("submarine", 0.0, 350.0, -20.0, 1)
 			put.call("fighter", 0.0, 0.0, 450.0, 1)
+		"capital":
+			s.boss = Capital.new()
+			add_child(s.boss)
+			s.boss.transform = Transform3D(frame.basis() * _axes(s), place(s))
+			s.boss.setup(self, s)
+			war.big = s.boss
+			say("%s.  Break its four shield generators" % s.title, 9.0)
 		"sky":
 			put.call("heavy", 0.0, 0.0, 1500.0, 1)
 			for i in 3: put.call("fighter", -300.0 + i * 300.0, 250.0, 1450.0 + i * 50.0, 1)
-	if war.locals_hostile: say("%s  is hostile" % s.title)
+	if war.locals_hostile and s.kind != "capital": say("%s  is hostile" % s.title)
 
 
 func _raid(s: Site) -> void:
@@ -238,6 +251,28 @@ func _raid(s: Site) -> void:
 		u.site = s
 		s.raiders.append(u)
 	say("Raiders are attacking  %s" % s.title, 8.0)
+
+
+## Going back to before a place woke up, or before its raid: it has all still to happen.
+func _on_unmade(u: Unit) -> void:
+	var s := u.site as Site
+	if s == null or s.state in ["won", "friend"]: return
+	s.guards.erase(u)
+	s.raiders.erase(u)
+	if s.kind == "capital" or u.team == Unit.Team.LOCALS:
+		s.state = "new"
+		s.raid_done = false
+		_no_boss(s)
+	else:
+		s.raid_done = false
+		if s.state == "clear": s.state = "busy"
+
+
+func _no_boss(s: Site) -> void:
+	if s.boss == null: return
+	if war.big == s.boss: war.big = null
+	s.boss.queue_free()
+	s.boss = null
 
 
 func _on_locals_hit() -> void:
@@ -262,6 +297,9 @@ func update(dt: float) -> void:
 			s.node.visible = far < 30000.0
 			s.node.transform = Transform3D(b * _axes(s), p)
 		if far < 900.0: _check_solids(s)
+		if s.boss:
+			s.boss.transform = Transform3D(b * _axes(s), p)
+			if dt > 0.0: s.boss.step(dt)
 		if s.state == "won" or s.state == "friend": continue
 		if s.state == "new" and far < NEAR: _wake(s)
 		if s.state == "new": continue
@@ -271,12 +309,14 @@ func update(dt: float) -> void:
 			s.guards.clear()
 			s.raiders.clear()
 			s.raid_done = false
+			_no_boss(s)
 			s.state = "new"
 			continue
-		if not war.locals_hostile and not s.raid_done and far < 5500.0: _raid(s)
+		if not war.locals_hostile and not s.raid_done and far < 5500.0 and s.kind != "capital": _raid(s)
 		var guards := _left(s.guards)
 		var raiders := _left(s.raiders)
 		var beaten := guards == 0 if war.locals_hostile else (s.raid_done and raiders == 0)
+		if s.kind == "capital": beaten = s.boss.dead
 		if beaten and s.state == "busy":
 			s.state = "clear"
 			if s.kind == "base": say("%s  is open.  Land there to take it" % s.title if war.locals_hostile else "The raid is over.  Land at  %s  to make friends" % s.title, 9.0)
@@ -284,7 +324,7 @@ func update(dt: float) -> void:
 		if s.state == "clear" and (s.kind != "base" or player.flight.mode == Flight.Mode.LANDED and far < s.pad * 1.25 and player.flight.vel.length() < 12.0):
 			var friendly := not war.locals_hostile
 			s.state = "friend" if friendly else "won"
-			say("%s  %s" % [s.title, "is your friend" if friendly else "is yours"], 8.0)
+			say("%s  %s" % [s.title, "is destroyed" if s.kind == "capital" else ("is your friend" if friendly else "is yours")], 8.0)
 			site_won.emit(s, friendly)
 
 
