@@ -5,6 +5,7 @@ extends Node3D
 var frame := PlanetFrame.new()
 var ocean: TidewaterOcean
 var sky: TidewaterSky
+var terrain: PlanetTerrain
 var cam: Camera3D
 var opts := {}
 var n := 0
@@ -32,6 +33,13 @@ func _ready() -> void:
 	ocean.planet_radius = frame.radius
 	ocean.camera = cam
 	add_child(ocean)
+	terrain = PlanetTerrain.new()
+	add_child(terrain)
+	terrain.seed_value = float(opts.get("seed", "7"))
+	terrain.setup(frame)
+	# start somewhere else on the planet: degrees travelled along x and z
+	frame.advance(deg_to_rad(float(opts.get("east", "0"))) * frame.radius, 0.0, 0.0)
+	frame.advance(0.0, deg_to_rad(float(opts.get("south", "0"))) * frame.radius, 0.0)
 	if opts.has("shot"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 
@@ -42,6 +50,8 @@ func _process(delta: float) -> void:
 	frame.advance(fwd.x * sp * delta, fwd.z * sp * delta, cam.position.y)
 	ocean.travel_x = frame.travel_x
 	ocean.travel_z = frame.travel_z
+	terrain.update(cam)
+	terrain.request_probes(PackedVector3Array([frame.up_dir()]))
 	n += 1
 	if not opts.has("shot"):
 		return
@@ -54,5 +64,6 @@ func _process(delta: float) -> void:
 		times.sort()
 		DirAccess.make_dir_absolute("res://shots")
 		get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % opts.shot)
+		print("  tiles %d pending %d ground %.1f m" % [terrain.visible_tiles, terrain.pending, terrain.get_probes()[0] if terrain.get_probes() else NAN])
 		print("%s median %.2f ms, slowest 1%% %.2f ms, travelled %.0f m" % [opts.shot, times[times.size() / 2], times[int(times.size() * 0.99)], frame.travel_x])
 		get_tree().quit()

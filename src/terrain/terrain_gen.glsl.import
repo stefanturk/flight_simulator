@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dcadvfnsa8v15"
+path="res://.godot/imported/terrain_gen.glsl-c4cd88b670608df48ccbab08fa205922.res"
+
+[deps]
+
+source_file="res://src/terrain/terrain_gen.glsl"
+dest_files=["res://.godot/imported/terrain_gen.glsl-c4cd88b670608df48ccbab08fa205922.res"]
+
+[params]
+
