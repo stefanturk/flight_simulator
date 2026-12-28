@@ -216,6 +216,10 @@ func step(dt: float, moved: Vector3) -> void:
 			else:
 				u.flash = maxf(u.flash - dt * 5.0, 0.0)
 				_pick(u, dt)
+				if u.stunned > 0.0: # cannot see or shoot, flies on blindly
+					u.stunned -= dt
+					u.hunting = false
+					u.lock = 0.0
 				match u.spec.move:
 					"air": attackers = _think_air(u, dt, attackers)
 					"land", "still": _think_land(u, dt)
@@ -303,12 +307,12 @@ func _pick(u: Unit, dt: float) -> void:
 	u.target = who if found else null
 
 
-func _lead(from: Vector3, own: Vector3, t: Object, speed: float) -> Vector3:
+func _lead(from: Vector3, own: Vector3, t: Object, speed: float, drop := 1.0) -> Vector3:
 	var rel := place_of(t) - from
 	var v := speed_of(t) - own
 	var time := rel.length() / speed
 	for i in 2: time = (rel + v * time).length() / speed
-	return rel + v * time + Vector3(0, 4.905 * time * time, 0)
+	return rel + v * time + Vector3(0, 4.905 * drop * time * time, 0)
 
 
 func _think_air(u: Unit, dt: float, attackers: int) -> int:
@@ -538,10 +542,10 @@ func _fire(from: Vector3, v: Vector3, team: int, hurt: float, fuse: float, size:
 
 
 ## Tests one flying round against everything it could hurt. Returns true if it hit.
-func hits(a: Vector3, b: Vector3, team: int, much: float) -> bool:
+func hits(a: Vector3, b: Vector3, team: int, much: float, wide := 0.0) -> bool:
 	for u in units:
 		if not u.alive or u.team == team or u.falling >= 0.0 or not (hostile(team, u.team) or team == Unit.Team.YOU): continue
-		var r: float = u.spec.r
+		var r: float = float(u.spec.r) + wide
 		var h: float = u.spec.half
 		var reach := r + h + 20.0
 		if (u.pos - b).length_squared() > reach * reach: continue
@@ -652,6 +656,11 @@ func launch(from: Vector3, own: Vector3, way: Vector3, team: int, target: Object
 func fire_missile() -> void:
 	if missiles_left < 1.0 or not you_can_be_seen(): return
 	missiles_left -= 1.0
+	_shoot_missile()
+	if Galaxy.has("salvo"): _shoot_missile()
+
+
+func _shoot_missile() -> void:
 	_side = -_side
 	var f := player.flight
 	var m := launch(me() + f.basis * Vector3(2.4 * _side, -0.6, -1.0), f.vel, player.aim, Unit.Team.YOU, mark if lock >= 1.0 else null, false)
@@ -676,6 +685,10 @@ func drop_flares() -> void:
 			m.fooled = true
 			m.bait = me() - f.forward() * 60.0 + Vector3(0, -60, 0)
 	fx.heard.append(["flares", me(), 1.0])
+	if Galaxy.has("echo"):
+		fx.boom("flak", me() - f.forward() * 20.0, 2.0)
+		for u in units:
+			if u.alive and hostile(0, u.team) and u.pos.distance_to(me()) < 1100.0: u.stunned = 4.0
 
 
 func _step_flares(dt: float, moved: Vector3) -> void:
@@ -783,8 +796,8 @@ func _step_mark(dt: float) -> void:
 
 
 ## Where to shoot so a round meets the marked target, or zero.
-func lead_for(u: Unit, speed: float) -> Vector3:
-	return _lead(me(), player.flight.vel, u, speed)
+func lead_for(u: Unit, _speed := 0.0) -> Vector3:
+	return _lead(me(), player.flight.vel, u, player.guns.speed, player.guns.gear.drop)
 
 
 # ------------------------------------------------------------------ ground heights for units, and rewinding

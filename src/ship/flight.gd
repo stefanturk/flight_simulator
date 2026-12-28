@@ -13,7 +13,7 @@ const ALPHA_1G := deg_to_rad(4.0)
 const STALL := deg_to_rad(16.0)
 const THRUST := 22.0
 const BURNER := 38.0
-const BURN_TIME := 7.0
+var burn_time := 7.0
 
 var basis := Basis.IDENTITY
 var vel := Vector3(0, 0, -130.0)
@@ -138,7 +138,7 @@ func _engine(dt: float) -> void:
 	cruising = faster and was_full and cruise_limit() > 50.0 and mode == Mode.FLY and lost_wing == 0.0
 	boosting = faster and was_full and fuel > 0.0 and not cruising and mode != Mode.LANDED
 	if boosting:
-		fuel = maxf(fuel - dt / BURN_TIME, 0.0)
+		fuel = maxf(fuel - dt / burn_time, 0.0)
 		if fuel == 0.0: events.append(&"boost_empty")
 	elif not faster or cruising:
 		fuel = minf(fuel + dt / 6.0, 1.0)

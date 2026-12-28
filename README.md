@@ -11,9 +11,13 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 | Control | Slower. Keep holding at zero power for the brakes |
 | Arrows | Look around and aim. The view drifts back when you let go |
 | Space | Fire |
+| F | Homing missile (waits for the brackets to close) |
+| C | Flares, against missiles |
+| G | Next weapon |
+| M | Star map: arrows choose, Enter jumps |
 | R | Go back in time about 9 seconds (any time, more than once) |
 | Enter | Start over after a crash |
-| Esc | Pause and show the test keys: 1 2 3 planet size, T time of day, I flip up and down, H hide the display |
+| Esc | Pause and show more keys: T time of day, I flip up and down, H hide the display |
 
 - **Stall:** too slow, or pulling too hard, and the wing lets go. Let go of S, add power, wait for speed.
 - **Land:** slow to about 300 km/h over flat, open ground and tap W to sink gently. Hold Shift to take off again.

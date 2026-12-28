@@ -44,6 +44,10 @@ class Tile:
 var frame: PlanetFrame
 var seed_value := 7.0
 var mountain_height := 2600.0
+var peaks := 1.0
+var sea_bias := 0.04
+var flora := Vector3.ONE
+var rock := Vector3.ONE
 var max_level := 11
 var split_factor := 2.3
 var material: ShaderMaterial
@@ -105,7 +109,7 @@ var _reef_free: Array = []
 func setup(p_frame: PlanetFrame) -> void:
 	frame = p_frame
 	# keep mountains in proportion on small worlds
-	mountain_height = clampf(frame.radius * 0.045, 300.0, 3200.0)
+	mountain_height = clampf(frame.radius * 0.045, 300.0, 3200.0) * peaks
 	max_level = clampi(ceili(log(frame.radius * 1.6 / 80.0) / log(2.0)), 3, 12)
 	for i in range(LAYERS - 1, -1, -1):
 		_free_layers.append(i)
@@ -113,6 +117,8 @@ func setup(p_frame: PlanetFrame) -> void:
 	material = ShaderMaterial.new()
 	material.shader = load("res://src/terrain/terrain.gdshader")
 	material.set_shader_parameter(&"planet_radius", frame.radius)
+	material.set_shader_parameter(&"flora", flora)
+	material.set_shader_parameter(&"rock_tint", rock)
 	material.set_shader_parameter(&"snow_line", mountain_height * 0.52)
 	material.set_shader_parameter(&"tex_albedo", _load_array(["diff", "col"], true))
 	material.set_shader_parameter(&"tex_normal", _load_array(["nor_gl"], false))
@@ -180,6 +186,7 @@ func _build_forest() -> void:
 	_wood_material.shader = load("res://src/terrain/forest.gdshader")
 	_wood_material.set_shader_parameter(&"planet_radius", frame.radius)
 	_wood_material.set_shader_parameter(&"reach", TREE_REACH)
+	_wood_material.set_shader_parameter(&"flora", flora)
 	_wood_material_near = _wood_material.duplicate()
 	var sh := Shader.new()
 	sh.code = _wood_material.shader.code.replace("shader_type spatial;", "shader_type spatial;\n#define NEAR")
@@ -558,7 +565,7 @@ func _evict_below(t: Tile) -> bool:
 
 
 func _shape(texel: float) -> Array:
-	return [frame.radius * 0.75, mountain_height, 0.04, texel]
+	return [frame.radius * 0.75, mountain_height, sea_bias, texel]
 
 
 func _push(t: Tile) -> PackedByteArray:

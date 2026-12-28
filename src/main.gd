@@ -21,7 +21,7 @@ var hud: Hud
 var placing := false
 var _cover: ColorRect
 ## Kept between restarts of the scene, when you pick another planet size.
-static var picked_radius := 0.0
+var star: Galaxy.Star
 
 
 func _ready() -> void:
@@ -29,7 +29,11 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=")
 		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
-	frame.radius = picked_radius if picked_radius > 0.0 else float(opts.get("r", "100000"))
+	Galaxy.make()
+	if opts.is_empty() and not Galaxy.keep: Galaxy.start()
+	if opts.has("star") and Jump.now == null: Galaxy.here = int(opts.star)
+	star = Galaxy.now()
+	frame.radius = float(opts.get("r", str(star.radius)))
 	cam = Camera3D.new()
 	cam.far = 400000.0
 	cam.near = 0.2
@@ -43,7 +47,7 @@ func _ready() -> void:
 		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_TEMPORAL
 		get_viewport().scaling_3d_scale = scale
 	sky = TidewaterSky.new()
-	sky.time_of_day = float(opts.get("time", "16.8"))
+	sky.time_of_day = float(opts.get("time", str(star.hour)))
 	sky.camera = cam
 	sky.haze_distance = 0.0
 	# this sky is only seen in reflections and ambient light, so it can be small and slow
@@ -51,7 +55,8 @@ func _ready() -> void:
 	sky.clouds_refresh_frames = 16
 	sky.clouds_shadows = false
 	sun_planet = TidewaterSky.sun_direction_from_time(sky.time_of_day)
-	air.coverage = float(opts.get("clouds", "0.47"))
+	air.coverage = float(opts.get("clouds", str(star.clouds)))
+	air.tint = star.air
 	air.clouds_on = air.coverage > 0.0
 	cam.compositor = Compositor.new()
 	cam.compositor.compositor_effects = [air]
@@ -69,11 +74,15 @@ func _ready() -> void:
 	ocean.lod_levels = 14
 	# clear tropical water, so a dive stays blue instead of going black
 	ocean.appearance = TidewaterWaterAppearance.new()
-	ocean.appearance.absorption = Vector3(0.24, 0.036, 0.013)
+	ocean.appearance.absorption = star.sea
 	add_child(ocean)
 	terrain = PlanetTerrain.new()
 	add_child(terrain)
-	terrain.seed_value = float(opts.get("seed", "7"))
+	terrain.seed_value = float(opts.get("seed", str(star.seed_)))
+	terrain.peaks = star.peaks
+	terrain.sea_bias = star.sea_bias
+	terrain.flora = star.flora
+	terrain.rock = star.rock
 	terrain.setup(frame)
 	terrain.hold = opts.has("at") or not opts.has("shot")
 	# start somewhere else on the planet: degrees travelled along x and z
@@ -94,7 +103,7 @@ func _ready() -> void:
 ## Looks for a good place to be: at=coast (sea, with mountains ahead), at=sea, or at=forest.
 func _find_place(kind: String) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = int(opts.get("seed", "7")) + int(opts.get("place", "0")) * 100
+	rng.seed = int(terrain.seed_value) + int(opts.get("place", "0")) * 100
 	var best := -1e9
 	var home := [frame.ex.duplicate(), frame.ey.duplicate(), frame.ez.duplicate()]
 	var pick := home
@@ -137,6 +146,8 @@ func _find_place(kind: String) -> void:
 		var c := Campaign.new()
 		add_child(c)
 		c.setup(player, int(terrain.seed_value))
+		player.war.locals_hostile = star.hostile
+		c.site_won.connect(_site_won.bind(c))
 		await c.find_sites()
 		if opts.has("site"): # begin beside a stronghold, for pictures and tests
 			var s: Campaign.Site = c.sites[int(opts.site)]
@@ -145,6 +156,8 @@ func _find_place(kind: String) -> void:
 			print("  site %s %s, height %.0f" % [s.kind, s.title, s.height])
 		for s in c.sites: print("  %s %s %.1f km away, %.0f m up" % [s.kind, s.title, c.place(s).length() / 1000.0, s.height])
 		player.campaign = c
+		var old: Dictionary = Galaxy.taken.get(Galaxy.here, {})
+		for s in c.sites: s.state = old.get(s.title, s.state)
 	terrain.hold = false
 	sun_planet = frame.dir_to_planet(TidewaterSky.sun_direction_from_time(sky.time_of_day))
 	# measure the ground here before flying: the last answers were about other places
@@ -166,6 +179,7 @@ func _find_place(kind: String) -> void:
 		await player.warm_up()
 	placing = false
 	n = 0
+	if Jump.now: Jump.now.arrived = true
 
 
 func _add_player() -> void:
@@ -181,7 +195,8 @@ func _add_player() -> void:
 		player.autopilot = Pilot.get_pilot(opts.fly, player)
 	hud = Hud.new()
 	hud.player = player
-	hud.world_name = "%d km world" % int(frame.radius / 1000.0)
+	hud.world_name = star.title
+	hud.map_pick = Galaxy.here
 	var layer := CanvasLayer.new()
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	_cover = ColorRect.new()
@@ -271,31 +286,32 @@ var _deaths := 0
 var _cost := 0.0
 
 
-## switch=1: changes planets, pauses, and moves the sun with real key presses.
+## switch=1: pauses, moves the sun, then opens the star map and jumps twice, all with real key presses.
 static var _hops := 0
+static var _left := -1
 func _switch_check() -> void:
-	var order := [[KEY_1, 10000.0], [KEY_2, 40000.0], [KEY_3, 100000.0], [KEY_1, 10000.0]]
 	if n == 20:
-		_key(KEY_T, true)
-		_key(KEY_T, false)
+		_key(KEY_T, true); _key(KEY_T, false)
 	elif n == 40:
-		_key(KEY_ESCAPE, true)
-		_key(KEY_ESCAPE, false)
+		_key(KEY_ESCAPE, true); _key(KEY_ESCAPE, false)
 		get_tree().create_timer(0.4, true).timeout.connect(func() -> void:
 			print("ok    paused" if get_tree().paused and hud.paused else "FAIL  pause")
-			_key(KEY_ESCAPE, true)
-			_key(KEY_ESCAPE, false))
+			_key(KEY_ESCAPE, true); _key(KEY_ESCAPE, false))
 	elif n == 80:
 		if _hops > 0:
-			var good: bool = is_equal_approx(frame.radius, order[_hops - 1][1]) and terrain.visible_tiles > 0 and player.flight.vel.is_finite()
-			print("%s planet %d km, tiles %d, height %.0f m" % ["ok   " if good else "FAIL ", int(frame.radius / 1000.0), terrain.visible_tiles, player.flight.altitude])
-		if _hops == order.size():
+			var good: bool = Galaxy.here != _left and is_equal_approx(frame.radius, star.radius) and terrain.visible_tiles > 0 and player.flight.vel.is_finite()
+			print("%s jumped to %s, %d km, tiles %d, height %.0f m, strongholds %d" % ["ok   " if good else "FAIL ", star.title, int(frame.radius / 1000.0), terrain.visible_tiles, player.flight.altitude, player.campaign.sites.size() if player.campaign else -1])
+		if _hops == 2:
 			print("PASS switch")
 			get_tree().quit()
 			return
 		_hops += 1
-		_key(order[_hops - 1][0], true)
-		_key(order[_hops - 1][0], false)
+		_left = Galaxy.here
+		_key(KEY_M, true); _key(KEY_M, false)
+		get_tree().create_timer(0.5, true).timeout.connect(func() -> void:
+			print("ok    map open" if hud.map_open else "FAIL  map")
+			hud.map_pick = star.links[_hops % star.links.size()]
+			_key(KEY_ENTER, true); _key(KEY_ENTER, false))
 
 
 ## trial=<seconds>: plays exactly like a person would (full screen, screen sync, sound), then reports.
@@ -460,11 +476,46 @@ func _profile() -> void:
 	last_us = now
 
 
+## A stronghold is settled: a new weapon, and an ability when it was the last one here.
+func _site_won(s: Campaign.Site, friendly: bool, c: Campaign) -> void:
+	var g := Galaxy.won_site(s.title, friendly, c.sites.find(s))
+	c.say("%s  %s.   New weapon:  %s   (G to switch)" % [s.title, "is your friend" if friendly else "is yours", g.name], 11.0)
+	if c.sites.all(func(x: Campaign.Site) -> bool: return x.state in ["won", "friend"]):
+		var a := Galaxy.won_world(friendly)
+		player.take_gear()
+		if a != "": c.say("%s is %s.   New ability:  %s.  %s" % [star.title, "your ally" if friendly else "conquered", Gear.ABILITIES[a].name, Gear.ABILITIES[a].say], 14.0)
+		else: c.say("%s is %s" % [star.title, "your ally" if friendly else "conquered"], 10.0)
+
+
+func _map_key(code: Key) -> void:
+	match code:
+		KEY_M, KEY_ESCAPE:
+			hud.map_open = false
+			get_tree().paused = false
+		KEY_LEFT: hud.map_move(Vector2.LEFT)
+		KEY_RIGHT: hud.map_move(Vector2.RIGHT)
+		KEY_UP: hud.map_move(Vector2.UP)
+		KEY_DOWN: hud.map_move(Vector2.DOWN)
+		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
+			if hud.map_pick in star.links and Jump.now == null:
+				Galaxy.here = hud.map_pick
+				Galaxy.save()
+				Jump.go(get_tree(), Galaxy.now())
+
+
 func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if player == null or opts.has("shot") or not k.pressed or k.echo:
 		return
+	if hud.map_open:
+		_map_key(k.physical_keycode)
+		return
 	match k.physical_keycode:
+		KEY_M:
+			if placing or Jump.now: return
+			hud.map_open = true
+			hud.map_pick = Galaxy.here
+			get_tree().paused = true
 		KEY_ESCAPE:
 			get_tree().paused = not get_tree().paused
 			hud.paused = get_tree().paused
@@ -473,10 +524,6 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_T:
 			# about 1.5 hours later each press
 			sun_planet = frame.dir_to_planet(frame.dir_to_world(sun_planet).rotated(Vector3(0.35, 0, 1).normalized(), TAU / 16.0))
-		KEY_1, KEY_2, KEY_3:
-			picked_radius = {KEY_1: 10000.0, KEY_2: 40000.0, KEY_3: 100000.0}[k.physical_keycode]
-			get_tree().paused = false
-			get_tree().reload_current_scene.call_deferred()
 
 
 func _process(delta: float) -> void:

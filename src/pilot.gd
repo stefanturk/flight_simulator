@@ -64,7 +64,7 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 					_hold(fl, maxf(low, 700.0))
 					fl.turn = 0.0
 					return
-				var to := p.war.lead_for(u, Guns.SPEED)
+				var to := p.war.lead_for(u)
 				var way := to.normalized()
 				var l := fl.basis.transposed() * way
 				var over := fl.altitude - maxf(fl.ground, fl.water)

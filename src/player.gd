@@ -15,6 +15,7 @@ var hull := 100.0
 var hit_flash := 0.0
 var hit_from := Vector3.ZERO
 var _safe_for := 9.0
+var named_for := 0.0 # seconds to keep showing the weapon's quirk
 var frame: PlanetFrame
 var terrain: PlanetTerrain
 var ocean: TidewaterOcean
@@ -66,6 +67,7 @@ func _ready() -> void:
 	add_child(war)
 	guns.war = war
 	sound.war = war
+	take_gear()
 	_look = flight.basis
 	_start_up = frame.up_dir()
 
@@ -81,6 +83,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_R: rewind()
 		KEY_F: war.fire_missile()
 		KEY_C: war.drop_flares()
+		KEY_G: next_weapon()
 		KEY_ENTER, KEY_KP_ENTER:
 			if flight.mode == Flight.Mode.WRECKED and dead_for > 0.4: start_over()
 
@@ -148,7 +151,8 @@ func step(delta: float) -> void:
 		ship.update(delta)
 	hit_flash = maxf(hit_flash - delta * 2.2, 0.0)
 	_safe_for += delta
-	if _safe_for > 6.0: hull = minf(hull + delta * 9.0, 100.0) # the hull mends itself out of danger
+	named_for = maxf(named_for - delta, 0.0)
+	if _safe_for > 6.0: hull = minf(hull + delta * (27.0 if Galaxy.has("mender") else 9.0), 100.0) # the hull mends itself out of danger
 	if wreck: wreck.update(delta, moved)
 	if _torn: _torn.update(delta, moved)
 	var still := flight.vel if flight.mode != Flight.Mode.WRECKED else Vector3.ZERO
@@ -158,11 +162,14 @@ func step(delta: float) -> void:
 	if campaign: campaign.update(delta)
 	# the cannons swivel a little: near the lead mark, they shoot at it
 	var shoot := aim
+	guns.power = 1.0 + (1.0 - hull / 100.0) * 0.9 if Galaxy.has("spite") else 1.0
 	if war.mark:
-		var lead := war.lead_for(war.mark, Guns.SPEED)
+		var lead := war.lead_for(war.mark)
 		if lead.length() < 1900.0 and aim.angle_to(lead) < 0.13: shoot = lead.normalized()
 	if guns.update(delta, Transform3D(flight.basis, Vector3(0, flight.altitude, 0)), shoot, still, flight.water, flight.ground):
 		sound.shot()
+		flight.vel -= flight.forward() * guns.kick
+		if guns.kick > 3.0: _shake = maxf(_shake, 0.5)
 	sound.air = exp(-maxf(flight.altitude, 0.0) / air_scale)
 	sound.update(delta)
 	_move_camera(delta)
@@ -172,9 +179,23 @@ func step(delta: float) -> void:
 
 # ------------------------------------------------------------------ crashing and going back in time
 
+func next_weapon() -> void:
+	Galaxy.using = (Galaxy.using + 1) % Galaxy.weapons.size()
+	take_gear()
+	Galaxy.save()
+
+
+## Puts on whatever weapon and abilities you have now.
+func take_gear() -> void:
+	guns.use(Galaxy.weapons[Galaxy.using])
+	named_for = 5.0
+	flight.burn_time = 14.0 if Galaxy.has("long_burn") else 7.0
+
+
 ## Something hit you.
 func hurt(much: float, from: Vector3) -> void:
 	if flight.mode == Flight.Mode.WRECKED or rewinding > 0.0: return
+	if Galaxy.has("phase") and much < 20.0 and absf(flight.omega.z) > 2.6: return
 	hull -= much
 	_safe_for = 0.0
 	hit_flash = minf(hit_flash + 0.25 + much * 0.02, 1.0)

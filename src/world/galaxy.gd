@@ -1,0 +1,203 @@
+class_name Galaxy
+extends RefCounted
+## All the worlds, made from numbers, and what you have done on them. Saved to a small file.
+## Test runs never read or write the save (see keep).
+
+class Star:
+	var number := 0
+	var seed_ := 7
+	var title := ""
+	var at := Vector2.ZERO
+	var radius := 100000.0
+	var clue := ""
+	var kind := "green"
+	var air := Vector3.ONE # how strongly the air scatters red, green, and blue
+	var flora := Vector3.ONE
+	var rock := Vector3.ONE
+	var clouds := 0.47
+	var sea := Vector3(0.24, 0.036, 0.013) # what the water swallows
+	var sea_bias := 0.04
+	var peaks := 1.0
+	var hour := 16.0
+	var hostile := false
+	var boss := false
+	var links: Array[int] = []
+
+static var FILE := "user://galaxy.json" # tests point this somewhere else
+const COUNT := 28
+static var stars: Array[Star] = []
+static var here := 0
+static var keep := false # true only when a person is playing
+static var done := {} # star number -> "friend" or "won"
+static var taken := {} # star number -> {site title: "friend" or "won"}
+static var weapons: Array = [Gear.FIRST]
+static var using := 0
+static var abilities: Array = []
+
+
+static func make() -> void:
+	if not stars.is_empty(): return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 90210
+	for i in COUNT:
+		var s := Star.new()
+		s.number = i
+		s.seed_ = 7 if i == 0 else 100 + i * 37
+		for go in 60: # spread out, wide galaxy
+			s.at = Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.55, 0.55)) if i > 0 else Vector2(-0.82, 0.30)
+			if stars.all(func(o: Star) -> bool: return o.at.distance_to(s.at) > 0.19): break
+		s.title = "Home" if i == 0 else Campaign.make_name(rng)
+		_look(s, rng)
+		stars.append(s)
+	# lanes to the three nearest, and always a way through
+	for s in stars:
+		var by := stars.duplicate()
+		by.sort_custom(func(a: Star, b: Star) -> bool: return a.at.distance_to(s.at) < b.at.distance_to(s.at))
+		for j in range(1, 4): _link(s, by[j])
+	for i in 40:
+		var seen := reach(0)
+		if seen.size() == COUNT: break
+		var pair: Array = []
+		var best := 9.0
+		for a in seen:
+			for b in stars:
+				if not b.number in seen and stars[a].at.distance_to(b.at) < best:
+					best = stars[a].at.distance_to(b.at)
+					pair = [stars[a], b]
+		_link(pair[0], pair[1])
+	# the farthest world from home holds the big ship
+	var far := stars.duplicate()
+	far.sort_custom(func(a: Star, b: Star) -> bool: return a.at.distance_to(stars[0].at) > b.at.distance_to(stars[0].at))
+	far[0].boss = true
+	far[0].clue += ", and something enormous in the sky"
+
+
+static func _link(a: Star, b: Star) -> void:
+	if not b.number in a.links: a.links.append(b.number)
+	if not a.number in b.links: b.links.append(a.number)
+
+
+static func reach(from: int) -> Array[int]:
+	var seen: Array[int] = [from]
+	var i := 0
+	while i < seen.size():
+		for n in stars[seen[i]].links:
+			if not n in seen: seen.append(n)
+		i += 1
+	return seen
+
+
+static func _look(s: Star, rng: RandomNumberGenerator) -> void:
+	if s.number == 0:
+		s.clue = "Green hills and warm seas"
+		return
+	s.kind = ["green", "amber", "teal", "violet", "pale", "ember", "ocean"][rng.randi() % 7]
+	s.radius = [10000.0, 40000.0, 70000.0, 100000.0, 100000.0][rng.randi() % 5]
+	s.clouds = rng.randf_range(0.30, 0.60)
+	s.hour = rng.randf_range(7.5, 17.4)
+	s.peaks = rng.randf_range(0.7, 1.5)
+	s.hostile = rng.randf() < 0.4
+	var words := ""
+	match s.kind:
+		"green":
+			s.flora = Vector3(rng.randf_range(0.7, 1.2), 1.0, rng.randf_range(0.6, 1.1))
+			words = "Forests and clear water"
+		"amber": # dusty: the sky turns gold and the sunsets blue
+			s.air = Vector3(3.6, 1.05, 0.24)
+			s.flora = Vector3(1.7, 0.95, 0.42)
+			s.rock = Vector3(1.35, 0.9, 0.62)
+			s.sea_bias = -0.12
+			s.clouds *= 0.7
+			words = "Dry gold plains under a dusty sky"
+		"teal":
+			s.air = Vector3(0.35, 1.5, 0.75)
+			s.flora = Vector3(0.45, 1.1, 1.35)
+			s.sea = Vector3(0.30, 0.020, 0.060)
+			words = "Blue-green jungle, thick air"
+		"violet":
+			s.air = Vector3(2.6, 0.62, 1.05)
+			s.flora = Vector3(1.55, 0.55, 1.5)
+			s.rock = Vector3(1.0, 0.86, 1.12)
+			s.sea = Vector3(0.10, 0.075, 0.020)
+			words = "Violet meadows, pink haze"
+		"pale":
+			s.air = Vector3(0.45, 0.45, 0.45)
+			s.flora = Vector3(1.15, 1.12, 1.0)
+			s.rock = Vector3(1.1, 1.1, 1.12)
+			s.clouds *= 0.6
+			words = "Thin air, bright rock, hard shadows"
+		"ember":
+			s.air = Vector3(4.6, 0.75, 0.16)
+			s.flora = Vector3(1.9, 0.42, 0.22)
+			s.rock = Vector3(1.0, 0.62, 0.5)
+			s.sea = Vector3(0.06, 0.10, 0.16)
+			words = "Red forests, a burning sky"
+		"ocean":
+			s.sea_bias = -0.34
+			s.sea = Vector3(0.22, 0.026, 0.010)
+			s.clouds = rng.randf_range(0.45, 0.62)
+			words = "Almost all ocean, scattered islands"
+	s.clue = words + (", a small moon" if s.radius < 20000.0 else "") + (", armed and unfriendly" if s.hostile else ", quiet on the radio")
+
+
+static func start() -> void:
+	make()
+	keep = true
+	if not FileAccess.file_exists(FILE): return
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+	if not d is Dictionary: return
+	here = clampi(int(d.get("here", 0)), 0, COUNT - 1)
+	done = _numbers(d.get("done", {}))
+	taken = _numbers(d.get("taken", {}))
+	weapons = d.get("weapons", [])
+	if weapons.is_empty(): weapons = [Gear.FIRST]
+	using = clampi(int(d.get("using", 0)), 0, weapons.size() - 1)
+	abilities = d.get("abilities", [])
+
+
+static func _numbers(d: Dictionary) -> Dictionary: # JSON turns the star numbers into text
+	var o := {}
+	for k in d: o[int(k)] = d[k]
+	return o
+
+
+static func save() -> void:
+	if not keep: return
+	# write beside it first, so a crash can never leave half a save
+	var f := FileAccess.open(FILE + ".new", FileAccess.WRITE)
+	if f == null: return
+	f.store_string(JSON.stringify({"here": here, "done": done, "taken": taken, "weapons": weapons, "using": using, "abilities": abilities}))
+	f.close()
+	DirAccess.rename_absolute(FILE + ".new", FILE)
+
+
+static func now() -> Star:
+	make()
+	return stars[here]
+
+
+static func won_site(title: String, friendly: bool, rank: int) -> Dictionary:
+	taken.get_or_add(here, {})[title] = "friend" if friendly else "won"
+	var g := Gear.weapon(hash(title) + (0 if friendly else 5000), rank + done.size())
+	weapons.append(g)
+	save()
+	return g
+
+
+## Every stronghold here is settled. Returns the new ability, or "" if you have them all.
+static func won_world(friendly: bool) -> String:
+	if done.has(here): return ""
+	done[here] = "friend" if friendly else "won"
+	var got := ""
+	var order := ["mender", "echo", "long_burn", "phase", "salvo", "spite"] if friendly else ["phase", "salvo", "spite", "mender", "echo", "long_burn"]
+	for a: String in order:
+		if not a in abilities:
+			got = a
+			abilities.append(a)
+			break
+	save()
+	return got
+
+
+static func has(a: String) -> bool:
+	return a in abilities

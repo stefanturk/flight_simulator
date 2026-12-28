@@ -1,0 +1,46 @@
+extends SceneTree
+## Star lanes, generated weapons, and the save file. Run: TEST=test_galaxy tools/battles.sh
+var fails := 0
+func ok(c: bool, what: String) -> void:
+	print(("ok    " if c else "FAIL  ") + what)
+	fails += int(not c)
+
+func _initialize() -> void:
+	Galaxy.FILE = "user://test_galaxy.json"
+	DirAccess.remove_absolute(Galaxy.FILE)
+	Galaxy.make()
+	ok(Galaxy.stars.size() == Galaxy.COUNT and Galaxy.reach(0).size() == Galaxy.COUNT, "every world can be reached from home")
+	ok(Galaxy.stars.filter(func(s: Galaxy.Star) -> bool: return s.boss).size() == 1, "one world has the big ship")
+	var kinds := {}
+	for s in Galaxy.stars: kinds[s.kind] = kinds.get(s.kind, 0) + 1
+	print("      worlds: ", kinds)
+	var fams := {}
+	var low := 1e9
+	var high := 0.0
+	for i in 400:
+		var g := Gear.weapon(i * 977, i % 5)
+		fams[g.family] = fams.get(g.family, 0) + 1
+		var dps: float = float(g.hurt) * int(g.count) / float(g.every)
+		if float(g.heat) > 0.0: dps *= clampf(0.42 / (float(g.heat) / float(g.every)), 0.0, 1.0) * 0.6 + 0.4
+		low = minf(low, dps)
+		high = maxf(high, dps)
+	ok(fams.size() == Gear.FAMILIES.size() and low > 35.0 and high < 260.0, "weapons: %s, damage a second %.0f to %.0f" % [fams, low, high])
+	ok(Gear.weapon(123) == Gear.weapon(123), "the same number gives the same weapon")
+	Galaxy.start()
+	ok(Galaxy.keep and Galaxy.weapons.size() == 1, "a new game starts with one weapon")
+	Galaxy.won_site("Oruk", true, 1)
+	var a := Galaxy.won_world(true)
+	ok(a == "mender" and Galaxy.has("mender"), "befriending a world gives %s" % a)
+	Galaxy.here = 3
+	Galaxy.using = 1
+	Galaxy.save()
+	var gun: String = Galaxy.weapons[1].name
+	Galaxy.here = 0; Galaxy.using = 0; Galaxy.done = {}; Galaxy.taken = {}; Galaxy.weapons = [Gear.FIRST]; Galaxy.abilities = []
+	Galaxy.start()
+	ok(Galaxy.here == 3 and Galaxy.done.get(0) == "friend" and Galaxy.taken.get(0, {}).get("Oruk") == "friend" and Galaxy.weapons[Galaxy.using].name == gun and Galaxy.has("mender"), "saved and loaded: at %s with %s" % [Galaxy.now().title, gun])
+	FileAccess.open(Galaxy.FILE, FileAccess.WRITE).store_string("{broken")
+	Galaxy.start()
+	ok(true, "a damaged save does not crash the game")
+	DirAccess.remove_absolute(Galaxy.FILE)
+	print("PASS" if fails == 0 else "%d FAILED" % fails)
+	quit(fails)

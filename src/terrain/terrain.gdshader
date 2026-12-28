@@ -10,6 +10,8 @@ uniform sampler2DArray tex_albedo : source_color, filter_linear_mipmap_anisotrop
 uniform sampler2DArray tex_normal : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray tex_arm : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float snow_line = 1500.0;
+uniform vec3 flora = vec3(1.0); // each world has its own plants and stone
+uniform vec3 rock_tint = vec3(1.0);
 
 instance uniform vec4 tile_center; // cube-space centre, w = layer
 instance uniform vec4 tile_du; // cube-space half edge u, w = morph start (m)
@@ -150,7 +152,7 @@ void fragment() {
 		m.alb *= mix(vec3(1.0), vec3(1.0 + band * 0.2, 1.0 + band * 0.13, 1.0 + band * 0.07), smoothstep(0.92, 0.65, flat_));
 		// dry regions weather red-brown, wet ones grey
 		m.alb *= mix(vec3(1.16, 0.94, 0.78), vec3(0.88, 0.94, 0.98), smoothstep(0.3, 0.7, moist));
-		m.alb *= 1.0 + clamp(erosion, -0.7, 0.7) * 0.3;
+		m.alb *= rock_tint * (1.0 + clamp(erosion, -0.7, 0.7) * 0.3);
 	}
 	if (grass_k > 0.01) {
 		Mat g = far_k < 0.99 ? tri_near(GRASS, 16.0, w) : tri(GROUND, 128.0, w, calm);
@@ -163,6 +165,7 @@ void fragment() {
 		// forest floor, and the forest itself where trees are too far away to draw
 		float wood = smoothstep(0.44, 0.66, moist) * smoothstep(0.80, 0.90, flat_) * smoothstep(14.0, 30.0, v_h) * smoothstep(snow_line * 0.85, snow_line * 0.6, v_h);
 		g.alb = mix(g.alb, vec3(0.034, 0.052, 0.020) * (0.6 + big), wood * mix(0.35, 0.85, smoothstep(1200.0, 3600.0, dist)));
+		g.alb *= flora;
 		m = grass_k > 0.99 ? g : mix_mat(m, g, grass_k);
 	}
 	if (sand_k > 0.01) m = mix_mat(m, tri(SAND, 16.0, w, calm), sand_k);

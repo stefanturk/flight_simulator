@@ -62,7 +62,7 @@ func _battle(s: Vector2, k: float) -> void:
 				_text(c + Vector2(r * 1.6, 2 * k), "%s  %.1f km" % [u.spec.say, far / 1000.0], int(16 * k), 0.85)
 				draw_rect(Rect2(c + Vector2(r * 1.6, 9 * k), Vector2(70 * k, 3 * k)), Color(0, 0, 0, 0.4))
 				draw_rect(Rect2(c + Vector2(r * 1.6, 9 * k), Vector2(70 * k * clampf(u.hp / float(u.spec.hp), 0, 1), 3 * k)), col)
-				var lead := war.lead_for(u, Guns.SPEED)
+				var lead := war.lead_for(u)
 				if lead.length() < 1900.0:
 					var lc := _on_screen(war.me() + lead, s)
 					if lc.x >= 0.0:
@@ -111,6 +111,14 @@ func _battle(s: Vector2, k: float) -> void:
 				_text(gc + Vector2(-150 * k, -16 * k), "%s  %.1f km" % [g.title, away / 1000.0], int(17 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 			else: _edge(gp, s, k, Color(tone, 0.7), 10.0, 0.40)
 		if cam.said_for > 0.0: _text(Vector2(0, s.y * 0.13), cam.said, int(27 * k), 0.95 * clampf(cam.said_for, 0.0, 1.0), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	# weapon, its heat, and its quirk for a few seconds
+	var gun := player.guns
+	var gc2 := Color(gun.gear.color[0], gun.gear.color[1], gun.gear.color[2]).lerp(Color.WHITE, 0.35)
+	_text(Vector2(x - 500 * k, y - 104 * k), String(gun.gear.name), int(19 * k), 0.9, HORIZONTAL_ALIGNMENT_RIGHT, 500 * k)
+	if player.named_for > 0.0: _text(Vector2(x - 700 * k, y - 130 * k), String(gun.gear.note), int(17 * k), 0.7 * clampf(player.named_for, 0, 1), HORIZONTAL_ALIGNMENT_RIGHT, 700 * k)
+	if float(gun.gear.heat) > 0.0 or float(gun.gear.spin) > 0.0:
+		var level := gun.heat if float(gun.gear.heat) > 0.01 else gun.spin
+		draw_rect(Rect2(x - 340 * k, y - 76 * k, 340 * k * clampf(level, 0, 1), 3 * k), Color(1, 0.3, 0.15) if gun.jammed else gc2)
 	if player.hit_flash > 0.01: # red at the edges, strongest on the side it came from
 		var a := player.hit_flash * 0.34
 		for i in 10:
@@ -129,6 +137,63 @@ func _edge(p: Vector3, s: Vector2, k: float, col: Color, size_px: float, ring :=
 	draw_colored_polygon(PackedVector2Array([c + d * q, c - d * q * 0.5 + n * q * 0.7, c - d * q * 0.5 - n * q * 0.7]), col)
 
 
+var map_open := false
+var map_pick := 0
+
+func _map(s: Vector2, k: float) -> void:
+	draw_rect(Rect2(Vector2.ZERO, s), Color(0.01, 0.014, 0.03, 0.93))
+	var put := func(p: Vector2) -> Vector2: return s * 0.5 + Vector2(p.x * s.x * 0.42, p.y * s.y * 0.62 - s.y * 0.05)
+	for st in Galaxy.stars:
+		for n in st.links:
+			if n > st.number:
+				var lit := st.number == Galaxy.here or n == Galaxy.here
+				draw_line(put.call(st.at), put.call(Galaxy.stars[n].at), Color(0.6, 0.75, 1.0, 0.55 if lit else 0.13), (1.6 if lit else 1.0) * k, true)
+	for st in Galaxy.stars:
+		var c: Vector2 = put.call(st.at)
+		var tone := Color(0.45, 0.6, 0.95)
+		match st.kind:
+			"amber": tone = Color(1.0, 0.75, 0.35)
+			"teal": tone = Color(0.3, 0.95, 0.8)
+			"violet": tone = Color(0.85, 0.5, 1.0)
+			"pale": tone = Color(0.9, 0.92, 1.0)
+			"ember": tone = Color(1.0, 0.38, 0.22)
+			"green": tone = Color(0.55, 0.95, 0.5)
+		var r := (4.0 + st.radius / 16000.0) * k
+		draw_circle(c, r * 2.6, Color(tone, 0.10))
+		draw_circle(c, r, tone)
+		if Galaxy.done.has(st.number): draw_arc(c, r + 5 * k, 0, TAU, 28, PAL if Galaxy.done[st.number] == "friend" else Color(1, 0.86, 0.5), 2.0 * k, true)
+		if st.number == Galaxy.here: draw_arc(c, r + 10 * k, 0, TAU, 32, Color(1, 1, 1, 0.8), 1.5 * k, true)
+		if st.number == map_pick:
+			for q in 4: draw_arc(c, r + 16 * k, q * PI / 2 + 0.4, q * PI / 2 + 1.17, 8, Color.WHITE, 2.4 * k, true)
+		_text(c + Vector2(-90 * k, r + 24 * k), st.title, int(15 * k), 0.75 if st.number in Galaxy.now().links or st.number == Galaxy.here else 0.35, HORIZONTAL_ALIGNMENT_CENTER, 180 * k)
+	var p := Galaxy.stars[map_pick]
+	_text(Vector2(0, s.y * 0.88), p.title, int(38 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	_text(Vector2(0, s.y * 0.88 + 32 * k), "%s.   %d km across" % [p.clue, int(p.radius / 500.0)], int(19 * k), 0.75, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	var how := "Enter  jump        Arrows  choose        M  close"
+	if map_pick == Galaxy.here: how = "You are here        Arrows  choose        M  close"
+	elif not map_pick in Galaxy.now().links: how = "Too far for one jump        Arrows  choose        M  close"
+	_text(Vector2(0, s.y * 0.88 + 68 * k), how, int(17 * k), 0.6, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	_text(Vector2(64 * k, 64 * k), "%d of %d worlds settled" % [Galaxy.done.size(), Galaxy.COUNT], int(20 * k), 0.8)
+	for i in Galaxy.abilities.size():
+		var a: Dictionary = Gear.ABILITIES[Galaxy.abilities[i]]
+		_text(Vector2(64 * k, (98 + i * 28) * k), "%s:  %s" % [a.name, a.say], int(16 * k), 0.65)
+
+
+## Moves the choice to the nearest star that way.
+func map_move(d: Vector2) -> void:
+	var from := Galaxy.stars[map_pick].at
+	var best := 1e9
+	var pick := map_pick
+	for st in Galaxy.stars:
+		var v := st.at - from
+		if v.length() < 0.001 or v.normalized().dot(d) < 0.5: continue
+		var score := v.length() * (2.0 - v.normalized().dot(d))
+		if score < best:
+			best = score
+			pick = st.number
+	map_pick = pick
+
+
 func _draw() -> void:
 	if player == null:
 		return
@@ -139,6 +204,9 @@ func _draw() -> void:
 	var k := s.y / 1080.0
 	var left := 64.0 * k
 	var base := s.y - 70.0 * k
+	if map_open:
+		_map(s, k)
+		return
 	if f.mode == Flight.Mode.WRECKED:
 		_wreck_text(s, k)
 		return
@@ -184,9 +252,9 @@ func _draw() -> void:
 	var a := 0.92 if paused else clampf(help / 2.0, 0.0, 1.0) * 0.92
 	if a > 0.01:
 		var lines := [
-			["W / S", "nose down / up"], ["A / D", "turn"], ["Q / E", "roll"], ["Shift", "faster,  keep holding for afterburner"], ["Control", "slower"], ["Arrows", "look and aim"], ["Space", "fire"], ["F", "missile"], ["C", "flares"], ["R", "go back in time"]]
+			["W / S", "nose down / up"], ["A / D", "turn"], ["Q / E", "roll"], ["Shift", "faster,  keep holding for afterburner"], ["Control", "slower"], ["Arrows", "look and aim"], ["Space", "fire"], ["F", "missile"], ["C", "flares"], ["G", "next weapon"], ["M", "star map"], ["R", "go back in time"]]
 		if paused:
-			lines.append_array([["1 2 3", "planet size: 10, 40, 100 km"], ["T", "time of day"], ["I", "flip up and down"], ["H", "hide the display"], ["Esc", "back to flying"]])
+			lines.append_array([["T", "time of day"], ["I", "flip up and down"], ["H", "hide the display"], ["Esc", "back to flying"]])
 		var y := s.y * 0.20
 		draw_rect(Rect2(left - 24 * k, y - 78 * k, 610 * k, (lines.size() * 36 + 108) * k), Color(0.02, 0.03, 0.05, 0.42 * a))
 		_text(Vector2(left, y - 26 * k), world_name, int(28 * k), a)

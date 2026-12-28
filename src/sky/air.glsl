@@ -29,7 +29,7 @@ layout(set = 0, binding = 0, std140) uniform P {
 
 const float PI = 3.14159265;
 const int DIV = 3; // the march runs at a third of the resolution (keep in step with air_effect.gd)
-const vec3 BR = vec3(5.802e-6, 13.558e-6, 33.1e-6);
+#define BR (vec3(5.802e-6, 13.558e-6, 33.1e-6) * vec3(u.ax.w, u.ay.w, u.az.w)) // each world tints its own air
 const float BM = 3.996e-6;
 const float BMA = 0.44e-6;
 const vec3 BO = vec3(0.650e-6, 1.881e-6, 0.085e-6);

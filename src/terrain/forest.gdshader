@@ -5,6 +5,7 @@ render_mode cull_disabled, skip_vertex_transform, diffuse_lambert_wrap;
 uniform sampler2DArray heights : filter_linear, repeat_disable;
 uniform float planet_radius = 100000.0;
 uniform float reach = 4500.0;
+uniform vec3 flora = vec3(1.0);
 instance uniform vec4 tile_center;
 instance uniform vec4 tile_du;
 instance uniform vec4 tile_dv;
@@ -59,7 +60,7 @@ void fragment() {
 	}
 #endif
 	vec3 dark = vec3(0.018, 0.034, 0.014), light = mix(vec3(0.075, 0.12, 0.035), vec3(0.13, 0.13, 0.04), v_rnd * v_rnd);
-	ALBEDO = v_top < 0.09 ? vec3(0.07, 0.05, 0.035) : mix(dark, light, clamp(COLOR.r * 0.75 + v_top * 0.35, 0.0, 1.0)) * streak;
+	ALBEDO = v_top < 0.09 ? vec3(0.07, 0.05, 0.035) : mix(dark, light, clamp(COLOR.r * 0.75 + v_top * 0.35, 0.0, 1.0)) * flora * streak;
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.2;

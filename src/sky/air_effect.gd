@@ -9,6 +9,7 @@ const DIV := 3
 var clouds_on := true
 var coverage := 0.47
 var haze := 1.0
+var tint := Vector3.ONE
 var _state := PackedFloat32Array()
 var _mutex := Mutex.new()
 var _r: TidewaterRD
@@ -51,7 +52,7 @@ func update(f: PlanetFrame, cam: Vector3, sun: Vector3, illuminance: float, ambi
 		f.radius, hr * 11.0, hr, hr * 0.15,
 		sun.x, sun.y, sun.z, illuminance,
 		pp[0], pp[1], pp[2], fmod(time, 3600.0),
-		f.ex[0], f.ex[1], f.ex[2], 0.0, f.ey[0], f.ey[1], f.ey[2], 0.0, f.ez[0], f.ez[1], f.ez[2], 0.0,
+		f.ex[0], f.ex[1], f.ex[2], tint.x, f.ey[0], f.ey[1], f.ey[2], tint.y, f.ez[0], f.ez[1], f.ez[2], tint.z,
 		1300.0 * k, 3900.0 * k, coverage, 0.045,
 		ambient.x, ambient.y, ambient.z, 8000.0 / hr * 0.75])
 	_mutex.lock()

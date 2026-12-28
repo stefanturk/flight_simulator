@@ -36,6 +36,7 @@ var site: Object
 var ask := true # still needs its ground height
 var smoke: Fx.Trail
 var flash := 0.0
+var stunned := 0.0
 
 # thinking
 var mood := "patrol"

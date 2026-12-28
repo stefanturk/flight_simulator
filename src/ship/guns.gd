@@ -4,7 +4,6 @@ extends Node3D
 
 const SPEED := 950.0
 const LIFE := 2.2
-const EVERY := 0.075
 
 var firing := false
 var rounds: Array = [] # [position, velocity, age, ground height or NAN]
@@ -16,7 +15,14 @@ var _light: OmniLight3D
 var _puffs: Array[GPUParticles3D] = []
 var _next := 0
 var war: War
-var hurt := 5.0
+var gear: Dictionary = Gear.FIRST
+var speed := SPEED
+var heat := 0.0
+var jammed := false # too hot to fire
+var spin := 0.0
+var kick := 0.0 # push on the ship from the last shot (m/s)
+var power := 1.0
+var _paint: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -30,9 +36,10 @@ func _ready() -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	box.material = m
+	_paint = m
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_mm.mesh = box
-	_mm.instance_count = 64
+	_mm.instance_count = 160
 	_mm.visible_instance_count = 0
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = _mm
@@ -51,6 +58,16 @@ func _ready() -> void:
 		_puffs.append(p)
 
 
+func use(g: Dictionary) -> void:
+	gear = g
+	speed = g.speed
+	heat = 0.0
+	jammed = false
+	spin = 0.0
+	_paint.albedo_color = Color(float(g.color[0]) * 9.0, float(g.color[1]) * 9.0, float(g.color[2]) * 9.0)
+	_light.light_color = Color(g.color[0], g.color[1], g.color[2])
+
+
 ## Where rounds will be soon, so the ground there can be measured.
 func wanted_probes(most: int) -> Array[Vector3]:
 	var out: Array[Vector3] = []
@@ -64,27 +81,39 @@ func wanted_probes(most: int) -> Array[Vector3]:
 func update(dt: float, ship: Transform3D, aim: Vector3, ship_vel: Vector3, water: float, ground_near: float) -> bool:
 	var slide := Vector3(ship_vel.x, 0, ship_vel.z) * dt
 	var fired := false
-	_wait = maxf(_wait - dt, 0.0)
-	if firing and _wait <= 0.0 and rounds.size() < 60:
-		_wait = EVERY
+	_wait = maxf(_wait - dt, -dt)
+	kick = 0.0
+	heat = maxf(heat - dt * 0.42, 0.0)
+	if jammed and heat < 0.25: jammed = false
+	spin = move_toward(spin, 1.0 if firing else 0.0, dt / maxf(float(gear.spin), 0.01) * (1.0 if firing else 0.7))
+	var shots := 0
+	while firing and not jammed and _wait <= 0.0 and rounds.size() < 150 and shots < 3:
+		shots += 1
+		_wait += float(gear.every) / (0.25 + 0.75 * spin if float(gear.spin) > 0.0 else 1.0)
 		_side = -_side
 		var from := ship * Vector3(1.98 * _side, -0.16, -2.6)
 		var to := ship.origin + aim * 900.0
-		rounds.append([from, (to - from).normalized() * SPEED + ship_vel, 0.0, NAN])
+		for i in int(gear.count):
+			var s: float = gear.spread
+			var way := ((to - from).normalized() + Vector3(randfn(0, s), randfn(0, s), randfn(0, s))).normalized()
+			rounds.append([from, way * speed + ship_vel, 0.0, NAN])
+		heat += float(gear.heat)
+		if heat >= 1.0: jammed = true
+		kick += float(gear.kick)
 		_light.position = from
-		_light.light_energy = 9.0
+		_light.light_energy = 9.0 * float(gear.size)
 		fired = true
 	_light.light_energy *= exp(-30.0 * dt)
 	for p in _puffs:
 		p.position -= slide
 	var keep := []
 	for r in rounds:
-		r[1] += Vector3(0, -9.81, 0) * dt
+		r[1] += Vector3(0, -9.81 * float(gear.drop), 0) * dt
 		if r[0].y < water: r[1] *= exp(-5.0 * dt)
 		var before: Vector3 = r[0]
 		r[0] += r[1] * dt - slide
 		r[2] += dt
-		if war and war.hits(before - slide, r[0], Unit.Team.YOU, hurt):
+		if war and war.hits(before - slide, r[0], Unit.Team.YOU, float(gear.hurt) * power, float(gear.get("wide", 0.0))):
 			hits += 1
 			continue
 		var g: float = r[3] if not is_nan(r[3]) else (ground_near if r[0].length() < 150.0 else -1e9)
@@ -97,12 +126,12 @@ func update(dt: float, ship: Transform3D, aim: Vector3, ship_vel: Vector3, water
 			p.restart()
 			hits += 1
 			continue
-		if r[2] < LIFE:
+		if r[2] < minf(LIFE, 2300.0 / speed):
 			keep.append(r)
 	rounds = keep
-	_mm.visible_instance_count = mini(rounds.size(), 64)
+	_mm.visible_instance_count = mini(rounds.size(), 160)
 	for i in _mm.visible_instance_count:
 		var d: Vector3 = ((rounds[i][1] as Vector3) - ship_vel).normalized()
 		var up := Vector3.UP if absf(d.y) < 0.98 else Vector3.RIGHT
-		_mm.set_instance_transform(i, Transform3D(Basis.looking_at(d, up), rounds[i][0]))
+		_mm.set_instance_transform(i, Transform3D(Basis.looking_at(d, up) * Basis.from_scale(Vector3(gear.size, gear.size, clampf(speed / 950.0, 0.5, 3.0))), rounds[i][0]))
 	return fired
