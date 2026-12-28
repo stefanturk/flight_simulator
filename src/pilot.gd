@@ -70,6 +70,11 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 					var top := Leviathan.path(p.war.clock * Leviathan.SPEED - 60.0, p.frame.radius)
 					var from := top * (0.35 if what == "beast" else 0.72)
 					from.y = 190.0 if what == "beast" else 150.0
+					if what == "beast_near": # ahead of it and a little inside, looking back at its face
+						var nose := p.war.clock * Leviathan.SPEED + 150.0
+						top = Leviathan.path(nose - 40.0, p.frame.radius)
+						from = Leviathan.path(nose + 330.0, p.frame.radius) * 0.93
+						from.y = top.y - 5.0
 					for i in 4:
 						p.campaign.update(0.0)
 						var w := b.position + b.basis * from

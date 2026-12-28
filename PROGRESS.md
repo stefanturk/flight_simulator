@@ -61,4 +61,5 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - Two players: the host runs all enemies, the guest copies them, each game decides its own player's hits. Lower random number hosts.
 - Checked only inside one process (tests/test_net.gd, friend=1). NOT tried between two real Macs: finding each other by broadcast, the macOS permission, and wifi delay are open.
 - Hollow moons with rocks: src/world/hollow.gd (pictures: star=8 fly=moon_far|moon_mouth|moon_in). Skim and Sling are in flight.gd.
-- NEXT: more bosses, ruins and secrets, then a try between two real Macs.
+- Leviathan: src/war/leviathan.gd, worlds 4, 9, 21 (pictures: star=4 at=sea site=-1 back=3000 fly=beast|beast_near). Its path is worked out from war.clock and must match leviathan.gdshader.
+- NEXT: ruins and secrets, another boss, a try between two real Macs.

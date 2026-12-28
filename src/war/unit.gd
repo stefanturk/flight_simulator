@@ -88,8 +88,16 @@ static func make(what: String, whose: int, paint: Color, accent: Color) -> Unit:
 		u._plane(paint, accent)
 		return u
 	if what == "sac":
-		u._orb(6.5, accent)
-		for ring in u.find_children("Ring*", "", true, false): ring.free()
+		var ball := SphereMesh.new()
+		ball.radius = 8.5
+		ball.height = 17.0
+		var skin := ShaderMaterial.new()
+		skin.shader = load("res://src/war/sac.gdshader")
+		skin.set_shader_parameter(&"glow", accent)
+		ball.material = skin
+		var mi := MeshInstance3D.new()
+		mi.mesh = ball
+		u.add_child(mi)
 		return u
 	if what in ["generator", "core"]:
 		u._orb(7.0 if what == "generator" else 13.0, accent)

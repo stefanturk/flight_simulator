@@ -6,8 +6,8 @@ uniform float s = 0.0;
 uniform float sink = 0.0;
 uniform float globe = 100000.0;
 uniform float life = 1.0;
-uniform vec3 skin : source_color = vec3(0.05, 0.085, 0.10);
-uniform vec3 belly : source_color = vec3(0.42, 0.43, 0.38);
+uniform vec3 skin : source_color = vec3(0.17, 0.25, 0.28);
+uniform vec3 belly : source_color = vec3(0.62, 0.60, 0.52);
 uniform vec3 glow : source_color = vec3(0.1, 0.9, 0.8);
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 varying vec3 o;
@@ -46,9 +46,11 @@ void fragment() {
 	ROUGHNESS = mix(0.32, 0.55, edge);
 	SPECULAR = 0.6;
 	// light runs down its flanks
-	float line = 1.0 - smoothstep(0.012, 0.035, abs(COLOR.g - 0.47));
-	float dots = smoothstep(0.35, 0.8, sin(o.z * 0.55) * 0.5 + 0.5);
+	float line = 1.0 - smoothstep(0.05, 0.17, abs(COLOR.g - 0.50 - 0.05 * sin(o.z * 0.09)));
+	vec2 cell = floor(uv / 3.6);
+	vec2 rnd = fract(sin(vec2(dot(cell, vec2(12.99, 78.23)), dot(cell, vec2(39.35, 11.14)))) * 43758.5);
+	float dots = (1.0 - smoothstep(0.10, 0.17, length(fract(uv / 3.6) - 0.3 - rnd * 0.4) / (0.5 + rnd.x))) * step(0.45, rnd.y);
 	float run = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(o.z * 0.035 + TIME * 2.4), 3.0);
-	EMISSION = glow * life * (line * dots * run * 1.5 * (1.0 - COLOR.r) + COLOR.b * 2.2 + COLOR.r * 0.03);
+	EMISSION = glow * life * (line * dots * run * 2.4 * (1.0 - COLOR.r) + COLOR.b * 2.2 + COLOR.r * 0.03);
 	BACKLIGHT = vec3(0.10) * COLOR.r;
 }
