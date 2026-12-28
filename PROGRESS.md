@@ -1,0 +1,21 @@
+# Stage 1: flight and looks test
+Plan: ~/.claude/plans/acca6841-4394-4cfb-bfd2-907c9d0fcee2-drafts/plan-for-review.md
+Rules: work on main, commit each working step, no push, stop after stage 1.
+
+- [ ] Godot and Blender installed; add-ons read, license-checked, and run on this Mac
+- [ ] Round ocean test (riskiest). Fallbacks: near-only waves, then flat repeating maps
+- [ ] Round terrain at 10, 40, 100 km with origin shifting and realistic materials
+- [ ] Atmosphere and clouds, ground to space
+- [ ] Ship built in Blender
+- [ ] Flight: glide/boost, rolls, landing, diving, cruise, chase camera, keyboard
+- [ ] Full lap completed by an automated test pilot
+- [ ] Fixed test shots reviewed; frame time per effect measured; 60 fps
+- [ ] Mac app exported, launched, and checked; how-to-play written
+
+## Notes
+- Add-on source clones for review: session scratchpad `repos/` (re-clone if gone). All four MIT, no native binaries, no network or shell calls.
+- **Core design: moving tangent frame.** The ship stays near the world origin, world +Y is always local up, and the planet node is moved and ROTATED underneath. Ship position is kept in planet space as 64-bit floats.
+  - Tidewater ocean and sky assume flat, Y-up water, so they work locally. Add curvature in the water vertex shader: y -= dist^2 / (2R). Wave coordinates follow accumulated travel so waves stay continuous.
+  - Terrain: cube-sphere quadtree (ideas from cuberact), heights in metres, own PBR shader. cuberact's own shader is unshaded with height-band colours, so it is not realistic enough to reuse.
+  - Collision and landing need the same height function on the CPU as on the GPU.
+- Frame limit: 16.7 ms on this M3 (aim for a 15 ms median). Use fixed_shots.gd from the gamedev skill.
