@@ -9,6 +9,8 @@ var sound := ShipSound.new()
 var guns := Guns.new()
 var life := SeaLife.new()
 var war := War.new()
+var campaign: Campaign
+var sun_height := 1.0
 var hull := 100.0
 var hit_flash := 0.0
 var hit_from := Vector3.ZERO
@@ -153,6 +155,7 @@ func step(delta: float) -> void:
 	var look := _look * Basis(Vector3.UP, look_yaw) * Basis(Vector3.RIGHT, look_pitch)
 	aim = (flight.basis if absf(look_yaw) + absf(look_pitch) < 0.02 else look) * Vector3.FORWARD
 	war.step(delta, moved)
+	if campaign: campaign.update(delta)
 	# the cannons swivel a little: near the lead mark, they shoot at it
 	var shoot := aim
 	if war.mark:

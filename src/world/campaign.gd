@@ -1,0 +1,308 @@
+class_name Campaign
+extends Node3D
+## What there is to do on a planet: strongholds of the people who live here, and raiders who want them.
+## Beat a raid and land: friends. Shoot the locals: they fight you, and you must beat them and land.
+
+class Site:
+	var kind := "base" # base, port, sky
+	var title := ""
+	var dir := [0.0, 1.0, 0.0]
+	var height := 0.0
+	var pad := 320.0
+	var state := "new" # new, busy, clear, won, friend
+	var guards: Array[Unit] = []
+	var raiders: Array[Unit] = []
+	var raid_done := false
+	var node: Node3D
+	var solids: Array = [] # [x, z, radius, height] in site space
+
+var player: Player
+var war: War
+var frame: PlanetFrame
+var terrain: PlanetTerrain
+var sites: Array[Site] = []
+var world_seed := 7
+var said := "" # the line of news on screen
+var said_for := 0.0
+var builder: Builder
+var paint := Color(0.42, 0.40, 0.37)
+var accent := Color(0.1, 0.75, 0.8)
+var lane := 0.0
+var _hits := 0
+var _kits := {}
+signal site_won(s: Site, friendly: bool)
+
+const NEAR := 11000.0
+const RAIDER := Color(0.10, 0.10, 0.11)
+const RAIDER_GLOW := Color(0.95, 0.12, 0.05)
+
+
+func setup(p: Player, seed_: int) -> void:
+	player = p
+	war = p.war
+	frame = p.frame
+	terrain = p.terrain
+	world_seed = seed_
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_ * 31 + 5
+	accent = Color.from_hsv(rng.randf_range(0.28, 0.85), 0.85, 0.85)
+	paint = Color.from_hsv(rng.randf(), rng.randf_range(0.05, 0.35), rng.randf_range(0.42, 0.62))
+	builder = Builder.new(seed_, accent)
+	war.locals_hostile = rng.randf() < 0.35 and seed_ != 7
+	war.locals_hit.connect(_on_locals_hit)
+
+
+static func make_name(rng: RandomNumberGenerator) -> String:
+	var a := ["Ka", "Or", "Ves", "Tal", "Ish", "Mu", "Ze", "Bra", "Eth", "Lo", "Nar", "Qui", "Sol", "Ud", "Xe"]
+	var b := ["ra", "li", "mo", "the", "shu", "ga", "vi", "no", "ka", "ri"]
+	var c := ["n", "th", "sk", "l", "ar", "is", "os", "um", "ek", ""]
+	return a[rng.randi() % a.size()] + b[rng.randi() % b.size()] + (b[rng.randi() % b.size()] if rng.randf() < 0.35 else "") + c[rng.randi() % c.size()]
+
+
+## Looks for good spots around the ship, before any ground is made. Slow: call while the screen is dark.
+func find_sites() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = world_seed * 101
+	var k := clampf(frame.radius / 100000.0, 0.16, 1.0)
+	var here := [frame.ey[0], frame.ey[1], frame.ey[2]]
+	# kind, nearest and farthest distance (km)
+	for plan: Array in [["base", 4.5, 8.0], ["port", 5.0, 14.0], ["base", 13.0, 26.0], ["sky", 12.0, 24.0], ["base", 26.0, 46.0]]:
+		var best := -1e9
+		var pick: Site = null
+		for round_no in 6:
+			var ask := PackedVector3Array()
+			var spots := []
+			for i in 16:
+				var a := rng.randf_range(-0.9, 0.9) if sites.is_empty() else rng.randf() * TAU
+				var d := rng.randf_range(plan[1], plan[2]) * 1000.0 * k
+				var p := Unit.spot(frame, here, 0, 0, 0)
+				var ahead := Vector3(sin(a) * d, 0, -cos(a) * d)
+				for j in 3: p[j] += frame.ex[j] * ahead.x + frame.ez[j] * ahead.z
+				PlanetFrame._normalize(p)
+				spots.append(p)
+				for o: Vector2 in [Vector2.ZERO, Vector2(300, 0), Vector2(-300, 0), Vector2(0, 300), Vector2(0, -300), Vector2(150, 150)]:
+					var q := Unit.spot(frame, p, o.x, o.y, 0)
+					PlanetFrame._normalize(q)
+					ask.append(Vector3(q[0], q[1], q[2]))
+			var h := await _probe(ask)
+			for i in 16:
+				var low := 1e9
+				var high := -1e9
+				var sum := 0.0
+				for j in 6:
+					low = minf(low, h[i * 6 + j])
+					high = maxf(high, h[i * 6 + j])
+					sum += h[i * 6 + j] / 6.0
+				var score := -absf(high - low)
+				if plan[0] == "base" and (low < 12.0 or high > terrain.mountain_height * 0.45): score -= 5000.0
+				if plan[0] == "port" and high > -30.0: score -= 5000.0 + high
+				if plan[0] == "sky": score = high * 0.3
+				for s in sites:
+					if _apart(s.dir, spots[i]) < 3800.0 * k: score -= 9000.0
+				if score > best:
+					best = score
+					pick = Site.new()
+					pick.kind = plan[0]
+					pick.dir = spots[i].duplicate()
+					pick.height = maxf(sum, 6.0) if plan[0] == "base" else 0.0
+			if best > -30.0: break
+		if pick and best > -4000.0:
+			pick.title = make_name(rng)
+			sites.append(pick)
+	var pads := []
+	for s in sites:
+		if s.kind == "base": pads.append([Vector3(s.dir[0], s.dir[1], s.dir[2]), s.pad, s.height])
+	terrain.set_pads(pads)
+
+
+func _probe(dirs: PackedVector3Array) -> PackedFloat32Array:
+	while terrain._probe_busy: await get_tree().process_frame
+	terrain.request_probes(dirs)
+	await get_tree().process_frame
+	while terrain._probe_busy: await get_tree().process_frame
+	return terrain.get_probes()
+
+
+func _apart(a: Array, b: Array) -> float:
+	return Vector3(a[0], a[1], a[2]).distance_to(Vector3(b[0], b[1], b[2])) * frame.radius
+
+
+func place(s: Site) -> Vector3:
+	var r := frame.radius + s.height
+	return frame.to_world(s.dir[0] * r, s.dir[1] * r, s.dir[2] * r)
+
+
+## The site's own axes: up is up, the runway runs along z.
+func _axes(s: Site) -> Basis:
+	var d := Vector3(s.dir[0], s.dir[1], s.dir[2])
+	var a := Vector3(d.y, -d.x, 0).normalized()
+	return Basis(a, d, a.cross(d))
+
+
+func _spot(s: Site, x: float, z: float, up: float) -> Array:
+	return Unit.spot(frame, s.dir, x, z, s.height + up)
+
+
+func say(t: String, secs := 6.0) -> void:
+	said = t
+	said_for = secs
+
+
+# ------------------------------------------------------------------ buildings
+
+func _build(s: Site) -> void:
+	s.node = Node3D.new()
+	add_child(s.node)
+	if s.kind != "base": return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(s.title) + world_seed
+	if _kits.is_empty():
+		_kits = {"tower": [builder.tower(), builder.tower()], "hall": [builder.hall()], "block": [builder.block(), builder.block()], "mast": [builder.mast()]}
+	var spots := {}
+	for i in 90:
+		var a := rng.randf() * TAU
+		var r := sqrt(rng.randf_range(0.10, 0.80)) * s.pad
+		var x := cos(a) * r
+		var z := sin(a) * r
+		var kind: String = ["tower", "tower", "block", "block", "block", "hall", "mast"][rng.randi() % 7]
+		var n: int = rng.randi() % _kits[kind].size()
+		var made: Array = _kits[kind][n]
+		if absf(x) < float(made[1]) + 48.0: continue # keep the runway and its approach clear
+		var free := true
+		for o in s.solids: free = free and Vector2(x - o[0], z - o[1]).length() > float(made[1]) + float(o[2]) + 5.0
+		if not free: continue
+		var size := rng.randf_range(0.8, 1.15)
+		s.solids.append([x, z, float(made[1]) * size, float(made[2]) * size])
+		spots.get_or_add([kind, n], []).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, -(x * x + z * z) / (2.0 * frame.radius), z)))
+	for key: Array in spots:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _kits[key[0]][key[1]][0]
+		mm.instance_count = spots[key].size()
+		for i in spots[key].size(): mm.set_instance_transform(i, spots[key][i])
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		s.node.add_child(mi)
+	var run := MeshInstance3D.new()
+	run.mesh = builder.runway(560.0, 34.0, frame.radius)
+	s.node.add_child(run)
+
+
+## Did the ship fly into a building?
+func _check_solids(s: Site) -> void:
+	var f := player.flight
+	if f.mode == Flight.Mode.WRECKED or s.solids.is_empty(): return
+	var l := s.node.basis.transposed() * (war.me() - s.node.position)
+	if l.y > 240.0 or l.y < -20.0 or Vector2(l.x, l.z).length() > s.pad * 1.3: return
+	for o in s.solids:
+		var narrow := 1.0 - 0.5 * clampf(l.y / float(o[3]), 0.0, 1.0)
+		if l.y < float(o[3]) and Vector2(l.x - o[0], l.z - o[1]).length() < float(o[2]) * narrow + 2.5:
+			f.wreck("Hit a building")
+			return
+
+
+# ------------------------------------------------------------------ defenders and raids
+
+func _wake(s: Site) -> void:
+	s.state = "busy"
+	var rank := sites.find(s)
+	var put := func(kind: String, x: float, z: float, up: float, team: int) -> Unit:
+		var mine := team == Unit.Team.LOCALS
+		var u := war.add(kind, team, _spot(s, x, z, up), Vector3(randf() - 0.5, 0, randf() - 0.5), paint if mine else RAIDER, accent if mine else RAIDER_GLOW)
+		u.site = s
+		u.level = 1 + rank
+		(s.guards if mine else s.raiders).append(u)
+		return u
+	match s.kind:
+		"base":
+			for i in 2 + rank / 2: put.call("tank", -90.0 + i * 180.0, 380.0, 0.0, 1)
+			put.call("launcher", 75.0, -285.0, 0.0, 1)
+			if rank >= 2: put.call("launcher", -75.0, 290.0, 0.0, 1)
+			put.call("artillery", -80.0, -270.0, 0.0, 1)
+			for i in 1 + rank / 2: put.call("fighter", 400.0 * i, 300.0, 520.0 + i * 60.0, 1)
+		"port":
+			for i in 2: put.call("gunboat", -350.0 + i * 700.0, 0.0, 0.0, 1)
+			put.call("submarine", 0.0, 350.0, -20.0, 1)
+			put.call("fighter", 0.0, 0.0, 450.0, 1)
+		"sky":
+			put.call("heavy", 0.0, 0.0, 1500.0, 1)
+			for i in 3: put.call("fighter", -300.0 + i * 300.0, 250.0, 1450.0 + i * 50.0, 1)
+	if war.locals_hostile: say("%s  is hostile" % s.title)
+
+
+func _raid(s: Site) -> void:
+	var rank := sites.find(s)
+	s.raid_done = true
+	for i in 3 + rank / 2:
+		var u := war.add("fighter" if i < 4 else "heavy", Unit.Team.RAIDERS, _spot(s, -700.0 + i * 350.0, -3000.0, 750.0 + i * 70.0), Vector3(0, 0, 1), RAIDER, RAIDER_GLOW)
+		u.site = s
+		s.raiders.append(u)
+	say("Raiders are attacking  %s" % s.title, 8.0)
+
+
+func _on_locals_hit() -> void:
+	if war.locals_hostile: return
+	_hits += 1
+	if _hits == 3: say("Careful: those are not your enemies yet")
+	if _hits >= 9:
+		war.locals_hostile = true
+		say("You attacked them.  This world is now against you", 8.0)
+
+
+func update(dt: float) -> void:
+	said_for = maxf(said_for - dt, 0.0)
+	var sun_up := player.sun_height
+	builder.material.set_shader_parameter(&"night", smoothstep(0.16, -0.06, sun_up))
+	var b := frame.basis()
+	for s in sites:
+		var p := place(s)
+		var far := (p - war.me()).length()
+		if far < NEAR * 1.5 and s.node == null: _build(s)
+		if s.node:
+			s.node.visible = far < 30000.0
+			s.node.transform = Transform3D(b * _axes(s), p)
+		if far < 900.0: _check_solids(s)
+		if s.state == "won" or s.state == "friend": continue
+		if s.state == "new" and far < NEAR: _wake(s)
+		if s.state == "new": continue
+		if s.state == "busy" and far > NEAR * 1.8: # left behind: they stand down until you return
+			for u: Unit in s.guards + s.raiders:
+				if is_instance_valid(u) and u in war.units: war.drop(u)
+			s.guards.clear()
+			s.raiders.clear()
+			s.raid_done = false
+			s.state = "new"
+			continue
+		if not war.locals_hostile and not s.raid_done and far < 5500.0: _raid(s)
+		var guards := _left(s.guards)
+		var raiders := _left(s.raiders)
+		var beaten := guards == 0 if war.locals_hostile else (s.raid_done and raiders == 0)
+		if beaten and s.state == "busy":
+			s.state = "clear"
+			if s.kind == "base": say("%s  is open.  Land there to take it" % s.title if war.locals_hostile else "The raid is over.  Land at  %s  to make friends" % s.title, 9.0)
+		elif not beaten and s.state == "clear": s.state = "busy" # after going back in time
+		if s.state == "clear" and (s.kind != "base" or player.flight.mode == Flight.Mode.LANDED and far < s.pad * 1.25 and player.flight.vel.length() < 12.0):
+			var friendly := not war.locals_hostile
+			s.state = "friend" if friendly else "won"
+			say("%s  %s" % [s.title, "is your friend" if friendly else "is yours"], 8.0)
+			site_won.emit(s, friendly)
+
+
+func _left(list: Array[Unit]) -> int:
+	var n := 0
+	for u in list:
+		if is_instance_valid(u) and u.alive and u.falling < 0.0: n += 1
+	return n
+
+
+## The nearest place still to be won, for the marker on screen.
+func goal() -> Site:
+	var best := 1e12
+	var pick: Site = null
+	for s in sites:
+		if s.state in ["won", "friend"]: continue
+		var d := (place(s) - war.me()).length() * (0.4 if s.state == "clear" else (0.7 if s.state == "busy" else 1.0))
+		if d < best:
+			best = d
+			pick = s
+	return pick

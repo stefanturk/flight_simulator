@@ -97,6 +97,20 @@ func _battle(s: Vector2, k: float) -> void:
 	draw_rect(hb, Color(0, 0, 0, 0.35))
 	var hurt := player.hull / 100.0
 	draw_rect(Rect2(hb.position + Vector2(hb.size.x * (1.0 - hurt), 0), Vector2(hb.size.x * hurt, hb.size.y)), Color(1, 1, 1, 0.9) if hurt > 0.35 else Color(1, 0.35, 0.2))
+	var cam := player.campaign
+	if cam:
+		var g := cam.goal()
+		if g:
+			var gp := cam.place(g) + Vector3(0, 260.0 if g.kind == "base" else (120.0 if g.kind == "port" else 1500.0), 0)
+			var gc := _on_screen(gp, s)
+			var away := (cam.place(g) - war.me()).length()
+			var tone := Color(1, 0.86, 0.5, 0.9)
+			if gc.x >= 0.0 and Rect2(Vector2.ZERO, s).grow(-40 * k).has_point(gc):
+				var q := 7.0 * k
+				draw_polyline(PackedVector2Array([gc + Vector2(0, -q), gc + Vector2(q, 0), gc + Vector2(0, q), gc + Vector2(-q, 0), gc + Vector2(0, -q)]), tone, 1.8 * k, true)
+				_text(gc + Vector2(-150 * k, -16 * k), "%s  %.1f km" % [g.title, away / 1000.0], int(17 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
+			else: _edge(gp, s, k, Color(tone, 0.7), 10.0, 0.40)
+		if cam.said_for > 0.0: _text(Vector2(0, s.y * 0.13), cam.said, int(27 * k), 0.95 * clampf(cam.said_for, 0.0, 1.0), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if player.hit_flash > 0.01: # red at the edges, strongest on the side it came from
 		var a := player.hit_flash * 0.34
 		for i in 10:

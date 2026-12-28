@@ -4,7 +4,7 @@ extends Node3D
 ## Its place is kept in planet space with 64-bit numbers; pos, vel, and rot are the same in world space.
 
 const KINDS := {
-	"fighter": {"hp": 38.0, "r": 4.5, "half": 3.0, "move": "air", "slow": 105.0, "fast": 205.0, "g": 6.5, "say": "Fighter"},
+	"fighter": {"hp": 34.0, "r": 6.0, "half": 3.0, "move": "air", "slow": 105.0, "fast": 205.0, "g": 6.5, "say": "Fighter"},
 	"heavy": {"hp": 130.0, "r": 6.0, "half": 6.0, "move": "air", "slow": 85.0, "fast": 130.0, "g": 2.4, "say": "Heavy", "muzzle": 3.0},
 	"tank": {"hp": 55.0, "r": 3.6, "half": 2.0, "move": "land", "say": "Tank", "muzzle": 6.6, "gun": 1.75},
 	"launcher": {"hp": 50.0, "r": 4.2, "half": 0.0, "move": "still", "say": "Launcher", "muzzle": 2.6, "gun": 2.7},
@@ -111,13 +111,13 @@ func _dress(mi: MeshInstance3D, what: String, paint: Color, accent: Color) -> vo
 # ------------------------------------------------------------------ place
 
 static func spot(f: PlanetFrame, dir: Array, x: float, z: float, h: float) -> Array:
-	# x, z metres sideways from a direction, on the sphere, h above the sea
+	# x, z metres sideways from a direction (at the start of a world, -z is straight ahead), on the sphere, h above the sea
 	var d := [dir[0], dir[1], dir[2]]
 	PlanetFrame._normalize(d)
-	var a := [d[1], -d[0], 0.0] if absf(d[2]) > 0.9 else [d[1], -d[0], 0.0]
+	var a := [d[1], -d[0], 0.0]
 	if absf(a[0]) + absf(a[1]) < 1e-6: a = [1.0, 0.0, 0.0]
 	PlanetFrame._normalize(a)
-	var b := [d[1] * a[2] - d[2] * a[1], d[2] * a[0] - d[0] * a[2], d[0] * a[1] - d[1] * a[0]]
+	var b := [a[1] * d[2] - a[2] * d[1], a[2] * d[0] - a[0] * d[2], a[0] * d[1] - a[1] * d[0]]
 	var o := [0.0, 0.0, 0.0]
 	for i in 3: o[i] = d[i] * f.radius + a[i] * x + b[i] * z
 	PlanetFrame._normalize(o)

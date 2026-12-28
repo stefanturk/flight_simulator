@@ -75,6 +75,7 @@ func _ready() -> void:
 	add_child(terrain)
 	terrain.seed_value = float(opts.get("seed", "7"))
 	terrain.setup(frame)
+	terrain.hold = opts.has("at") or not opts.has("shot")
 	# start somewhere else on the planet: degrees travelled along x and z
 	frame.advance(deg_to_rad(float(opts.get("east", "0"))) * frame.radius, 0.0, 0.0)
 	frame.advance(0.0, deg_to_rad(float(opts.get("south", "0"))) * frame.radius, 0.0)
@@ -132,6 +133,19 @@ func _find_place(kind: String) -> void:
 				best = score
 				pick = spots[i]
 	frame.ex = pick[0]; frame.ey = pick[1]; frame.ez = pick[2]
+	if player and not opts.has("war") and not opts.has("empty"):
+		var c := Campaign.new()
+		add_child(c)
+		c.setup(player, int(terrain.seed_value))
+		await c.find_sites()
+		if opts.has("site"): # begin beside a stronghold, for pictures and tests
+			var s: Campaign.Site = c.sites[int(opts.site)]
+			var at := c.place(s)
+			frame.advance(at.x, at.z + float(opts.get("back", "1500")), 0.0)
+			print("  site %s %s, height %.0f" % [s.kind, s.title, s.height])
+		for s in c.sites: print("  %s %s %.1f km away, %.0f m up" % [s.kind, s.title, c.place(s).length() / 1000.0, s.height])
+		player.campaign = c
+	terrain.hold = false
 	sun_planet = frame.dir_to_planet(TidewaterSky.sun_direction_from_time(sky.time_of_day))
 	# measure the ground here before flying: the last answers were about other places
 	while terrain._probe_busy:
@@ -489,6 +503,7 @@ func _process(delta: float) -> void:
 	clock += delta
 	var sun := frame.dir_to_world(sun_planet)
 	sky.sun_override = sun
+	if player: player.sun_height = sun.y
 	air.update(frame, cam.global_position, sun, sky.sun_illuminance, sky.get_sky_irradiance(), clock)
 	# light from the whole sky, clouds included, so shade is never black
 	var env := sky._get_environment()

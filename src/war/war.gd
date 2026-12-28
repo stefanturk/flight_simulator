@@ -20,6 +20,7 @@ class Missile:
 	var node: Node3D
 	var trail: Fx.Trail
 
+signal locals_hit
 signal killed(u: Unit, by_you: bool)
 
 var player: Player
@@ -150,6 +151,7 @@ func speed_of(t: Object) -> Vector3:
 
 func hurt_unit(u: Unit, much: float, by: int) -> void:
 	if not u.alive or u.falling >= 0.0: return
+	if by == Unit.Team.YOU and u.team == Unit.Team.LOCALS: locals_hit.emit()
 	u.hp -= much
 	u.flash = 1.0
 	if by == Unit.Team.YOU: u.hunting = true
@@ -399,7 +401,7 @@ func _shoot_nose(u: Unit, aim: Vector3, dt: float) -> void:
 	u.wait_gun = 0.095 if u.burst > 0 else randf_range(0.7, 1.6)
 	u.side = u.side
 	_side = -_side
-	var miss := 0.017 / skill
+	var miss := 0.011 / skill
 	var d := (aim + Vector3(randfn(0, miss), randfn(0, miss), randfn(0, miss))).normalized()
 	_fire(u.pos + u.rot * Vector3(1.5 * _side, -0.24, -4.0), d * 720.0 + u.vel, u.team, 4.0, 0.0, 1.0)
 
@@ -414,7 +416,7 @@ func _shoot_turret(u: Unit, dt: float, speed: float, reach: float, every: float,
 	if u.burst <= 0: u.burst = 7
 	u.burst -= 1
 	u.wait_gun = every if u.burst > 0 else randf_range(1.0, 2.0)
-	var miss := 0.02 / skill
+	var miss := 0.009 / skill
 	_fire(from, (aim.normalized() + Vector3(randfn(0, miss), randfn(0, miss), randfn(0, miss))).normalized() * speed + u.vel, u.team, hurt, 0.0, 1.2)
 
 
@@ -469,7 +471,7 @@ func _flak(u: Unit, dt: float, reach: float, every: float) -> void:
 	u.wait_gun -= dt
 	if aim.length() > reach or aim.length() < 250.0 or off > 0.12 or u.wait_gun > 0.0: return
 	u.wait_gun = every * randf_range(0.8, 1.3)
-	var miss := 0.018 / skill
+	var miss := 0.014 / skill
 	var d := (aim.normalized() + Vector3(randfn(0, miss), randfn(0, miss), randfn(0, miss))).normalized()
 	_fire(from, d * 620.0, u.team, 22.0, aim.length() / 620.0 * randf_range(0.95, 1.03), 3.0)
 	fx.boom("flak", from, 0.7)
@@ -573,7 +575,7 @@ func _step_rounds(dt: float, moved: Vector3) -> void:
 				continue
 		elif can and hostile(r[3], Unit.Team.YOU) and (b - mine).length_squared() < 1600.0:
 			var c := Geometry3D.get_closest_point_to_segment(mine, a - moved, b)
-			if c.distance_to(mine) < 4.2:
+			if c.distance_to(mine) < 5.5:
 				fx.boom("hit", c, 0.8)
 				player.hurt(r[4], a)
 				continue
