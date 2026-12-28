@@ -15,6 +15,7 @@ const MOST_BANK := deg_to_rad(81.0)
 const THRUST := 22.0
 const BURNER := 38.0
 var burn_time := 7.0
+var tuned := 1.0 # engine work done in towns
 var can_skim := false # flying very low refills the afterburner
 var can_sling := false # a dive builds charge, pulling out lets it go
 var sling := 0.0 # charge, 0 to 1
@@ -272,7 +273,7 @@ func _step_air(dt: float, dens: float) -> void:
 
 	# ---- forces
 	var acc := Vector3.DOWN * G * clampf(1.0 - (altitude - 20000.0) / 30000.0, 0.0, 1.0) * (1.0 - warp)
-	acc += fwd * ((throttle * THRUST + (BURNER if boosting else 0.0)) * power + (75.0 if slinging > 0.0 else 0.0)) * lerpf(0.7, 1.0, air)
+	acc += fwd * ((throttle * THRUST + (BURNER if boosting else 0.0)) * power * tuned + (75.0 if slinging > 0.0 else 0.0)) * lerpf(0.7, 1.0, air)
 	var cl := lift_curve(alpha) * lerpf(1.0, 0.8, sweep) * (0.55 if lost_wing != 0.0 else 1.0) * (1.0 - 0.45 * smoothstep(0.6, 0.95, damage))
 	if speed > 1.0:
 		var way := vel / speed

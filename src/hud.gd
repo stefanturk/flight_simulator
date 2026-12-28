@@ -109,6 +109,7 @@ func _battle(s: Vector2, k: float) -> void:
 	_text(Vector2(x - 330 * k, y + 26 * k), "missiles", int(17 * k), 0.6, HORIZONTAL_ALIGNMENT_RIGHT, 330 * k)
 	draw_arc(Vector2(x - 122 * k, y - 13 * k), 13 * k, -PI / 2, -PI / 2 + TAU * war.flares_ready, 24, Color(1, 0.85, 0.5, 0.95 if war.flares_ready >= 1.0 else 0.4), 4 * k, true)
 	_text(Vector2(x - 160 * k, y + 26 * k), "flares", int(17 * k), 0.6)
+	if player.earned_for > 0.0: _text(Vector2(0, s.y * 0.70), "+%d salvage" % player.earned, int(24 * k), 0.95 * clampf(player.earned_for, 0.0, 1.0), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	var hb := Rect2(x - 340 * k, y - 88 * k + 70 * k - 70 * k, 340 * k, 7 * k)
 	draw_rect(hb, Color(0, 0, 0, 0.35))
 	var hurt := player.hull / 100.0
@@ -184,6 +185,31 @@ func _edge(p: Vector3, s: Vector2, k: float, col: Color, size_px: float, ring :=
 	draw_colored_polygon(PackedVector2Array([c + d * q, c - d * q * 0.5 + n * q * 0.7, c - d * q * 0.5 - n * q * 0.7]), col)
 
 
+## Three cards while you stand in a town.
+func _shop(s: Vector2, k: float) -> void:
+	var shop := player.shop
+	var w := 400.0 * k
+	var h := 176.0 * k
+	var gap := 22.0 * k
+	var x0 := (s.x - w * shop.offers.size() - gap * (shop.offers.size() - 1)) * 0.5
+	var y := s.y * 0.17
+	_text(Vector2(0, y - 26 * k), "%s        %d salvage" % [shop.site.title, Galaxy.salvage], int(27 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	for i in shop.offers.size():
+		var o: Dictionary = shop.offers[i]
+		var on := i == shop.pick
+		var r := Rect2(x0 + i * (w + gap), y, w, h)
+		var a := 0.4 if o.sold else 1.0
+		draw_rect(r, Color(0.02, 0.03, 0.05, 0.72 if on else 0.48))
+		draw_rect(r, Color(1, 1, 1, 0.95 if on else 0.16), false, (2.4 if on else 1.0) * k)
+		var line := {"weapon": Color(1.0, 0.62, 0.25), "pilot": Color(0.3, 0.8, 1.0), "rumour": Color(0.8, 0.6, 1.0)}.get(o.what, Color(0.45, 1.0, 0.6)) as Color
+		draw_rect(Rect2(r.position, Vector2(w, 4 * k)), Color(line, a))
+		_text(r.position + Vector2(20, 48) * k, o.name, int(25 * k), 0.95 * a)
+		draw_multiline_string(_font, r.position + Vector2(20, 80) * k, o.say, HORIZONTAL_ALIGNMENT_LEFT, w - 40 * k, int(17 * k), 2, Color(1, 1, 1, 0.72 * a))
+		var poor := Galaxy.salvage < int(o.cost)
+		_text(r.position + Vector2(20, 154) * k, "Yours" if o.sold else "%d salvage" % int(o.cost), int(20 * k), (0.5 if poor else 0.95) * a)
+	if shop.note != "": _text(Vector2(0, y + h + 40 * k), shop.note, int(22 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+
+
 var map_open := false
 var map_pick := 0
 
@@ -228,6 +254,7 @@ func _map(s: Vector2, k: float) -> void:
 		_text(Vector2(64 * k, (98 + i * 28) * k), "%s:  %s" % [a.name, a.say], int(16 * k), 0.65)
 	for i in Galaxy.wing.size():
 		_text(Vector2(s.x - 464 * k, (64 + i * 28) * k), "Wingman  %s     rank %d,  %d kills" % [Galaxy.wing[i].name, Galaxy.rank(i) + 1, int(Galaxy.wing[i].kills)], int(17 * k), 0.75, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k)
+	_text(Vector2(s.x - 464 * k, (64 + Galaxy.wing.size() * 28) * k), "%d salvage" % Galaxy.salvage, int(17 * k), 0.75, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k)
 
 
 ## Moves the choice to the nearest star that way.
@@ -279,7 +306,7 @@ func _draw() -> void:
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * f.fuel, bar.size.y)), c)
 	var say := ""
 	if f.mode == Flight.Mode.LANDED:
-		say = "Landed.  Hold Shift to take off"
+		say = "A / D  choose        Space  buy        Shift  take off" if player.shop.site else "Landed.  Hold Shift to take off"
 	elif f.cruising:
 		say = "Cruise"
 	if player.rewinding > 0.0:
@@ -300,6 +327,7 @@ func _draw() -> void:
 			draw_arc(c0, 9 * k, 0, TAU, 28, Color(1, 1, 1, 0.55), 1.6 * k, true)
 			draw_circle(c0, 1.6 * k, Color(1, 1, 1, 0.8))
 	if player.rewinding <= 0.0: _battle(s, k)
+	if player.shop.site: _shop(s, k)
 	if say != "":
 		_text(Vector2(0, s.y - 44 * k), say, int(24 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	var a := 0.92 if paused else clampf(help / 2.0, 0.0, 1.0) * 0.92

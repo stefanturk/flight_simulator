@@ -170,6 +170,9 @@ func _find_place(kind: String) -> void:
 			var at := c.place(s)
 			frame.advance(at.x, at.z + float(opts.get("back", "1500")), 0.0)
 			print("  site %s %s, height %.0f" % [s.kind, s.title, s.height])
+		if opts.has("shop"): # stand in the first town with something to spend, for pictures
+			Galaxy.salvage = 140
+			c.sites[0].state = "friend"
 		for s in c.sites: print("  %s %s %.1f km away, %.0f m up" % [s.kind, s.title, c.place(s).length() / 1000.0, s.height])
 		player.campaign = c
 		player.landmarks = Landmarks.new()

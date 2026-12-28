@@ -305,6 +305,14 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 					fl.pitch = clampf(((sink - fl.vel.y) * 0.02 - fl.omega.x * 0.5) * 3.0, -1.0, 1.0)
 				else:
 					fl.pitch = 0.0
+		"parked": # standing on the runway of the first town
+			var down := [false]
+			return func(p: Player) -> void:
+				if down[0] or p.campaign == null or p.flight.ground < 2.0: return
+				down[0] = true
+				p.flight.altitude = p.flight.ground + 1.0
+				p.flight.vel = Vector3.ZERO
+				p.flight.mode = Flight.Mode.LANDED
 		"space": # nose slightly down, looking back at the planet
 			return func(p: Player) -> void: p.flight.pitch = clampf((-0.5 - p.flight.forward().y) * 4.0, -1.0, 1.0)
 		"lap": # climb, cruise once around the planet, and come back down where it started

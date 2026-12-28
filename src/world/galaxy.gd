@@ -49,6 +49,9 @@ static var using := 0
 static var abilities: Array = []
 static var wing: Array = [] # [{name, kills}], pilots who fly with you
 const MOST_WING := 3
+static var salvage := 0 # from what you shoot down; towns take it as payment
+static var upgrades := {} # armour, engine, loader -> how many
+static var bought := {} # which offers a town has already sold you
 
 
 static func make() -> void:
@@ -263,6 +266,9 @@ static func start() -> void:
 	using = clampi(int(d.get("using", 0)), 0, weapons.size() - 1)
 	abilities = d.get("abilities", [])
 	wing = d.get("wing", [])
+	salvage = int(d.get("salvage", 0))
+	upgrades = d.get("upgrades", {})
+	bought = d.get("bought", {})
 	unveil()
 
 
@@ -277,7 +283,7 @@ static func save() -> void:
 	# write beside it first, so a crash can never leave half a save
 	var f := FileAccess.open(FILE + ".new", FileAccess.WRITE)
 	if f == null: return
-	f.store_string(JSON.stringify({"here": home_star if home_star >= 0 else here, "done": done, "taken": taken, "weapons": weapons, "using": using, "abilities": abilities, "wing": wing}))
+	f.store_string(JSON.stringify({"here": home_star if home_star >= 0 else here, "done": done, "taken": taken, "weapons": weapons, "using": using, "abilities": abilities, "wing": wing, "salvage": salvage, "upgrades": upgrades, "bought": bought}))
 	f.close()
 	DirAccess.rename_absolute(FILE + ".new", FILE)
 

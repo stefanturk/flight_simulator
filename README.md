@@ -48,6 +48,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Buildings fall** if you shoot them enough. Bring down three in a peaceful town and it turns on you.
 - **Weapons** look and sound different by kind, and Quiet ones really are quiet.
 - **Damage stays.** Light hits make the plane pull to one side and turn slower. Badly hit, the engines cough and lose power. Below about a fifth you are going down: glide to a landing.
+- **Salvage:** everything you shoot down pays salvage. Stop in a town that is not your enemy and three offers come up: a weapon, an upgrade, and a pilot or a rumour. A and D choose, Space buys, Shift takes off. There are new offers after you settle another place.
 - **Repairs:** land in any town that is not your enemy (the green cross shows the nearest one) for a full repair. Beating a raid wave gives back a quarter, every old gate some, and all nine gates everything. Landing on open ground only patches you up to 60%.
 
 ## With a friend

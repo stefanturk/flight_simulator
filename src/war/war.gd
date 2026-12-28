@@ -240,8 +240,9 @@ func step(dt: float, moved: Vector3) -> void:
 	slid = moved
 	clock += dt
 	jam = maxf(jam - dt, 0.0)
-	missiles_left = minf(missiles_left + dt / 7.0, 4.0)
-	flares_ready = minf(flares_ready + dt / 6.0, 1.0)
+	var quick := 1.0 + 0.2 * int(Galaxy.upgrades.get("loader", 0))
+	missiles_left = minf(missiles_left + dt / 7.0 * quick, 4.0)
+	flares_ready = minf(flares_ready + dt / 6.0 * quick, 1.0)
 	var b := frame.basis()
 	var back := b.transposed()
 	var attackers := 0

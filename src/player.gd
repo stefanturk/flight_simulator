@@ -57,6 +57,9 @@ var _start_up := Vector3.UP
 var _roll_held := 0.0
 var _watch := Vector3.ZERO
 var _look_idle := 9.0
+var shop := Shop.new()
+var earned := 0 # salvage just picked up, for the display
+var earned_for := 0.0
 var _history: Array = []
 var _save_in := 0.0
 var _replay: Array = []
@@ -79,6 +82,7 @@ func _ready() -> void:
 	add_child(life)
 	war.player = self
 	add_child(war)
+	war.killed.connect(_salvage)
 	guns.war = war
 	sound.war = war
 	take_gear()
@@ -99,6 +103,11 @@ func _ready() -> void:
 func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if not k.pressed or k.echo or autopilot.is_valid():
+		return
+	if shop.site and k.physical_keycode in [KEY_A, KEY_D, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		if k.physical_keycode == KEY_A: shop.move(-1)
+		elif k.physical_keycode == KEY_D: shop.move(1)
+		elif shop.buy(self): sound.chime(5)
 		return
 	match k.physical_keycode:
 		KEY_Q: flight.barrel_roll(-1.0)
@@ -127,6 +136,9 @@ func _read_keys(dt: float) -> void:
 	flight.faster = _held(KEY_SHIFT) > 0.0
 	flight.slower = _held(KEY_CTRL) > 0.0
 	guns.firing = _held(KEY_SPACE) > 0.0
+	if shop.site: # the same keys choose and buy here
+		flight.turn = 0.0
+		guns.firing = false
 	var lx := _held(KEY_LEFT) - _held(KEY_RIGHT)
 	var ly := _held(KEY_UP) - _held(KEY_DOWN)
 	_look_idle = 0.0 if lx != 0.0 or ly != 0.0 or guns.firing else _look_idle + dt
@@ -190,6 +202,8 @@ func step(delta: float) -> void:
 	aim = (flight.basis if absf(look_yaw) + absf(look_pitch) < 0.02 else look) * Vector3.FORWARD
 	war.step(delta, moved)
 	if campaign: campaign.update(delta)
+	shop.update(self)
+	earned_for = maxf(earned_for - delta, 0.0)
 	if landmarks: landmarks.update(self)
 	if sky_life: sky_life.update(delta, self)
 	if halo: halo.update(delta, self)
@@ -229,6 +243,7 @@ func take_gear() -> void:
 	flight.burn_time = 14.0 if Galaxy.has("long_burn") else 7.0
 	flight.can_skim = Galaxy.has("skim")
 	flight.can_sling = Galaxy.has("sling")
+	flight.tuned = 1.0 + 0.08 * int(Galaxy.upgrades.get("engine", 0))
 
 
 ## Mends the ship, but never past `most`.
@@ -258,10 +273,22 @@ func _trail_smoke(dt: float) -> void:
 	if _smoke: war.fx.feed(_smoke, war.me() + flight.basis * Vector3(1.5 if flight.pull >= 0.0 else -1.5, 0.2, 26.0), dt) # starts behind the camera; the puffs are what you see
 
 
+## Pay for what you shoot down. The same one never pays twice, even after going back in time.
+func _salvage(u: Unit, by_you: bool) -> void:
+	if not by_you or u.has_meta(&"paid") or not war.hostile(0, u.team): return
+	u.set_meta(&"paid", true)
+	var much := Shop.worth(float(u.spec.hp))
+	Galaxy.salvage += much
+	earned = much + (earned if earned_for > 0.0 else 0)
+	earned_for = 3.0
+	Galaxy.save()
+
+
 ## Something hit you.
 func hurt(much: float, from: Vector3) -> void:
 	if flight.mode == Flight.Mode.WRECKED or rewinding > 0.0: return
 	if Galaxy.has("phase") and much < 20.0 and absf(flight.omega.z) > 2.6: return
+	much *= pow(0.88, int(Galaxy.upgrades.get("armour", 0)))
 	hull -= much
 	var side := (flight.basis.transposed() * (from - war.me())).normalized().x
 	flight.pull = clampf(flight.pull + (side if absf(side) > 0.2 else randf_range(-1.0, 1.0)) * much / 30.0, -1.0, 1.0)
