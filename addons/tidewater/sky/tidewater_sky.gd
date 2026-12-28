@@ -388,7 +388,7 @@ func _process(delta: float) -> void:
 	var clouds := PackedFloat32Array([
 		clouds_bottom, maxf(clouds_top, clouds_bottom + 100.0), coverage, clouds_density,
 		_cloud_offset.x, _cloud_offset.y, _cirrus_offset.x, _cirrus_offset.y,
-		cam_pos.x, cam_pos.y, cam_pos.z, _time,
+		cam_pos.x, minf(cam_pos.y, 500.0), cam_pos.z, _time, # reflections only: always seen from below (local change)
 		_key_dir.x, _key_dir.y, _key_dir.z, _night,
 		light_cloud.x, light_cloud.y, light_cloud.z, clouds_shadow_strength,
 		_sky_irradiance.x, _sky_irradiance.y, _sky_irradiance.z, clouds_cirrus if clouds_enabled else 0.0,

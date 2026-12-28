@@ -18,6 +18,7 @@ var last_us := 0
 
 
 func _ready() -> void:
+	process_priority = 10
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=")
 		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
@@ -44,6 +45,13 @@ func _ready() -> void:
 	cam.compositor = Compositor.new()
 	cam.compositor.compositor_effects = [air]
 	add_child(sky)
+	var sl := sky._get_light()
+	sl.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sl.directional_shadow_max_distance = float(opts.get("shadow", "7000"))
+	sl.directional_shadow_split_1 = 0.02
+	sl.directional_shadow_split_2 = 0.1
+	sl.directional_shadow_split_3 = 0.35
+	sl.directional_shadow_fade_start = 0.85
 	ocean = TidewaterOcean.new()
 	ocean.planet_radius = frame.radius
 	ocean.camera = cam
@@ -76,6 +84,12 @@ func _process(delta: float) -> void:
 		sky._sky_material.set_shader_parameter(&"star_basis", frame.basis().transposed())
 	terrain.request_probes(PackedVector3Array([frame.up_dir()]))
 	n += 1
+	match opts.get("debug", ""):
+		"nosun": sky._get_light().visible = false
+		"nosky":
+			sky._get_environment().ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+			sky._get_environment().reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+		"noshadow": sky.shadows = false
 	if not opts.has("shot"):
 		return
 	var now := Time.get_ticks_usec()
@@ -87,6 +101,8 @@ func _process(delta: float) -> void:
 		print("  sun colour %s sky %s exposure %.2f mode %d" % [sky.get_key_light_irradiance(), sky.get_sky_irradiance(), sky.get_effective_exposure(), get_viewport().scaling_3d_mode])
 		times.sort()
 		DirAccess.make_dir_absolute("res://shots")
+		var img := get_viewport().get_texture().get_image()
+		print("  land pixel %s" % img.get_pixel(img.get_width() * 2 / 5, img.get_height() * 24 / 25))
 		get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % opts.shot)
 		print("  tiles %d pending %d ground %.1f m" % [terrain.visible_tiles, terrain.pending, terrain.get_probes()[0] if terrain.get_probes() else NAN])
 		print("%s median %.2f ms, slowest 1%% %.2f ms, travelled %.0f m" % [opts.shot, times[times.size() / 2], times[int(times.size() * 0.99)], frame.travel_x])

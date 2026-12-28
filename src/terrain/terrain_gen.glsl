@@ -91,7 +91,7 @@ float planet_height(vec3 dir, float texel, out float mask) {
 	// mountains: ridged, warped, with the slope tracked for the gullies
 	float ml = min(9000.0, cl * 0.35);
 	vec3 m = p / ml + warp * 0.35;
-	float range = smoothstep(-0.12, 0.42, noised(p / (ml * 2.6) + 5.7).x) * land;
+	float range = smoothstep(-0.30, 0.45, noised(p / (ml * 2.6) + 5.7).x) * land;
 	float h = 0.0, prev = 1.0;
 	vec3 grad = vec3(0.0);
 	amp = 0.55; fr = 1.0;
@@ -108,6 +108,17 @@ float planet_height(vec3 dir, float texel, out float mask) {
 	float relief = mh * range;
 	float height = base + h * relief;
 	vec3 slope = grad * relief / ml; // m per m
+	// rolling hill country between the ranges
+	float hl = ml * 0.36;
+	float hilly = smoothstep(-0.35, 0.35, noised(p / (ml * 1.9) + 23.1).x) * smoothstep(0.02, 0.2, c) * (1.0 - range * 0.75);
+	float ha0 = mh * 0.085 * hilly;
+	for (int o = 0; o < 3; o++) {
+		vec4 n = noised(p / hl + warp * 0.5 + float(o) * 5.3);
+		float s = n.x * 0.5 + 0.5;
+		height += s * s * ha0;
+		slope += s * n.yzw * ha0 / hl;
+		hl *= 0.5; ha0 *= 0.46;
+	}
 	slope -= dir * dot(slope, dir);
 
 	// erosion: each octave follows the slope left by the ones before it
@@ -178,7 +189,12 @@ void main() {
 	tv += dir * (imageLoad(in_h, ivec3(d, l)).r - imageLoad(in_h, ivec3(c, l)).r);
 	vec3 n = normalize(cross(tu, tv));
 	n = dot(n, dir) < 0.0 ? -n : n;
-	imageStore(io_n, ivec3(px, l), vec4(n, imageLoad(io_n, ivec3(px, l)).a));
+	// octahedral normal in xy, moisture in z, erosion in w
+	vec3 q = dir * R;
+	float moist = noised(q / (pc.shape.x * 0.42) + 91.0).x + 0.5 * noised(q / (pc.shape.x * 0.13) + 53.0).x + 0.22 * noised(q / 1400.0 + 31.0).x;
+	n /= abs(n.x) + abs(n.y) + abs(n.z);
+	vec2 e = n.z >= 0.0 ? n.xy : (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
+	imageStore(io_n, ivec3(px, l), vec4(e, clamp(moist * 0.6 + 0.5, 0.0, 1.0), imageLoad(io_n, ivec3(px, l)).a));
 }
 #else
 layout(local_size_x = 16) in;

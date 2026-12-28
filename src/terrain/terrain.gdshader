@@ -58,15 +58,27 @@ void vertex() {
 
 struct Mat { vec3 alb; vec3 nrm; vec3 arm; };
 
-// triplanar sample with whiteout-blended normals, in planet space
-Mat tri(int id, float size, vec3 n, vec3 w) {
+vec3 oct_decode(vec2 e) {
+	vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y));
+	float t = max(-n.z, 0.0);
+	n.x += n.x >= 0.0 ? -t : t;
+	n.y += n.y >= 0.0 ? -t : t;
+	return normalize(n);
+}
+
+// triplanar sample with whiteout-blended normals, in planet space. Far away the pattern is
+// flattened toward its average, so it never shows as a grid.
+Mat tri(int id, float size, vec3 w, float calm) {
 	vec3 p = v_pp / size;
-	vec3 s = sign(n);
 	Mat m; m.alb = vec3(0.0); m.arm = vec3(0.0); m.nrm = vec3(0.0);
 	float l = float(id);
-	if (w.x > 0.01) { vec3 t = texture(tex_normal, vec3(p.zy, l)).xyz * 2.0 - 1.0; m.alb += texture(tex_albedo, vec3(p.zy, l)).rgb * w.x; m.arm += texture(tex_arm, vec3(p.zy, l)).rgb * w.x; m.nrm += vec3(0.0, t.y, t.x) * w.x; }
-	if (w.y > 0.01) { vec3 t = texture(tex_normal, vec3(p.xz, l)).xyz * 2.0 - 1.0; m.alb += texture(tex_albedo, vec3(p.xz, l)).rgb * w.y; m.arm += texture(tex_arm, vec3(p.xz, l)).rgb * w.y; m.nrm += vec3(t.x, 0.0, t.y) * w.y; }
-	if (w.z > 0.01) { vec3 t = texture(tex_normal, vec3(p.xy, l)).xyz * 2.0 - 1.0; m.alb += texture(tex_albedo, vec3(p.xy, l)).rgb * w.z; m.arm += texture(tex_arm, vec3(p.xy, l)).rgb * w.z; m.nrm += vec3(t.x, t.y, 0.0) * w.z; }
+	if (w.x > 0.02) { vec3 t = texture(tex_normal, vec3(p.zy, l)).xyz * 2.0 - 1.0; m.alb += texture(tex_albedo, vec3(p.zy, l)).rgb * w.x; m.arm += texture(tex_arm, vec3(p.zy, l)).rgb * w.x; m.nrm += vec3(0.0, t.y, t.x) * w.x; }
+	if (w.y > 0.02) { vec3 t = texture(tex_normal, vec3(p.xz, l)).xyz * 2.0 - 1.0; m.alb += texture(tex_albedo, vec3(p.xz, l)).rgb * w.y; m.arm += texture(tex_arm, vec3(p.xz, l)).rgb * w.y; m.nrm += vec3(t.x, 0.0, t.y) * w.y; }
+	if (w.z > 0.02) { vec3 t = texture(tex_normal, vec3(p.xy, l)).xyz * 2.0 - 1.0; m.alb += texture(tex_albedo, vec3(p.xy, l)).rgb * w.z; m.arm += texture(tex_arm, vec3(p.xy, l)).rgb * w.z; m.nrm += vec3(t.x, t.y, 0.0) * w.z; }
+	if (calm > 0.0) {
+		m.alb = mix(m.alb, textureLod(tex_albedo, vec3(0.5, 0.5, l), 11.0).rgb, calm);
+		m.nrm *= 1.0 - calm;
+	}
 	return m;
 }
 
@@ -74,55 +86,60 @@ Mat mix_mat(Mat a, Mat b, float t) { a.alb = mix(a.alb, b.alb, t); a.nrm = mix(a
 
 void fragment() {
 	vec4 nm = textureLod(normals, vec3(tex_uv(v_uv), tile_center.w), 0.0);
-	vec3 n = normalize(nm.xyz);
+	vec3 n = oct_decode(nm.xy);
+	float moist = nm.z;
 	float erosion = nm.a;
 	vec3 up = normalize(v_up);
 	float flat_ = dot(n, up);
 	float dist = length(VERTEX);
-	vec3 w = pow(abs(n), vec3(6.0));
+	vec3 w = pow(abs(n), vec3(8.0));
+	w /= w.x + w.y + w.z;
+	w = max(w - 0.02, 0.0);
 	w /= w.x + w.y + w.z;
 
-	// periods divide 1024 m so the wrapped coordinates tile without seams
-	float far_k = smoothstep(150.0, 1500.0, dist);
-	Mat near_rock = tri(ROCK, 8.0, n, w);
-	Mat far_rock = tri(AERIAL_ROCK, 128.0, n, w);
-	Mat rock = mix_mat(near_rock, far_rock, 0.35 + 0.65 * far_k);
-	float big = texture(tex_arm, vec3(v_pp.xz / 1024.0 + v_pp.y / 1024.0, 1.0)).g;
+	float far_k = smoothstep(120.0, 1200.0, dist);
+	float calm = smoothstep(1500.0, 9000.0, dist) * 0.8;
+	// large irregular variation (two unrelated scales, periods divide 1024 m)
+	vec2 bu = v_pp.xz + v_pp.y * vec2(0.7, 0.4);
+	float big = texture(tex_arm, vec3(bu / 1024.0, 1.0)).g * 0.6 + texture(tex_arm, vec3(bu.yx / 256.0, 5.0)).g * 0.4;
+	float ragged = (big - 0.5) * mix(0.7, 0.25, calm);
 
-	Mat m = rock;
-	// strata: soft bands by height, bent by the large noise, visible on cliffs
-	float band = sin((v_h + big * 60.0) * 0.16) * 0.5 + sin((v_h + big * 60.0) * 0.053 + 1.0) * 0.5;
-	m.alb *= mix(vec3(1.0), vec3(1.0 + band * 0.16, 1.0 + band * 0.11, 1.0 + band * 0.06), smoothstep(0.9, 0.65, flat_));
+	float grass_k = smoothstep(0.76, 0.88, flat_ + ragged * 0.3 + (moist - 0.5) * 0.12) * smoothstep(snow_line * 0.95, snow_line * 0.55, v_h + ragged * 500.0);
+	float sand_k = smoothstep(11.0, 5.0, v_h + ragged * 10.0) * smoothstep(0.72, 0.88, flat_);
+	float snow_k = smoothstep(snow_line, snow_line * 1.15, v_h + ragged * 600.0 - erosion * 140.0) * smoothstep(0.64, 0.78, flat_);
+	float cover = max(max(grass_k, sand_k), snow_k);
 
-	float ragged = (big - 0.5) * 0.5 + (rock.arm.r - 0.5) * 0.25;
-	float grass_k = smoothstep(0.80, 0.90, flat_ + ragged * 0.22) * smoothstep(snow_line * 0.85, snow_line * 0.5, v_h + ragged * 500.0);
-	Mat grass = mix_mat(tri(GRASS, 16.0, n, w), tri(GROUND, 128.0, n, w), 0.25 + 0.5 * far_k);
-	grass.alb *= mix(vec3(0.72, 0.86, 0.55), vec3(1.05, 0.98, 0.75), clamp(big * 1.6 - 0.3, 0.0, 1.0));
-	m = mix_mat(m, grass, grass_k);
+	Mat m; m.alb = vec3(0.0); m.nrm = vec3(0.0); m.arm = vec3(1.0, 0.9, 0.0);
+	if (cover < 0.99) {
+		if (far_k < 0.99) m = tri(ROCK, 8.0, w, 0.0);
+		if (far_k > 0.01) { Mat f = tri(AERIAL_ROCK, 128.0, w, calm); m = far_k < 0.99 ? mix_mat(m, f, far_k) : f; }
+		float band = sin((v_h + big * 60.0) * 0.16) * 0.5 + sin((v_h + big * 60.0) * 0.053 + 1.0) * 0.5;
+		m.alb *= mix(vec3(1.0), vec3(1.0 + band * 0.2, 1.0 + band * 0.13, 1.0 + band * 0.07), smoothstep(0.92, 0.65, flat_));
+		// dry regions weather red-brown, wet ones grey
+		m.alb *= mix(vec3(1.16, 0.94, 0.78), vec3(0.88, 0.94, 0.98), smoothstep(0.3, 0.7, moist));
+		m.alb *= 1.0 + clamp(erosion, -0.7, 0.7) * 0.3;
+	}
+	if (grass_k > 0.01) {
+		Mat g = far_k < 0.99 ? tri(GRASS, 16.0, w, 0.0) : tri(GROUND, 128.0, w, calm);
+		if (far_k > 0.01 && far_k < 0.99) g = mix_mat(g, tri(GROUND, 128.0, w, calm), far_k);
+		float lum = dot(g.alb, vec3(0.3, 0.6, 0.1));
+		float wet_k = clamp(moist + ragged * 0.6 - erosion * 0.12, 0.0, 1.0);
+		vec3 dry = vec3(1.55, 1.22, 0.72), mid = vec3(0.82, 0.92, 0.40), lush = vec3(0.34, 0.58, 0.20);
+		vec3 tint = wet_k < 0.5 ? mix(dry, mid, wet_k * 2.0) : mix(mid, lush, wet_k * 2.0 - 1.0);
+		g.alb = mix(g.alb, tint * lum, 0.8);
+		m = grass_k > 0.99 ? g : mix_mat(m, g, grass_k);
+	}
+	if (sand_k > 0.01) m = mix_mat(m, tri(SAND, 16.0, w, calm), sand_k);
+	if (snow_k > 0.01) m = mix_mat(m, tri(SNOW, 64.0, w, calm), snow_k);
 
-	float scree = smoothstep(-0.05, -0.45, erosion) * smoothstep(0.62, 0.8, flat_) * (1.0 - grass_k * 0.6);
-	m = mix_mat(m, tri(GROUND, 64.0, n, w), scree * 0.7);
-
-	float sand_k = smoothstep(11.0, 5.0, v_h + ragged * 8.0) * smoothstep(0.72, 0.88, flat_);
-	m = mix_mat(m, tri(SAND, 16.0, n, w), sand_k);
-
-	float snow_k = smoothstep(snow_line, snow_line * 1.18, v_h + ragged * 700.0 - erosion * 120.0) * smoothstep(0.66, 0.80, flat_);
-	Mat snow = tri(SNOW, 64.0, n, w);
-	m = mix_mat(m, snow, snow_k);
-
-	// wet stone and sand at the waterline
 	float wet = smoothstep(2.2, 0.3, v_h);
-	float rough = mix(m.arm.g, 0.22, wet * 0.75);
 	m.alb *= mix(1.0, 0.5, wet);
-
-	float ao = m.arm.r * clamp(1.0 + min(erosion, 0.0) * 0.45, 0.45, 1.0);
-	float bump = mix(1.0, 0.45, snow_k);
-	vec3 wn = normalize(n + m.nrm * bump);
+	vec3 wn = normalize(n + m.nrm * mix(1.0, 0.45, snow_k));
 	ALBEDO = m.alb;
-	ROUGHNESS = clamp(rough, 0.05, 1.0);
+	ROUGHNESS = clamp(mix(m.arm.g, 0.22, wet * 0.75), 0.05, 1.0);
 	METALLIC = 0.0;
-	SPECULAR = 0.4;
-	AO = ao;
+	SPECULAR = 0.35;
+	AO = m.arm.r * clamp(1.0 + min(erosion, 0.0) * 0.45, 0.45, 1.0);
 	AO_LIGHT_AFFECT = 0.15;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * (mat3(MODEL_MATRIX) * wn));
 }
