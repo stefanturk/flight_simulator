@@ -71,3 +71,13 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - Pictures need at=coast, or the world stays empty: fly=gates_far|gates_in|warden_far|warden_near|warden_eye|warden_end|odd_far|odd_near|storm.
 - Wingmen used to circle for ever with an equal enemy; now they pull harder until they get a shot (tests/diag_wing.gd shows nine fights).
 - NEXT: solid reefs, more bosses or ruins on the ground, a try between two real Macs.
+
+## Damage, effects, cities, trees and rocks (2026-12-28)
+- Damage stays and changes the flying; repairs by landing. Fireballs, burning wrecks, falling buildings (Campaign.struck/fell), a look and sound per gun (Gear.look, tracer.gdshader), film finish (src/film.gdshader).
+- Cities: src/world/city.gd. Worlds 18 and 27 have three; 3, 9, 14 and 23 have one.
+- Trees: pines and leafy trees are separate lists per tile (PlanetTerrain.Grove), four levels of detail each. Boulders (rock.gdshader) come from the same GPU list, marked by a random number of 2 or more. Sea growth has a negative size.
+- Giant trees have limbs and leaf clouds; everything below about 68 m under them is clear (tests/test_life.gd).
+- Hidden 3D resolution is now 0.50 (was 0.57): no visible difference in side-by-side pictures, about 1 ms cheaper. Do not save time by shrinking tree detail further: trees turn into bare cones and lose their shadows.
+- The sky's dot pattern and blocky cloud edges are gone: smooth 5x5 weights in PASS_COMPOSITE of air.glsl.
+- Measuring: skip=rock,leaf,pine,shade,cut leaves parts out.
+- Known: reefs are not solid; a guest who joins late does not see buildings that already fell; new sounds never judged by a person; not tried between two real Macs.

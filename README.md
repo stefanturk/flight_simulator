@@ -24,7 +24,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Stall:** too slow, or pulling too hard, and the wing lets go. Let go of S, add power, wait for speed.
 - **Land:** slow to about 300 km/h over flat, open ground and tap W to sink gently. Hold Shift to take off again.
 - **Dive:** point the nose steeply into the sea. Belly first at speed breaks the ship. Flat and fast skips.
-- **Trees are solid.** A wing hit tears the wing off.
+- **Trees and boulders are solid.** Clipping a tree with a wing tears the wing off. You can fly under the giant trees.
 - **Cruise:** above 6 km at full power, keep holding Shift.
 
 ## What to do out there
@@ -44,6 +44,9 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Two worlds hide something that should not be there.**
 - **Abilities** need no buttons. Graze: rounds that just miss you reload missiles and flares. Skim: fly very low and the afterburner refills. Sling: dive to charge the yellow bar, pull level to be thrown forward.
 - **Birds, and the manta rays in the sea,** are harmless, but a ray is solid and will bump you.
+- **Great cities:** six worlds have a downtown with skyscrapers. Quikan and Vesthekaek have three each; Udrath, Logaek, Zeran and Orliek have one.
+- **Buildings fall** if you shoot them enough. Bring down three in a peaceful town and it turns on you.
+- **Weapons** look and sound different by kind, and Quiet ones really are quiet.
 - **Damage stays.** Light hits make the plane pull to one side and turn slower. Badly hit, the engines cough and lose power. Below about a fifth you are going down: glide to a landing.
 - **Repairs:** land in any town that is not your enemy (the green cross shows the nearest one) for a full repair. Beating a raid wave gives back a quarter, every old gate some, and all nine gates everything. Landing on open ground only patches you up to 60%.
 
