@@ -4,8 +4,8 @@ extends Node3D
 ## Beat a raid and land: friends. Shoot the locals: they fight you, and you must beat them and land.
 
 class Site:
-	var kind := "base" # base, port, sky, capital
-	var boss: Capital
+	var kind := "base" # base, port, sky, capital, beast
+	var boss: Node3D # a Capital or a Leviathan
 	var title := ""
 	var dir := [0.0, 1.0, 0.0]
 	var height := 0.0
@@ -30,6 +30,7 @@ var paint := Color(0.42, 0.40, 0.37)
 var accent := Color(0.1, 0.75, 0.8)
 var lane := 0.0
 var great := false # the raiders' great ship is here
+var serpent := false # a leviathan lives here
 var _hits := 0
 var _kits := {}
 signal site_won(s: Site, friendly: bool)
@@ -72,6 +73,7 @@ func find_sites() -> void:
 	# kind, nearest and farthest distance (km)
 	var plans := [["base", 4.5, 8.0], ["port", 5.0, 14.0], ["base", 13.0, 26.0], ["sky", 12.0, 24.0], ["base", 26.0, 46.0]]
 	if great: plans.append(["capital", 9.0, 17.0])
+	if serpent: plans.append(["beast", 6.0, 20.0])
 	for plan: Array in plans:
 		var best := -1e9
 		var pick: Site = null
@@ -102,6 +104,8 @@ func find_sites() -> void:
 				var score := -absf(high - low)
 				if plan[0] == "base" and (low < 12.0 or high > terrain.mountain_height * 0.45): score -= 5000.0
 				if plan[0] == "port" and high > -30.0: score -= 5000.0 + high
+				if plan[0] == "beast": # wide, deep water
+					score = minf(-high, 160.0) - (9000.0 if high > -45.0 else 0.0)
 				if plan[0] == "sky": score = high * 0.3
 				if plan[0] == "capital": score = -maxf(high, 0.0) * 0.02
 				for s in sites:
@@ -114,7 +118,7 @@ func find_sites() -> void:
 					pick.height = maxf(sum, 6.0) if plan[0] == "base" else (maxf(high, 0.0) + 1100.0 if plan[0] == "capital" else 0.0)
 			if best > -30.0: break
 		if pick and best > -4000.0:
-			pick.title = ("Dreadnought " if pick.kind == "capital" else "") + make_name(rng)
+			pick.title = ("Dreadnought " if pick.kind == "capital" else ("Leviathan " if pick.kind == "beast" else "")) + make_name(rng)
 			sites.append(pick)
 	var pads := []
 	for s in sites:
@@ -238,10 +242,17 @@ func _wake(s: Site) -> void:
 			s.boss.setup(self, s)
 			war.big = s.boss
 			say("%s.  Break its four shield generators" % s.title, 9.0)
+		"beast":
+			s.boss = Leviathan.new()
+			add_child(s.boss)
+			s.boss.transform = Transform3D(frame.basis() * _axes(s), place(s))
+			s.boss.setup(self, s)
+			war.beast = s.boss
+			say("Something huge is moving in the water.  Burst its glowing sacs", 9.0)
 		"sky":
 			put.call("heavy", 0.0, 0.0, 1500.0, 1)
 			for i in 3: put.call("fighter", -300.0 + i * 300.0, 250.0, 1450.0 + i * 50.0, 1)
-	if war.locals_hostile and s.kind != "capital": say("%s  is hostile" % s.title)
+	if war.locals_hostile and s.boss == null: say("%s  is hostile" % s.title)
 	_tag(s)
 	if player.net: player.net.site_event("wake", rank)
 
@@ -312,7 +323,7 @@ func copy_sites(list: Array, hostile: bool) -> void:
 		s.dir = (x[2] as Array).duplicate()
 		s.height = x[3]
 		if x[6]: _wake(s)
-		if x[5] and s.kind != "capital": _raid(s)
+		if x[5] and s.boss == null: _raid(s)
 		s.state = x[4]
 		for u: Unit in s.guards + s.raiders:
 			if not u.tag in x[7]: # already beaten before you came
@@ -342,7 +353,7 @@ func _on_unmade(u: Unit) -> void:
 	if s == null or s.state in ["won", "friend"]: return
 	s.guards.erase(u)
 	s.raiders.erase(u)
-	if s.kind == "capital" or u.team == Unit.Team.LOCALS:
+	if s.boss or u.team == Unit.Team.LOCALS:
 		s.state = "new"
 		s.raid_done = false
 		_no_boss(s)
@@ -407,6 +418,7 @@ func _on_killed(u: Unit, by_you: bool) -> void:
 func _no_boss(s: Site) -> void:
 	if s.boss == null: return
 	if war.big == s.boss: war.big = null
+	if war.beast == s.boss: war.beast = null
 	s.boss.queue_free()
 	s.boss = null
 
@@ -447,11 +459,11 @@ func update(dt: float) -> void:
 			_stand_down(s)
 			if player.net: player.net.site_event("sleep", sites.find(s))
 			continue
-		if not war.locals_hostile and not s.raid_done and far < 5500.0 and s.kind != "capital": _raid(s)
+		if not war.locals_hostile and not s.raid_done and far < 5500.0 and s.boss == null: _raid(s)
 		var guards := _left(s.guards)
 		var raiders := _left(s.raiders)
 		var beaten := guards == 0 if war.locals_hostile else (s.raid_done and raiders == 0)
-		if s.kind == "capital": beaten = s.boss.dead
+		if s.boss: beaten = s.boss.dead
 		if beaten and s.state == "busy":
 			s.state = "clear"
 			if s.kind == "base": say("%s  is open.  Land there to take it" % s.title if war.locals_hostile else "The raid is over.  Land at  %s  to make friends" % s.title, 9.0)
@@ -459,7 +471,7 @@ func update(dt: float) -> void:
 		if s.state == "clear" and (s.kind != "base" or _landed(s, alone, p)):
 			var friendly := not war.locals_hostile
 			s.state = "friend" if friendly else "won"
-			say("%s  %s" % [s.title, "is destroyed" if s.kind == "capital" else ("is your friend" if friendly else "is yours")], 8.0)
+			say("%s  %s" % [s.title, "is destroyed" if s.kind == "capital" else "is dead" if s.kind == "beast" else ("is your friend" if friendly else "is yours")], 8.0)
 			if player.net: player.net.site_event(s.state, sites.find(s))
 			site_won.emit(s, friendly)
 

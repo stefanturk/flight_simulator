@@ -23,6 +23,7 @@ class Star:
 	var boss := false
 	var halo := false
 	var hollow := false
+	var serpent := false
 	var links: Array[int] = []
 
 static var FILE := "user://galaxy.json" # tests point this somewhere else
@@ -88,6 +89,10 @@ static func make() -> void:
 		if s.hollow: continue
 		s.hollow = true
 		s.clue += ", a small moon with a hole in it"
+	# leviathans: the ocean world, and two others far apart
+	for s: Star in stars.filter(func(x: Star) -> bool: return x.number > 0 and not x.boss and (x.kind == "ocean" or x.number in [9, 21])):
+		s.serpent = true
+		s.clue += ", something moving under the waves"
 
 
 static func _link(a: Star, b: Star) -> void:

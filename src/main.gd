@@ -149,6 +149,7 @@ func _find_place(kind: String) -> void:
 		player.war.locals_hostile = star.hostile
 		c.site_won.connect(_site_won.bind(c))
 		c.great = star.boss
+		c.serpent = star.serpent
 		await c.find_sites()
 		if opts.has("site"): # begin beside a stronghold, for pictures and tests
 			var s: Campaign.Site = c.sites[int(opts.site)]
@@ -520,7 +521,7 @@ func _profile() -> void:
 func _site_won(s: Campaign.Site, friendly: bool, c: Campaign) -> void:
 	var g := Galaxy.won_site(s.title, friendly, c.sites.find(s))
 	var joins := Galaxy.new_pilot() if friendly and Galaxy.wing.is_empty() else ""
-	c.say("%s  %s.   New weapon:  %s   (G to switch)%s" % [s.title, "is destroyed" if s.kind == "capital" else ("is your friend" if friendly else "is yours"), g.name, "      %s joins you as wingman" % joins if joins != "" else ""], 11.0)
+	c.say("%s  %s.   New weapon:  %s   (G to switch)%s" % [s.title, "is destroyed" if s.kind == "capital" else "is dead" if s.kind == "beast" else ("is your friend" if friendly else "is yours"), g.name, "      %s joins you as wingman" % joins if joins != "" else ""], 11.0)
 	if c.sites.all(func(x: Campaign.Site) -> bool: return x.state in ["won", "friend"]):
 		var a := Galaxy.won_world(friendly)
 		if friendly and joins == "": joins = Galaxy.new_pilot()

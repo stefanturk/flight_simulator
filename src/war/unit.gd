@@ -12,6 +12,7 @@ const KINDS := {
 	"gunboat": {"hp": 130.0, "r": 5.5, "half": 19.0, "move": "sea", "say": "Gunboat", "muzzle": 6.5, "gun": 3.8},
 	"friend": {"hp": 100.0, "r": 5.5, "half": 3.0, "move": "friend", "say": "Friend"},
 	"generator": {"hp": 110.0, "r": 12.0, "half": 0.0, "move": "fixed", "say": "Shield generator"},
+	"sac": {"hp": 85.0, "r": 9.0, "half": 0.0, "move": "fixed", "say": "Glowing sac"},
 	"core": {"hp": 160.0, "r": 15.0, "half": 0.0, "move": "fixed", "say": "Core"},
 	"deckgun": {"hp": 90.0, "r": 11.0, "half": 0.0, "move": "fixed", "say": "Deck gun", "model": "artillery", "scale": 2.2, "muzzle": 15.0, "gun": 2.6},
 	"decklauncher": {"hp": 70.0, "r": 10.0, "half": 0.0, "move": "fixed", "say": "Launcher", "model": "launcher", "scale": 2.2, "muzzle": 2.6, "gun": 2.7},
@@ -85,6 +86,10 @@ static func make(what: String, whose: int, paint: Color, accent: Color) -> Unit:
 	u.side = -1.0 if randf() < 0.5 else 1.0
 	if what == "friend":
 		u._plane(paint, accent)
+		return u
+	if what == "sac":
+		u._orb(6.5, accent)
+		for ring in u.find_children("Ring*", "", true, false): ring.free()
 		return u
 	if what in ["generator", "core"]:
 		u._orb(7.0 if what == "generator" else 13.0, accent)

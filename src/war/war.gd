@@ -40,6 +40,7 @@ var skill := 1.0
 var copying := false
 var by_wing := false # this hit came from a wingman, not from you
 var big: Capital # the great ship, when there is one
+var beast: Leviathan # and the great serpent
 
 # what you have locked, for the sight and the missiles
 var mark: Unit
@@ -558,6 +559,7 @@ func _think_land(u: Unit, dt: float) -> void:
 
 ## Guns bolted to the great ship.
 func _think_fixed(u: Unit, dt: float) -> void:
+	if u.kind == "sac": return # carried by the leviathan
 	u.vel = Vector3.ZERO
 	if u.kind in ["generator", "core"] or not u.hunting: return
 	var rel := place_of(u.target) - u.pos
@@ -657,7 +659,7 @@ func hits(a: Vector3, b: Vector3, team: int, much: float, wide := 0.0, yours := 
 			fx.boom("hit", near[0], 1.0)
 			hurt_unit(u, much, team)
 			return true
-	if big and big.stops(b):
+	if big and big.stops(b) or beast and beast.stops(b):
 		fx.boom("hit", a, 1.2)
 		return true
 	return false
@@ -867,7 +869,7 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 		if not m.wet and m.pos.y < player.flight.water - 1.0 and player.flight.ground < 0.0: bang = true
 		if m.wet and m.pos.y > player.flight.water: m.vel.y = minf(m.vel.y, -4.0)
 		if m.age > 0.6 and player.flight.ground > 0.0 and m.pos.length() < 2500.0 and m.pos.y < player.flight.ground - 60.0: bang = true
-		if big and m.age > 0.4 and big.stops(m.pos): bang = true
+		if m.age > 0.4 and (big and big.stops(m.pos) or beast and beast.stops(m.pos)): bang = true
 		if bang:
 			fx.boom("splash" if m.wet or m.pos.y < 1.0 else "air", m.pos, 0.65)
 			m.trail.on = false

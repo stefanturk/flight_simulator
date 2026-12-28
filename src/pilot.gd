@@ -60,6 +60,27 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 					p.flight.vel = -p.flight.basis.z * 130.0
 					p._look = p.flight.basis
 				_hold(p.flight, p.flight.altitude)
+		"beast", "beast_near": # over the serpent's ring, looking at its leap
+			var begun := [false]
+			return func(p: Player) -> void:
+				var b := p.war.beast
+				if b and not begun[0]:
+					begun[0] = true
+					p.war.clock = Leviathan.ROUND * (PI / 6.0 + 0.15 - 0.15) / Leviathan.SPEED # the nose near the top of a leap in a few seconds
+					var top := Leviathan.path(p.war.clock * Leviathan.SPEED - 60.0, p.frame.radius)
+					var from := top * (0.35 if what == "beast" else 0.72)
+					from.y = 190.0 if what == "beast" else 150.0
+					for i in 4:
+						p.campaign.update(0.0)
+						var w := b.position + b.basis * from
+						p.frame.advance(w.x, w.z, 0.0)
+						p.flight.altitude = w.y
+					p.campaign.update(0.0)
+					var way := (b.position + b.basis * top - Vector3(0, p.flight.altitude, 0)).slide(Vector3.UP).normalized()
+					p.flight.basis = Basis.looking_at(way)
+					p.flight.vel = way * (100.0 if what == "beast" else 85.0)
+					p._look = p.flight.basis
+				_hold(p.flight, p.flight.altitude)
 		"halo_far", "halo_near": # pictures of the great ring
 			var set_ := [false]
 			return func(p: Player) -> void:

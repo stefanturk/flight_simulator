@@ -105,7 +105,7 @@ func _battle(s: Vector2, k: float) -> void:
 	if cam:
 		var g := cam.goal()
 		if g:
-			var gp := cam.place(g) + Vector3(0, 260.0 if g.kind == "base" else ({"port": 120.0, "capital": 240.0}.get(g.kind, 1500.0)), 0)
+			var gp := cam.place(g) + Vector3(0, 260.0 if g.kind == "base" else ({"port": 120.0, "capital": 240.0, "beast": 260.0}.get(g.kind, 1500.0)), 0)
 			var gc := _on_screen(gp, s)
 			var away := (cam.place(g) - war.me()).length()
 			var tone := Color(1, 0.86, 0.5, 0.9)

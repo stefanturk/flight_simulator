@@ -300,11 +300,13 @@ func _process(dt: float) -> void:
 	_slow_in -= dt
 	if _slow_in <= 0.0:
 		_slow_in = 1.0
-		_slow.rpc(Galaxy.here, player.war.locals_hostile)
+		_slow.rpc(Galaxy.here, player.war.locals_hostile, player.war.clock)
 
 
-@rpc("authority", "reliable") func _slow(star: int, hostile: bool) -> void:
-	if player and star == Galaxy.here: player.war.locals_hostile = hostile
+@rpc("authority", "reliable") func _slow(star: int, hostile: bool, clock: float) -> void:
+	if player == null or star != Galaxy.here: return
+	player.war.locals_hostile = hostile
+	if player.war.beast: player.war.beast.lag = clock - player.war.clock
 
 
 @rpc("authority", "unreliable") func _units(star: int, a: PackedFloat64Array) -> void:
