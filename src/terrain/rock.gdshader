@@ -1,12 +1,13 @@
 shader_type spatial;
 render_mode skip_vertex_transform;
-// Boulders on a land tile, placed like the trees. Each is stretched and turned its own way.
+// Scanned boulders on a land tile, placed like the trees. Each is stretched and turned its own way.
 uniform sampler2DArray heights : filter_linear, repeat_disable;
 uniform float planet_radius = 100000.0;
 uniform float reach = 1700.0;
 uniform float snow_line = 1500.0;
 uniform sampler2D rock : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grain : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 rock_tint = vec3(1.0);
 uniform vec3 flora = vec3(1.0);
 instance uniform vec4 tile_center;
@@ -56,12 +57,12 @@ void fragment() {
 	vec3 w = pow(abs(v_n), vec3(4.0));
 	w /= w.x + w.y + w.z;
 	vec3 p = v_p / 5.0;
-	vec3 c = texture(rock, p.zy).rgb * w.x + texture(rock, p.xz).rgb * w.y + texture(rock, p.xy).rgb * w.z;
-	vec3 t = (texture(rock_n, p.zy).xyz * w.x + texture(rock_n, p.xz).xyz * w.y + texture(rock_n, p.xy).xyz * w.z) * 2.0 - 1.0;
+	vec3 g = texture(grain, p.zy).rgb * w.x + texture(grain, p.xz).rgb * w.y + texture(grain, p.xy).rgb * w.z;
+	vec3 c = texture(rock, UV).rgb * (0.35 + 1.9 * dot(g, vec3(0.33))); // fine grain, for the big ones
+	vec3 t = texture(rock_n, UV).xyz * 2.0 - 1.0;
 	float lum = dot(c, vec3(0.33));
-	vec3 col = mix(vec3(lum), c, 0.4) * vec3(1.0, 0.95, 0.88) * rock_tint;
-	float moss = smoothstep(0.55, 0.9, v_up + (lum - 0.3) * 1.1) * (1.0 - smoothstep(snow_line * 0.6, snow_line * 0.9, v_h));
-	col = mix(col, vec3(0.055, 0.085, 0.022) * flora * (0.5 + lum * 1.6), moss * 0.75);
+	float moss = smoothstep(1.02, 1.25, c.g / max(c.r, 0.001));
+	vec3 col = mix(mix(vec3(lum), c, 0.7) * rock_tint, c * flora, moss);
 	col = mix(col, vec3(0.75, 0.78, 0.82), smoothstep(0.35, 0.7, v_up) * smoothstep(snow_line * 0.95, snow_line * 1.15, v_h));
 	ALBEDO = col * mix(0.5, 1.0, smoothstep(-0.1, 0.45, v_low));
 	ROUGHNESS = 0.88;

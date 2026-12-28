@@ -20,7 +20,7 @@ instance uniform vec4 tile_wrap; // planet-space centre modulo the texture perio
 
 const float PERIOD = 1024.0;
 const float GRID = 32.0; // quads per tile edge, as in planet_terrain.gd
-const int ROCK = 0; const int AERIAL_ROCK = 1; const int SAND = 2; const int GRASS = 3; const int SNOW = 4; const int GROUND = 5;
+const int ROCK = 0; const int AERIAL_ROCK = 1; const int SAND = 2; const int GRASS = 3; const int SNOW = 4; const int GROUND = 5; const int FLOOR = 6;
 
 varying vec3 v_pp; // planet-space position modulo PERIOD
 varying vec3 v_up;
@@ -132,7 +132,7 @@ void fragment() {
 	w = max(w - 0.02, 0.0);
 	w /= w.x + w.y + w.z;
 
-	float far_k = smoothstep(60.0, 420.0, dist);
+	float far_k = smoothstep(25.0, 170.0, dist);
 	float calm = smoothstep(350.0, 4500.0, dist) * 0.88;
 	// large irregular variation (two unrelated scales, periods divide 1024 m)
 	vec2 bu = v_pp.xz + v_pp.y * vec2(0.7, 0.4);
@@ -155,20 +155,24 @@ void fragment() {
 		m.alb *= rock_tint * (1.0 + clamp(erosion, -0.7, 0.7) * 0.3);
 	}
 	if (grass_k > 0.01) {
-		Mat g = far_k < 0.99 ? tri_near(GRASS, 16.0, w) : tri(GROUND, 128.0, w, calm);
+		Mat g = far_k < 0.99 ? tri_off(GRASS, 8.0, w, vec3(0.0)) : tri(GROUND, 128.0, w, calm);
 		if (far_k > 0.01 && far_k < 0.99) g = mix_mat(g, tri(GROUND, 128.0, w, calm), far_k);
-		float lum = dot(g.alb, vec3(0.3, 0.6, 0.1));
-		float wet_k = clamp(moist + ragged * 0.6 - erosion * 0.12, 0.0, 1.0);
-		vec3 dry = vec3(2.1, 1.62, 0.92), mid = vec3(1.28, 1.42, 0.60), lush = vec3(0.62, 1.02, 0.34);
-		vec3 tint = wet_k < 0.5 ? mix(dry, mid, wet_k * 2.0) : mix(mid, lush, wet_k * 2.0 - 1.0);
-		g.alb = mix(g.alb, tint * lum, 0.8);
-		// forest floor, and the forest itself where trees are too far away to draw
 		float wood = smoothstep(0.44, 0.66, moist) * smoothstep(0.80, 0.90, flat_) * smoothstep(14.0, 30.0, v_h) * smoothstep(snow_line * 0.85, snow_line * 0.6, v_h);
+		// under the trees: earth, dead leaves and moss in ragged patches
+		float bare = far_k < 0.99 ? smoothstep(0.40, 0.62, big * 0.9 + texture(tex_arm, vec3(bu.yx / 64.0, 1.0)).g * 0.45 + wood * 0.35 - 0.42) * (1.0 - far_k) : 0.0;
+		if (bare > 0.01) g = mix_mat(g, tri(FLOOR, 8.0, w, 0.0), bare);
+		float lum = dot(g.alb, vec3(0.3, 0.6, 0.1));
+		float wet_k = clamp(moist + ragged * 0.95 - erosion * 0.12, 0.0, 1.0);
+		vec3 dry = vec3(1.85, 1.50, 0.92), mid = vec3(1.22, 1.22, 0.66), lush = vec3(0.74, 0.90, 0.42);
+		vec3 tint = wet_k < 0.5 ? mix(dry, mid, wet_k * 2.0) : mix(mid, lush, wet_k * 2.0 - 1.0);
+		g.alb = mix(g.alb, tint * lum, mix(0.45, 0.8, far_k) * (1.0 - bare * 0.7));
+		g.alb *= 0.78 + 0.5 * big;
+		// forest floor, and the forest itself where trees are too far away to draw
 		g.alb = mix(g.alb, vec3(0.034, 0.052, 0.020) * (0.6 + big), wood * mix(0.35, 0.85, smoothstep(1200.0, 3600.0, dist)));
 		g.alb *= flora;
 		m = grass_k > 0.99 ? g : mix_mat(m, g, grass_k);
 	}
-	if (sand_k > 0.01) m = mix_mat(m, tri(SAND, 16.0, w, calm), sand_k);
+	if (sand_k > 0.01) m = mix_mat(m, tri(SAND, 16.0, w, max(calm, far_k * 0.8)), sand_k);
 	if (snow_k > 0.01) m = mix_mat(m, tri(SNOW, 64.0, w, calm), snow_k);
 
 	float wet = smoothstep(2.2, 0.3, v_h);

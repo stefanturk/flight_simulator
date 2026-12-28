@@ -75,9 +75,19 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 ## Damage, effects, cities, trees and rocks (2026-12-28)
 - Damage stays and changes the flying; repairs by landing. Fireballs, burning wrecks, falling buildings (Campaign.struck/fell), a look and sound per gun (Gear.look, tracer.gdshader), film finish (src/film.gdshader).
 - Cities: src/world/city.gd. Worlds 18 and 27 have three; 3, 9, 14 and 23 have one.
-- Trees: pines and leafy trees are separate lists per tile (PlanetTerrain.Grove), four levels of detail each. Boulders (rock.gdshader) come from the same GPU list, marked by a random number of 2 or more. Sea growth has a negative size.
+- Trees: pines and leafy trees are separate lists per tile (PlanetTerrain.Grove). Boulders (rock.gdshader) come from the same GPU list, marked by a random number of 2 or more. Sea growth has a negative size.
 - Giant trees have limbs and leaf clouds; everything below about 68 m under them is clear (tests/test_life.gd).
 - Hidden 3D resolution is now 0.50 (was 0.57): no visible difference in side-by-side pictures, about 1 ms cheaper. Do not save time by shrinking tree detail further: trees turn into bare cones and lose their shadows.
 - The sky's dot pattern and blocky cloud edges are gone: smooth 5x5 weights in PASS_COMPOSITE of air.glsl.
 - Measuring: skip=rock,leaf,pine,shade,cut leaves parts out.
 - Known: reefs are not solid; a guest who joins late does not see buildings that already fell; new sounds never judged by a person; not tried between two real Macs.
+
+## Scanned plants (2026-12-28, evening)
+- Every tree, bush, fern and leaf cluster is one flat card showing photographs of a CC0 scan from the nearest of 48 sides, shifted by its depth map (src/terrain/plants.gdshader, assets/plants/SOURCES.md). It is lit by the game's own sun. 16 plants share two texture arrays.
+- Variants of that shader: near, FAR (over 350 m), THIN (over 850 m, half as many), CROWN (leaf clusters on giant trees, placed by landmarks.gd).
+- Undergrowth reuses the tree and stone list: up to 7 small plants around each, worked out in the shader.
+- Neighbouring photographs are mixed pixel by pixel; the temporal upscaler blends that. Leaf detail comes from strong baked shading; smoothing it makes flat lumps.
+- Ground: moss and roots close by, dead leaves in patches, the large-scale texture from 170 m (nearer than that it showed repeating rows).
+- World colours are softened by Galaxy.Star.soft_flora().
+- On battery the graphics chip is slower and readings swing by 1-2 ms: compare versions only back to back.
+- skip= also takes brush.

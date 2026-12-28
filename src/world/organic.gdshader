@@ -43,7 +43,7 @@ void fragment() {
 		float n = a * 0.45 + b * 0.33 + d * 0.22;
 		if (n < 0.30 + 0.14 * (1.0 - abs(dot(NORMAL, VIEW)))) discard;
 		float high = smoothstep(-0.7, 0.8, v_up.y);
-		col = top * mix(0.35, 1.9, high) * (0.2 + n * 1.6);
+		col = top * mix(0.45, 1.0, high) * (0.2 + n * 1.6);
 		t *= 0.3;
 		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(vec3(a - 0.5, b - 0.5, d - 0.5) * 1.3, 0.0)).xyz);
 		moss = 1.0;

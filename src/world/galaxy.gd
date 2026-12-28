@@ -13,6 +13,9 @@ class Star:
 	var kind := "green"
 	var air := Vector3.ONE # how strongly the air scatters red, green, and blue
 	var flora := Vector3.ONE
+	## The same tint as real pigment, not paint.
+	func soft_flora() -> Vector3:
+		return flora.lerp(Vector3.ONE * (flora.x * 0.3 + flora.y * 0.6 + flora.z * 0.1), 0.42)
 	var rock := Vector3.ONE
 	var clouds := 0.47
 	var sea := Vector3(0.24, 0.036, 0.013) # what the water swallows

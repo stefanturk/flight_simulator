@@ -376,6 +376,7 @@ func _step_rewind(dt: float) -> void:
 
 
 func start_over() -> void:
+	if _start.is_empty(): return
 	_clear_wreck()
 	war.clear_shots()
 	_start[16] = war.snapshot() # what you have beaten stays beaten

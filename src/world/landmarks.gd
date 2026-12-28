@@ -23,6 +23,8 @@ var _asked: Array = []
 var _n := 0
 var _looked := Vector3.ZERO
 var _seed := 0
+var _card: ArrayMesh
+var _crown_mat: ShaderMaterial
 var _leaf := 0.0 # 1 while making leaves
 
 
@@ -30,6 +32,8 @@ func setup(c: Campaign, star: Galaxy.Star) -> void:
 	campaign = c
 	frame = c.frame
 	_seed = star.seed_
+	_card = PlanetTerrain._make_cards(1)
+	_crown_mat = PlanetTerrain.plant_material("#define CROWN", 1, star.soft_flora())
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _seed * 13 + 1
 	var kinds := KINDS.duplicate()
@@ -45,7 +49,7 @@ func setup(c: Campaign, star: Galaxy.Star) -> void:
 		m.shader = load("res://src/world/organic.gdshader")
 		m.set_shader_parameter(&"rock", load("res://assets/textures/rock_face_03_diff_2k.jpg"))
 		m.set_shader_parameter(&"rock_n", load("res://assets/textures/rock_face_03_nor_gl_2k.jpg"))
-		var plant := Vector3(0.17, 0.24, 0.08) * star.flora
+		var plant := Vector3(0.12, 0.145, 0.06) * star.soft_flora()
 		var glow := Color.from_hsv(rng.randf(), 0.5, 1.0)
 		var body := stone
 		match k:
@@ -97,6 +101,7 @@ func _shape(kind: String, rng: RandomNumberGenerator, m: Material) -> Array:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var solid := []
+	var leaves := [] # clusters of leaves on a giant tree
 	var add := func(path: Array, radii: Array, sides: int, rough: float) -> void:
 		_sweep(st, path, radii, sides, rough, rng)
 		solid.append([path, radii])
@@ -106,11 +111,12 @@ func _shape(kind: String, rng: RandomNumberGenerator, m: Material) -> Array:
 			var radii := []
 			var lean := rng.randf_range(-14.0, 14.0)
 			var span := rng.randf_range(62.0, 85.0)
-			for i in 23:
-				var a := lerpf(-0.12, PI + 0.12, i / 22.0)
+			for i in 41:
+				var a := lerpf(-0.12, PI + 0.12, i / 40.0)
 				path.append(Vector3(-cos(a) * span, sin(a) * 88.0 - 6.0, sin(a) * lean + sin(a * 3.0) * 5.0))
 				radii.append(lerpf(8.0, 19.0, pow(absf(cos(a)), 1.6)) * rng.randf_range(0.9, 1.12))
-			add.call(path, radii, 14, 0.55)
+			for i in range(1, 40): radii[i] = (radii[i - 1] + radii[i] * 2.0 + radii[i + 1]) / 4.0
+			add.call(path, radii, 26, 0.55)
 		"canopy": # one trunk, spreading roof
 			var path := []
 			var radii := []
@@ -118,7 +124,7 @@ func _shape(kind: String, rng: RandomNumberGenerator, m: Material) -> Array:
 				var f := i / 11.0
 				path.append(Vector3(sin(f * 2.4) * 5.0, f * 92.0 - 8.0, cos(f * 2.0) * 5.0))
 				radii.append(4.0 + 11.0 * pow(1.0 - f, 3.0) + 5.0 * pow(f, 5.0))
-			add.call(path, radii, 14, 0.35)
+			add.call(path, radii, 24, 0.35)
 			var crowns := [[Vector3(4, 98, 0), 34.0]]
 			for c in 7: # limbs, each carrying its own cloud of leaves
 				var a := TAU * c / 7.0 + rng.randf_range(-0.25, 0.25)
@@ -137,6 +143,13 @@ func _shape(kind: String, rng: RandomNumberGenerator, m: Material) -> Array:
 			for c: Array in crowns:
 				var r: float = c[1]
 				var o: Vector3 = c[0]
+				for i in int(r * 0.52): # evenly over the top and rim
+					var f := (i + 0.5) / int(r * 0.52)
+					var y := lerpf(1.0, -0.30, f)
+					var a := i * 2.39996 + r
+					var out := Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))
+					leaves.append([o + Vector3(0, 3, 0) + out * Vector3(r * 0.80, 8.0, r * 0.80), (out * Vector3(0.9, 1.0, 0.9) + Vector3(0, 0.55, 0)).normalized(), rng.randf_range(13.0, 19.0), rng.randf()])
+				r *= 0.86 # the solid middle, dark behind the leaves
 				add.call([o + Vector3(0, -4, 0), o + Vector3(0, 0, 0), o + Vector3(0, 5, 0), o + Vector3(0, 11, 0), o + Vector3(0, 14, 0)], [r * 0.45, r * 0.95, r, r * 0.66, 0.5], 18, 0.65)
 			_leaf = 0.0
 		"spire":
@@ -150,7 +163,7 @@ func _shape(kind: String, rng: RandomNumberGenerator, m: Material) -> Array:
 					var f := i / 15.0
 					path.append(o + Vector3(sin(f * turn) * 9.0, f * tall - 8.0, cos(f * turn) * 9.0 - 9.0))
 					radii.append(maxf((17.0 if c == 0 else 11.0) * pow(1.0 - f, 0.75) * (1.0 + 0.25 * sin(f * 19.0)), 0.3))
-				add.call(path, radii, 12, 0.6)
+				add.call(path, radii, 20, 0.6)
 		"ribs": # what is left of something enormous
 			for c in 6:
 				var z := (c - 2.5) * 27.0
@@ -193,7 +206,7 @@ func _shape(kind: String, rng: RandomNumberGenerator, m: Material) -> Array:
 				flat.add_vertex(v[i + j])
 		mesh = flat.commit()
 	mesh.surface_set_material(0, m)
-	return [mesh, solid, kind, m]
+	return [mesh, solid, kind, m, leaves]
 
 
 # ------------------------------------------------------------------ cells
@@ -310,6 +323,30 @@ func _grow(c: Cluster) -> void:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		c.node.add_child(mi)
+		var leaves: Array = shapes[k][4]
+		if leaves.is_empty(): continue
+		var lm := MultiMesh.new()
+		lm.transform_format = MultiMesh.TRANSFORM_3D
+		lm.use_custom_data = true
+		lm.mesh = _card
+		lm.instance_count = leaves.size() * sets[k].size()
+		var n := 0
+		var box := AABB()
+		for t: Transform3D in sets[k]:
+			for l: Array in leaves:
+				var y: Vector3 = l[1]
+				var x := y.cross(Vector3(0.36, 0.48, 0.8)).normalized()
+				var at := Transform3D(Basis(x, y, x.cross(y)).scaled(Vector3.ONE * float(l[2])), l[0] - y * float(l[2]) * 0.35)
+				lm.set_instance_transform(n, t * at)
+				lm.set_instance_custom_data(n, Color([10.0, 11.0, 5.0, 11.0][n % 4], 0, 0.5, l[3]))
+				box = AABB((t * at).origin, Vector3.ZERO) if n == 0 else box.expand((t * at).origin)
+				n += 1
+		var li := MultiMeshInstance3D.new()
+		li.multimesh = lm
+		li.material_override = _crown_mat
+		li.custom_aabb = box.grow(60.0)
+		li.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		c.node.add_child(li)
 
 
 ## The nearest place where this kind grows, for pictures and tests.
