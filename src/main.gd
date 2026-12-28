@@ -50,7 +50,7 @@ func _ready() -> void:
 	sky.time_of_day = float(opts.get("time", str(star.hour)))
 	sky.camera = cam
 	sky.haze_distance = 0.0
-	if star.storm: sky.sun_illuminance *= 0.42 # hardly any sun gets through
+	if star.storm: sky.sun_illuminance *= 0.62 # hardly any sun gets through
 	# this sky is only seen in reflections and ambient light, so it can be small and slow
 	sky.clouds_quality = 0
 	sky.clouds_refresh_frames = 16

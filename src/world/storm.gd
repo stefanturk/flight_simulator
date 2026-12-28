@@ -154,7 +154,7 @@ func update(dt: float, moved: Vector3) -> void:
 	_mat.set_shader_parameter(&"way", v.normalized())
 	_mat.set_shader_parameter(&"stretch", clampf(v.length() / 60.0, 0.8, 2.6))
 	_mat.set_shader_parameter(&"much", wet)
-	_mat.set_shader_parameter(&"tone", Color(0.88, 0.95, 1.08) * ((daylight.x + daylight.y + daylight.z) / 3.0 + 0.03) * (2.6 + flash * 5.0))
+	_mat.set_shader_parameter(&"tone", Color(0.88, 0.95, 1.08) * ((daylight.x + daylight.y + daylight.z) / 3.0 + 0.05) * (4.2 + flash * 4.0))
 	_patter.volume_linear = lerpf(_patter.volume_linear, 0.14 * wet, 1.0 - exp(-3.0 * dt))
 	_wait -= dt
 	if _wait <= 0.0:
