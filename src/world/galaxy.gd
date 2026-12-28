@@ -22,6 +22,7 @@ class Star:
 	var hostile := false
 	var boss := false
 	var halo := false
+	var hollow := false
 	var links: Array[int] = []
 
 static var FILE := "user://galaxy.json" # tests point this somewhere else
@@ -81,6 +82,12 @@ static func make() -> void:
 		if s.halo: continue
 		s.halo = true
 		s.clue += ", a ring too big to be natural"
+	# hollow moons: one within reach of home, and a few more
+	var close := stars.filter(func(s: Star) -> bool: return s.number in stars[0].links and not s.halo and not s.boss)
+	for s: Star in close.slice(0, 1) + stars.filter(func(x: Star) -> bool: return x.number % 6 == 2 and x.number > 0 and not x.halo and not x.boss):
+		if s.hollow: continue
+		s.hollow = true
+		s.clue += ", a small moon with a hole in it"
 
 
 static func _link(a: Star, b: Star) -> void:

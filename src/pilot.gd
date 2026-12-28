@@ -42,6 +42,24 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 						p.war.hurt_unit(b.core, 999.0, 0)
 				if what == "great_blow" and b.core.alive == false and not b.dead: b.core.died = minf(b.core.died, p.war.clock - 11.4)
 				_hold(p.flight, p.flight.altitude)
+		"moon_far", "moon_mouth", "moon_in":
+			var ready := [false]
+			return func(p: Player) -> void:
+				if not ready[0] and p.hollow:
+					ready[0] = true
+					var h := p.hollow
+					var from: Vector3 = {"moon_far": Vector3(1500, -300, 5200), "moon_mouth": Vector3(40, 60, 2900), "moon_in": Vector3(0, 30, 1500)}[what]
+					for i in 4:
+						h.update(0.0, p)
+						var t := h.position + h.basis * from
+						p.frame.advance(t.x, t.z, 0.0)
+						p.flight.altitude = t.y
+					h.update(0.0, p)
+					var way := h.position - Vector3(0, p.flight.altitude, 0)
+					p.flight.basis = Basis.looking_at(way.slide(Vector3.UP).normalized())
+					p.flight.vel = -p.flight.basis.z * 130.0
+					p._look = p.flight.basis
+				_hold(p.flight, p.flight.altitude)
 		"halo_far", "halo_near": # pictures of the great ring
 			var set_ := [false]
 			return func(p: Player) -> void:

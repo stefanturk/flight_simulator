@@ -167,6 +167,13 @@ func _find_place(kind: String) -> void:
 			player.halo.reached.connect(func() -> void:
 				var g := Galaxy.won_site("Halo", true, 6)
 				c.say("The halo gives you something old:  %s   (G to switch)" % g.name, 11.0))
+		if star.hollow:
+			player.hollow = Hollow.new()
+			add_child(player.hollow)
+			player.hollow.setup(frame, star)
+			player.hollow.reached.connect(func() -> void:
+				var g := Galaxy.won_site("Hollow", true, 7)
+				c.say("The crystal turns into a weapon:  %s   (G to switch)" % g.name, 11.0))
 		player.sky_life = SkyLife.new()
 		add_child(player.sky_life)
 		player.sky_life.setup(frame, star)
