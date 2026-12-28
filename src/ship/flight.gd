@@ -181,10 +181,10 @@ func _step_air(dt: float, dens: float) -> void:
 		_rolled += maxf(-omega.z * spin_dir, 0.0) * dt
 		if _rolled > 5.3: spin_dir = 0.0 # let go a little early; momentum does the rest
 	else:
-		want.z = -clampf(wrapf(_t * deg_to_rad(64.0) - b, -PI, PI) * (2.4 if absf(_t) > 0.05 else 1.5), -2.3, 2.3) * hold * flat
+		want.z = -clampf(wrapf(_t * deg_to_rad(72.0) - b, -PI, PI) * (2.4 if absf(_t) > 0.05 else 1.5), -2.3, 2.3) * hold * flat
 	if not stalled and spin_dir == 0.0 and absf(_r) < 0.05 and basis.y.y > 0.15:
 		# fly-by-wire: a banked ship is pulled round level with the horizon
-		var rate := -G * tan(clampf(b, -1.2, 1.2)) / maxf(speed, 45.0) * flat
+		var rate := -G * tan(clampf(b, -1.28, 1.28)) / maxf(speed, 45.0) * flat
 		want += basis.transposed() * Vector3(0, rate, 0) * hold
 		if absf(_p) < 0.05 and absf(fwd.y) < 0.3:
 			want.x += clampf(-vel.y / maxf(speed, 30.0), -0.25, 0.25) * 1.3 * hold * air

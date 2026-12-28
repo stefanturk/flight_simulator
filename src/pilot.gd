@@ -56,19 +56,27 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 							near = o.pos.distance_to(p.war.me())
 							u = o
 				var low := maxf(fl.ground, fl.water) + 180.0
-				fl.throttle = 0.8
+				fl.throttle = 0.6
 				p.guns.firing = false
 				if u == null:
 					_hold(fl, maxf(low, 700.0))
 					fl.turn = 0.0
 					return
 				var to := p.war.lead_for(u, Guns.SPEED)
-				var l := fl.basis.transposed() * to.normalized()
+				var way := to.normalized()
+				var l := fl.basis.transposed() * way
+				var over := fl.altitude - maxf(fl.ground, fl.water)
+				var flat := Vector2(u.pos.x, u.pos.z).length()
 				fl.turn = clampf(l.x * 4.0 if l.z < 0.0 else signf(l.x), -1.0, 1.0)
-				_hold(fl, clampf(u.pos.y, low, maxf(low, 2000.0)))
-				if l.z < -0.5 and fl.altitude < 2600.0: fl.pitch = clampf(l.y * 5.0, -1.0, 1.0)
-				if absf(fl.bank()) > 0.6 and absf(fl.forward().y) < 0.3: fl.pitch = maxf(fl.pitch, 0.7)
-				if fl.altitude < low: _hold(fl, low + 200.0)
+				var nose := clampf(way.y, -0.6, 0.6) if l.z < -0.5 else 0.0
+				if u.spec.move != "air":
+					if l.z > -0.7 or flat < 420.0: # past it: run out level, then come round again
+						nose = clampf((maxf(fl.ground, fl.water) + 420.0 - fl.altitude) * 0.004, -0.2, 0.4)
+						if flat < 1300.0: fl.turn = 0.0
+				if over < 130.0 - fl.vel.y * 2.6: nose = 0.35 # never into the ground
+				elif over > 2600.0: nose = minf(nose, -0.15)
+				fl.pitch = clampf((nose - fl.forward().y) * 5.0 - fl.omega.x * 0.4, -1.0, 1.0)
+				if absf(fl.turn) > 0.9 and absf(fl.bank()) > 0.9 and over > 150.0 and fl.forward().y < 0.12: fl.pitch = 0.8 # pull through the turn
 				p.guns.firing = to.length() < 1300.0 and p.aim.angle_to(to) < 0.13
 				if p.war.lock >= 1.0 and fmod(p.time, 3.0) < 0.02: p.war.fire_missile()
 				var m := p.war.incoming()

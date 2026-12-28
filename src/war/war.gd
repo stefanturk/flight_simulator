@@ -205,7 +205,7 @@ func step(dt: float, moved: Vector3) -> void:
 	var back := b.transposed()
 	var attackers := 0
 	for u in units:
-		if u.alive and u.spec.move == "air" and u.mood == "attack" and u.target == null and u.hunting: attackers += 1
+		if u.alive and u.kind == "fighter" and u.mood == "attack" and u.target == null and u.hunting: attackers += 1
 	var worst := 0.0
 	for u in units:
 		u.enter(frame, b)
@@ -325,8 +325,8 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 		var t_way := tv.normalized() if tv.length() > 5.0 else Vector3.ZERO
 		var chased := t_way.dot(-rel / maxf(far, 1.0)) > 0.93 and far < 1100.0
 		if u.mood == "patrol":
-			u.mood = "attack" if u.target != null or attackers < MOST_ATTACKERS else "wait"
-			if u.mood == "attack" and u.target == null: attackers += 1
+			u.mood = "attack" if u.target != null or u.kind == "heavy" or attackers < MOST_ATTACKERS else "wait"
+			if u.mood == "attack" and u.target == null and u.kind == "fighter": attackers += 1
 			u.mood_for = 6.0
 		if u.mood == "wait" and attackers < MOST_ATTACKERS:
 			u.mood = "attack"

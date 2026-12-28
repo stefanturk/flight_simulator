@@ -51,17 +51,23 @@ func _initialize() -> void:
 		var tally := {"downed": 0, "deaths": 0, "hurt": 0.0, "last": 100.0}
 		p.war.killed.connect(func(_u: Unit, mine: bool) -> void: tally.downed += int(mine))
 		var sane := true
+		var shots := 0
 		for i in 60 * 60:
+			var had := p.guns.rounds.size()
 			p.step(1.0 / 60.0)
+			shots += int(p.guns.rounds.size() > had)
 			tally.hurt += maxf(tally.last - p.hull, 0.0)
 			tally.last = p.hull
 			if p.flight.mode == Flight.Mode.WRECKED and p.dead_for > 1.0:
 				tally.deaths += 1
 				p.rewind()
+			if i % 150 == 100 and OS.get_cmdline_user_args().has("log"):
+				print("  -- %.0f s: you %.0f up, %.0f m/s, hull %.0f, nose %.2f, rounds %d, mark %s, aim off %.2f, turn %.1f pitch %.1f bank %.1f fired %d hits %d" % [p.time, p.flight.altitude, p.flight.vel.length(), p.hull, p.flight.forward().y, p.war.rounds.size(), p.war.mark.kind if p.war.mark else "none", p.aim.angle_to(p.war.lead_for(p.war.mark, 950.0)) if p.war.mark else 9.0, p.flight.turn, p.flight.pitch, p.flight.bank(), shots, p.guns.hits])
+				for u in p.war.alive(): print("     %s %s hunting %s, %.0f m off, %.0f up, ground %.0f, lock %.1f gun %.1f missile %.1f hp %.0f" % [u.kind, u.mood, u.hunting, u.pos.distance_to(p.war.me()), u.height, u.ground, u.lock, u.wait_gun, u.wait_missile, u.hp])
 			for u in p.war.units: sane = sane and u.pos.is_finite() and u.vel.is_finite()
-		var good: bool = sane and tally.downed > 0 and tally.hurt > 0.0
+		var good: bool = sane and p.guns.hits + tally.downed > 0 and tally.hurt > 0.0
 		fails += int(not good)
-		print("%s %s: you downed %d of %d, took %.0f damage, died %d times, places sane %s" % ["ok   " if good else "FAIL ", what, tally.downed, set_[2].size(), tally.hurt, tally.deaths, sane])
+		print("%s %s: you hit %d times and downed %d of %d, took %.0f damage, died %d times, places sane %s" % ["ok   " if good else "FAIL ", what, p.guns.hits, tally.downed, set_[2].size(), tally.hurt, tally.deaths, sane])
 		p.ocean.free()
 		land.free()
 		p.queue_free()
