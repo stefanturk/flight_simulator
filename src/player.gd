@@ -341,8 +341,11 @@ func warm_up() -> void:
 	w.explode(cam.position - cam.basis.z * 60.0, Vector3.ZERO, true)
 	guns.rounds.append([cam.position - cam.basis.z * 80.0, -cam.basis.z * 5.0, 0.0, NAN])
 	guns.update(0.0, Transform3D(flight.basis, ship.position), aim, Vector3.ZERO, -1e9, -1e9)
+	war.fx.boom("huge", cam.position - cam.basis.z * 500.0)
 	for i in 8:
 		await get_tree().process_frame
+	war.fx.clear()
+	war.fx.heard.clear()
 	guns.rounds.clear()
 	guns.update(0.0, Transform3D(flight.basis, ship.position), aim, Vector3.ZERO, -1e9, -1e9)
 	w.queue_free()

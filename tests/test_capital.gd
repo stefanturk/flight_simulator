@@ -2,16 +2,7 @@ extends "res://tests/test_campaign.gd"
 ## The great ship: generators, hatches, core, escape. Run: TEST=test_capital tools/battles.sh
 
 func _bring(p: Player, b: Capital, at: Vector3, speed: float) -> void:
-	for i in 4: # settle: moving the planet turns the ship a little
-		b.campaign.update(0.0)
-		var w := b.position + b.basis * at
-		p.frame.advance(w.x, w.z, 0.0)
-		p.flight.altitude = w.y
-	b.campaign.update(0.0)
-	p.flight.altitude = (b.position + b.basis * at).y
-	p.flight.basis = Basis.looking_at((-b.basis.z).slide(Vector3.UP).normalized())
-	p.flight.vel = -p.flight.basis.z * speed
-	p.flight.mode = Flight.Mode.FLY
+	b.bring(at, speed)
 	var h := p.flight.altitude
 	p.autopilot = func(x: Player) -> void: Pilot._hold(x.flight, h)
 

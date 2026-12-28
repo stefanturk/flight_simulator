@@ -95,7 +95,7 @@ static func make(what: String, whose: int, paint: Color, accent: Color) -> Unit:
 func _orb(r: float, glow: Color) -> void:
 	var hot := StandardMaterial3D.new()
 	hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	hot.albedo_color = Color(glow.r * 7.0 + 0.6, glow.g * 7.0 + 0.9, glow.b * 7.0 + 0.5)
+	hot.albedo_color = Color(glow.r * 2.6 + 0.15, glow.g * 2.6 + 0.25, glow.b * 2.6 + 0.12)
 	var iron := StandardMaterial3D.new()
 	iron.albedo_color = Color(0.16, 0.16, 0.18)
 	iron.metallic = 0.7

@@ -37,6 +37,13 @@ func _ready() -> void:
 		Wreck.puffs(34, 3.4, SOOT, 2.6, 3.5, 18.0, Vector2(4, 22), 75.0, Vector3(0, 5, 0), true),
 		Wreck.puffs(60, 1.4, SPARK, 6.0, 0.18, 0.04, Vector2(18, 62), 80.0, Vector3(0, -14, 0), true, true),
 		Wreck.puffs(30, 3.0, DUST, 0.0, 3.0, 15.0, Vector2(12, 32), 89.0, Vector3(0, -2, 0), true)])
+	_pool("huge", 7, func() -> Array: # only for ships the size of a town
+		var fire := Wreck.puffs(26, 5.5, [[0.0, Color(0.10, 0.08, 0.07, 1.0)], [0.35, Color(0.08, 0.07, 0.065, 0.95)], [0.7, Color(0.12, 0.115, 0.11, 0.6)], [1.0, Color(0.2, 0.2, 0.2, 0)]], 5.0, 95.0, 300.0, Vector2(20, 95), 180.0, Vector3(0, 5, 0), true)
+		var bits := Wreck.puffs(70, 3.4, SPARK, 7.0, 5.0, 0.6, Vector2(110, 330), 180.0, Vector3(0, -16, 0), true, true)
+		for g: GPUParticles3D in [fire, bits]:
+			(g.process_material as ParticleProcessMaterial).emission_sphere_radius = 55.0
+			g.visibility_aabb = AABB(Vector3(-700, -700, -700), Vector3(1400, 1400, 1400))
+		return [fire, bits])
 	_pool("splash", 6, func() -> Array: return [Wreck.puffs(60, 1.9, FOAM, 0.0, 0.9, 5.5, Vector2(6, 30), 20.0, Vector3(0, -15, 0), true)])
 	_pool("flak", 10, func() -> Array: return [Wreck.puffs(9, 2.6, [[0.0, Color(0.03, 0.03, 0.03, 0.95)], [0.5, Color(0.07, 0.07, 0.07, 0.6)], [1.0, Color(0.15, 0.15, 0.15, 0)]], 1.6, 2.4, 9.0, Vector2(1, 9), 180.0, Vector3.ZERO, true)])
 	_pool("hit", 12, func() -> Array: return [Wreck.puffs(12, 0.45, SPARK, 5.0, 0.22, 0.03, Vector2(8, 34), 180.0, Vector3(0, -8, 0), true, true)])
@@ -86,12 +93,12 @@ func boom(kind: String, at: Vector3, size := 1.0, turn := 0.0) -> void:
 		longest = maxf(longest, p.lifetime)
 	_live = _live.filter(func(x: Array) -> bool: return x[0] != n)
 	_live.append([n, longest * 1.15])
-	if kind in ["air", "ground", "flak"]:
+	if kind in ["air", "ground", "flak", "huge"]:
 		var l := _lights[_light_n]
 		_light_n = (_light_n + 1) % _lights.size()
 		l.position = at + Vector3.UP * 3.0
-		l.omni_range = 90.0 * size
-		l.light_energy = 22.0 if kind != "flak" else 6.0
+		l.omni_range = 90.0 * size if kind != "huge" else 700.0
+		l.light_energy = {"flak": 6.0, "huge": 60.0}.get(kind, 22.0)
 		l.visible = true
 	heard.append([kind, at, size])
 

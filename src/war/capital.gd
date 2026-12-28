@@ -32,6 +32,9 @@ var _next_boom := 0.0
 var _said := false
 var _after := 0.0
 var _trails: Array = []
+var _ring_node := MeshInstance3D.new()
+var _ring_mat := StandardMaterial3D.new()
+var _blasts := 0
 
 
 static func section(z: float) -> Vector3: # half width, top, bottom
@@ -109,6 +112,22 @@ func setup(c: Campaign, s: Campaign.Site) -> void:
 	core.safe = true
 	for m in core.find_children("Ring*", "", true, false): _spin.append(m)
 	for i in 4: put.call("fighter", Vector3(-500.0 + i * 330.0, 330.0 + i * 30.0, -500.0))
+
+
+## Puts you at a place around the ship, flying along it toward the bow. For tests and pictures.
+func bring(at: Vector3, speed: float) -> void:
+	var p := campaign.player
+	for i in 4: # moving the planet turns the ship a little, so close in on it
+		campaign.update(0.0)
+		var w := position + basis * at
+		p.frame.advance(w.x, w.z, 0.0)
+		p.flight.altitude = w.y
+	campaign.update(0.0)
+	p.flight.altitude = (position + basis * at).y
+	p.flight.basis = Basis.looking_at((-basis.z).slide(Vector3.UP).normalized())
+	p.flight.vel = -p.flight.basis.z * speed
+	p.flight.mode = Flight.Mode.FLY
+	p._look = p.flight.basis
 
 
 # ------------------------------------------------------------------ shape
@@ -229,7 +248,7 @@ func _build() -> void:
 			_doors.append([d, sgn, end])
 	var flame := StandardMaterial3D.new()
 	flame.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	flame.albedo_color = Color(9.0, 2.2, 0.8)
+	flame.albedo_color = Color(3.4, 0.75, 0.22)
 	for x: float in [-125.0, -78.0, 78.0, 125.0]:
 		var e := MeshInstance3D.new()
 		var c := CylinderMesh.new()
@@ -241,6 +260,32 @@ func _build() -> void:
 		e.rotation.x = PI / 2.0
 		e.position = Vector3(x, 0, STERN + 1.0)
 		_halves[1].add_child(e)
+	# the shock ring, flat around the ship
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.70, 0.90, 0.96, 1.0])
+	grad.colors = PackedColorArray([Color.BLACK, Color.BLACK, Color(0.35, 0.35, 0.35), Color.WHITE, Color.BLACK])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.width = 512
+	tex.height = 512
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	_ring_mat.albedo_texture = tex
+	_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ring_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_ring_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_ring_mat.render_priority = 9
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2(1, 1)
+	sheet.material = _ring_mat
+	_ring_node.mesh = sheet
+	_ring_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring_node.rotation = Vector3(0.12, 0, 0.16)
+	_ring_node.position = Vector3(0, 0, CORE_Z)
+	_ring_node.visible = false
+	add_child(_ring_node)
 	_light.light_color = Color(1.0, 0.45, 0.2)
 	_light.omni_range = 230.0
 	_light.light_energy = 14.0
@@ -267,7 +312,9 @@ func step(dt: float) -> void:
 	if left == 0 and open == 0.0 and alive: campaign.say("The hatches are opening.  Fly in and shoot the core", 9.0)
 	open = move_toward(open, 1.0 if left == 0 else 0.0, dt / 2.5)
 	for d: Array in _doors:
-		d[0].position = Vector3(d[1] * (TUNNEL * 0.5 + open * TUNNEL * 1.02), 0, d[2] + (4.0 if d[2] < 0.0 else -4.0))
+		d[0].visible = open < 0.98 # the plates fold away to the sides
+		d[0].scale.x = maxf(1.0 - open, 0.02)
+		d[0].position = Vector3(d[1] * TUNNEL * (0.5 + open * 0.5), 0, d[2] + (4.0 if d[2] < 0.0 else -4.0))
 	for i in _spin.size(): _spin[i].rotate_object_local(Vector3.UP if i == 0 else Vector3.RIGHT, dt * (0.9 + i * 0.5))
 	var l := local(war.me())
 	you_inside = l.z > BOW and l.z < STERN and in_tunnel(l)
@@ -308,9 +355,9 @@ func _blow(l: Vector3) -> void:
 	_light.light_energy = 60.0
 	you_inside = false
 	var fx := war.fx
-	for i in 9:
-		var z := lerpf(BOW, STERN, i / 8.0)
-		fx.boom("air", position + basis * Vector3(randf_range(-60, 60), randf_range(-20, 40), z), randf_range(4.0, 7.0))
+	_blasts = 0
+	fx.boom("huge", position + basis * Vector3(0, 20, CORE_Z))
+	_ring_node.visible = true
 	for u: Unit in site.raiders:
 		if is_instance_valid(u) and u.alive and u.spec.move == "fixed": war._gone(u)
 		if is_instance_valid(u) and u.spec.move == "fixed":
@@ -326,18 +373,29 @@ func _blow(l: Vector3) -> void:
 func _fall_apart(dt: float) -> void:
 	_after += dt
 	_light.light_energy *= exp(-1.6 * dt)
+	# blasts run from the core out to both ends
+	while _blasts < 10 and _after > 0.16 + _blasts * 0.24:
+		var way := -1.0 if _blasts % 2 == 0 else 1.0
+		var z := CORE_Z + way * (_blasts / 2 + 1) * 105.0
+		var side := Vector3(randf_range(-1, 1) * section(z).x * 0.8, randf_range(-50, 60), z)
+		war.fx.boom("huge", position + basis * side)
+		_blasts += 1
+	_ring_node.scale = Vector3.ONE * (60.0 + 2600.0 * (1.0 - exp(-0.9 * _after)))
+	_ring_mat.albedo_color = Color(3.0, 1.5, 0.7) * clampf(1.0 - _after / 2.4, 0.0, 1.0)
+	_ring_node.visible = _after < 2.4
 	if not _halves[0].visible: return
 	for i in 2:
 		var h := _halves[i]
 		var s := -1.0 if i == 0 else 1.0
-		h.position += Vector3(s * 3.0, -minf(4.9 * _after, 85.0), s * 16.0) * dt
-		h.rotate_object_local(Vector3.RIGHT, s * 0.035 * minf(_after * 0.4, 1.0) * dt)
-		h.rotate_object_local(Vector3.BACK, 0.03 * minf(_after * 0.4, 1.0) * dt)
+		h.position += Vector3(s * 3.0, -minf(6.5 * _after, 95.0), s * 24.0) * dt
+		h.rotate_object_local(Vector3.RIGHT, s * 0.07 * minf(_after * 0.4, 1.0) * dt)
+		h.rotate_object_local(Vector3.BACK, 0.05 * minf(_after * 0.4, 1.0) * dt)
 		var broken := position + basis * (h.position + h.basis * Vector3(0, 0, CORE_Z + s * 60.0))
 		war.fx.feed(_trails[i], broken, dt)
 		if randf() < dt * 2.5: war.fx.boom("air", position + basis * (h.position + h.basis * Vector3(randf_range(-80, 80), 20, CORE_Z + s * randf_range(0, 480))), randf_range(1.0, 2.6))
 	if _halves[0].position.y < -site.height - 60.0:
 		for i in 2:
 			war.fx.boom("ground", position + basis * Vector3(0, -site.height + 25.0, CORE_Z + (i - 0.5) * 500.0), 7.0)
+			war.fx.boom("huge", position + basis * Vector3(0, -site.height + 25.0, CORE_Z + (i - 0.5) * 500.0))
 			_trails[i].on = false
 			_halves[i].visible = false

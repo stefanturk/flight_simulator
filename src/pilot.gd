@@ -21,6 +21,27 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 				_hold(p.flight, h2)
 				p.flight.throttle = 1.0
 				p.flight.faster = p.time > 0.6
+		"great_side", "great_front", "great_mouth", "great_core", "great_blow": # pictures of the great ship
+			var done := [false]
+			return func(p: Player) -> void:
+				var b := p.war.big
+				if b == null: return
+				if not done[0]:
+					done[0] = true
+					var at: Vector3 = {"great_side": Vector3(520, 200, 700), "great_front": Vector3(-330, 90, -900), "great_mouth": Vector3(0, 6, 760), "great_core": Vector3(24, 0, 330), "great_blow": Vector3(1050, 160, -900)}[what]
+					if what in ["great_mouth", "great_core", "great_blow"]:
+						for g in b.gens: p.war.hurt_unit(g, 999.0, 0)
+						b.open = 0.99
+					b.bring(at, 110.0)
+					if what == "great_front" or what == "great_side" or what == "great_blow":
+						p.flight.basis = Basis.looking_at((b.position + b.basis * Vector3(0, 0, -100.0 if what != "great_blow" else 0.0) - p.war.me()).slide(Vector3.UP).normalized())
+						p.flight.vel = -p.flight.basis.z * 110.0
+						p._look = p.flight.basis
+					if what == "great_blow":
+						b.core.safe = false
+						p.war.hurt_unit(b.core, 999.0, 0)
+				if what == "great_blow" and b.core.alive == false and not b.dead: b.core.died = minf(b.core.died, p.war.clock - 11.4)
+				_hold(p.flight, p.flight.altitude)
 		"turn":
 			return func(p: Player) -> void:
 				p.flight.turn = 1.0
