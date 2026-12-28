@@ -170,6 +170,8 @@ func _find_place(kind: String) -> void:
 			var at := c.place(s)
 			frame.advance(at.x, at.z + float(opts.get("back", "1500")), 0.0)
 			print("  site %s %s, height %.0f" % [s.kind, s.title, s.height])
+		if opts.has("kit"): Galaxy.upgrades = {"gunner": 2, "nimble": 2, "armour": 3, "shield": 2} # for pictures
+		if opts.has("kit"): player.take_gear()
 		if opts.has("shop"): # stand in the first town with something to spend, for pictures
 			Galaxy.salvage = 140
 			c.sites[0].state = "friend"
@@ -184,6 +186,7 @@ func _find_place(kind: String) -> void:
 			player.halo.setup(frame, star)
 			player.halo.reached.connect(func() -> void:
 				var g := Galaxy.won_site("Halo", true, 6)
+				player.earn(100, "The halo")
 				c.say("The halo gives you something old:  %s   (G to switch)" % g.name, 11.0))
 		if star.hollow:
 			player.hollow = Hollow.new()
@@ -191,6 +194,7 @@ func _find_place(kind: String) -> void:
 			player.hollow.setup(frame, star)
 			player.hollow.reached.connect(func() -> void:
 				var g := Galaxy.won_site("Hollow", true, 7)
+				player.earn(100, "The hollow moon")
 				c.say("The crystal turns into a weapon:  %s   (G to switch)" % g.name, 11.0))
 		if star.gates:
 			player.gates = Gates.new()
@@ -212,7 +216,20 @@ func _find_place(kind: String) -> void:
 			await player.oddity.setup(c, star)
 			player.oddity.found.connect(func() -> void:
 				var g := Galaxy.found_odd(star.odd)
+				player.earn(100, "What on earth")
 				c.say("You found it.  It gives you the  %s   (G to switch)" % g.name, 11.0))
+		player.surprises = Surprises.new()
+		add_child(player.surprises)
+		await player.surprises.setup(player, star)
+		if opts.has("meet"): # for pictures: duck, visitor or gold
+			var su := player.surprises
+			match opts.meet:
+				"visitor": su._saucer_in = 0.0
+				"gold": su._gold_in = 0.5
+				"duck":
+					if not su.duck_at.is_empty():
+						var dp := frame.to_world(su.duck_at[0], su.duck_at[1], su.duck_at[2])
+						frame.advance(dp.x, dp.z + 260.0, 0.0)
 		player.sky_life = SkyLife.new()
 		add_child(player.sky_life)
 		player.sky_life.setup(frame, star)
@@ -446,6 +463,8 @@ func _key(code: Key, down: bool) -> void:
 
 
 func _keys_check() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS # as when a person plays
+	player.process_mode = Node.PROCESS_MODE_PAUSABLE
 	var f := player.flight
 	var plan := [
 		[KEY_S, func() -> bool: return f.forward().y > 0.2, "S pulls the nose up"],
@@ -458,7 +477,10 @@ func _keys_check() -> void:
 		[KEY_Q, func() -> bool: return _spun, "Q rolls"],
 		[KEY_LEFT, func() -> bool: return player.look_yaw > 1.0 and absf(f.bank()) < 0.2, "left arrow looks left and does not steer"],
 		[KEY_UP, func() -> bool: return player.look_pitch > 0.8 and absf(f.forward().y) < 0.2, "up arrow looks up and does not steer"],
-		[KEY_SPACE, func() -> bool: return player.guns.rounds.size() > 5, "Space fires"]]
+		[KEY_SPACE, func() -> bool: return player.guns.rounds.size() > 5, "Space fires"],
+		[KEY_B, func() -> bool: return player.war.bombs.falling.size() == 1, "B drops a bomb"],
+		[KEY_R, func() -> bool: return player.rewinding == 0.0, "R alone does not go back in time"],
+		[KEY_ESCAPE, func() -> bool: return player.rewinding > 0.0 and not get_tree().paused, "Esc, then R does"]]
 	var slot := n / 90
 	var at := n % 90
 	if slot >= plan.size():
@@ -475,6 +497,7 @@ func _keys_check() -> void:
 		player.look_yaw = 0.0
 		player.look_pitch = 0.0
 		_key(plan[slot][0], true)
+		if plan[slot][0] == KEY_ESCAPE: _key(KEY_R, true) # at once: while paused this check stands still
 	elif at == 80:
 		var good: bool = plan[slot][1].call()
 		_keys_fail += 0 if good else 1
@@ -565,6 +588,7 @@ func _profile() -> void:
 ## A stronghold is settled: a new weapon, and an ability when it was the last one here.
 func _site_won(s: Campaign.Site, friendly: bool, c: Campaign) -> void:
 	var g := Galaxy.won_site(s.title, friendly, c.sites.find(s))
+	player.earn(150 if s.boss else 60, "%s settled" % s.title)
 	var joins := Galaxy.new_pilot() if friendly and Galaxy.wing.is_empty() else ""
 	c.say("%s  %s.   New weapon:  %s   (G to switch)%s" % [s.title, Campaign.ending(s, friendly), g.name, "      %s joins you as wingman" % joins if joins != "" else ""], 11.0)
 	if c.sites.all(func(x: Campaign.Site) -> bool: return x.state in ["won", "friend"]):
@@ -618,7 +642,7 @@ func _map_key(code: Key) -> void:
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
-	if player == null or opts.has("shot") or not k.pressed or k.echo:
+	if player == null or opts.has("shot") and not opts.has("keys") or not k.pressed or k.echo:
 		return
 	if hud.map_open:
 		_map_key(k.physical_keycode)
@@ -633,6 +657,11 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_ESCAPE:
 			get_tree().paused = not get_tree().paused
 			hud.paused = get_tree().paused
+		KEY_R: # going back in time takes two keys, so it never happens by accident
+			if get_tree().paused and not placing:
+				get_tree().paused = false
+				hud.paused = false
+				player.rewind()
 		KEY_H:
 			hud.visible = not hud.visible
 		KEY_T:

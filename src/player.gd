@@ -60,8 +60,14 @@ var _look_idle := 9.0
 var shop := Shop.new()
 var earned := 0 # salvage just picked up, for the display
 var earned_for := 0.0
+var earned_why := ""
 var _history: Array = []
 var _save_in := 0.0
+var stunts := Stunts.new()
+var surprises: Surprises
+var field := 0.0 # force field: takes hits before the hull does, and comes back by itself
+var field_most := 0.0
+var _shot_at := -99.0
 var _replay: Array = []
 var _start: Array = []
 var _torn: Wreck
@@ -113,9 +119,11 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_Q: flight.barrel_roll(-1.0)
 		KEY_E: flight.barrel_roll(1.0)
 		KEY_I: flip_pitch = not flip_pitch
-		KEY_R: rewind()
+		KEY_R:
+			if flight.mode == Flight.Mode.WRECKED: rewind() # in flight it takes Esc, then R
 		KEY_F: war.fire_missile()
 		KEY_C: war.drop_flares()
+		KEY_B: war.bombs.drop()
 		KEY_G: next_weapon()
 		KEY_TAB: war.next_mark()
 		KEY_ENTER, KEY_KP_ENTER:
@@ -161,6 +169,8 @@ func step(delta: float) -> void:
 		_read_keys(delta)
 	_read_ground()
 	flight.water = ocean.get_wave_height(Vector3.ZERO)
+	ship.daylight = clampf(0.12 + sun_height * 5.0, 0.12, 1.0)
+	flight.busy = war.nearest_foe(4500.0) != null
 	var moved := Vector3.ZERO
 	if flight.mode != Flight.Mode.WRECKED:
 		# small steps keep fast flight steady when a frame runs long
@@ -179,6 +189,7 @@ func step(delta: float) -> void:
 		_torn = Wreck.from_ship(ship, flight.vel * 0.7, flight.omega, flight.ground, flight.water, flight.lost_wing)
 		add_child(_torn)
 		ship.lose_wing(flight.lost_wing)
+		hull = minf(hull, 65.0) # a town has to build you a new one
 	if flight.mode == Flight.Mode.WRECKED:
 		if wreck == null:
 			_break_up()
@@ -189,10 +200,11 @@ func step(delta: float) -> void:
 	hit_flash = maxf(hit_flash - delta * 2.2, 0.0)
 	_safe_for += delta
 	named_for = maxf(named_for - delta, 0.0)
+	if _safe_for > 5.0: field = minf(field + delta * field_most / 6.0, field_most)
 	mending = maxf(mending - delta, 0.0)
-	# damage stays until it is repaired: at a town, by flying gates, by beating raids
-	if _safe_for > 6.0 and Galaxy.has("mender"): repair(delta * 2.0)
-	if flight.mode == Flight.Mode.LANDED and flight.vel.length() < 4.0: repair(delta * 6.0, 60.0) # a patch in the field, no more
+	# damage stays until you land, unless you have earned Mender
+	if _safe_for > 6.0 and Galaxy.has("mender"): repair(delta * 1.2)
+	if flight.mode == Flight.Mode.LANDED and flight.vel.length() < 4.0: repair(delta * 4.0, 60.0) # a patch in the field, no more
 	flight.damage = clampf(1.0 - hull / 100.0, 0.0, 1.0)
 	_trail_smoke(delta)
 	if wreck: wreck.update(delta, moved)
@@ -205,6 +217,8 @@ func step(delta: float) -> void:
 	shop.update(self)
 	earned_for = maxf(earned_for - delta, 0.0)
 	if landmarks: landmarks.update(self)
+	stunts.update(delta, self)
+	if surprises: surprises.update(delta, self)
 	if sky_life: sky_life.update(delta, self)
 	if halo: halo.update(delta, self)
 	if hollow: hollow.update(delta, self)
@@ -219,6 +233,7 @@ func step(delta: float) -> void:
 		if lead.length() < 1900.0 and aim.angle_to(lead) < 0.13: shoot = lead.normalized()
 	if guns.update(delta, Transform3D(flight.basis, Vector3(0, flight.altitude, 0)), shoot, still, flight.water, flight.ground):
 		sound.shot(guns.look)
+		_shot_at = time
 		flight.vel -= flight.forward() * guns.kick
 		if guns.kick > 3.0: _shake = maxf(_shake, 0.5)
 	sound.air = exp(-maxf(flight.altitude, 0.0) / air_scale)
@@ -243,6 +258,9 @@ func take_gear() -> void:
 	flight.burn_time = 14.0 if Galaxy.has("long_burn") else 7.0
 	flight.can_skim = Galaxy.has("skim")
 	flight.can_sling = Galaxy.has("sling")
+	flight.nimble = 1.0 + 0.12 * int(Galaxy.upgrades.get("nimble", 0))
+	field_most = 22.0 * int(Galaxy.upgrades.get("shield", 0))
+	if ship.is_inside_tree(): ship.kit.fit()
 	flight.tuned = 1.0 + 0.08 * int(Galaxy.upgrades.get("engine", 0))
 
 
@@ -253,6 +271,9 @@ func repair(much: float, most := 100.0) -> void:
 	mending = 1.2
 	if hull >= 100.0:
 		flight.pull = 0.0
+		if flight.lost_wing != 0.0 and flight.mode == Flight.Mode.LANDED:
+			flight.lost_wing = 0.0
+			ship.whole()
 		sound.chime(6)
 
 
@@ -277,10 +298,21 @@ func _trail_smoke(dt: float) -> void:
 func _salvage(u: Unit, by_you: bool) -> void:
 	if not by_you or u.has_meta(&"paid") or not war.hostile(0, u.team): return
 	u.set_meta(&"paid", true)
-	var much := Shop.worth(float(u.spec.hp))
+	var much := Shop.worth(float(u.spec.hp)) if u.kind != "gold" else Surprises.GOLD_PAY
+	earn(much)
+
+
+## Parked and not shooting: nobody aims at you.
+func resting() -> bool:
+	return flight.mode == Flight.Mode.LANDED and flight.vel.length() < 14.0 and time - _shot_at > 8.0
+
+
+## Salvage for anything but a kill, with a word about why.
+func earn(much: int, why := "") -> void:
 	Galaxy.salvage += much
 	earned = much + (earned if earned_for > 0.0 else 0)
 	earned_for = 3.0
+	if why != "" or earned == much: earned_why = why
 	Galaxy.save()
 
 
@@ -288,7 +320,16 @@ func _salvage(u: Unit, by_you: bool) -> void:
 func hurt(much: float, from: Vector3) -> void:
 	if flight.mode == Flight.Mode.WRECKED or rewinding > 0.0: return
 	if Galaxy.has("phase") and much < 20.0 and absf(flight.omega.z) > 2.6: return
+	if field > 0.0:
+		var held := minf(field, much)
+		field -= held
+		much -= held
+		_safe_for = 0.0
+		ship.kit.flash(from - war.me())
+		sound.field()
+		if much <= 0.01: return
 	much *= pow(0.88, int(Galaxy.upgrades.get("armour", 0)))
+	if resting(): much *= 0.25 # a stray
 	hull -= much
 	var side := (flight.basis.transposed() * (from - war.me())).normalized().x
 	flight.pull = clampf(flight.pull + (side if absf(side) > 0.2 else randf_range(-1.0, 1.0)) * much / 30.0, -1.0, 1.0)
@@ -360,6 +401,7 @@ func _set_state(s: Array) -> void:
 	flight.free = flight.basis.y.y < -0.1
 	flight.warp = 0.0
 	flight.lost_wing = 0.0
+	flight.backing = false
 	flight.wreck_reason = ""
 
 

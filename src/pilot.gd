@@ -318,6 +318,11 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 				p.flight.altitude = p.flight.ground + 1.0
 				p.flight.vel = Vector3.ZERO
 				p.flight.mode = Flight.Mode.LANDED
+		"field": # takes a hit on the force field, for pictures
+			return func(p: Player) -> void:
+				_hold(p.flight, 300.0)
+				p.field = p.field_most
+				if int(p.time * 60.0) % 12 == 5: p.hurt(3.0, p.war.me() + Vector3(30, 12, 25))
 		"space": # nose slightly down, looking back at the planet
 			return func(p: Player) -> void: p.flight.pitch = clampf((-0.5 - p.flight.forward().y) * 4.0, -1.0, 1.0)
 		"lap": # climb, cruise once around the planet, and come back down where it started

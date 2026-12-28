@@ -19,6 +19,7 @@ class Site:
 	var solids: Array = [] # [x, z, radius, height, hp, when it fell or -1, its MultiMesh, number in it, turn and size] in site space
 	var lots := {} # in a city: which building stands on which plot
 	var city := false
+	var paid := 0 # waves already paid for
 	var falling: Array = [] # [solid, mesh, way it leans, rubble, next puff]
 
 var player: Player
@@ -354,7 +355,8 @@ func _check_solids(s: Site) -> void:
 		if o[5] >= 0.0: continue
 		var narrow := 1.0 - float(o[9]) * clampf(l.y / float(o[3]), 0.0, 1.0)
 		if l.y < float(o[3]) and Vector2(l.x - o[0], l.z - o[1]).length() < float(o[2]) * narrow + 2.5:
-			f.wreck("Hit a building")
+			if f.mode == Flight.Mode.LANDED and f.vel.length() < 12.0: f.vel = Vector3.ZERO # a bump while parking
+			else: f.wreck("Hit a building")
 			return
 
 
@@ -420,11 +422,21 @@ func _tag(s: Site) -> void:
 const WAVES := 3
 const BREATH := 7.0 # seconds between waves
 
+## Beating a wave pays, once: going back in time does not pay twice.
+func _pay_wave(s: Site, n: int) -> void:
+	if s.paid >= n or _copying: return
+	s.paid = n
+	player.earn(10 + 10 * n, "Wave %d beaten" % n)
+
+
+var _copying := false
+
 ## The next wave of a raid. Each comes from another side, and the later ones bring heavies.
 func _raid(s: Site) -> void:
 	var rank := sites.find(s)
 	s.wave += 1
 	s.next_wave = BREATH
+	if s.wave > 1: _pay_wave(s, s.wave - 1)
 	var many := mini(2 + s.wave + rank / 2, 5)
 	var from := Vector3(0, 0, -3000).rotated(Vector3.UP, (s.wave - 1) * 2.1)
 	var across := from.cross(Vector3.UP).normalized()
@@ -489,7 +501,10 @@ func copy_sites(list: Array, hostile: bool) -> void:
 		s.height = x[3]
 		if x[6]: _wake(s)
 		if s.boss == null:
+			_copying = true
 			for w in int(x[5]): _raid(s)
+			_copying = false
+			s.paid = int(x[5]) - 1
 		s.state = x[4]
 		for u: Unit in s.guards + s.raiders:
 			if not u.tag in x[7]: # already beaten before you came
@@ -627,7 +642,7 @@ func update(dt: float) -> void:
 		if s.boss:
 			s.boss.transform = Transform3D(b * _axes(s), p)
 			if dt > 0.0: s.boss.step(dt)
-		if far < s.pad * 1.25 and mends(s) and player.flight.mode == Flight.Mode.LANDED and player.flight.vel.length() < 12.0: player.repair(dt * 28.0)
+		if far < s.pad * 1.25 and mends(s) and player.flight.mode == Flight.Mode.LANDED and player.flight.vel.length() < 12.0: player.repair(dt * 5.0) # nothing left to 100 takes 20 seconds
 		if s.state == "won" or s.state == "friend": continue
 		if player.net and player.net.guest(): continue # the host runs the fights
 		var alone := far
@@ -644,7 +659,6 @@ func update(dt: float) -> void:
 			if s.wave == 0:
 				if far < minf(3500.0, reach * 0.6): _raid(s)
 			elif raiders == 0:
-				if s.next_wave >= BREATH: player.repair(25.0) # the town looks after whoever helps it
 				s.next_wave -= dt
 				if s.next_wave <= 0.0: _raid(s)
 			raiders = _left(s.raiders)
@@ -652,7 +666,7 @@ func update(dt: float) -> void:
 		if s.boss: beaten = s.boss.dead
 		if beaten and s.state == "busy":
 			s.state = "clear"
-			if s.wave > 0: player.repair(25.0)
+			if s.wave > 0: _pay_wave(s, s.wave)
 			if s.kind == "base": say("%s  is open.  Land there to take it" % s.title if war.locals_hostile else "The raid is over.  Land at  %s  to make friends" % s.title, 9.0)
 		elif not beaten and s.state == "clear": s.state = "busy" # after going back in time
 		if s.state == "clear" and (s.kind != "base" or _landed(s, alone, p)):

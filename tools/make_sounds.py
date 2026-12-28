@@ -56,3 +56,18 @@ a=t(7.0); n=rng.standard_normal(len(a)); roll=np.interp(a,np.linspace(0,7,50),rn
 save("collapse", low(n,95)*env*roll*22+low(n,480)*env*roll*6+band(crackle(a,75),180,3800)*env*5+low(n,2500)*np.exp(-a*13)*3)
 a=t(7.5); n=rng.standard_normal(len(a)); save("blast_huge", low(n,4000)*np.exp(-a*13)*4+low(n,330)*np.exp(-a*1.1)*9+low(n,60)*np.exp(-a*.55)*26+thump(a,90,20,4,1.1)*4+band(crackle(a,16,.3),300,5000)*3)
 a=t(4.2); n=rng.standard_normal(len(a)); f=np.cumsum(1050-560*(a/4.2)**1.2+14*np.sin(2*np.pi*5.3*a))/R; save("falling", (np.sin(2*np.pi*f)*.5+np.sin(4*np.pi*f)*.22+band(n,350,2400)*1.5)*np.minimum(a*2.2,1)*np.minimum((4.2-a)*1.4,1))
+# wheels: rubber squealing on touchdown (two sets, a moment apart), the legs locking down, and rolling
+def squeal(a,at,f0,d):
+    b=np.maximum(a-at,0); on=(a>=at)*np.minimum(b*90,1)*np.exp(-b*d); wob=1+.035*np.sin(2*np.pi*23*b)+.02*np.sin(2*np.pi*37*b)
+    ph=2*np.pi*np.cumsum(f0*(1-.22*np.minimum(b*1.6,1))*wob)/R
+    return on*(np.sin(ph)+.6*np.sin(2.02*ph)+.4*np.sin(3.05*ph)+.25*np.sin(4.9*ph))
+a=t(1.5); n=rng.standard_normal(len(a)); save("screech", squeal(a,.0,1180,5.0)*.8+squeal(a,.03,1510,6.5)*.5+squeal(a,.26,980,4.2)*.6+band(n,900,5000)*np.exp(-a*4.5)*2.2+low(n,180)*np.exp(-a*9)*14)
+a=t(1.3); n=rng.standard_normal(len(a)); save("gear", band(n,150,900)*np.minimum(a*6,1)*(a<.85)*.7+np.sin(2*np.pi*(150*a+40*a*a))*(a<.85)*.25*np.minimum(a*6,1)+sum(np.where(a>k,(band(n,300,3500)*3+low(n,260)*8)*np.exp(-np.maximum(a-k,0)*34),0) for k in (.03,.86,.94)))
+a=t(2.0); n=rng.standard_normal(len(a)); x=low(n,140)*10+band(n,140,700)*1.2; x*=1+.25*np.sin(2*np.pi*11*a); k=int(R*.25); f=np.linspace(0,1,k); x[:k]=x[:k]*f+x[-k:]*(1-f); x=x[:-k]; x=np.append(x,np.zeros(300)); save("roll",x)
+# a bomb whistling down, its blast, the force field taking a hit
+a=t(3.2); n=rng.standard_normal(len(a)); f=np.cumsum(1500-300*a)/R; save("bomb_fall",(np.sin(2*np.pi*f)*.6+np.sin(4*np.pi*f)*.12+band(n,900,3000)*.6)*np.minimum(a*1.2,1))
+a=t(3.6); n=rng.standard_normal(len(a)); save("bomb", low(n,3500)*np.exp(-a*18)*4+low(n,300)*np.exp(-a*2.0)*9+low(n,60)*np.exp(-a*1.1)*24+thump(a,120,26,9,2.4)*4+band(crackle(a,24,.2),300,4500)*2)
+a=t(.7); n=rng.standard_normal(len(a)); save("shield", np.sin(2*np.pi*np.cumsum(620*np.exp(-a*5)+210)/R+2.5*np.sin(2*np.pi*97*a))*np.exp(-a*7)+band(n,2500,9000)*np.exp(-a*22)*1.2)
+# a visitor, and the noise a big rubber duck makes
+a=t(2.6); f=np.cumsum(430+170*np.sin(2*np.pi*3.1*a)+60*np.sin(2*np.pi*.7*a))/R; save("saucer",(np.sin(2*np.pi*f)+.4*np.sin(4*np.pi*f+1.2*np.sin(2*np.pi*6*a)))*np.minimum(a*3,1)*np.minimum((2.6-a)*2,1))
+a=t(.55); n=rng.standard_normal(len(a)); f=np.cumsum(np.interp(a,[0,.06,.2,.27,.36,.55],[520,930,840,480,1010,760]))/R; save("quack", np.sign(np.sin(2*np.pi*f))*.35*np.minimum(a*60,1)*np.exp(-np.maximum(a-.3,0)*9)+np.sin(2*np.pi*f)*np.exp(-a*3)+band(n,800,3000)*.25*np.exp(-a*6))

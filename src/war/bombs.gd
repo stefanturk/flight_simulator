@@ -1,0 +1,135 @@
+class_name Bombs
+extends Node3D
+## Guided bombs. B lets one go: it falls, and steers itself onto whatever enemy on the ground or sea is near where it would land.
+
+class Bomb:
+	var pos: Vector3
+	var vel: Vector3
+	var goal: Unit
+	var age := 0.0
+	var node: Node3D
+
+const MOST := 4
+const RELOAD := 8.0
+const CATCH := 750.0 # how far from its natural fall it can still reach
+const HURT := 150.0
+const WIDE := 48.0
+
+var war: War
+var left := float(MOST)
+var falling: Array[Bomb] = []
+var aim: Unit # what the next one would go for
+var spot := Vector3.INF # where the next one would come down
+var _mesh: ArrayMesh
+var _side := 1.0
+
+
+func _ready() -> void:
+	var st := SurfaceTool.new()
+	var lie := Basis(Vector3.RIGHT, -PI / 2.0)
+	var body := CapsuleMesh.new()
+	body.radius = 0.24
+	body.height = 2.4
+	st.append_from(body, 0, Transform3D(lie, Vector3.ZERO))
+	var fin := BoxMesh.new()
+	fin.size = Vector3(1.0, 0.03, 0.45)
+	for i in 2: st.append_from(fin, 0, Transform3D(Basis(Vector3.FORWARD, PI / 4.0 + PI / 2.0 * i), Vector3(0, 0, 1.0)))
+	_mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.20, 0.23, 0.18)
+	m.roughness = 0.6
+	_mesh.surface_set_material(0, m)
+
+
+func _floor() -> float:
+	return maxf(war.player.flight.ground, war.player.flight.water)
+
+
+static func fall_time(drop: float, climb: float) -> float: # seconds to fall `drop` metres
+	return (climb + sqrt(maxf(climb * climb + 2.0 * 9.81 * maxf(drop, 0.0), 0.0))) / 9.81
+
+
+## Where a bomb let go now would land, and whom it could reach from there.
+func look() -> void:
+	aim = null
+	spot = Vector3.INF
+	var f := war.player.flight
+	if f.mode != Flight.Mode.FLY or not war.you_can_be_seen() or f.altitude - _floor() > 4000.0: return
+	var here := war.me()
+	var secs := fall_time(f.altitude - _floor(), f.vel.y)
+	spot = Vector3(f.vel.x * secs, _floor(), f.vel.z * secs)
+	var best := CATCH
+	for u in war.units:
+		if not u.alive or u.falling >= 0.0 or u.safe or u.spec.move not in ["land", "still", "sea", "deep"] or not war.hostile(0, u.team): continue
+		var t := fall_time(here.y - u.pos.y, f.vel.y)
+		var off := Vector2(u.pos.x + u.vel.x * t - f.vel.x * t, u.pos.z + u.vel.z * t - f.vel.z * t).length()
+		if off < minf(best, 60.0 + t * t * 22.0): # low down there is no time to steer
+			best = off
+			aim = u
+
+
+func drop() -> void:
+	var f := war.player.flight
+	if left < 1.0 or f.mode != Flight.Mode.FLY or not war.you_can_be_seen(): return
+	look()
+	left -= 1.0
+	_side = -_side
+	var b := Bomb.new()
+	b.pos = war.me() + f.basis * Vector3(_side, -1.4, 0.0)
+	b.vel = f.vel - f.basis.y * 4.0
+	b.goal = aim
+	b.node = MeshInstance3D.new()
+	(b.node as MeshInstance3D).mesh = _mesh
+	add_child(b.node)
+	falling.append(b)
+	war.fx.heard.append(["bomb_fall", b.pos, 0.8])
+
+
+func clear() -> void:
+	for b in falling: b.node.queue_free()
+	falling.clear()
+	left = MOST
+
+
+func step(dt: float, moved: Vector3) -> void:
+	left = minf(left + dt / RELOAD * (1.0 + 0.2 * int(Galaxy.upgrades.get("loader", 0))), MOST)
+	look()
+	var keep: Array[Bomb] = []
+	for b in falling:
+		b.age += dt
+		if b.goal and (not is_instance_valid(b.goal) or not b.goal.alive or b.goal.falling >= 0.0): b.goal = null
+		var bottom := b.goal.pos.y + 1.0 if b.goal else _floor()
+		if b.goal:
+			var t := maxf(fall_time(b.pos.y - bottom, b.vel.y), 0.05)
+			var need := (b.goal.pos + b.goal.vel * t - b.pos) / t
+			var change := Vector3(need.x - b.vel.x, 0, need.z - b.vel.z)
+			b.vel += change.limit_length(75.0 * dt) if t > 0.25 else change * minf(dt * 12.0, 1.0)
+		b.vel.y -= 9.81 * dt
+		var a := b.pos - moved
+		b.pos += b.vel * dt - moved
+		var way := b.vel.normalized()
+		b.node.transform = Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT), b.pos)
+		var hit := b.pos.y <= bottom or b.age > 40.0
+		if war.player.campaign and war.player.campaign.struck(a, b.pos, HURT * 2.0, Unit.Team.YOU): hit = true
+		if hit: _burst(b)
+		else: keep.append(b)
+	falling = keep
+
+
+func _burst(b: Bomb) -> void:
+	b.node.queue_free()
+	var wet: bool = b.goal != null and b.goal.spec.move in ["sea", "deep"] or b.goal == null and war.player.flight.ground < war.player.flight.water - 1.0
+	war.fx.boom("splash" if wet else "ground", b.pos, 2.4)
+	if not wet:
+		war.fx.rubble(b.pos, 1.6)
+		war.fx.blaze(b.pos, 20.0, 1.3)
+	war.fx.heard.append(["bomb", b.pos, 2.5])
+	war.fx.shake = maxf(war.fx.shake, 0.7 * clampf(1.0 - b.pos.distance_to(war.me()) / 700.0, 0.0, 1.0))
+	for u in war.units.duplicate():
+		if not u.alive or u.falling >= 0.0 or not war.hostile(0, u.team) or u.spec.move == "fixed": continue
+		var near := maxf(u.pos.distance_to(b.pos) - float(u.spec.half), 0.0)
+		if near < WIDE: war.hurt_unit(u, HURT * (1.0 - 0.7 * near / WIDE), Unit.Team.YOU)
+	if war.player.campaign and not wet:
+		for i in 4: war.player.campaign.struck(b.pos + Vector3(0, 4, 0), b.pos + Vector3(0, 4, 0) + Vector3.RIGHT.rotated(Vector3.UP, i * PI / 2.0) * 26.0, HURT, Unit.Team.YOU)
+	var close := b.pos.distance_to(war.me()) # let go too low and you catch your own blast
+	if close < 45.0: war.player.hurt(24.0 * (1.0 - close / 60.0), b.pos)

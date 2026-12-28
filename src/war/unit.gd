@@ -5,6 +5,7 @@ extends Node3D
 
 const KINDS := {
 	"fighter": {"hp": 34.0, "r": 6.0, "half": 3.0, "move": "air", "slow": 105.0, "fast": 205.0, "g": 6.5, "say": "Fighter"},
+	"gold": {"hp": 75.0, "r": 6.5, "half": 3.0, "move": "air", "slow": 105.0, "fast": 192.0, "g": 5.0, "say": "Golden raider", "model": "fighter"},
 	"heavy": {"hp": 130.0, "r": 6.0, "half": 6.0, "move": "air", "slow": 85.0, "fast": 130.0, "g": 2.4, "say": "Heavy", "muzzle": 3.0},
 	"tank": {"hp": 55.0, "r": 3.6, "half": 2.0, "move": "land", "say": "Tank", "muzzle": 6.6, "gun": 1.75},
 	"launcher": {"hp": 50.0, "r": 4.2, "half": 0.0, "move": "still", "say": "Launcher", "muzzle": 2.6, "gun": 2.7},

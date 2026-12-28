@@ -10,7 +10,7 @@ if ! mkdir "$LOCK" 2>/dev/null; then
   rm -f "$LOCK/pid"
 fi
 echo $$ > "$LOCK/pid"
-# Test windows stay off the screen and never take the keyboard. SHOW=1 lets you see one.
+# Test windows stay off the screen, silent, and never take the keyboard. SHOW=1 lets you see and hear one.
 QUIET="$PWD/.godot/quiet.dylib"
 if [ -z "$SHOW" ] && [ tools/quiet.m -nt "$QUIET" ]; then
   mkdir -p .godot; clang -dynamiclib -fobjc-arc -framework Cocoa -framework ApplicationServices -Wno-deprecated-declarations -o "$QUIET" tools/quiet.m || echo "no quiet.dylib: the test window will take the keyboard"
@@ -25,9 +25,9 @@ trap 'exit 130' INT TERM
 run_one() {
   local most=$1 out=$2; shift 2
   if [ "$1" = godot ] && [ -f "$QUIET" ]; then
-    shift; DYLD_INSERT_LIBRARIES="$QUIET" "$(which godot)" --position 9000,9000 "$@" > "$out" 2>&1 & GAME_PID=$!
+    shift; DYLD_INSERT_LIBRARIES="$QUIET" "$(which godot)" --audio-driver Dummy --position 9000,9000 "$@" > "$out" 2>&1 & GAME_PID=$!
   elif [ -f "$QUIET" ] && [[ "$1" == *"Flight Simulator.app"* ]]; then
-    DYLD_INSERT_LIBRARIES="$QUIET" "$@" --position 9000,9000 > "$out" 2>&1 & GAME_PID=$!
+    DYLD_INSERT_LIBRARIES="$QUIET" "$@" --audio-driver Dummy --position 9000,9000 > "$out" 2>&1 & GAME_PID=$!
   else
     "$@" > "$out" 2>&1 & GAME_PID=$!
   fi

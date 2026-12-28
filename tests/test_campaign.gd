@@ -85,7 +85,9 @@ func _initialize() -> void:
 	ok(s.state == "clear", "raid beaten: %s" % c.said)
 	_land(p, c, s)
 	p.hull = 15.0
-	for i in 60 * 4: c.update(1.0 / 60.0)
+	for i in 60 * 6: c.update(1.0 / 60.0)
+	ok(p.hull > 40.0 and p.hull < 50.0, "repairs take their time: 15 to %.0f in 6 s" % p.hull)
+	for i in 60 * 12: c.update(1.0 / 60.0)
 	ok(p.hull == 100.0 and c.nearest_help() == s, "standing on a town's runway repairs everything")
 	p.war.locals_hostile = true
 	ok(c.mends(s) and not c.mends(c.sites[2]), "but only towns that are not your enemies")

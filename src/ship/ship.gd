@@ -18,6 +18,8 @@ var _trail_mesh := ImmediateMesh.new()
 var _spray: GPUParticles3D
 var _lamp: SpotLight3D
 var _lamp_on := 0.0
+var kit := Kit.new()
+var daylight := 1.0
 var _smoke: GPUParticles3D
 var _spray_mat: ParticleProcessMaterial
 
@@ -92,6 +94,8 @@ func _ready() -> void:
 	_lamp.spot_attenuation = 0.7
 	_lamp.visible = false
 	add_child(_lamp)
+	kit.ship = self
+	add_child(kit)
 	_make_spray()
 	_smoke = Wreck.puffs(60, 1.3, [[0.0, Color(1.0, 0.5, 0.2, 0.8)], [0.15, Color(0.06, 0.05, 0.05, 0.75)], [1.0, Color(0.2, 0.2, 0.2, 0)]], 0.0, 0.7, 5.0, Vector2(0, 2), 180.0, Vector3(0, 2, 0), false)
 	_smoke.emitting = false
@@ -173,8 +177,7 @@ func update(dt: float) -> void:
 	position = Vector3(0, flight.altitude, 0)
 	for w in _wings:
 		(w[0] as Node3D).rotation.y = -w[1] * flight.sweep * FOLD
-	var low := flight.altitude - flight.ground < 40.0 and flight.vel.length() < 95.0
-	_gear_out = move_toward(_gear_out, 1.0 if low or flight.mode == Flight.Mode.LANDED else 0.0, dt * 1.4)
+	_gear_out = move_toward(_gear_out, 1.0 if flight.gear_down else 0.0, dt * 1.1)
 	for g in _gear:
 		(g[0] as Node3D).position = g[1] + Vector3.UP * (1.0 - _gear_out) * 0.75
 		(g[0] as Node3D).visible = _gear_out > 0.02
@@ -193,6 +196,7 @@ func update(dt: float) -> void:
 	var at := to_global(_lamp.position)
 	var way := -_lamp.global_basis.z
 	TidewaterUnderwaterEffect.publish({"lamp_pos": Vector4(at.x, at.y, at.z, _lamp_on * 20.0), "lamp_dir": Vector4(way.x, way.y, way.z, cos(deg_to_rad(33.0)))})
+	kit.update(dt)
 	_update_trails(dt)
 	_update_spray()
 
@@ -222,7 +226,7 @@ func _update_trails(dt: float) -> void:
 		_trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 		for k in tr.size():
 			var pt: Array = tr[k]
-			var a: float = maxf(pt[1], 0.0) * pt[2] * 0.5
+			var a: float = maxf(pt[1], 0.0) * pt[2] * 0.5 * daylight
 			var wdt: float = 0.05 + (1.0 - pt[1]) * 0.35
 			_trail_mesh.surface_set_color(Color(1, 1, 1, a))
 			_trail_mesh.surface_add_vertex(pt[0] + basis.y * wdt)

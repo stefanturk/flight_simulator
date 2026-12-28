@@ -109,11 +109,25 @@ func _battle(s: Vector2, k: float) -> void:
 	_text(Vector2(x - 330 * k, y + 26 * k), "missiles", int(17 * k), 0.6, HORIZONTAL_ALIGNMENT_RIGHT, 330 * k)
 	draw_arc(Vector2(x - 122 * k, y - 13 * k), 13 * k, -PI / 2, -PI / 2 + TAU * war.flares_ready, 24, Color(1, 0.85, 0.5, 0.95 if war.flares_ready >= 1.0 else 0.4), 4 * k, true)
 	_text(Vector2(x - 160 * k, y + 26 * k), "flares", int(17 * k), 0.6)
-	if player.earned_for > 0.0: _text(Vector2(0, s.y * 0.70), "+%d salvage" % player.earned, int(24 * k), 0.95 * clampf(player.earned_for, 0.0, 1.0), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	for i in Bombs.MOST:
+		var full := clampf(war.bombs.left - i, 0.0, 1.0)
+		var at := Vector2(x - (188 + i * 20) * k, y - 13 * k)
+		draw_circle(at, 7 * k, Color(0, 0, 0, 0.35))
+		draw_circle(at, 7 * k * sqrt(full), Color(1, 1, 1, 0.95 if full >= 1.0 else 0.35))
+	_text(Vector2(x - 256 * k, y + 26 * k), "bombs", int(17 * k), 0.6)
+	if war.bombs.aim and war.bombs.left >= 1.0: # what a bomb let go now would steer onto
+		var bc := _on_screen(war.bombs.aim.pos, s)
+		if bc.x < 0.0 or not Rect2(Vector2.ZERO, s).grow(-60 * k).has_point(bc): bc = Vector2(s.x * 0.5, s.y * 0.80) # under your nose
+		var q := 15.0 * k
+		draw_polyline(PackedVector2Array([bc + Vector2(-q, -q), bc + Vector2(q, -q), bc + Vector2(q, q), bc + Vector2(-q, q), bc + Vector2(-q, -q)]), Color(1, 0.75, 0.2, 0.95), 2.2 * k, true)
+		_text(bc + Vector2(-150 * k, -q - 9 * k), "B  bomb the %s" % String(war.bombs.aim.spec.say).to_lower(), int(18 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
+	if player.earned_for > 0.0: _text(Vector2(0, s.y * 0.70), "+%d salvage" % player.earned + ("      " + player.earned_why if player.earned_why != "" else ""), int(24 * k), 0.95 * clampf(player.earned_for, 0.0, 1.0), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	var hb := Rect2(x - 340 * k, y - 88 * k + 70 * k - 70 * k, 340 * k, 7 * k)
 	draw_rect(hb, Color(0, 0, 0, 0.35))
 	var hurt := player.hull / 100.0
 	draw_rect(Rect2(hb.position + Vector2(hb.size.x * (1.0 - hurt), 0), Vector2(hb.size.x * hurt, hb.size.y)), Color(1, 1, 1, 0.9) if hurt > 0.35 else Color(1, 0.35, 0.2))
+	if player.field_most > 0.0: # the force field, over the hull
+		draw_rect(Rect2(hb.position + Vector2(hb.size.x * (1.0 - player.field / player.field_most), -7 * k), Vector2(hb.size.x * player.field / player.field_most, 4 * k)), Color(0.35, 0.8, 1.0, 0.95))
 	var state := ""
 	if player.mending > 0.0: state = "Repairing  %d%%" % int(player.hull) if player.hull < 100.0 else "Repaired"
 	elif player.hull <= 22.0: state = "GOING DOWN.  Glide to a landing"
@@ -157,7 +171,8 @@ func _battle(s: Vector2, k: float) -> void:
 		if raid:
 			var left := cam._left(raid.raiders)
 			var line := "Raid on %s      wave %d of %d      " % [raid.title, raid.wave, Campaign.WAVES]
-			_text(Vector2(0, 54 * k), line + ("%d left" % left if left > 0 else "more on the way"), int(20 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+			_text(Vector2(0, 92 * k), line + ("%d left" % left if left > 0 else "more on the way"), int(20 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_compass(cam, s, k)
 		if cam.said_for > 0.0: _text(Vector2(0, s.y * 0.13), cam.said, int(27 * k), 0.95 * clampf(cam.said_for, 0.0, 1.0), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	# weapon, its heat, and its quirk for a few seconds
 	var gun := player.guns
@@ -174,6 +189,52 @@ func _battle(s: Vector2, k: float) -> void:
 		_edge(player.hit_from, s, k, Color(1, 0.3, 0.2, player.hit_flash), 13.0, 0.2)
 
 
+const SECRET := Color(0.82, 0.62, 1.0)
+
+## Everything there is to find around you, along the top: towns, fleets, and question marks for secrets.
+func _compass(cam: Campaign, s: Vector2, k: float) -> void:
+	var list := [] # [place, sign, name, colour]
+	for x in cam.sites:
+		var mine: bool = x.state in ["won", "friend"]
+		list.append([cam.place(x), "town" if x.kind == "base" else "fleet", x.title, PAL if mine else Color(1, 0.86, 0.5), 0.55 if mine else 1.0])
+	var old: Dictionary = Galaxy.taken.get(Galaxy.here, {})
+	if player.halo and not old.has("Halo"): list.append([player.halo.position, "?", "Something huge", SECRET, 1.0])
+	if player.hollow and not old.has("Hollow"): list.append([player.hollow.position, "?", "A strange moon", SECRET, 1.0])
+	if player.gates and not player.gates.open: list.append([player.gates._rings[0].position, "?", "Old stones", SECRET, 1.0])
+	if player.oddity and not player.oddity.got: list.append([player.frame.to_world(player.oddity.at[0], player.oddity.at[1], player.oddity.at[2]), "?", "Something that should not be here", SECRET, 1.0])
+	if player.surprises and not player.surprises.duck_at.is_empty() and not player.surprises.duck_met:
+		var d := player.surprises.duck_at
+		list.append([player.frame.to_world(d[0], d[1], d[2]), "?", "Something yellow", SECRET, 1.0])
+	var y := 30.0 * k
+	var half := 430.0 * k
+	draw_line(Vector2(s.x * 0.5 - half, y + 13 * k), Vector2(s.x * 0.5 + half, y + 13 * k), Color(1, 1, 1, 0.22), 1.2 * k)
+	draw_line(Vector2(s.x * 0.5, y + 9 * k), Vector2(s.x * 0.5, y + 17 * k), Color(1, 1, 1, 0.8), 1.6 * k)
+	var fwd := player._look * Vector3.FORWARD
+	var way := Vector2(fwd.x, fwd.z)
+	if way.length() < 0.05: return
+	var name_of := ""
+	var closest := 0.14
+	for e: Array in list:
+		var p: Vector3 = e[0] - player.war.me()
+		var flat := Vector2(p.x, p.z)
+		var off := way.angle_to(flat)
+		var edge := absf(off) > PI * 0.5
+		var c := Vector2(s.x * 0.5 + clampf(off / (PI * 0.5), -1.0, 1.0) * half, y)
+		var tone := Color(e[3], float(e[4]) * (0.35 if edge else 1.0))
+		match e[1]:
+			"town": draw_colored_polygon(PackedVector2Array([c + Vector2(-6, 6) * k, c + Vector2(-6, -2) * k, c + Vector2(0, -8) * k, c + Vector2(6, -2) * k, c + Vector2(6, 6) * k]), tone)
+			"fleet": draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7) * k, c + Vector2(7, 0) * k, c + Vector2(0, 7) * k, c + Vector2(-7, 0) * k]), tone)
+			_: _sign(c, k, tone)
+		if absf(off) < closest:
+			closest = absf(off)
+			name_of = "%s   %.1f km" % [e[2], p.length() / 1000.0]
+	if name_of != "": _text(Vector2(0, y + 36 * k), name_of, int(17 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+
+
+func _sign(c: Vector2, k: float, tone: Color) -> void:
+	draw_string(_font, c + Vector2(-20 * k, 8 * k), "?", HORIZONTAL_ALIGNMENT_CENTER, 40 * k, int(24 * k), tone)
+
+
 ## An arrow on a ring around the middle, pointing at something in the world.
 func _edge(p: Vector3, s: Vector2, k: float, col: Color, size_px: float, ring := 0.36) -> void:
 	var l := player.cam.global_basis.transposed() * (p - player.cam.position)
@@ -185,10 +246,10 @@ func _edge(p: Vector3, s: Vector2, k: float, col: Color, size_px: float, ring :=
 	draw_colored_polygon(PackedVector2Array([c + d * q, c - d * q * 0.5 + n * q * 0.7, c - d * q * 0.5 - n * q * 0.7]), col)
 
 
-## Three cards while you stand in a town.
+## Four cards while you stand in a town.
 func _shop(s: Vector2, k: float) -> void:
 	var shop := player.shop
-	var w := 400.0 * k
+	var w := 376.0 * k
 	var h := 176.0 * k
 	var gap := 22.0 * k
 	var x0 := (s.x - w * shop.offers.size() - gap * (shop.offers.size() - 1)) * 0.5
@@ -306,14 +367,17 @@ func _draw() -> void:
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * f.fuel, bar.size.y)), c)
 	var say := ""
 	if f.mode == Flight.Mode.LANDED:
-		say = "A / D  choose        Space  buy        Shift  take off" if player.shop.site else "Landed.  Hold Shift to take off"
+		say = "A / D  choose        Space  buy        Shift  take off        Control  back up" if player.shop.site else ("Backing up.  A / D  turn" if f.backing else "Landed.  Shift  take off        Control  back up")
 	elif f.cruising:
 		say = "Cruise"
+	elif f.gear_down and f.altitude - f.ground < 170.0 and player.rewinding <= 0.0: # talks you down
+		var kmh := f.vel.length() * 3.6
+		say = "Wheels down.   " + ("Too fast:  hold Control" if kmh > 400.0 else ("Too steep:  ease up" if f.vel.y < -14.0 else ("Level the wings" if f.basis.y.y < 0.8 else "Good.  Let it sink")))
 	if player.rewinding > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, s), Color(0.35, 0.55, 0.85, 0.16))
 		_text(Vector2(0, s.y * 0.40), "Rewinding", int(40 * k), 0.9, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	elif f.lost_wing != 0.0:
-		_text(Vector2(0, s.y * 0.30), "Wing lost.  R to go back", int(30 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_text(Vector2(0, s.y * 0.30), "Wing lost.  Steer against it, and land in a town for a new one", int(26 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	elif f.stalled:
 		_text(Vector2(0, s.y * 0.30), "STALL.  Let go of S, add power", int(30 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	elif f.stall_warning:
@@ -333,10 +397,10 @@ func _draw() -> void:
 	var a := 0.92 if paused else clampf(help / 2.0, 0.0, 1.0) * 0.92
 	if a > 0.01:
 		var lines := [
-			["W / S", "nose down / up"], ["A / D", "turn"], ["Q / E", "roll"], ["Shift", "faster,  keep holding for afterburner"], ["Control", "slower"], ["Arrows", "look and aim"], ["Space", "fire"], ["F", "missile:  point at an enemy, wait for LOCKED"], ["Tab", "next target"], ["C", "flares"], ["G", "next weapon"], ["M", "star map"], ["N", "fly with a friend on this wifi (paused: leave)"], ["R", "go back in time"]]
+			["W / S", "nose down / up"], ["A / D", "turn"], ["Q / E", "roll"], ["Shift", "faster,  keep holding for afterburner"], ["Control", "slower"], ["Arrows", "look and aim"], ["Space", "fire"], ["F", "missile:  point at an enemy, wait for LOCKED"], ["Tab", "next target"], ["C", "flares"], ["G", "next weapon"], ["M", "star map"], ["N", "fly with a friend on this wifi (paused: leave)"], ["B", "guided bomb"], ["Esc, R", "go back in time"]]
 		if paused:
 			lines.append_array([["T", "time of day"], ["I", "flip up and down"], ["H", "hide the display"], ["Esc", "back to flying"]])
-		var y := s.y * 0.20
+		var y := s.y * 0.17
 		draw_rect(Rect2(left - 24 * k, y - 78 * k, 610 * k, (lines.size() * 36 + 108) * k), Color(0.02, 0.03, 0.05, 0.42 * a))
 		_text(Vector2(left, y - 26 * k), world_name, int(28 * k), a)
 		for i in lines.size():

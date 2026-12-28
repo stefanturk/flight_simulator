@@ -30,6 +30,9 @@ signal killed(u: Unit, by_you: bool)
 var player: Player
 var frame: PlanetFrame
 var fx := Fx.new()
+var bombs := Bombs.new()
+var by_gun := false # this hit came from your own turret
+var _gun_wait := 0.0
 var units: Array[Unit] = []
 var rounds: Array = [] # [position, velocity, age, team, damage, fuse seconds or 0, size]
 var missiles: Array[Missile] = []
@@ -70,6 +73,8 @@ const MOST_ATTACKERS := 2
 func _ready() -> void:
 	frame = player.frame
 	add_child(fx)
+	bombs.war = self
+	add_child(bombs)
 	var box := BoxMesh.new()
 	box.size = Vector3(0.16, 0.16, 11.0)
 	var m := StandardMaterial3D.new()
@@ -284,6 +289,8 @@ func step(dt: float, moved: Vector3) -> void:
 	_step_missiles(dt, moved)
 	_step_flares(dt, moved)
 	_step_mark(dt)
+	_step_gunner(dt)
+	bombs.step(dt, moved)
 	fx.pyres(units.filter(func(u: Unit) -> bool: return u.alive and u.falling >= 0.0 and u.spec.move == "air" and u.pos.length() < 5000.0).map(func(u: Unit) -> Array: return [u.pos, u.vel.normalized(), 1.0 if u.kind == "fighter" else 1.8]))
 	fx.update(dt, moved, player.cam.position)
 	# forget the long dead
@@ -353,7 +360,7 @@ func _pick(u: Unit, dt: float) -> void:
 	if u.team == Unit.Team.YOU and (u.pos.distance_to(me()) > 4200.0 or player.flight.mode == Flight.Mode.LANDED): best = 0.0
 	var found := false
 	var who: Object = null
-	if hostile(u.team, Unit.Team.YOU) and you_can_be_seen():
+	if hostile(u.team, Unit.Team.YOU) and you_can_be_seen() and not player.resting():
 		var d := u.pos.distance_to(me()) * (0.8 if u.team == Unit.Team.LOCALS else 1.0)
 		if d < best:
 			best = d
@@ -388,7 +395,7 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 	var fast: float = u.spec.fast
 	var want := way
 	var hard := 0.6
-	var target_ok := u.hunting
+	var target_ok := u.hunting and u.kind != "gold"
 	if target_ok:
 		var rel := place_of(u.target) - u.pos
 		var far := rel.length()
@@ -453,6 +460,11 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 		if back.length() > 5000.0:
 			want = back.normalized()
 			fast = u.spec.fast
+	if u.kind == "gold": # only wants to get away, weaving
+		var gap := u.pos - me()
+		want = (gap.slide(up).normalized() * 0.9 + way.cross(up).normalized() * sin(u.phase * 0.8) * 0.75 + up * clampf((450.0 - over) / 400.0, -0.3, 0.5)).normalized()
+		fast = float(u.spec.fast) if gap.length() < 2200.0 else 140.0
+		hard = 1.0
 	if big: want += big.shove(u.pos) * 1.6
 	# keep apart, and never into the ground
 	for o in units:
@@ -690,7 +702,7 @@ func hits(a: Vector3, b: Vector3, team: int, much: float, wide := 0.0, yours := 
 			fx.boom("hit", near[0], 1.0)
 			hurt_unit(u, much, team)
 			return true
-	if player.campaign and player.campaign.struck(a, b, much, team):
+	if player.campaign and player.campaign.struck(a, b, much if not by_gun else 0.0, team):
 		fx.boom("hit", b, 1.0)
 		return true
 	if big and big.stops(b) or beast and beast.stops(b) or warden and warden.stops(b):
@@ -728,9 +740,11 @@ func _step_rounds(dt: float, moved: Vector3) -> void:
 				r.append(true)
 				missiles_left = minf(missiles_left + 0.12, 4.0)
 				flares_ready = minf(flares_ready + 0.1, 1.0)
-		by_wing = r[3] == Unit.Team.YOU
+		by_gun = r[3] == Unit.Team.YOU and r.size() == 8
+		by_wing = r[3] == Unit.Team.YOU and not by_gun
 		var struck := hits(a - moved, b, r[3], r[4])
 		by_wing = false
+		by_gun = false
 		if struck: continue
 		if b.y < sea and a.y >= sea and player.flight.ground < sea:
 			if b.length() < 900.0: fx.boom("splash", b, 0.22 * float(r[6]))
@@ -744,6 +758,37 @@ func _step_rounds(dt: float, moved: Vector3) -> void:
 		var d: Vector3 = ((r[1] as Vector3) - player.flight.vel * (1.0 if can else 0.0)).normalized()
 		_mm.set_instance_transform(i, Transform3D(Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.98 else Vector3.RIGHT) * Basis.from_scale(Vector3(r[6], r[6], 1.0)), r[0]))
 		_mm.set_instance_color(i, [Color(1, 0.55, 0.2), Color(0.35, 1.0, 0.5), Color(1.0, 0.25, 0.2)][r[3]])
+
+
+## The turret on your back shoots by itself at whatever flies close. Weak, but it never sleeps.
+func _step_gunner(dt: float) -> void:
+	var n := int(Galaxy.upgrades.get("gunner", 0))
+	_gun_wait -= dt
+	if n == 0 or not you_can_be_seen() or player.flight.mode != Flight.Mode.FLY: return
+	var gun := player.ship.kit.turret
+	var best := 750.0 + 100.0 * n
+	var pick: Unit = null
+	for u in units:
+		if not u.alive or u.falling >= 0.0 or u.safe or u.spec.move not in ["air", "friend"] or not hostile(0, u.team): continue
+		var d := u.pos.distance_to(me())
+		if d < best and player.flight.basis.y.dot((u.pos - me()) / maxf(d, 1.0)) > -0.35: # it cannot shoot through its own plane
+			best = d
+			pick = u
+	if pick == null:
+		gun.basis = gun.basis.orthonormalized().slerp(Basis.IDENTITY, 1.0 - exp(-2.0 * dt))
+		return
+	var aim := _lead(me(), player.flight.vel, pick, 760.0).normalized()
+	var l := player.flight.basis.transposed() * aim
+	gun.basis = gun.basis.orthonormalized().slerp(Basis.looking_at(l, Vector3.UP if absf(l.y) < 0.97 else Vector3.BACK), 1.0 - exp(-7.0 * dt))
+	if _gun_wait > 0.0 or (-gun.basis.z).angle_to(l) > 0.12 or rounds.size() > 200: return
+	_gun_wait = 0.17 - 0.03 * n
+	var d := (aim + Vector3(randfn(0, 0.009), randfn(0, 0.009), randfn(0, 0.009))).normalized()
+	var from := me() + player.flight.basis * (gun.position + l * 1.4)
+	rounds.append([from, d * 760.0 + player.flight.vel, 0.0, Unit.Team.YOU, 2.0 + n, 0.0, 0.7, "gun"])
+	if clock > _gun_heard:
+		_gun_heard = clock + 0.12
+		fx.heard.append(["gunfire", from + d * 60.0, 0.6])
+	if player.net: player.net.shot(from, d * 760.0 + player.flight.vel, Unit.Team.YOU, 0.0, 0.0, 0.7)
 
 
 func _missile_node() -> Node3D:
@@ -874,7 +919,7 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 		m.age += dt
 		var goal := m.bait
 		var gv := Vector3.ZERO
-		var have := m.at_you and you_can_be_seen() or m.target != null and is_instance_valid(m.target) and (m.target as Unit).alive
+		var have := m.at_you and you_can_be_seen() and not player.resting() or m.target != null and is_instance_valid(m.target) and (m.target as Unit).alive
 		if not m.fooled and not have:
 			m.fooled = true
 			m.bait = m.pos + m.vel * 9.0
@@ -925,7 +970,7 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 func incoming() -> Array[Missile]:
 	var out: Array[Missile] = []
 	for m in missiles:
-		if m.at_you and not m.fooled: out.append(m)
+		if m.at_you and not m.fooled and not player.resting(): out.append(m)
 	out.sort_custom(func(a: Missile, b: Missile) -> bool: return a.pos.distance_to(me()) < b.pos.distance_to(me()))
 	return out
 
@@ -1057,6 +1102,7 @@ func restore(shot: Array) -> void:
 
 
 func clear_shots() -> void:
+	bombs.clear()
 	rounds.clear()
 	flares.clear()
 	for m in missiles:

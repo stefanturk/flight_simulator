@@ -46,14 +46,30 @@ func _init() -> void:
 	ok(top[0] > 15.0 and f.mode != Flight.Mode.WRECKED, "powering up breaches: %.0f m above the sea" % top[0])
 	f = Flight.new(); f.altitude = 8.0; f.vel = Vector3(0, -90, -60); fly(f, 1.0); ok(f.mode == Flight.Mode.WRECKED, "belly first into the sea at speed wrecks it")
 	f = Flight.new(); f.ground = 100.0; f.altitude = 103.0; f.vel = Vector3(0, -4, -75); f.throttle = 0.1; f.slower = true; fly(f, 8.0)
-	ok(f.mode == Flight.Mode.LANDED and f.vel.length() < 3.0, "gentle touchdown rolls to a stop"); f.slower = false; f.faster = true; f.pitch = 0.6
+	ok(f.mode == Flight.Mode.LANDED and f.vel.length() < 3.0, "gentle touchdown rolls to a stop")
+	ok(f.events.count(&"land") == 1 and f.gear_down and not f.backing, "wheels down, and braking does not roll on backward")
+	f.slower = false; fly(f, 0.2); f.slower = true; f.turn = 1.0; h0 = heading(f); fly(f, 4.0)
+	ok(f.vel.dot(f.forward()) < -5.0 and absf(wrapf(heading(f) - h0, -180.0, 180.0)) > 90.0, "Control again backs up at %.0f m/s and turns %.0f degrees" % [-f.vel.dot(f.forward()), absf(wrapf(heading(f) - h0, -180.0, 180.0))])
+	f.turn = 0.0; f.slower = false; f.faster = true; f.pitch = 0.6
 	fly(f, 6.0); ok(f.mode == Flight.Mode.FLY and f.altitude > 105.0, "power takes off again: %.0f m up" % (f.altitude - 100.0))
 	f = Flight.new(); f.ground = 0.0; f.water = -50.0; f.altitude = 60.0; f.throttle = 0.18; f.vel = Vector3(0, -9, -84); f.pitch = 0.0
 	fly(f, 16.0, func(x: Flight) -> void: x.pitch = -0.35 if x.vel.y > -7.0 and x.altitude > 4.0 else 0.0; x.slower = x.mode == Flight.Mode.LANDED)
 	ok(f.mode == Flight.Mode.LANDED, "a rough keyboard approach still lands: mode %d, %s" % [f.mode, f.wreck_reason])
 	f = Flight.new(); f.ground = 0.0; f.water = -50.0; f.altitude = 300.0; f.vel = Vector3(0, -120, -60); f.basis = Basis.looking_at(f.vel); fly(f, 6.0)
 	ok(f.mode == Flight.Mode.WRECKED and f.altitude >= 1.0, "flying into the ground wrecks it")
-	f = Flight.new(); f.tear_wing(1.0); fly(f, 3.0); ok(f.altitude < 1500.0 and f.basis.is_finite(), "losing a wing brings it down: %.0f m in 3 s" % (f.altitude - 1500.0))
+	# a lost wing: it leans by itself, you can hold it level, turn both ways, and land
+	for side: float in [-1.0, 1.0]:
+		f = Flight.new(); f.tear_wing(side); fly(f, 6.0)
+		var lean1 := f.bank()
+		var hold := func(x: Flight) -> void: x.turn = signf(-x.bank()) if absf(x.bank()) > 0.12 else 0.0
+		fly(f, 3.0, hold); var at1 := f.altitude; fly(f, 15.0, hold)
+		ok(lean1 * side > 0.25 and absf(lean1) < 1.2 and absf(f.bank()) < 0.35 and absf(f.altitude - at1) < 150.0, "wing lost on side %+.0f: leans %.0f degrees, steering holds it at %.0f, height change %.0f m in 15 s" % [side, rad_to_deg(lean1), rad_to_deg(f.bank()), f.altitude - at1])
+		f.turn = -side; var h1 := heading(f); fly(f, 5.0); var gone := absf(wrapf(heading(f) - h1, -180.0, 180.0))
+		ok(gone > 15.0, "and it still turns away from that side: %.0f degrees in 5 s" % gone)
+		f = Flight.new(); f.ground = 0.0; f.water = -50.0; f.altitude = 90.0; f.throttle = 0.2; f.vel = Vector3(0, -6, -92); f.tear_wing(side)
+		fly(f, 25.0, func(x: Flight) -> void:
+			hold.call(x); x.pitch = -0.35 if x.vel.y > -6.0 and x.altitude > 4.0 else 0.0; x.slower = x.vel.length() > 80.0 or x.mode == Flight.Mode.LANDED)
+		ok(f.mode == Flight.Mode.LANDED, "and lands: %s" % f.wreck_reason)
 	f = Flight.new(); f.altitude = 16000.0; f.throttle = 1.0; f.faster = true; fly(f, 12.0)
 	ok(f.vel.length() > 4000.0, "cruise reaches %.0f m/s" % f.vel.length()); f.faster = false; fly(f, 4.0); ok(f.vel.length() < 520.0, "leaving cruise slows to %.0f m/s" % f.vel.length())
 	# Skim: burning low over the sea never runs dry; high up it does

@@ -98,7 +98,7 @@ void fragment() {
 			if (x > half_) col = mix(col, vec3(0.16, 0.15, 0.13) * grit, 0.6);
 			vec2 l = vec2(x - half_ + 0.1, (fract(UV.y / 14.0) - 0.5) * 14.0);
 			float r = 0.22 + px * 0.9;
-			glow += mix(trim, vec3(1.0, 0.8, 0.5), 0.35) * (1.0 - smoothstep(r * 0.5, r, length(l))) * mix(1.5, 5.0, night);
+			glow += mix(trim, vec3(1.0, 0.8, 0.5), 0.35) * (1.0 - smoothstep(r * 0.5, r, length(l))) * mix(1.5, 5.0, night) * clamp(0.5 / r, 0.0, 1.0); // or far lights melt into one glare
 		}
 		line *= clamp((surf == 9 ? 0.16 : 0.35) / px, 0.0, 1.0);
 		col = mix(col, vec3(0.62, 0.61, 0.57), line * mix(0.45, 0.95, worn));

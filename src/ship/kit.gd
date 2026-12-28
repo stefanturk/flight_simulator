@@ -1,0 +1,133 @@
+class_name Kit
+extends Node3D
+## What you bought in towns, bolted to the plane where you can see it: gun turret, steering vanes, armour, field emitters.
+
+var ship: Ship
+var turret := Node3D.new()
+var bubble := MeshInstance3D.new()
+var _skin := ShaderMaterial.new()
+var _parts := {} # upgrade -> [what appears with each level]
+var _hit := 0.0
+var _way := Vector3.UP
+
+const SHADER := "shader_type spatial;
+render_mode unshaded, blend_add, cull_back, shadows_disabled;
+uniform float hit = 0.0; uniform float bright = 0.25; uniform vec3 way = vec3(0.0, 1.0, 0.0); varying vec3 at;
+void vertex(){ at = normalize(VERTEX); }
+void fragment(){
+	float rim = pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 2.5);
+	float near = max(dot(at, way), 0.0);
+	vec2 g = vec2(atan(at.x, at.z) * 7.0, asin(clamp(at.y, -1.0, 1.0)) * 7.0), s = vec2(1.0, 1.732);
+	vec2 a = mod(g, s) - s * 0.5, b = mod(g + s * 0.5, s) - s * 0.5, h = abs(dot(a, a) < dot(b, b) ? a : b); // six-sided cells
+	float cell = smoothstep(0.43, 0.49, max(h.x, dot(h, vec2(0.5, 0.866))));
+	float ring = smoothstep(0.16, 0.0, abs(acos(clamp(dot(at, way), -1.0, 1.0)) - (1.0 - hit) * 2.6));
+	ALBEDO = vec3(0.25, 0.65, 1.6) * bright * hit * (rim * 0.35 + near * near * (0.25 + cell * 1.6) + ring * (0.25 + cell));
+}"
+
+
+func _ready() -> void:
+	var grey := _paint(Color(0.24, 0.255, 0.27), 0.6, 0.3)
+	var dark := _paint(Color(0.07, 0.075, 0.08), 0.45, 0.7)
+	var cyan := StandardMaterial3D.new()
+	cyan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cyan.albedo_color = Color(0.10, 0.34, 0.62)
+	# a ball turret behind the cockpit
+	add_child(turret)
+	turret.position = Vector3(0, 0.98, 1.1)
+	var ball := SphereMesh.new()
+	ball.radius = 0.34
+	ball.height = 0.62
+	_put(turret, ball, grey, Vector3.ZERO)
+	for x: float in [-0.13, 0.13]:
+		var tube := CylinderMesh.new()
+		tube.top_radius = 0.035
+		tube.bottom_radius = 0.05
+		tube.height = 1.25
+		_put(turret, tube, dark, Vector3(x, 0.06, -0.75), Vector3(-PI / 2.0, 0, 0))
+	_parts["gunner"] = [[turret], [], []]
+	# steering vanes beside the nose
+	var vanes := []
+	for i in 3:
+		var pair := []
+		for s: float in [-1.0, 1.0]:
+			var fin := PrismMesh.new()
+			fin.left_to_right = 1.0 if s < 0.0 else 0.0
+			fin.size = Vector3(1.25 - i * 0.2, 0.95 - i * 0.15, 0.06)
+			pair.append(_put(self, fin, grey, Vector3(s * (1.35 - i * 0.05), 0.12 + (i % 2) * 0.24, -3.9 + i * 1.35), Vector3(-PI / 2.0, 0, 0)))
+		vanes.append(pair)
+	_parts["nimble"] = vanes
+	# plates along the flanks and back
+	var plates := []
+	for i in 4:
+		var pair := []
+		for s: float in [-1.0, 1.0]:
+			var slab := BoxMesh.new()
+			slab.size = Vector3(0.07, 0.42, 1.25)
+			pair.append(_put(self, slab, dark, Vector3(s * (1.02 if i < 1 else 1.42), 0.22, -2.6 + i * 1.42), Vector3(0, 0, s * 0.5)))
+		plates.append(pair)
+	_parts["armour"] = plates
+	# glowing emitters for the force field
+	var lamps := []
+	for i in 3:
+		var pair := []
+		for s: float in [-1.0, 1.0]:
+			var bulb := CapsuleMesh.new()
+			bulb.radius = 0.07
+			bulb.height = 0.55
+			pair.append(_put(self, bulb, cyan, Vector3(s * 0.62, 0.62, -0.4 + i * 1.5), Vector3(PI / 2.0, 0, 0)))
+		lamps.append(pair)
+	_parts["shield"] = lamps
+	var round_ := SphereMesh.new()
+	round_.radius = 1.0
+	round_.height = 2.0
+	bubble.mesh = round_
+	bubble.scale = Vector3(8.2, 3.6, 9.4)
+	var sh := Shader.new()
+	sh.code = SHADER
+	_skin.shader = sh
+	_skin.render_priority = 12
+	bubble.material_override = _skin
+	bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bubble.visible = false
+	add_child(bubble)
+	fit()
+
+
+func _paint(c: Color, rough: float, metal: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	m.metallic = metal
+	return m
+
+
+func _put(to: Node3D, mesh: Mesh, m: Material, at: Vector3, turn := Vector3.ZERO) -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	n.mesh = mesh
+	n.material_override = m
+	n.position = at
+	n.rotation = turn
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	to.add_child(n)
+	return n
+
+
+func fit() -> void:
+	for k: String in _parts:
+		var has := int(Galaxy.upgrades.get(k, 0))
+		for i in (_parts[k] as Array).size():
+			for n: Node3D in _parts[k][i]: n.visible = i < has
+
+
+## The field takes a hit from this side (world direction).
+func flash(from: Vector3) -> void:
+	_hit = 1.0
+	_way = (ship.basis.transposed() * from).normalized()
+	_skin.set_shader_parameter(&"way", (_way / bubble.scale).normalized())
+
+
+func update(dt: float) -> void:
+	_hit = maxf(_hit - dt * 2.4, 0.0)
+	bubble.visible = _hit > 0.0
+	_skin.set_shader_parameter(&"hit", _hit)
+	_skin.set_shader_parameter(&"bright", lerpf(0.035, 0.42, ship.daylight))

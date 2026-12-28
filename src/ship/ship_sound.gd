@@ -26,7 +26,7 @@ func _ready() -> void:
 		AudioServer.set_bus_name(AudioServer.bus_count - 1, &"Outside")
 		AudioServer.add_bus_effect(AudioServer.bus_count - 1, AudioEffectLowPassFilter.new())
 	_muffle = AudioServer.get_bus_effect(AudioServer.get_bus_index(&"Outside"), 0)
-	for k: String in ["engine", "boost", "wind", "underwater"]:
+	for k: String in ["engine", "boost", "wind", "underwater", "roll"]:
 		var path := "res://assets/sounds/%s.ogg" % k
 		if not ResourceLoader.exists(path):
 			path = "res://assets/sounds/%s.wav" % k
@@ -63,7 +63,7 @@ func _ready() -> void:
 		p.bus = &"Outside"
 		add_child(p)
 		_far.append(p)
-	for p: AudioStreamPlayer in [_shots, _once, _alarm, _hits, _warn, _bell]:
+	for p: AudioStreamPlayer in [_shots, _once, _alarm, _hits, _warn, _bell, _wheels]:
 		add_child(p)
 
 
@@ -96,6 +96,22 @@ func locked() -> void:
 	_bell.play()
 
 
+var _wheels := AudioStreamPlayer.new()
+
+func _ground(what: String, loud: float) -> void:
+	_wheels.stream = load("res://assets/sounds/%s.wav" % what)
+	_wheels.volume_linear = loud
+	_wheels.pitch_scale = randf_range(0.94, 1.06)
+	_wheels.play()
+
+
+func field() -> void:
+	_wheels.stream = load("res://assets/sounds/shield.wav")
+	_wheels.volume_linear = 0.45
+	_wheels.pitch_scale = randf_range(0.9, 1.15)
+	_wheels.play()
+
+
 func wake() -> void:
 	_play("wake", 0.9)
 
@@ -119,7 +135,7 @@ func _battle(dead: bool) -> void:
 		var p := _far[_far_n]
 		if p.playing and (loud < 0.2 or h[0] == "gunfire"): continue
 		_far_n = (_far_n + 1) % _far.size()
-		var what: String = {"missile": "missile", "flares": "flares", "splash": "flak", "flak": "flak", "gunfire": "gun", "falling": "falling", "pop": "pop", "collapse": "collapse", "ground": "crash", "huge": "blast_huge"}.get(h[0], ["explosion", "explosion_2", "explosion_3"].pick_random())
+		var what: String = {"missile": "missile", "flares": "flares", "splash": "flak", "flak": "flak", "gunfire": "gun", "falling": "falling", "pop": "pop", "collapse": "collapse", "ground": "crash", "huge": "blast_huge", "bomb": "bomb", "bomb_fall": "bomb_fall", "saucer": "saucer", "quack": "quack"}.get(h[0], ["explosion", "explosion_2", "explosion_3"].pick_random())
 		if far > 1100.0 and what.begins_with("explosion") or far > 1600.0 and what == "crash": what = "boom_far" # only the low part carries
 		if what == "gun": loud *= 0.35
 		if what == "boom_far": loud *= 2.0
@@ -160,12 +176,17 @@ func update(dt: float) -> void:
 	(_loops.wind as AudioStreamPlayer).pitch_scale = 0.75 + 0.6 * fast
 	_set_level("underwater", 0.7 if wet else 0.0, dt, 7.0)
 	_muffle.cutoff_hz = lerpf(_muffle.cutoff_hz, 500.0 if wet else lerpf(2500.0, 20000.0, clampf(air * 3.0, 0.0, 1.0)), 1.0 - exp(-10.0 * dt))
+	var rolling := flight.mode == Flight.Mode.LANDED
+	_set_level("roll", clampf(speed / 60.0, 0.0, 0.6) if rolling else 0.0, dt, 12.0)
+	(_loops.roll as AudioStreamPlayer).pitch_scale = 0.6 + clampf(speed / 90.0, 0.0, 1.0) * 0.7
 	if war: _battle(dead)
 	for e in flight.events:
 		if e == &"wreck": _play("explosion", 1.0)
 		elif e == &"wing_off": _play("tear", 0.9)
 		elif e == &"scrape": _play("tear", 0.2)
 		elif e == &"sling": _play("missile", 0.9)
+		elif e == &"gear": _ground("gear", 0.55)
+		elif e == &"land": _ground("screech", clampf(flight.touch_speed / 95.0, 0.25, 0.9))
 		if e in [&"splash_in", &"splash_out", &"skip"]:
 			_splash.stream = _splashes.pick_random()
 			_splash.pitch_scale = randf_range(0.6, 0.8)

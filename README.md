@@ -17,15 +17,15 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 | G | Next weapon |
 | M | Star map: arrows choose, Enter jumps |
 | N | Fly with a friend on the same wifi |
-| R | Go back in time about 9 seconds (any time, more than once) |
+| B | Guided bomb: it steers itself onto the marked tank, gun or boat below you |
+| Esc, then R | Go back in time about 9 seconds (after a crash, R alone) |
 | Enter | Start over after a crash |
 | Esc | Pause and show more keys: T time of day, I flip up and down, H hide the display |
 
 - **Stall:** too slow, or pulling too hard, and the wing lets go. Let go of S, add power, wait for speed.
-- **Land:** slow to about 300 km/h over flat, open ground and tap W to sink gently. Hold Shift to take off again.
+- **Land:** slow to about 300 km/h over flat, open ground and tap W to sink gently. The wheels come out by themselves and the bottom line talks you down. Shift takes off. Stopped, let go of Control and press it again to back up; A and D turn.
 - **Dive:** point the nose steeply into the sea. Belly first at speed breaks the ship. Flat and fast skips.
 - **Trees and boulders are solid.** Clipping a tree with a wing tears the wing off. You can fly under the giant trees.
-- **Cruise:** above 6 km at full power, keep holding Shift.
 
 ## What to do out there
 - **Follow the marker** to the nearest stronghold. A world has up to five: towns, fleets, and sky patrols.
@@ -48,8 +48,15 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Buildings fall** if you shoot them enough. Bring down three in a peaceful town and it turns on you.
 - **Weapons** look and sound different by kind, and Quiet ones really are quiet.
 - **Damage stays.** Light hits make the plane pull to one side and turn slower. Badly hit, the engines cough and lose power. Below about a fifth you are going down: glide to a landing.
-- **Salvage:** everything you shoot down pays salvage. Stop in a town that is not your enemy and three offers come up: a weapon, an upgrade, and a pilot or a rumour. A and D choose, Space buys, Shift takes off. There are new offers after you settle another place.
-- **Repairs:** land in any town that is not your enemy (the green cross shows the nearest one) for a full repair. Beating a raid wave gives back a quarter, every old gate some, and all nine gates everything. Landing on open ground only patches you up to 60%.
+- **Salvage:** everything you shoot down pays salvage. Stop in a town that is not your enemy and four offers come up: a weapon, two upgrades, and a pilot or a rumour. A and D choose, Space buys, Shift takes off. There are new offers after you settle another place.
+- **Repairs:** land in any town that is not your enemy (the green cross shows the nearest one). A full repair takes up to 20 seconds, and includes a new wing. Landing on open ground only patches you up to 60%. Nothing repairs you in the air, except the Mender ability.
+- **Parked, you are left alone** unless you shoot.
+- **Lost wing:** the plane leans that way. Steer against it and land.
+- **Upgrades you can see:** a turret that shoots close planes by itself, a force field, steering vanes, armour plates.
+- **More salvage:** beating raid waves (20, 30, 40), settling a place (60, bosses 150), secrets (100), all nine gates (150), and stunts: through arches, bones and between towers, under giant trees, very low, low and upside down. Stunts in a row multiply up to 5 times.
+- **Compass at the top:** houses are towns, diamonds are fleets and patrols, question marks are secrets. Green ones are settled.
+- **Cruise** also works from about 2.7 km up when no enemies are near: hold Shift.
+- **Surprises:** a golden raider that runs from you, and others you can find yourself.
 
 ## With a friend
 1. Send them `build/Flight Simulator.zip` (they need a Mac with an Apple chip). They unzip it and open the app. macOS blocks it the first time, because it is not from the App Store:
@@ -64,7 +71,7 @@ macOS uses Control + arrow keys to switch desktops, so do not press those togeth
 
 ## For building
 - **Never run more than one copy of the game at once.** It most likely crashed the Mac's graphics driver twice (2026-12-28). `tools/try.sh` and `tools/shot.sh` refuse to start a second copy.
-- Tests without graphics: `tools/battles.sh`, and `TEST=test_campaign`, `test_galaxy`, `test_flight`, `test_capital`, `test_wing`, `test_halo`, `test_hollow`, `test_leviathan`, `test_gates`, `test_warden`, `test_storm` or `test_net` before it; `TEST=all` runs every one
+- Tests without graphics: `tools/battles.sh`, and `TEST=test_campaign`, `test_galaxy`, `test_flight`, `test_capital`, `test_wing`, `test_halo`, `test_hollow`, `test_leviathan`, `test_gates`, `test_warden`, `test_storm`, `test_extras` or `test_net` before it; `TEST=all` runs every one
 - Build the app: `godot --headless --path . --export-release Mac`
 - Checks in the real game: `godot --path . -- shot=x keys=1 at=sea alt=3000`, `crash=1`, `lap=8`, `switch=1`, `trial=12`; `friend=1` adds a pretend friend
 - Pictures: `tools/shot.sh "shot=name at=coast fly=reef alt=-60"`; manoeuvres are in `src/pilot.gd`

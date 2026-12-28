@@ -95,3 +95,6 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - Test windows stay off the screen and never take the keyboard (tools/quiet.m, used by one_copy.sh). SHOW=1 shows them.
 - The plane is made by tools/build_ship.py; parts that move together are joined, and wreck.gd groups small parts by the start of their name.
 - On a slow or busy Mac the game first draws fewer trees, then a smaller 3D picture (main.gd _ease).
+
+- Bombs (war/bombs.gd), bought parts you can see (ship/kit.gd), stunts (world/stunts.gd), golden raider, visitor and duck (world/surprises.gd). Pictures: kit=1, meet=duck|visitor|gold.
+- Nothing heals in the air but Mender. Parked and not shooting, Player.resting() keeps enemies off you.
