@@ -4,11 +4,12 @@ shader_type spatial;
 uniform vec3 trim : source_color = vec3(0.1, 0.7, 0.8);
 uniform vec3 trim2 : source_color = vec3(1.0, 0.3, 0.6);
 uniform float night = 0.0;
+instance uniform float own_id = -1.0;
 varying float v_id;
 varying float v_h;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
-void vertex() { v_id = fract(MODEL_MATRIX[3].x * 0.0) + float(INSTANCE_ID) * 7.31; v_h = VERTEX.y; }
+void vertex() { v_id = fract(MODEL_MATRIX[3].x * 0.0) + (own_id < 0.0 ? float(INSTANCE_ID) : own_id) * 7.31; v_h = VERTEX.y; }
 void fragment() {
 	float px = max(length(fwidth(UV)), 1e-3);
 	float kind = h21(vec2(v_id, 2.0));

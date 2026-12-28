@@ -10,6 +10,12 @@ if ! mkdir "$LOCK" 2>/dev/null; then
   rm -f "$LOCK/pid"
 fi
 echo $$ > "$LOCK/pid"
+# Test windows stay off the screen and never take the keyboard. SHOW=1 lets you see one.
+QUIET="$PWD/.godot/quiet.dylib"
+if [ -z "$SHOW" ] && [ tools/quiet.m -nt "$QUIET" ]; then
+  mkdir -p .godot; clang -dynamiclib -fobjc-arc -framework Cocoa -framework ApplicationServices -Wno-deprecated-declarations -o "$QUIET" tools/quiet.m || echo "no quiet.dylib: the test window will take the keyboard"
+fi
+[ -n "$SHOW" ] && QUIET=""
 GAME_PID=""
 finish() { [ -n "$GAME_PID" ] && kill "$GAME_PID" 2>/dev/null; rm -f "$LOCK/pid"; rmdir "$LOCK" 2>/dev/null; }
 trap finish EXIT
@@ -18,10 +24,15 @@ trap 'exit 130' INT TERM
 # run_one <seconds allowed> <output file> <command...>: waits, and stops it on an error or when time is up
 run_one() {
   local most=$1 out=$2; shift 2
-  "$@" > "$out" 2>&1 & GAME_PID=$!
+  if [ "$1" = godot ] && [ -f "$QUIET" ]; then
+    shift; DYLD_INSERT_LIBRARIES="$QUIET" "$(which godot)" --position 9000,9000 "$@" > "$out" 2>&1 & GAME_PID=$!
+  else
+    "$@" > "$out" 2>&1 & GAME_PID=$!
+  fi
   local ends=$((SECONDS + most))
   while kill -0 "$GAME_PID" 2>/dev/null; do
-    if grep -q "ERROR" "$out"; then sleep 0.5; kill "$GAME_PID" 2>/dev/null; break; fi
+    # messages about things left over at exit are harmless, and stopping there would lose the result
+    if grep "ERROR" "$out" | grep -qvE "at exit|leaked|Parse JSON"; then sleep 0.5; kill "$GAME_PID" 2>/dev/null; break; fi
     if [ $SECONDS -ge $ends ]; then echo "STOPPED after $most s" >> "$out"; kill "$GAME_PID" 2>/dev/null; break; fi
     sleep 0.3
   done

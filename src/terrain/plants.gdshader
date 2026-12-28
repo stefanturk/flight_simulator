@@ -154,7 +154,7 @@ void fragment() {
 #else
 		BACKLIGHT = col * vec3(0.42, 0.45, 0.22) * leaf * ao;
 #endif
-#ifdef CROWN
+#if defined(CROWN) && !defined(TOWN)
 		ALBEDO *= vec3(0.80, 1.12, 0.62);
 #endif
 		AO = mix(0.35, 1.0, ao) * mix(0.6, 1.0, clamp(p.y + 0.6, 0.0, 1.0));

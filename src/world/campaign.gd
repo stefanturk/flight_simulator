@@ -39,7 +39,7 @@ var downtown: City
 var serpent := false # a leviathan lives here
 var warden := false # nobody lives here but the Warden
 var _hits := 0
-var _kits := {}
+var town: Town
 signal site_won(s: Site, friendly: bool)
 
 const NEAR := 11000.0
@@ -192,38 +192,8 @@ func _build(s: Site) -> void:
 		downtown.build(s, rng, frame.radius)
 		_runway(s)
 		return
-	if _kits.is_empty():
-		_kits = {"tower": [builder.tower(), builder.tower()], "hall": [builder.hall()], "block": [builder.block(), builder.block()], "mast": [builder.mast()]}
-	var spots := {}
-	for i in 90:
-		var a := rng.randf() * TAU
-		var r := sqrt(rng.randf_range(0.10, 0.80)) * s.pad
-		var x := cos(a) * r
-		var z := sin(a) * r
-		var kind: String = ["tower", "tower", "block", "block", "block", "hall", "mast"][rng.randi() % 7]
-		var n: int = rng.randi() % _kits[kind].size()
-		var made: Array = _kits[kind][n]
-		if absf(x) < float(made[1]) + 48.0: continue # keep the runway and its approach clear
-		var free := true
-		for o in s.solids: free = free and Vector2(x - o[0], z - o[1]).length() > float(made[1]) + float(o[2]) + 5.0
-		if not free: continue
-		var size := rng.randf_range(0.8, 1.15)
-		var stand := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, -(x * x + z * z) / (2.0 * frame.radius), z))
-		s.solids.append([x, z, float(made[1]) * size, float(made[2]) * size, 0.0, -1.0, null, 0, stand, 0.5])
-		s.solids[-1][4] = tough(s.solids[-1])
-		spots.get_or_add([kind, n], []).append(s.solids[-1])
-	for key: Array in spots:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = _kits[key[0]][key[1]][0]
-		mm.instance_count = spots[key].size()
-		for i in spots[key].size():
-			mm.set_instance_transform(i, spots[key][i][8])
-			spots[key][i][6] = mm
-			spots[key][i][7] = i
-		var mi := MultiMeshInstance3D.new()
-		mi.multimesh = mm
-		s.node.add_child(mi)
+	if town == null: town = Town.new(builder, world_seed, frame.radius)
+	town.build(s, rng)
 	_runway(s)
 
 
@@ -320,6 +290,7 @@ func fell(s: Site, i: int, team := Unit.Team.RAIDERS) -> void:
 	mm.set_instance_transform(o[7], (o[8] as Transform3D).scaled_local(Vector3.ONE * 0.0001))
 	var m := MeshInstance3D.new()
 	m.mesh = mm.mesh
+	m.set_instance_shader_parameter(&"own_id", float(o[7])) # it keeps its colour and its windows
 	m.transform = o[8]
 	s.node.add_child(m)
 	if _heap == null: _heap = builder.heap()
