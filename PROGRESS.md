@@ -47,4 +47,11 @@ Rules: work on main, commit each working step, no push, stop after stage 1.
 - src/war: Unit, War, Fx. One 60 s air fight gave: 1 fighter downed, hull 44, 0.24 ms per step. Later AI changes, land, and sea fights are UNTESTED.
 - THE MAC PANICKED TWICE (7:43 and 8:25) in the GPU driver ("No free block found for SKU stream") while tools/try.sh ran three copies at once. Likely cause, not proven; the new effects could be part of it.
 - Rules since then: one copy at a time, 60 fps cap, 60 s limit, battles in tests/test_war.gd without graphics. Commit before every launch with graphics.
-- NEXT: run test_war.gd, then one short graphics run, then pictures and frame times, then bases on planets, conquer or befriend, generated weapons, galaxy.
+
+## Conquest and galaxy (2026-12-28)
+- src/world: Campaign (strongholds, raids), Builder (towns), Galaxy (28 worlds, save in user://galaxy.json), Gear (weapons, abilities), Jump (tunnel), Landmarks (giant shapes, per-cell from the seed).
+- Test runs never read or write the save: Galaxy.keep is only true with no command line options.
+- Pictures: star=N picks a world, site=N or mark=arch|canopy|spire|ribs|crystal starts beside something, back= and over= move the start.
+- Uncapped at 1080p beside the first town: 15.8 ms, so little room for more graphics. Trees 2.5, sun shadows 1.9, clouds 1.5 ms.
+- The crash check needs land below: crash=1 at=coast site=0 back=2500 alt=600.
+- NEXT: capital ship, wingmen, life around the plane, halo and hollow worlds, two players on one wifi.

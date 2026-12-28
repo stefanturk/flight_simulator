@@ -25,14 +25,21 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Trees are solid.** A wing hit tears the wing off.
 - **Cruise:** above 6 km at full power, keep holding Shift.
 
+## What to do out there
+- **Follow the marker** to the nearest stronghold. A world has up to five: towns, fleets, and sky patrols.
+- **Friend:** raiders attack towns when you come close. Shoot the raiders down, then land on the runway.
+- **Conquer:** shoot the locals and the whole world turns on you. Destroy the defenses, then land. Fleets and sky patrols need no landing.
+- Each stronghold gives a generated weapon with a quirk. Settle every stronghold on a world to get an ability.
+- **M** opens the star map: 28 worlds, each with its own sky, plants, and landmarks. Progress saves by itself.
+- Your hull mends a few seconds after the last hit.
+
 macOS uses Control + arrow keys to switch desktops, so do not press those together
 (or turn it off in System Settings > Keyboard > Keyboard Shortcuts > Mission Control).
 
 ## For building
 - **Never run more than one copy of the game at once.** It most likely crashed the Mac's graphics driver twice (2026-12-28). `tools/try.sh` and `tools/shot.sh` refuse to start a second copy.
-- Battles without graphics: `godot --headless --path . -s tests/test_war.gd`
+- Tests without graphics: `tools/battles.sh`, and `TEST=test_campaign`, `TEST=test_galaxy`, or `TEST=test_flight` before it
 - Build the app: `godot --headless --path . --export-release Mac`
-- Tests: `godot --headless --path . -s tests/test_flight.gd` and `tests/test_frame.gd`
 - Checks in the real game: `godot --path . -- shot=x keys=1 at=sea alt=3000`, `crash=1`, `lap=8`, `switch=1`, `trial=12`
 - Pictures: `tools/shot.sh "shot=name at=coast fly=reef alt=-60"`; manoeuvres are in `src/pilot.gd`
 - What each part costs: `godot --path . -- shot=x profile=1 at=coast fly=level alt=350`
