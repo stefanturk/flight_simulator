@@ -27,7 +27,7 @@ static func glow(env: Environment) -> void:
 	env.glow_hdr_threshold = 3.0
 	env.glow_hdr_scale = 1.2
 	env.glow_hdr_luminance_cap = 18.0
-	for i in 7: env.set_glow_level(i, [0.0, 0.9, 0.8, 0.7, 0.5, 0.0, 0.0][i])
+	for i in 7: env.set_glow_level(i, [0.0, 0.9, 1.0, 0.9, 0.0, 0.0, 0.0][i])
 
 
 ## An explosion bends the picture as its wave passes.

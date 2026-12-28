@@ -15,6 +15,11 @@ const FACES := [
 	[Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)], [Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)]]
 
 
+class Grove: # the trees of one kind on a tile, at four levels of detail made when needed
+	var list := PackedFloat32Array()
+	var sets: Array[MultiMesh] = [null, null, null, null] # near, middle, far, thin
+
+
 class Tile:
 	var face: int
 	var level: int
@@ -30,12 +35,12 @@ class Tile:
 	var node: MeshInstance3D
 	var wood: MultiMeshInstance3D # trees, only on tiles of the forest level
 	var wood_frame := -1
-	var trees: MultiMesh # null until the list arrives, empty where nothing grows
-	var trees_mid: MultiMesh
-	var trees_thin: MultiMesh # half as many, a little larger, for far away
-	var trees_near: MultiMesh
+	var groves: Array[Grove] = [] # pines, then leafy trees; none until the list arrives
 	var trees_asked := false
 	var tree_list := PackedFloat32Array()
+	var rock_list := PackedFloat32Array()
+	var rocks: MultiMesh
+	var rocks_far: MultiMesh # only the big ones, with few faces
 	var reef: Array = [] # four kinds of sea growth
 	var reef_nodes: Array = []
 	var reef_frame := -1
@@ -48,6 +53,7 @@ var mountain_height := 2600.0
 var peaks := 1.0
 var sea_bias := 0.04
 var flora := Vector3.ONE
+var leafy := 0.3 # how many trees are leafy: -1.5 none, 1.5 all
 var rock := Vector3.ONE
 var max_level := 11
 var split_factor := 2.3
@@ -89,10 +95,15 @@ var _probe_result := PackedFloat32Array()
 const PROBES := 96
 const PADS := 24
 const TREE_REACH := 3800.0
-var tree_reach := TREE_REACH # drawn in when a scene is too heavy, see tune_trees
+var tree_reach := 2900.0 # drawn in when a scene is too heavy, see tune_trees
 const TREE_NEAR := 200.0
 const TREE_MID := 850.0
 const TREE_THIN := 1900.0
+const ROCK_REACH := 1700.0
+var _rock_mesh: ArrayMesh
+var _rock_far: ArrayMesh
+static var skip := "" # parts left out, for measuring
+var _rock_material := ShaderMaterial.new()
 const TREE_TRIES := 1600
 var _wood_level := 8
 var _wood_material: ShaderMaterial
@@ -101,6 +112,7 @@ var _tree_near: ArrayMesh
 var _tree_mid: ArrayMesh
 var _tree_far: ArrayMesh
 var _tree_thin: ArrayMesh
+var _leaf_mesh: Array[ArrayMesh] = []
 var _wood_shown: Array[Tile] = []
 var _wood_free: Array[MultiMeshInstance3D] = []
 const REEF_REACH := 300.0
@@ -210,6 +222,17 @@ func _build_forest() -> void:
 		for i in names.size():
 			rm.set_shader_parameter(names[i], l[i])
 		_reef_mat.append(rm)
+	_rock_material.shader = load("res://src/terrain/rock.gdshader")
+	_rock_material.set_shader_parameter(&"planet_radius", frame.radius)
+	_rock_material.set_shader_parameter(&"reach", ROCK_REACH)
+	_rock_material.set_shader_parameter(&"snow_line", mountain_height * 0.52)
+	_rock_material.set_shader_parameter(&"rock", load("res://assets/textures/rock_face_03_diff_2k.jpg"))
+	_rock_material.set_shader_parameter(&"rock_n", load("res://assets/textures/rock_face_03_nor_gl_2k.jpg"))
+	_rock_material.set_shader_parameter(&"rock_tint", rock)
+	_rock_material.set_shader_parameter(&"flora", flora)
+	_rock_mesh = _boulder(10, 6)
+	_rock_far = _boulder(6, 2)
+	_leaf_mesh = [_leafy(5), _leafy(3), _leafy(1)]
 	_tree_near = _tree_mesh(6, 10)
 	_tree_mid = _tree_mesh(3, 5)
 	_tree_far = _tree_mesh(1, 3)
@@ -217,6 +240,21 @@ func _build_forest() -> void:
 	var wide := SurfaceTool.new()
 	wide.append_from(_tree_far, 0, Transform3D(Basis.from_scale(Vector3(1.38, 1.08, 1.38)), Vector3.ZERO))
 	_tree_thin = wide.commit()
+	wide = SurfaceTool.new()
+	wide.append_from(_leaf_mesh[2], 0, Transform3D(Basis.from_scale(Vector3(1.38, 1.08, 1.38)), Vector3.ZERO))
+	_leaf_mesh.append(wide.commit())
+
+
+func _grove(g: Grove, kind: int, level: int) -> MultiMesh:
+	if g.sets[level] == null:
+		var mesh: Mesh = [_tree_near, _tree_mid, _tree_far, _tree_thin][level] if kind == 0 else _leaf_mesh[level]
+		var list := g.list
+		if level == 3: # half as many, a little larger
+			list = PackedFloat32Array()
+			for i in range(0, g.list.size() - 15, 32): list.append_array(g.list.slice(i, i + 16))
+			if list.is_empty(): list = g.list
+		g.sets[level] = _tree_set(mesh, list)
+	return g.sets[level]
 
 
 func _tree_set(mesh: Mesh, list: PackedFloat32Array) -> MultiMesh:
@@ -268,11 +306,97 @@ func _tree_mesh(tiers: int, sides: int) -> ArrayMesh:
 	return st.commit()
 
 
+## A leafy tree 1 m tall. Vertex red = how open to the sky, green = leafy tree, blue = bark.
+func _leafy(detail: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	var tiers := detail + 1
+	var add := func(v: Vector3, n: Vector3, bark: float, open: float) -> void:
+		st.set_uv(Vector2.ZERO)
+		st.set_color(Color(open, 1.0, bark))
+		st.set_normal(n)
+		st.add_vertex(v)
+	if tiers > 2:
+		var n_ := 5 if tiers > 5 else 3
+		for s in n_:
+			var a := TAU * s / n_
+			var b := TAU * (s + 1) / n_
+			var o := [Vector3(cos(a), 0, sin(a)), Vector3(cos(b), 0, sin(b))]
+			var p := [o[0] * 0.034, o[1] * 0.034, o[1] * 0.018 + Vector3(0.02, 0.5, 0), o[0] * 0.018 + Vector3(0.02, 0.5, 0)]
+			for j: int in [0, 1, 2, 0, 2, 3]: add.call(p[j], o[1] if j in [1, 2] else o[0], 1.0, 0.5)
+	var blobs := [[Vector3(0, 0.62, 0), Vector3(0.30, 0.36, 0.30)]]
+	if tiers > 5:
+		blobs = [[Vector3(0, 0.76, 0), Vector3(0.25, 0.24, 0.25)]]
+		for i in 5:
+			var a := TAU * i / 5.0 + rng.randf_range(-0.3, 0.3)
+			var r := rng.randf_range(0.19, 0.27)
+			blobs.append([Vector3(cos(a) * r, rng.randf_range(0.47, 0.68), sin(a) * r), Vector3(1.0, 0.85, 1.0) * rng.randf_range(0.17, 0.22)])
+	elif tiers > 2:
+		blobs = [[Vector3(0.03, 0.66, 0), Vector3(0.37, 0.33, 0.37)]]
+	if tiers < 3: # far away a crown is a low tent of four faces
+		for s in 4:
+			var a := TAU * s / 4.0
+			var b := TAU * (s + 1) / 4.0
+			var o0 := Vector3(cos(a), 0, sin(a))
+			var o1 := Vector3(cos(b), 0, sin(b))
+			add.call(Vector3(0, 1.02, 0), Vector3.UP, 0.0, 1.0)
+			add.call(o0 * 0.40 + Vector3(0, 0.38, 0), (o0 + Vector3(0, 0.35, 0)).normalized(), 0.0, 0.25)
+			add.call(o1 * 0.40 + Vector3(0, 0.38, 0), (o1 + Vector3(0, 0.35, 0)).normalized(), 0.0, 0.25)
+		blobs = []
+	for b: Array in blobs:
+		var ball := SphereMesh.new()
+		ball.radius = 1.0
+		ball.height = 2.0
+		ball.radial_segments = 7 if tiers > 5 else (6 if tiers > 2 else 4)
+		ball.rings = 3 if tiers > 5 else (2 if tiers > 2 else 1)
+		var arr := ball.get_mesh_arrays()
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		for n in idx.size():
+			var i := idx[n]
+			var c := n - n % 3
+			if (v[idx[c + 1]] - v[idx[c]]).cross(v[idx[c + 2]] - v[idx[c]]).length() < 1e-4: continue # nothing to see at the poles
+			var lump := 1.0 + 0.16 * sin(v[i].x * 5.0 + v[i].y * 3.0 + b[0].x * 40.0) * float(tiers > 2)
+			var at: Vector3 = b[0] + v[i] * b[1] * lump
+			add.call(at, (v[i] * 0.6 + (at - Vector3(0, 0.5, 0)).normalized() * 0.7).normalized(), 0.0, clampf(0.35 + (at.y - 0.4) * 1.2 + v[i].y * 0.25, 0.1, 1.0))
+	st.index()
+	return st.commit()
+
+
+## A rough boulder about 1 m in radius.
+func _boulder(around: int, up: int) -> ArrayMesh:
+	var ball := SphereMesh.new()
+	ball.radius = 1.0
+	ball.height = 2.0
+	ball.radial_segments = around
+	ball.rings = up
+	var arr := ball.get_mesh_arrays()
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var noise := FastNoiseLite.new()
+	noise.seed = 12
+	noise.frequency = 0.55
+	var cuts := [Vector3(0.7, 0.5, 0.2), Vector3(-0.6, 0.6, 0.4), Vector3(0.1, 0.8, -0.7), Vector3(-0.3, 0.2, -0.9), Vector3(0.9, -0.1, -0.4), Vector3(0.2, 0.3, 0.95), Vector3(-0.95, 0.1, -0.1)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i: int in arr[Mesh.ARRAY_INDEX]:
+		var p := v[i] * (1.0 + noise.get_noise_3dv(v[i]) * 0.45)
+		for c: Vector3 in cuts: # flat broken faces
+			var over := p.dot(c.normalized()) - 0.74
+			if over > 0.0: p -= c.normalized() * over * 0.9
+		st.set_smooth_group(0)
+		st.add_vertex(p)
+	st.index()
+	st.generate_normals()
+	return st.commit()
+
+
 ## The tree touching a ship at the frame's centre, as [sideways offset, true if it hits the body], or empty.
 func hit_tree(at: Basis, height: float, ground: float, slope: Vector3) -> Array:
 	var dir := frame.up_dir()
 	for t in _wood_shown:
-		if t.tree_list.is_empty() or t.size <= 0.0:
+		if t.tree_list.is_empty() and t.rock_list.is_empty() or t.size <= 0.0:
 			continue
 		var f: Array = FACES[t.face]
 		var along: float = dir.dot(f[0])
@@ -288,12 +412,22 @@ func hit_tree(at: Basis, height: float, ground: float, slope: Vector3) -> Array:
 				if not t.tree_cells.has(c):
 					t.tree_cells[c] = []
 				t.tree_cells[c].append(i)
+			for i in t.rock_list.size() / 16: # stones are counted below zero
+				if t.rock_list[i * 16 + 14] < 0.72: continue # too small to matter
+				t.tree_cells.get_or_add(Vector2i(int(t.rock_list[i * 16 + 12] * 40.0), int(t.rock_list[i * 16 + 13] * 40.0)), []).append(-1 - i)
 		var b := frame.basis()
 		var du: Vector3 = b * (f[1] as Vector3) * t.size
 		var dv: Vector3 = b * (f[2] as Vector3) * t.size
 		for y in range(-1, 2):
 			for x in range(-1, 2):
 				for i: int in t.tree_cells.get(Vector2i(int(gu * 40.0) + x, int(gv * 40.0) + y), []):
+					if i < 0:
+						var k := (-1 - i) * 16
+						var gap := du * (t.rock_list[k + 12] - gu) + dv * (t.rock_list[k + 13] - gv)
+						gap.y = 0.0
+						var wide := 0.7 + 7.5 * pow(t.rock_list[k + 14], 5.0)
+						if gap.length() < wide * 0.9 + 1.5 and height - ground < wide * 0.65: return [gap.dot(at.x), true, "Hit a boulder"]
+						continue
 					var off := du * (t.tree_list[i * 16 + 12] - gu) + dv * (t.tree_list[i * 16 + 13] - gv)
 					off.y = 0.0
 					var z: float = t.tree_list[i * 16 + 14]
@@ -318,20 +452,20 @@ func tune_trees(gpu_ms: float, dt: float) -> void:
 	_busy_ms = lerpf(_busy_ms, gpu_ms, 1.0 - exp(-1.5 * dt))
 	var go := clampf((13.9 - _busy_ms) / 1.0, -1.0, 1.0)
 	if absf(go) < 0.35: return
-	tree_reach = clampf(tree_reach + go * 420.0 * dt, 1700.0, TREE_REACH)
+	tree_reach = clampf(tree_reach + go * 900.0 * dt, 1700.0, TREE_REACH)
 	for m: ShaderMaterial in [_wood_material, _wood_material_near]: m.set_shader_parameter(&"reach", tree_reach)
 
 
 ## Shows the trees of a forest tile that is on screen and near enough.
 func _show_forest(t: Tile, d: float) -> void:
-	if t.trees == null:
+	if t.groves.is_empty():
 		if not t.trees_asked:
 			t.trees_asked = true
 			RenderingServer.call_on_render_thread(_rt_trees.bind(_push(t), t))
 		return
 	if _cam.y < 25.0 and d < REEF_REACH and not t.reef.is_empty():
 		_show_reef(t)
-	if t.trees.instance_count == 0:
+	if t.tree_list.is_empty() and t.rock_list.is_empty():
 		return
 	t.wood_frame = _frame_no
 	if t.wood == null:
@@ -345,6 +479,16 @@ func _show_forest(t: Tile, d: float) -> void:
 			sh.material_override = _wood_material
 			sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			m.add_child(sh)
+			var st := MultiMeshInstance3D.new()
+			st.material_override = _rock_material
+			st.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			m.add_child(st)
+			for i in 2: # leafy trees, and their shadows
+				var lf := MultiMeshInstance3D.new()
+				lf.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+				lf.material_override = _wood_material
+				lf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if i == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+				m.add_child(lf)
 			_wood_free.append(m)
 		t.wood = _wood_free.pop_back()
 		t.wood.visible = true
@@ -363,29 +507,39 @@ func _show_forest(t: Tile, d: float) -> void:
 			high = mountain_height * 1.4
 		var e := t.size + (high - low) * 0.5 + 45.0
 		var mid_up := c.normalized() * (low + high) * 0.5
-		for m: MultiMeshInstance3D in [t.wood, t.wood.get_child(0)]:
+		for m: MultiMeshInstance3D in [t.wood, t.wood.get_child(0), t.wood.get_child(1), t.wood.get_child(2), t.wood.get_child(3)]:
 			m.set_instance_shader_parameter(&"tile_center", Vector4(c.x, c.y, c.z, t.layer))
 			m.set_instance_shader_parameter(&"tile_du", Vector4(du.x, du.y, du.z, 0))
 			m.set_instance_shader_parameter(&"tile_dv", Vector4(dv.x, dv.y, dv.z, 0))
 			m.custom_aabb = AABB(mid_up - Vector3(e, e, e), Vector3(e, e, e) * 2.0)
-	var near := d < TREE_NEAR
-	if near and t.trees_near == null:
-		t.trees_near = _tree_set(_tree_near, t.tree_list)
-	var mid := d < TREE_MID
-	if mid and t.trees_mid == null:
-		t.trees_mid = _tree_set(_tree_mid, t.tree_list)
-	var thin := d > TREE_THIN
-	if thin and t.trees_thin == null:
-		var few := PackedFloat32Array()
-		for i in range(0, t.tree_list.size() - 15, 32):
-			var one := t.tree_list.slice(i, i + 16)
-			few.append_array(one)
-		t.trees_thin = _tree_set(_tree_thin, few)
-	t.wood.multimesh = t.trees_near if near else (t.trees_mid if mid else (t.trees_thin if thin and t.trees_thin.instance_count > 0 else t.trees))
-	t.wood.material_override = _wood_material_near if near else _wood_material
-	var shade := t.wood.get_child(0) as MultiMeshInstance3D
-	shade.multimesh = t.trees_mid
-	shade.visible = near
+	for k in 2:
+		var g := t.groves[k]
+		# round crowns keep their shape with fewer faces; in heavy scenes detail is drawn in along with the forest
+		var close := (1.0 if k == 0 else 0.6) * maxf(tree_reach / TREE_REACH, 0.75)
+		var level := 0 if d < TREE_NEAR * close else (1 if d < TREE_MID * close else (3 if d > TREE_THIN * close else 2))
+		var show_ := (t.wood if k == 0 else t.wood.get_child(2)) as MultiMeshInstance3D
+		var shade := t.wood.get_child(0 if k == 0 else 3) as MultiMeshInstance3D
+		if g.list.is_empty() or skip.contains("leaf") and k == 1 or skip.contains("pine") and k == 0:
+			show_.multimesh = null
+			shade.visible = false
+			continue
+		show_.multimesh = _grove(g, k, level)
+		show_.material_override = _wood_material_near if level == 0 and not skip.contains("cut") else _wood_material
+		shade.visible = level == 0 and not skip.contains("shade")
+		if level == 0: shade.multimesh = _grove(g, k, 1)
+	var stones := t.wood.get_child(1) as MultiMeshInstance3D
+	stones.visible = not skip.contains("rock") and d < ROCK_REACH and not t.rock_list.is_empty()
+	if stones.visible:
+		if d < 350.0:
+			if t.rocks == null: t.rocks = _tree_set(_rock_mesh, t.rock_list)
+			stones.multimesh = t.rocks
+		else:
+			if t.rocks_far == null:
+				var big := PackedFloat32Array()
+				for i in range(0, t.rock_list.size(), 16): if t.rock_list[i + 14] > 0.62: big.append_array(t.rock_list.slice(i, i + 16))
+				t.rocks_far = _tree_set(_rock_far, big)
+			stones.multimesh = t.rocks_far
+	stones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d < 200.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_wood_shown.append(t)
 
 
@@ -589,10 +743,10 @@ func _evict_below(t: Tile) -> bool:
 	if t.layer >= 0:
 		_free_layers.append(t.layer)
 		t.layer = -1
-		t.trees = null
-		t.trees_thin = null
-		t.trees_near = null
-		t.trees_mid = null
+		t.groves = []
+		t.rocks = null
+		t.rocks_far = null
+		t.rock_list = PackedFloat32Array()
 		t.trees_asked = false
 		t.reef.clear()
 		t.tree_list = PackedFloat32Array()
@@ -688,6 +842,7 @@ func _publish() -> void:
 	material.set_shader_parameter(&"normals", _normals)
 	_wood_material.set_shader_parameter(&"heights", _heights)
 	_wood_material_near.set_shader_parameter(&"heights", _heights)
+	_rock_material.set_shader_parameter(&"heights", _heights)
 	for rm in _reef_mat:
 		rm.set_shader_parameter(&"heights", _heights)
 
@@ -739,6 +894,8 @@ func _got_trees(t: Tile, data: PackedByteArray) -> void:
 		return
 	var count := mini(data.decode_u32(0), TREE_TRIES)
 	var all := data.slice(64, 64 + count * 64).to_float32_array()
+	t.rock_list = PackedFloat32Array()
+	t.tree_cells = {}
 	var land := PackedFloat32Array()
 	var kinds: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
 	for i in count:
@@ -746,10 +903,29 @@ func _got_trees(t: Tile, data: PackedByteArray) -> void:
 		if one[14] < 0.0:
 			one[14] = -one[14]
 			kinds[int(one[15] * 3.999)].append_array(one)
+		elif one[15] >= 2.0:
+			one[15] -= 2.0
+			t.rock_list.append_array(one)
 		else:
 			land.append_array(one)
 	t.tree_list = land
-	t.trees = _tree_set(_tree_far, land)
+	t.rocks = null
+	t.rocks_far = null
+	# leafy trees and pines grow in patches that run into each other
+	var standing := PackedFloat32Array()
+	var kin: Array[Grove] = [Grove.new(), Grove.new()]
+	var face: Array = FACES[t.face]
+	for i in range(0, land.size(), 16):
+		var q: Vector3 = (face[0] + face[1] * (t.u + (land[i + 12] * 2.0 - 1.0) * t.half) + face[2] * (t.v + (land[i + 13] * 2.0 - 1.0) * t.half)).normalized() * frame.radius
+		var blend := sin(q.x / 210.0) * sin(q.z / 170.0) + sin(q.y / 130.0 + q.x / 330.0) * 0.6 + (fposmod(land[i + 15] * 53.3, 1.0) - 0.5) * 1.1
+		var one := land.slice(i, i + 16)
+		if blend > -leafy:
+			if fposmod(one[15] * 91.7, 1.0) < 0.38: continue # leafy crowns are wide: fewer stand on the same ground
+			kin[1].list.append_array(one)
+		else: kin[0].list.append_array(one)
+		standing.append_array(one)
+	t.tree_list = standing
+	t.groves = kin
 	t.reef.clear()
 	for k in 4:
 		t.reef.append(_tree_set(_reef_mesh[k], kinds[k]) if not kinds[k].is_empty() else null)
@@ -788,6 +964,7 @@ func _exit_tree() -> void:
 	material.set_shader_parameter(&"normals", null)
 	_wood_material.set_shader_parameter(&"heights", null)
 	_wood_material_near.set_shader_parameter(&"heights", null)
+	_rock_material.set_shader_parameter(&"heights", null)
 	for rm in _reef_mat:
 		rm.set_shader_parameter(&"heights", null)
 	RenderingServer.call_on_render_thread(func() -> void:

@@ -253,10 +253,19 @@ void main() {
 		if (pads[i * 2].w <= 0.0) break;
 		if (length(dir - pads[i * 2].xyz) * pc.origin.w < pads[i * 2].w * 1.25) return;
 	}
-	if (r2.x >= grow) return;
+	bool stone = false;
+	if (r2.x >= grow) {
+		if (sea || h < 3.0) return;
+		// boulders: a few everywhere, many below steep ground, and in loose fields
+		vec3 q = dir * pc.origin.w;
+		float field = smoothstep(0.12, 0.55, noised(q / 260.0 + 71.0).x + noised(q / 90.0 + 5.0).x * 0.4);
+		float steep = smoothstep(0.97, 0.86, f) * smoothstep(0.58, 0.72, f);
+		if (r2.z >= 0.010 + field * 0.10 + steep * 0.16) return;
+		stone = true;
+	}
 	uint k = atomicAdd(count, 1u) * 16u;
 	for (uint j = 0u; j < 12u; j++) data[k + j] = (j == 0u || j == 5u || j == 10u) ? 1.0 : 0.0;
-	data[k + 12u] = uv.x; data[k + 13u] = uv.y; data[k + 14u] = sea ? -r.z - 0.001 : r.z; data[k + 15u] = r2.y;
+	data[k + 12u] = uv.x; data[k + 13u] = uv.y; data[k + 14u] = sea ? -r.z - 0.001 : r.z; data[k + 15u] = stone ? 2.0 + r2.y : r2.y;
 }
 #else
 layout(local_size_x = 16) in;

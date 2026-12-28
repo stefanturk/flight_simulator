@@ -281,7 +281,7 @@ func _check_trees() -> void:
 	var hit := terrain.hit_tree(flight.basis, flight.altitude, flight.ground, flight.ground_normal)
 	if hit.is_empty() or (flight.lost_wing != 0.0 and signf(hit[0]) == flight.lost_wing and not hit[1]):
 		return
-	if hit[1]: flight.wreck("Hit a tree")
+	if hit[1]: flight.wreck(hit[2] if hit.size() > 2 else "Hit a tree")
 	else: flight.tear_wing(signf(hit[0]))
 
 

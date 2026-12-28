@@ -23,6 +23,7 @@ var _asked: Array = []
 var _n := 0
 var _looked := Vector3.ZERO
 var _seed := 0
+var _leaf := 0.0 # 1 while making leaves
 
 
 func setup(c: Campaign, star: Galaxy.Star) -> void:
@@ -56,6 +57,7 @@ func setup(c: Campaign, star: Galaxy.Star) -> void:
 		m.set_shader_parameter(&"glow", glow)
 		m.set_shader_parameter(&"glow_on", 1.0 if k == "crystal" else (0.8 if k == "canopy" or rng.randf() < 0.3 else 0.0))
 		m.set_shader_parameter(&"glassy", 1.0 if k == "crystal" else 0.0)
+		m.set_shader_parameter(&"leafy", 1.0 if k == "canopy" else 0.0)
 		for v in 2: shapes.append(_shape(k, rng, m))
 
 
@@ -86,6 +88,7 @@ func _sweep(st: SurfaceTool, path: Array, radii: Array, sides: int, rough: float
 			for v: int in [0, 2, 1, 0, 3, 2]:
 				var mid: Vector3 = path[i] if v < 2 else path[i + 1]
 				st.set_smooth_group(0)
+				st.set_color(Color(_leaf, 0, 0))
 				st.set_normal((q[v] - mid).normalized())
 				st.add_vertex(q[v])
 
@@ -116,10 +119,26 @@ func _shape(kind: String, rng: RandomNumberGenerator, m: Material) -> Array:
 				path.append(Vector3(sin(f * 2.4) * 5.0, f * 92.0 - 8.0, cos(f * 2.0) * 5.0))
 				radii.append(4.0 + 11.0 * pow(1.0 - f, 3.0) + 5.0 * pow(f, 5.0))
 			add.call(path, radii, 14, 0.35)
-			for c in 3:
-				var r: float = [46.0, 31.0, 22.0][c]
-				var o := Vector3(sin(c * 2.2) * c * 16.0, 80.0 + c * 9.0, cos(c * 2.2) * c * 16.0)
-				add.call([o + Vector3(0, -4, 0), o + Vector3(0, 0, 0), o + Vector3(0, 5, 0), o + Vector3(0, 11, 0), o + Vector3(0, 14, 0)], [r * 0.25, r, r * 0.92, r * 0.5, 0.5], 22, 0.3)
+			var crowns := [[Vector3(4, 98, 0), 34.0]]
+			for c in 7: # limbs, each carrying its own cloud of leaves
+				var a := TAU * c / 7.0 + rng.randf_range(-0.25, 0.25)
+				var far := rng.randf_range(27.0, 44.0)
+				var from := Vector3(3, 74.0 + (c % 3) * 4.0, 0) # high enough to fly under
+				var to := Vector3(cos(a) * far, rng.randf_range(83.0, 97.0), sin(a) * far)
+				var limb := []
+				var thick := []
+				for i in 6:
+					var f := i / 5.0
+					limb.append(from.lerp(to, f) + Vector3(0, sin(f * PI) * 2.0, 0))
+					thick.append(lerpf(4.2, 1.3, f))
+				add.call(limb, thick, 7, 0.25)
+				crowns.append([to + Vector3(0, 1, 0), rng.randf_range(17.0, 26.0)])
+			_leaf = 1.0
+			for c: Array in crowns:
+				var r: float = c[1]
+				var o: Vector3 = c[0]
+				add.call([o + Vector3(0, -4, 0), o + Vector3(0, 0, 0), o + Vector3(0, 5, 0), o + Vector3(0, 11, 0), o + Vector3(0, 14, 0)], [r * 0.45, r * 0.95, r, r * 0.66, 0.5], 18, 0.65)
+			_leaf = 0.0
 		"spire":
 			for c in 3:
 				var path := []
@@ -159,6 +178,9 @@ func _shape(kind: String, rng: RandomNumberGenerator, m: Material) -> Array:
 				var r := tall * 0.10
 				add.call([o, o + lean * tall * 0.8, o + lean * tall], [r * 0.8, r, 0.2], 6, 0.0)
 	if kind == "crystal": st.generate_normals(true) # sharp facets
+	elif kind == "canopy":
+		st.index()
+		st.generate_normals() # or the flat tops would be shaded as if they stood upright
 	var mesh := st.commit()
 	if kind == "crystal": # flat faces instead of smooth ones
 		var flat := SurfaceTool.new()

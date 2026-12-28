@@ -43,7 +43,7 @@ func _ready() -> void:
 	cam.rotation_degrees = Vector3(float(opts.get("pitch", "-5")), float(opts.get("yaw", "0")), 0)
 	add_child(cam)
 	# render fewer pixels and let MetalFX rebuild the picture from several frames
-	var scale := float(opts.get("scale", "0.57"))
+	var scale := float(opts.get("scale", "0.50"))
 	if scale < 1.0:
 		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_TEMPORAL
 		get_viewport().scaling_3d_scale = scale
@@ -84,11 +84,13 @@ func _ready() -> void:
 	ocean.appearance.absorption = star.sea
 	add_child(ocean)
 	terrain = PlanetTerrain.new()
+	PlanetTerrain.skip = opts.get("skip", "")
 	add_child(terrain)
 	terrain.seed_value = float(opts.get("seed", str(star.seed_)))
 	terrain.peaks = star.peaks
 	terrain.sea_bias = star.sea_bias
 	terrain.flora = star.flora
+	terrain.leafy = {"green": 0.35, "teal": 0.9, "violet": 0.5, "amber": -0.2, "ember": 0.4, "pale": -0.6, "ocean": 1.2}.get(star.kind, 0.2) if star.number > 0 else 0.05
 	terrain.rock = star.rock
 	terrain.setup(frame)
 	terrain.hold = opts.has("at") or not opts.has("shot")
@@ -532,7 +534,7 @@ func _profile() -> void:
 		sky.set_process(off != "reflection sky" and not none)
 		ocean.set_process(off != "sea waves" and not none)
 		terrain.forests = off != "trees"
-		get_viewport().scaling_3d_scale = 0.5 if off == "half pixels" else 0.57
+		get_viewport().scaling_3d_scale = 0.4 if off == "half pixels" else 0.50
 		air.clouds_on = off != "clouds"
 		air.enabled = off != "air" and not none
 		sky.shadows = off != "sun shadows"

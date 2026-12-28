@@ -243,7 +243,7 @@ void main() {
 			float tn = t0 + (t1 - t0) * f * f;
 			float dt = tn - tp;
 			vec3 rel = rd * mix(tp, tn, jit);
-			vec3 p = cam + rel;
+			vec3 p = cam + rd * (tp + tn) * 0.5; // the air itself is smooth: only the shafts need the jitter
 			float h = altitude(p);
 			vec3 sr, ex; float sm;
 			air(h, sr, sm, ex);
@@ -281,15 +281,17 @@ void main() {
 	float depth = texelFetch(depth_tex, px, 0).r;
 	vec4 v = u.inv_proj * vec4((vec2(px) + 0.5) / u.size.xy * 2.0 - 1.0, max(depth, 1e-7), 1.0);
 	float dist = depth <= 0.0 ? 1e9 : length(v.xyz / v.w);
-	// joint bilateral 3x3: smooths the march noise, keeps silhouettes sharp
+	// joint bilateral 5x5: smooths the march noise, keeps silhouettes sharp
 	ivec2 c = px / DIV;
 	vec3 L = vec3(0.0), T = vec3(0.0);
 	float w = 0.0;
-	for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+	for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
 		ivec2 q = clamp(c + ivec2(x, y), ivec2(0), ivec2(u.size.zw) - 1);
 		vec4 t = texelFetch(in_t, q, 0);
 		vec2 o = (vec2(q) * float(DIV) + float(DIV - 1) * 0.5 - vec2(px)) / float(DIV);
-		float k = exp(-dot(o, o) * 0.38) / (1e-3 + abs(t.a - dist) / max(min(dist, t.a), 1.0));
+		vec2 ao = abs(o) * 0.6; // a smooth window that reaches zero at its edge, or the coarse picture shows as blocks
+		vec2 bw = mix(0.5 * (1.5 - min(ao, 1.5)) * (1.5 - min(ao, 1.5)), 0.75 - ao * ao, lessThan(ao, vec2(0.5)));
+		float k = (bw.x * bw.y + 1e-5) / (1e-3 + abs(t.a - dist) / max(min(dist, t.a), 1.0));
 		L += texelFetch(in_l, q, 0).rgb * k; T += t.rgb * k; w += k;
 	}
 	vec3 s = imageLoad(color, px).rgb;

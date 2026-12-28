@@ -22,7 +22,8 @@ func _initialize() -> void:
 				tried += 1
 				blocked += int(hit.call(Vector3(cos(a * TAU / 12) * r, y, sin(a * TAU / 12) * r)))
 	ok(blocked == 0, "all clear under a giant tree: %d of %d places blocked" % [blocked, tried])
-	ok(hit.call(Vector3(3, 40, 3)) and hit.call(Vector3(25, 80, 10)) and hit.call(Vector3(0, 91, 20)), "but the trunk and the treetop are solid")
+	ok(hit.call(Vector3(3, 40, 3)), "but the trunk is solid")
+	ok(hit.call(Vector3(4, 104, 0)) and hit.call(Vector3(20, 103, 10)) and hit.call(Vector3(0, 103, -20)), "and so is the treetop")
 	# everything you can see is solid: every point of the skin is close to the solid shape, for every kind
 	for kind: String in Landmarks.KINDS:
 		var s := l._shape(kind, rng, StandardMaterial3D.new())

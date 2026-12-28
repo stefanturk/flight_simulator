@@ -26,15 +26,15 @@ void fragment() {
 	vec2 out_way = uv - 0.5;
 	float fringe = r2 * 0.0026;
 	vec3 col;
-	if (rush > 0.01) {
-		float reach = rush * smoothstep(0.10, 0.85, r2) * 0.055;
+	float reach = rush * smoothstep(0.10, 0.85, r2) * 0.055;
+	if (reach > 0.0015) { // only where it can be seen
 		float j = hash(FRAGCOORD.xy + fract(TIME) * 61.0);
 		col = vec3(0.0);
-		for (int i = 0; i < 6; i++) {
-			vec2 q = uv - out_way * reach * (float(i) + j) / 6.0;
+		for (int i = 0; i < 5; i++) {
+			vec2 q = uv - out_way * reach * (float(i) + j) / 5.0;
 			col += vec3(textureLod(screen, q - out_way * fringe, 0.0).r, textureLod(screen, q, 0.0).g, textureLod(screen, q + out_way * fringe, 0.0).b);
 		}
-		col /= 6.0;
+		col /= 5.0;
 	} else col = vec3(textureLod(screen, uv - out_way * fringe, 0.0).r, textureLod(screen, uv, 0.0).g, textureLod(screen, uv + out_way * fringe, 0.0).b);
 
 	// light: a gentle S curve, blue in the shade, warm in the light, and nothing burns out to flat white

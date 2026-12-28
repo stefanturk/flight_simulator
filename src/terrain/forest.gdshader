@@ -11,6 +11,8 @@ instance uniform vec4 tile_du;
 instance uniform vec4 tile_dv;
 varying float v_top;
 varying float v_rnd;
+varying float v_leaf;
+varying vec3 v_obj;
 
 vec2 tex_uv(vec2 uv) { return (uv * 128.0 + 1.5) / 131.0; }
 
@@ -32,7 +34,12 @@ void vertex() {
 	float keep = smoothstep(reach, reach * 0.8, dist);
 	float size = mix(8.0, 21.0, id.z * id.z) * keep;
 	float a = id.w * 97.0;
+	v_leaf = COLOR.g;
+	v_obj = VERTEX * mix(8.0, 21.0, id.z * id.z) + id.w * 50.0;
 	vec3 v = VERTEX;
+#ifdef NEAR
+	v.xz += vec2(sin(TIME * 1.3 + id.w * 40.0), cos(TIME * 1.1 + id.w * 60.0)) * 0.008 * v.y * v.y;
+#endif
 	v.xz = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * v.xz;
 	vec3 nn = NORMAL;
 	nn.xz = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * nn.xz;
@@ -50,7 +57,14 @@ void vertex() {
 void fragment() {
 	float streak = 1.0;
 #ifdef NEAR
-	if (v_top > 0.09) {
+	if (v_leaf > 0.5 && COLOR.b < 0.5) {
+		// clumps of leaves with sky between them at the rim
+		vec3 c = floor(v_obj * 2.6), g = floor(v_obj * 6.5);
+		float n = fract(sin(dot(c, vec3(12.99, 78.23, 37.72))) * 43758.5) * 0.45 + fract(sin(dot(g, vec3(39.3, 11.1, 83.2))) * 24634.6) * 0.55;
+		float rim = abs(dot(normalize(NORMAL), VIEW));
+		if (n > 0.25 + rim * 1.5) discard;
+		streak = 0.55 + 0.75 * n;
+	} else if (v_top > 0.09 && v_leaf < 0.5) {
 		// branches: hanging fingers with needles, gaps between them
 		float a = UV.x * 2.5 + sin(v_top * 90.0) * 0.12;
 		float finger = abs(fract(a) - 0.5) * 2.0;
@@ -60,7 +74,13 @@ void fragment() {
 	}
 #endif
 	vec3 dark = vec3(0.018, 0.034, 0.014), light = mix(vec3(0.075, 0.12, 0.035), vec3(0.13, 0.13, 0.04), v_rnd * v_rnd);
-	ALBEDO = v_top < 0.09 ? vec3(0.07, 0.05, 0.035) : mix(dark, light, clamp(COLOR.r * 0.75 + v_top * 0.35, 0.0, 1.0)) * flora * streak;
+	bool bark = v_leaf > 0.5 ? COLOR.b > 0.5 : v_top < 0.09;
+	if (v_leaf > 0.5) { // brighter than pines, and now and then one in bloom
+		dark = vec3(0.014, 0.030, 0.008);
+		light = mix(vec3(0.060, 0.115, 0.022), vec3(0.115, 0.125, 0.026), v_rnd * v_rnd);
+		if (v_rnd > 0.975) { dark = vec3(0.06, 0.022, 0.012); light = vec3(0.26, 0.10, 0.035); }
+	}
+	ALBEDO = bark ? vec3(0.07, 0.05, 0.035) : mix(dark, light, clamp(COLOR.r * 0.75 + v_top * 0.35, 0.0, 1.0)) * flora * streak;
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.2;
