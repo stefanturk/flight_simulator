@@ -26,6 +26,7 @@ class Star:
 	var serpent := false
 	var gates := false
 	var warden := false
+	var storm := false
 	var odd := "" # something silly to find: banana or disco
 	var links: Array[int] = []
 
@@ -107,6 +108,19 @@ static func make() -> void:
 	stars[17].odd = "disco"
 	stars[17].hour = 17.7
 	stars[17].clue += ", music from nowhere"
+	for i: int in [4, 12, 22]: # 4 is the leviathan's ocean
+		stars[i].storm = true
+		stars[i].clouds = 0.74
+		stars[i].clue += ", storms that never end"
+	# two worlds so small you can lap them in a minute or two
+	var plain := stars.filter(func(s: Star) -> bool: return s.number > 0 and not (s.boss or s.halo or s.hollow or s.serpent or s.gates or s.storm or s.odd != ""))
+	plain.sort_custom(func(a: Star, b: Star) -> bool: return a.radius < b.radius or (a.radius == b.radius and a.number < b.number))
+	for s: Star in plain.slice(0, 2):
+		s.radius = 3000.0
+		s.clouds = 0.0
+		s.sea_bias = 0.12
+		s.peaks = 1.3
+		s.clue = s.clue.replace(", a small moon", "") + ", an asteroid barely bigger than its towns"
 	stars.append(_secret())
 	unveil()
 

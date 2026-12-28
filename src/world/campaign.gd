@@ -37,6 +37,7 @@ var _kits := {}
 signal site_won(s: Site, friendly: bool)
 
 const NEAR := 11000.0
+var reach := NEAR # nearer on tiny worlds, or every town would wake at once
 const RAIDER := Color(0.10, 0.10, 0.11)
 const RAIDER_GLOW := Color(0.95, 0.12, 0.05)
 
@@ -47,6 +48,7 @@ func setup(p: Player, seed_: int) -> void:
 	frame = p.frame
 	terrain = p.terrain
 	world_seed = seed_
+	reach = minf(NEAR, frame.radius * 0.8)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_ * 31 + 5
 	accent = Color.from_hsv(rng.randf_range(0.28, 0.85), 0.85, 0.85)
@@ -468,13 +470,13 @@ func update(dt: float) -> void:
 		if player.net and player.net.guest(): continue # the host runs the fights
 		var alone := far
 		far = minf(far, _friend_far(p))
-		if s.state == "new" and far < NEAR: _wake(s)
+		if s.state == "new" and far < reach: _wake(s)
 		if s.state == "new": continue
-		if s.state == "busy" and far > NEAR * 1.8: # left behind: they stand down until you return
+		if s.state == "busy" and far > reach * 1.8: # left behind: they stand down until you return
 			_stand_down(s)
 			if player.net: player.net.site_event("sleep", sites.find(s))
 			continue
-		if not war.locals_hostile and not s.raid_done and far < 5500.0 and s.boss == null: _raid(s)
+		if not war.locals_hostile and not s.raid_done and far < minf(5500.0, reach * 0.7) and s.boss == null: _raid(s)
 		var guards := _left(s.guards)
 		var raiders := _left(s.raiders)
 		var beaten := guards == 0 if war.locals_hostile else (s.raid_done and raiders == 0)

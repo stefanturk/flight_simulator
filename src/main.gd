@@ -186,6 +186,10 @@ func _find_place(kind: String) -> void:
 				if Galaxy.unveil(): c.say("The last key turns.  A world that was on no map is now one jump from Home", 14.0)
 				elif k < Galaxy.KEYS: c.say("The gates wake.  Key %d of %d, and a weapon:  %s   (G to switch)" % [k, Galaxy.KEYS, g.name], 11.0)
 				else: c.say("The gates wake, and give you a weapon:  %s   (G to switch)" % g.name, 11.0))
+		if star.storm:
+			player.storm = Storm.new()
+			add_child(player.storm)
+			player.storm.setup(player)
 		if star.odd != "":
 			player.oddity = Oddity.new()
 			add_child(player.oddity)
@@ -640,7 +644,7 @@ func _process(delta: float) -> void:
 	var sun := frame.dir_to_world(sun_planet)
 	sky.sun_override = sun
 	if player: player.sun_height = sun.y
-	air.update(frame, cam.global_position, sun, sky.sun_illuminance, sky.get_sky_irradiance(), clock)
+	air.update(frame, cam.global_position, sun, sky.sun_illuminance, sky.get_sky_irradiance() * (1.0 + (player.storm.flash * 7.0 if player and player.storm else 0.0)), clock)
 	# light from the whole sky, clouds included, so shade is never black
 	var env := sky._get_environment()
 	var glow := sky.get_sky_irradiance()

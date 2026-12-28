@@ -165,7 +165,7 @@ func _place() -> void:
 	var wake := 1.0 if unbroken() == 0 else 0.0
 	_look.set_shader_parameter(&"open", wake)
 	_look.set_shader_parameter(&"life", clampf(1.0 - f / 2.0, 0.0, 1.0))
-	_look.set_shader_parameter(&"hurt", eye.flash if is_instance_valid(eye) else 0.0)
+	_look.set_shader_parameter(&"hurt", eye.flash if is_instance_valid(eye) and fade < 0.0 else 0.0)
 	_look.set_shader_parameter(&"look", local(war.me()).normalized())
 	_lamp.light_energy = (12.0 + 20.0 * wake) * clampf(1.0 - f / 2.0, 0.0, 1.0)
 	_ball.scale = Vector3.ONE * maxf(1.0 - smoothstep(6.5, 9.0, f), 0.01)
