@@ -103,12 +103,36 @@ func _initialize() -> void:
 	pa.war.hurt_unit(na.friend, 30.0, 0)
 	await _both(a, b, 0.2)
 	ok(pb.hull < 75.0, "a hit in a duel hurts them (%.0f left)" % pb.hull)
+	# a missile between duellists: fired straight at them from behind, no flares
+	pb.hull = 100.0
+	pa.autopilot = func(x: Player) -> void: Pilot._hold(x.flight, 700.0)
+	var f := na.friend
+	var back := f.rot.z.normalized()
+	var m := pa.war.launch(f.pos + back * 500.0, f.vel, -back, Unit.Team.YOU, f, false)
+	na.missile(m)
+	await _both(a, b, 0.2)
+	var coming := pb.war.missiles.filter(func(x: War.Missile) -> bool: return x.at_you).size()
+	await _both(a, b, 6.0)
+	ok(coming == 1 and pb.hull < 95.0, "a duel missile chases the other player and hits (%d coming, hull %.0f)" % [coming, pb.hull])
+	pb.hull = 100.0
+	pb.flight.mode = Flight.Mode.FLY
 	na.set_duel(false)
 	await _both(a, b, 0.3)
 	pb.hull = 100.0
 	pa.war.hurt_unit(na.friend, 30.0, 0)
 	await _both(a, b, 0.2)
 	ok(pb.hull > 99.0, "but not between friends")
+	var fire := func(x: Player) -> void:
+		Pilot._hold(x.flight, 700.0)
+		x.guns.firing = true
+	pb.autopilot = fire
+	pa.war.rounds.clear()
+	var most := 0
+	for i in 60:
+		await _both(a, b, 0.017)
+		most = maxi(most, pa.war.rounds.filter(func(r: Array) -> bool: return r[3] == Unit.Team.YOU and r[4] == 0.0).size())
+	ok(most > 3, "your friend's shots are drawn in your game (%d at once)" % most)
+	pb.autopilot = func(x: Player) -> void: Pilot._hold(x.flight, 700.0)
 	nb.leave()
 	for i in 60:
 		if na.state == "off": break
@@ -116,5 +140,28 @@ func _initialize() -> void:
 	ok(na.state == "off" and na.friend == null, "leaving is noticed")
 	await _both(a, b, 1.0)
 	ok(pa.flight.vel.is_finite() and pb.flight.vel.is_finite(), "and both fly on alone")
+	# finding each other: a call from a lower number is answered by joining, a higher one is left to join us
+	var c := Net.new()
+	c.name = "Net"
+	c.port = 47898
+	var branch := Node.new()
+	branch.name = "C"
+	root.add_child(branch)
+	set_multiplayer(MultiplayerAPI.create_default_interface(), branch.get_path())
+	branch.add_child(c)
+	c._id = 500
+	c._call_in = 999.0 # listen only, nothing goes out on the network
+	c.look()
+	var caller := PacketPeerUDP.new()
+	caller.set_dest_address("127.0.0.1", Net.CALL)
+	for word: String in ["%s 900" % Net.HELLO, "rubbish", "%s 500" % Net.HELLO]: caller.put_packet(word.to_utf8_buffer())
+	await create_timer(0.1).timeout
+	c._process(0.016)
+	ok(c.host and c.state == "looking", "keeps hosting for a higher number, rubbish and itself")
+	caller.put_packet(("%s 100" % Net.HELLO).to_utf8_buffer())
+	await create_timer(0.1).timeout
+	c._process(0.016)
+	ok(not c.host, "joins a lower number")
+	c.leave()
 	print("PASS" if fails == 0 else "%d FAILED" % fails)
 	quit(fails)

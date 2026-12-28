@@ -202,6 +202,8 @@ func _find_place(kind: String) -> void:
 			Net.now.go_to.connect(_jump_to)
 			Net.now.note.connect(func(t: String) -> void: player.campaign.say(t, 6.0))
 			Net.now.attach(player, player.campaign)
+			if opts.has("friend") and not get_tree().root.has_node("StandIn"):
+				get_tree().root.add_child(load("res://tests/stand_in.gd").new())
 	for w in 60:
 		await get_tree().process_frame
 		if terrain.pending == 0 and w > 12:

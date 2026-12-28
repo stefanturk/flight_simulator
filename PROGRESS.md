@@ -1,6 +1,6 @@
 # Stage 1: flight and looks test
 Plan: ~/.claude/plans/acca6841-4394-4cfb-bfd2-907c9d0fcee2-drafts/plan-for-review.md
-Rules: work on main, commit each working step, no push, stop after stage 1.
+Rules: work on main, commit each working step, no push. Since 2026-12-28: keep building without stopping for feedback.
 
 - [x] Godot and Blender installed; add-ons read, license-checked, and run on this Mac
 - [x] Round ocean test (riskiest): works at 10 and 100 km, 7-11 ms at 1080p. Fallbacks: near-only waves, then flat repeating maps
@@ -54,4 +54,10 @@ Rules: work on main, commit each working step, no push, stop after stage 1.
 - Pictures: star=N picks a world, site=N or mark=arch|canopy|spire|ribs|crystal starts beside something, back= and over= move the start.
 - Uncapped at 1080p beside the first town: 15.8 ms, so little room for more graphics. Trees 2.5, sun shadows 1.9, clouds 1.5 ms.
 - The crash check needs land below: crash=1 at=coast site=0 back=2500 alt=600.
-- NEXT: capital ship, wingmen, life around the plane, halo and hollow worlds, two players on one wifi.
+
+## Great ship, wingmen, halos, two players (2026-12-28)
+- src/war/capital.gd (world 13), wingmen in war.gd (`_think_wing`), src/world/sky_life.gd, src/world/halo.gd, src/net.gd.
+- Trees draw nearer or farther by themselves to hold 60 fps (PlanetTerrain.tune_trees). The raid with forest and three wingmen is the heaviest scene: 16.5 ms uncapped, so no room there.
+- Two players: the host runs all enemies, the guest copies them, each game decides its own player's hits. Lower random number hosts.
+- Checked only inside one process (tests/test_net.gd, friend=1). NOT tried between two real Macs: finding each other by broadcast, the macOS permission, and wifi delay are open.
+- NEXT: hollow worlds, asteroids and moons, more bosses, ruins and secrets, fuel, quirky abilities.

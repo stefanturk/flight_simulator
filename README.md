@@ -15,6 +15,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 | C | Flares, against missiles |
 | G | Next weapon |
 | M | Star map: arrows choose, Enter jumps |
+| N | Fly with a friend on the same wifi |
 | R | Go back in time about 9 seconds (any time, more than once) |
 | Enter | Start over after a crash |
 | Esc | Pause and show more keys: T time of day, I flip up and down, H hide the display |
@@ -31,16 +32,28 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Conquer:** shoot the locals and the whole world turns on you. Destroy the defenses, then land. Fleets and sky patrols need no landing.
 - Each stronghold gives a generated weapon with a quirk. Settle every stronghold on a world to get an ability.
 - **M** opens the star map: 28 worlds, each with its own sky, plants, and landmarks. Progress saves by itself.
+- **Wingmen:** making friends can bring pilots along, up to three. They get better with every enemy they shoot down.
+- **The great ship:** the world farthest from home has one. Shoot out its four generators, fly in through the bow, destroy the core, and get out before it blows.
+- **Halos:** five worlds have a ring 12 km across. Fly through the light at its heart for a gift.
+- **Sky rays and birds** are harmless.
 - Your hull mends a few seconds after the last hit.
+
+## With a friend
+1. Send them `build/Flight Simulator.zip` (they need a Mac with an Apple chip). They unzip it and open the app. macOS blocks it the first time, because it is not from the App Store:
+   System Settings > Privacy & Security > Open Anyway.
+2. Both join the same wifi, start the game and press **N**. If macOS asks about devices on the local network, allow it.
+3. You meet in one of your two worlds and share its battles. **N** again switches to a duel, and back. **Esc, then N** leaves.
+
+Wingmen stay home while a friend is with you, and R takes only you back in time. Guest wifi often blocks this; use a normal one.
 
 macOS uses Control + arrow keys to switch desktops, so do not press those together
 (or turn it off in System Settings > Keyboard > Keyboard Shortcuts > Mission Control).
 
 ## For building
 - **Never run more than one copy of the game at once.** It most likely crashed the Mac's graphics driver twice (2026-12-28). `tools/try.sh` and `tools/shot.sh` refuse to start a second copy.
-- Tests without graphics: `tools/battles.sh`, and `TEST=test_campaign`, `TEST=test_galaxy`, or `TEST=test_flight` before it
+- Tests without graphics: `tools/battles.sh`, and `TEST=test_campaign`, `test_galaxy`, `test_flight`, `test_capital`, `test_wing`, `test_halo` or `test_net` before it
 - Build the app: `godot --headless --path . --export-release Mac`
-- Checks in the real game: `godot --path . -- shot=x keys=1 at=sea alt=3000`, `crash=1`, `lap=8`, `switch=1`, `trial=12`
+- Checks in the real game: `godot --path . -- shot=x keys=1 at=sea alt=3000`, `crash=1`, `lap=8`, `switch=1`, `trial=12`; `friend=1` adds a pretend friend
 - Pictures: `tools/shot.sh "shot=name at=coast fly=reef alt=-60"`; manoeuvres are in `src/pilot.gd`
 - What each part costs: `godot --path . -- shot=x profile=1 at=coast fly=level alt=350`
 - Rebuild the ship: `blender -b --factory-startup -P tools/build_ship.py`; sounds: `python3 tools/make_sounds.py`
