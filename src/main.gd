@@ -156,6 +156,9 @@ func _find_place(kind: String) -> void:
 			print("  site %s %s, height %.0f" % [s.kind, s.title, s.height])
 		for s in c.sites: print("  %s %s %.1f km away, %.0f m up" % [s.kind, s.title, c.place(s).length() / 1000.0, s.height])
 		player.campaign = c
+		player.landmarks = Landmarks.new()
+		add_child(player.landmarks)
+		player.landmarks.setup(c, star)
 		var old: Dictionary = Galaxy.taken.get(Galaxy.here, {})
 		for s in c.sites: s.state = old.get(s.title, s.state)
 	terrain.hold = false

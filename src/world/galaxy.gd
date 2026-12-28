@@ -103,19 +103,19 @@ static func _look(s: Star, rng: RandomNumberGenerator) -> void:
 			s.flora = Vector3(rng.randf_range(0.7, 1.2), 1.0, rng.randf_range(0.6, 1.1))
 			words = "Forests and clear water"
 		"amber": # dusty: the sky turns gold and the sunsets blue
-			s.air = Vector3(3.6, 1.05, 0.24)
+			s.air = Vector3(2.1, 0.80, 0.26)
 			s.flora = Vector3(1.7, 0.95, 0.42)
 			s.rock = Vector3(1.35, 0.9, 0.62)
 			s.sea_bias = -0.12
 			s.clouds *= 0.7
 			words = "Dry gold plains under a dusty sky"
 		"teal":
-			s.air = Vector3(0.35, 1.5, 0.75)
+			s.air = Vector3(0.40, 1.05, 0.72)
 			s.flora = Vector3(0.45, 1.1, 1.35)
 			s.sea = Vector3(0.30, 0.020, 0.060)
 			words = "Blue-green jungle, thick air"
 		"violet":
-			s.air = Vector3(2.6, 0.62, 1.05)
+			s.air = Vector3(1.55, 0.55, 0.85)
 			s.flora = Vector3(1.55, 0.55, 1.5)
 			s.rock = Vector3(1.0, 0.86, 1.12)
 			s.sea = Vector3(0.10, 0.075, 0.020)
@@ -127,7 +127,7 @@ static func _look(s: Star, rng: RandomNumberGenerator) -> void:
 			s.clouds *= 0.6
 			words = "Thin air, bright rock, hard shadows"
 		"ember":
-			s.air = Vector3(4.6, 0.75, 0.16)
+			s.air = Vector3(2.4, 0.55, 0.20)
 			s.flora = Vector3(1.9, 0.42, 0.22)
 			s.rock = Vector3(1.0, 0.62, 0.5)
 			s.sea = Vector3(0.06, 0.10, 0.16)

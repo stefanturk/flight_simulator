@@ -133,7 +133,7 @@ void fragment() {
 	w /= w.x + w.y + w.z;
 
 	float far_k = smoothstep(60.0, 420.0, dist);
-	float calm = smoothstep(1500.0, 9000.0, dist) * 0.8;
+	float calm = smoothstep(350.0, 4500.0, dist) * 0.88;
 	// large irregular variation (two unrelated scales, periods divide 1024 m)
 	vec2 bu = v_pp.xz + v_pp.y * vec2(0.7, 0.4);
 	float big = texture(tex_arm, vec3(bu / 1024.0, 1.0)).g * 0.6 + texture(tex_arm, vec3(bu.yx / 256.0, 5.0)).g * 0.4;
