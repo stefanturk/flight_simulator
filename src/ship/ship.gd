@@ -70,6 +70,7 @@ func _ready() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.render_priority = 10
 	mat.vertex_color_use_as_albedo = true
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	tm.material_override = mat
@@ -81,18 +82,18 @@ func _ready() -> void:
 func _make_spray() -> void:
 	_spray = GPUParticles3D.new()
 	_spray.top_level = true
-	_spray.amount = 900
-	_spray.lifetime = 1.1
+	_spray.amount = 1400
+	_spray.lifetime = 0.6
 	_spray.local_coords = false
 	_spray.emitting = false
 	_spray.visibility_aabb = AABB(Vector3(-400, -60, -400), Vector3(800, 160, 800))
 	_spray_mat = ParticleProcessMaterial.new()
 	_spray_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	_spray_mat.emission_box_extents = Vector3(2.5, 0.2, 3.0)
+	_spray_mat.emission_box_extents = Vector3(3.5, 0.3, 7.0)
 	_spray_mat.gravity = Vector3(0, -14, 0)
-	_spray_mat.spread = 7.0
-	_spray_mat.scale_min = 0.5
-	_spray_mat.scale_max = 1.8
+	_spray_mat.spread = 9.0
+	_spray_mat.scale_min = 0.15
+	_spray_mat.scale_max = 0.6
 	var grow := Curve.new()
 	grow.max_value = 3.0
 	grow.add_point(Vector2(0, 0.4))
@@ -101,7 +102,7 @@ func _make_spray() -> void:
 	gt.curve = grow
 	_spray_mat.scale_curve = gt
 	var fade := Gradient.new()
-	fade.set_color(0, Color(1, 1, 1, 0.34))
+	fade.set_color(0, Color(1, 1, 1, 0.3))
 	fade.set_color(1, Color(1, 1, 1, 0.0))
 	var ft := GradientTexture1D.new()
 	ft.gradient = fade
@@ -113,6 +114,7 @@ func _make_spray() -> void:
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.vertex_color_use_as_albedo = true
+	sm.render_priority = 10 # after the sea, which would paint over it
 	sm.roughness = 1.0
 	sm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var g := Gradient.new()
@@ -196,9 +198,10 @@ func _update_spray() -> void:
 	_spray.emitting = over_sea and k > 0.02 and h > -4.0
 	if _spray.emitting:
 		_spray.amount_ratio = clampf(k * 1.3, 0.1, 1.0)
-		_spray.position = Vector3(0, flight.water + 0.2, 0) - flight.vel.normalized().slide(Vector3.UP) * -3.0
+		_spray.position = Vector3(0, flight.water + 0.2, 0) - flight.vel.normalized().slide(Vector3.UP) * -9.0
+		_spray.rotation.y = atan2(-flight.vel.x, -flight.vel.z)
 		# particles are born standing on the sea, which is moving back past the ship
-		var v := Vector3(-flight.vel.x * 0.9, 5.0 + k * 13.0, -flight.vel.z * 0.9)
+		var v := Vector3(-flight.vel.x * 0.55, 4.0 + k * 9.0, -flight.vel.z * 0.55) # dragged along by the air behind the ship
 		_spray_mat.direction = v.normalized()
 		_spray_mat.initial_velocity_min = v.length() * 0.85
 		_spray_mat.initial_velocity_max = v.length() * 1.05

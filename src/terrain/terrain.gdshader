@@ -162,7 +162,7 @@ void fragment() {
 		g.alb = mix(g.alb, tint * lum, 0.8);
 		// forest floor, and the forest itself where trees are too far away to draw
 		float wood = smoothstep(0.44, 0.66, moist) * smoothstep(0.80, 0.90, flat_) * smoothstep(14.0, 30.0, v_h) * smoothstep(snow_line * 0.85, snow_line * 0.6, v_h);
-		g.alb = mix(g.alb, vec3(0.034, 0.052, 0.020) * (0.6 + big), wood * mix(0.35, 0.85, smoothstep(1500.0, 4500.0, dist)));
+		g.alb = mix(g.alb, vec3(0.034, 0.052, 0.020) * (0.6 + big), wood * mix(0.35, 0.85, smoothstep(1200.0, 3600.0, dist)));
 		m = grass_k > 0.99 ? g : mix_mat(m, g, grass_k);
 	}
 	if (sand_k > 0.01) m = mix_mat(m, tri(SAND, 16.0, w, calm), sand_k);

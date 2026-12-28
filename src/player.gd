@@ -4,6 +4,7 @@ extends Node3D
 
 var flight := Flight.new()
 var ship := Ship.new()
+var sound := ShipSound.new()
 var frame: PlanetFrame
 var terrain: PlanetTerrain
 var ocean: TidewaterOcean
@@ -27,6 +28,8 @@ var _start_up := Vector3.UP
 func _ready() -> void:
 	ship.flight = flight
 	add_child(ship)
+	sound.flight = flight
+	add_child(sound)
 	_look = flight.basis
 	_start_up = frame.up_dir()
 
@@ -72,6 +75,8 @@ func step(delta: float) -> void:
 		lap += Vector2(flight.vel.x, flight.vel.z).length() * dt * frame.radius / (frame.radius + flight.altitude)
 		left -= dt
 	ship.update(delta)
+	sound.air = exp(-maxf(flight.altitude, 0.0) / air_scale)
+	sound.update(delta)
 	_move_camera(delta)
 	_ask_ground()
 

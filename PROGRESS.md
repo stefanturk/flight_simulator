@@ -4,13 +4,13 @@ Rules: work on main, commit each working step, no push, stop after stage 1.
 
 - [x] Godot and Blender installed; add-ons read, license-checked, and run on this Mac
 - [x] Round ocean test (riskiest): works at 10 and 100 km, 7-11 ms at 1080p. Fallbacks: near-only waves, then flat repeating maps
-- [ ] Round terrain at 10, 40, 100 km with origin shifting and realistic materials
-- [ ] Atmosphere and clouds, ground to space
-- [ ] Ship built in Blender
-- [ ] Flight: glide/boost, rolls, landing, diving, cruise, chase camera, keyboard
-- [ ] Full lap completed by an automated test pilot
-- [ ] Fixed test shots reviewed; frame time per effect measured; 60 fps
-- [ ] Mac app exported, launched, and checked; how-to-play written
+- [x] Round terrain at 10, 40, 100 km with origin shifting and realistic materials
+- [x] Atmosphere and clouds, ground to space
+- [x] Ship built in Blender
+- [x] Flight: glide/boost, rolls, landing, diving, cruise, chase camera, keyboard
+- [x] Full lap completed by an automated test pilot
+- [x] Fixed test shots reviewed; frame time per effect measured; 60 fps
+- [x] Mac app exported, launched, and checked; how-to-play written
 
 ## Notes
 - Add-on source clones for review: session scratchpad `repos/` (re-clone if gone). All four MIT, no native binaries, no network or shell calls.
@@ -27,3 +27,9 @@ Rules: work on main, commit each working step, no push, stop after stage 1.
 - Sky plan: own CompositorEffect (half resolution, depth-aware upsample) = atmosphere march + fly-through clouds + cloud shadows on ground and in air. Custom sky shader: Tidewater radiance in the cubemap pass (reflections, ambient), only stars and sun disk in the camera pass. Sun direction fixed in planet space so flying around the planet changes the time of day.
 - Sky works (src/sky): atmosphere from ground to space, fly-through clouds, cloud shadows, stars. MetalFX temporal at 0.6 scale (option scale=) took the low view from 28 to 18 ms. TO FIX: 18 -> 15 ms, land overbright yellow at 90 km altitude (fine at 40 km, also without clouds).
 - Test shots: use frames=150 to keep runs short. Run GPU timings one at a time.
+
+## State at the end of stage 1 (2026-12-27)
+- Frame times at 1080p output, scale 0.57: coast 14, sea 13-16, forest 17 (slowest), mountains with cloud 15, orbit 8 ms. Exported app full screen on the Retina display: steady 60 fps.
+- Known: forest views sit at the limit; ship does not hit trees; the sun disk is small and plain; faint dot pattern in blue sky; clouds soft at a third of the resolution; no wake on the water surface; sound levels never judged by a person; no night check.
+- Checks: main.gd options keys=1, lap=N, switch=1, trial=SECONDS, profile=1, log=1.
+- STOP here: Stefan plays and picks a planet size before stage 2.

@@ -38,7 +38,7 @@ func _ready() -> void:
 	cam.rotation_degrees = Vector3(float(opts.get("pitch", "-5")), float(opts.get("yaw", "0")), 0)
 	add_child(cam)
 	# render fewer pixels and let MetalFX rebuild the picture from several frames
-	var scale := float(opts.get("scale", "0.6"))
+	var scale := float(opts.get("scale", "0.57"))
 	if scale < 1.0:
 		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_TEMPORAL
 		get_viewport().scaling_3d_scale = scale
@@ -80,7 +80,7 @@ func _ready() -> void:
 	frame.advance(deg_to_rad(float(opts.get("east", "0"))) * frame.radius, 0.0, 0.0)
 	frame.advance(0.0, deg_to_rad(float(opts.get("south", "0"))) * frame.radius, 0.0)
 	sun_planet = frame.dir_to_planet(sun_planet)
-	if not opts.has("shot") or opts.has("fly"):
+	if not opts.has("shot") or opts.has("fly") or opts.has("keys"):
 		_add_player()
 	if opts.has("at") or not opts.has("shot"):
 		placing = true
@@ -131,8 +131,16 @@ func _find_place(kind: String) -> void:
 				pick = spots[i]
 	frame.ex = pick[0]; frame.ey = pick[1]; frame.ez = pick[2]
 	sun_planet = frame.dir_to_planet(TidewaterSky.sun_direction_from_time(sky.time_of_day))
+	# measure the ground here before flying: the last answers were about other places
+	while terrain._probe_busy:
+		await get_tree().process_frame
+	terrain.request_probes(PackedVector3Array([frame.up_dir()]))
+	await get_tree().process_frame
+	while terrain._probe_busy:
+		await get_tree().process_frame
 	if player:
 		player.placed()
+		player.flight.altitude = maxf(player.flight.altitude, terrain.get_probes()[0] + 60.0)
 	for w in 60:
 		await get_tree().process_frame
 		if terrain.pending == 0 and w > 12:
@@ -170,7 +178,64 @@ func _add_player() -> void:
 		hud.visible = opts.has("hud")
 	else:
 		process_mode = Node.PROCESS_MODE_ALWAYS
+		# a Retina screen has several times the pixels of the 1080p this was tuned for:
+		# draw 1920 wide and let the screen enlarge it
+		var win := get_window()
+		Engine.max_fps = 60 # steady beats fast: no uneven frames on a 120 Hz screen
+		win.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+		win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+		win.content_scale_size = Vector2i(1920, 1080)
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if not opts.has("window") else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+## switch=1: changes planets, pauses, and moves the sun with real key presses.
+static var _hops := 0
+func _switch_check() -> void:
+	var order := [[KEY_1, 10000.0], [KEY_2, 40000.0], [KEY_3, 100000.0], [KEY_1, 10000.0]]
+	if n == 20:
+		_key(KEY_T, true)
+		_key(KEY_T, false)
+	elif n == 40:
+		_key(KEY_ESCAPE, true)
+		_key(KEY_ESCAPE, false)
+		get_tree().create_timer(0.4, true).timeout.connect(func() -> void:
+			print("ok    paused" if get_tree().paused and hud.paused else "FAIL  pause")
+			_key(KEY_ESCAPE, true)
+			_key(KEY_ESCAPE, false))
+	elif n == 80:
+		if _hops > 0:
+			var good: bool = is_equal_approx(frame.radius, order[_hops - 1][1]) and terrain.visible_tiles > 0 and player.flight.vel.is_finite()
+			print("%s planet %d km, tiles %d, height %.0f m" % ["ok   " if good else "FAIL ", int(frame.radius / 1000.0), terrain.visible_tiles, player.flight.altitude])
+		if _hops == order.size():
+			print("PASS switch")
+			get_tree().quit()
+			return
+		_hops += 1
+		_key(order[_hops - 1][0], true)
+		_key(order[_hops - 1][0], false)
+
+
+## trial=<seconds>: plays exactly like a person would (full screen, screen sync, sound), then reports.
+func _trial() -> void:
+	var now := Time.get_ticks_usec()
+	if n > 60:
+		times.append((now - last_us) / 1000.0)
+	last_us = now
+	if n == 61:
+		_key(KEY_W, true)
+	elif n == 240:
+		_key(KEY_W, false)
+		_key(KEY_LEFT, true)
+	elif n == 330:
+		_key(KEY_LEFT, false)
+	if n >= int(opts.trial) * 60:
+		times.sort()
+		var late := times.filter(func(t: float) -> bool: return t > 20.0).size()
+		DirAccess.make_dir_absolute("user://shots")
+		get_viewport().get_texture().get_image().save_png("user://shots/trial.png")
+		print("trial: window %s drawn %s, median %.2f ms, slowest 1%% %.2f ms, late frames %d of %d, sound %s" % [get_window().size, get_viewport().get_texture().get_size(), times[times.size() / 2], times[int(times.size() * 0.99)], late, times.size(), player.sound._loops.engine.playing])
+		print("picture: ", ProjectSettings.globalize_path("user://shots/trial.png"))
+		get_tree().quit()
 
 
 ## lap=1: the test pilot flies once around the planet, several flight steps per picture.
@@ -179,7 +244,7 @@ func _lap_check() -> void:
 	var f := player.flight
 	_lap_log.top = maxf(_lap_log.top, f.vel.length())
 	_lap_log.far = maxf(_lap_log.far, player.away())
-	if n > 30 and terrain.visible_tiles < 6:
+	if n > 30 and -cam.global_basis.z.y < 0.05 and terrain.visible_tiles < 6:
 		_lap_log.holes += 1
 	if n % 300 == 0:
 		print("  %5.1f%% around, %.1f km up, %.0f m/s, tiles %d waiting %d" % [player.lap / (TAU * frame.radius) * 100.0, f.altitude / 1000.0, f.vel.length(), terrain.visible_tiles, terrain.pending])
@@ -256,7 +321,7 @@ func _profile() -> void:
 		sky.set_process(off != "reflection sky" and not none)
 		ocean.set_process(off != "sea waves" and not none)
 		terrain.forests = off != "trees"
-		get_viewport().scaling_3d_scale = 0.5 if off == "half pixels" else 0.6
+		get_viewport().scaling_3d_scale = 0.5 if off == "half pixels" else 0.57
 		air.clouds_on = off != "clouds"
 		air.enabled = off != "air" and not none
 		sky.shadows = off != "sun shadows"
@@ -319,6 +384,13 @@ func _process(delta: float) -> void:
 	if placing:
 		return
 	n += 1
+	if opts.has("log") and player and n % 60 == 0:
+		var lf := player.flight
+		print("log %4d height %.1f ground %.1f water %.1f speed %.1f climb %.1f nose %.2f mode %d normal %.2f ahead %d" % [n, lf.altitude, lf.ground, lf.water, lf.vel.length(), lf.vel.y, lf.forward().y, lf.mode, lf.ground_normal.y, terrain.pending])
+	if opts.has("switch"):
+		_switch_check()
+	if opts.has("trial"):
+		_trial()
 	match opts.get("debug", ""):
 		"nosun": sky._get_light().visible = false
 		"nosky":

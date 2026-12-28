@@ -4,7 +4,7 @@ extends Node3D
 ## on the GPU into texture arrays. Only tiles near or in view exist.
 
 const TidewaterRD := preload("res://addons/tidewater/core/tidewater_rd.gd")
-const LAYERS := 640
+const LAYERS := 1100
 const RES := 131
 const PER_FRAME := 20
 const PERIOD := 1024.0
@@ -31,8 +31,10 @@ class Tile:
 	var wood: MultiMeshInstance3D # trees, only on tiles of the forest level
 	var wood_frame := -1
 	var trees: MultiMesh # null until the list arrives, empty where nothing grows
+	var trees_mid: MultiMesh
 	var trees_near: MultiMesh
 	var trees_asked := false
+	var tree_list := PackedFloat32Array()
 
 
 var frame: PlanetFrame
@@ -72,13 +74,15 @@ var _probe_mutex := Mutex.new()
 var _probe_result := PackedFloat32Array()
 
 const PROBES := 16
-const TREE_REACH := 4500.0
-const TREE_NEAR := 160.0
+const TREE_REACH := 3800.0
+const TREE_NEAR := 200.0
+const TREE_MID := 850.0
 const TREE_TRIES := 1600
 var _wood_level := 8
 var _wood_material: ShaderMaterial
 var _wood_material_near: ShaderMaterial # with ragged needles
 var _tree_near: ArrayMesh
+var _tree_mid: ArrayMesh
 var _tree_far: ArrayMesh
 var _wood_shown: Array[Tile] = []
 var _wood_free: Array[MultiMeshInstance3D] = []
@@ -167,7 +171,8 @@ func _build_forest() -> void:
 	sh.code = _wood_material.shader.code.replace("shader_type spatial;", "shader_type spatial;\n#define NEAR")
 	_wood_material_near.shader = sh
 	_tree_near = _tree_mesh(6, 10)
-	_tree_far = _tree_mesh(2, 4)
+	_tree_mid = _tree_mesh(3, 5)
+	_tree_far = _tree_mesh(1, 3)
 
 
 func _tree_set(mesh: Mesh, list: PackedFloat32Array) -> MultiMesh:
@@ -198,8 +203,8 @@ func _tree_mesh(tiers: int, sides: int) -> ArrayMesh:
 	for t in tiers:
 		var f := float(t) / tiers
 		var low := lerpf(0.11, 0.84, f)
-		var high := minf(low + 1.55 / (tiers + 1.0), 1.0) if t < tiers - 1 else 1.0
-		var r := lerpf(0.21, 0.055, f)
+		var high := minf(low + 1.75 / (tiers + 1.0), 1.0) if t < tiers - 1 else 1.0
+		var r := lerpf(0.21, 0.055, f) * (0.8 if tiers == 1 else 1.0)
 		var spin := rng.randf() * TAU
 		var ring: Array[Vector3] = []
 		for s in sides:
@@ -232,9 +237,14 @@ func _show_forest(t: Tile, d: float) -> void:
 	if t.wood == null:
 		if _wood_free.is_empty():
 			var m := MultiMeshInstance3D.new()
-			m.material_override = _wood_material
 			m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(m)
+			# simple trees cast the shadows of the detailed ones: same outline, far cheaper
+			var sh := MultiMeshInstance3D.new()
+			sh.material_override = _wood_material
+			sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			m.add_child(sh)
 			_wood_free.append(m)
 		t.wood = _wood_free.pop_back()
 		t.wood.visible = true
@@ -242,17 +252,23 @@ func _show_forest(t: Tile, d: float) -> void:
 		var c: Vector3 = f[0] + f[1] * t.u + f[2] * t.v
 		var du: Vector3 = f[1] * t.half
 		var dv: Vector3 = f[2] * t.half
-		t.wood.set_instance_shader_parameter(&"tile_center", Vector4(c.x, c.y, c.z, t.layer))
-		t.wood.set_instance_shader_parameter(&"tile_du", Vector4(du.x, du.y, du.z, 0))
-		t.wood.set_instance_shader_parameter(&"tile_dv", Vector4(dv.x, dv.y, dv.z, 0))
 		var e := t.size + mountain_height * 1.4
-		t.wood.custom_aabb = AABB(Vector3(-e, -e, -e), Vector3(e, e, e) * 2.0)
+		for m: MultiMeshInstance3D in [t.wood, t.wood.get_child(0)]:
+			m.set_instance_shader_parameter(&"tile_center", Vector4(c.x, c.y, c.z, t.layer))
+			m.set_instance_shader_parameter(&"tile_du", Vector4(du.x, du.y, du.z, 0))
+			m.set_instance_shader_parameter(&"tile_dv", Vector4(dv.x, dv.y, dv.z, 0))
+			m.custom_aabb = AABB(Vector3(-e, -e, -e), Vector3(e, e, e) * 2.0)
 	var near := d < TREE_NEAR
 	if near and t.trees_near == null:
-		t.trees_near = _tree_set(_tree_near, t.trees.buffer)
-	t.wood.multimesh = t.trees_near if near else t.trees
+		t.trees_near = _tree_set(_tree_near, t.tree_list)
+	var mid := d < TREE_MID
+	if mid and t.trees_mid == null:
+		t.trees_mid = _tree_set(_tree_mid, t.tree_list)
+	t.wood.multimesh = t.trees_near if near else (t.trees_mid if mid else t.trees)
 	t.wood.material_override = _wood_material_near if near else _wood_material
-	t.wood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var shade := t.wood.get_child(0) as MultiMeshInstance3D
+	shade.multimesh = t.trees_mid
+	shade.visible = near
 	_wood_shown.append(t)
 
 
@@ -414,6 +430,7 @@ func _evict_below(t: Tile) -> bool:
 		t.layer = -1
 		t.trees = null
 		t.trees_near = null
+		t.trees_mid = null
 		t.trees_asked = false
 	t.kids.clear()
 	return false
@@ -540,7 +557,8 @@ func _got_trees(t: Tile, data: PackedByteArray) -> void:
 	if t.layer < 0:
 		return
 	var count := mini(data.decode_u32(0), TREE_TRIES)
-	t.trees = _tree_set(_tree_far, data.slice(64, 64 + count * 64).to_float32_array())
+	t.tree_list = data.slice(64, 64 + count * 64).to_float32_array()
+	t.trees = _tree_set(_tree_far, t.tree_list)
 
 
 func _rt_probe(data: PackedByteArray) -> void:

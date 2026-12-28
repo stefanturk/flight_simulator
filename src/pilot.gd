@@ -9,6 +9,8 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 		"low": # skim the ground or sea
 			f.wings_open = true
 			return func(p: Player) -> void: _hold(p.flight, maxf(p.flight.ground, p.flight.water) + 9.0)
+		"skim":
+			return func(p: Player) -> void: _hold(p.flight, p.flight.water + 4.0)
 		"level":
 			var h := f.altitude
 			return func(p: Player) -> void: _hold(p.flight, h)
@@ -30,6 +32,14 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 			return func(p: Player) -> void:
 				p.flight.wings_open = p.flight.mode == Flight.Mode.WATER
 				p.flight.pitch = -1.0 if p.flight.forward().y > -0.7 and p.flight.altitude > 0.0 else (0.6 if p.flight.altitude < -14.0 and p.flight.forward().y < 0.05 else 0.0)
+		"land": # settle onto the ground and stop
+			return func(p: Player) -> void:
+				var fl := p.flight
+				fl.brake = fl.vel.length() > 45.0
+				if fl.mode != Flight.Mode.LANDED:
+					_hold(fl, fl.ground + (6.0 if fl.altitude - fl.ground > 12.0 else -4.0))
+		"space": # nose slightly down, looking back at the planet
+			return func(p: Player) -> void: p.flight.pitch = clampf((-0.5 - p.flight.forward().y) * 4.0, -1.0, 1.0)
 		"lap": # climb, cruise once around the planet, and come back down where it started
 			return func(p: Player) -> void:
 				var fl := p.flight

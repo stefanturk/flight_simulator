@@ -117,7 +117,8 @@ float cloud_base(vec3 rel, float alt, out float hf) {
 	float top = mix(0.3, 1.0, clamp(w.g * 1.5 - 0.2, 0.0, 1.0)) * mix(0.5, 1.0, cov);
 	float profile = clamp(hf / 0.09, 0.0, 1.0) * sqrt(clamp((top - hf) / (top * 0.75), 0.0, 1.0));
 	if (profile <= 0.0) return 0.0;
-	float shape = textureLod(noise, p / 2048.0, 0.0).r;
+	// puffs smaller than a pixel turn into speckle, so far away they melt into their average
+	float shape = mix(textureLod(noise, p / 2048.0, 0.0).r, 0.50, smoothstep(18000.0, 55000.0, length(rel)));
 	return remap(shape * profile, 1.0 - cov * 0.85, 1.0) * cov;
 }
 float cloud_density(vec3 rel, float alt, float detail, out float hf) {
@@ -193,7 +194,8 @@ void main() {
 			int clear = 3;
 			vec3 amb = mix(u.ambient.rgb, vec3(dot(u.ambient.rgb, vec3(0.3, 0.5, 0.2))), 0.45) * 1.9;
 			for (int i = 0; i < 72 && t < e; i++) {
-				float fine = max(45.0, t * 0.015 + (e - s) * 0.004);
+				// from orbit the layer is thin and far: always cut it into enough slices
+				float fine = max(45.0, min(t * 0.015 + (e - s) * 0.004, (e - s) / 30.0));
 				float dt = clear > 2 ? fine * 3.0 : fine;
 				vec3 rel = rd * (t + dt * jit);
 				vec3 p = cam + rel;
