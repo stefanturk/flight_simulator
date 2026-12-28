@@ -84,6 +84,12 @@ func chime(step: int) -> void:
 	_bell.play()
 
 
+## Your missiles have the target.
+func locked() -> void:
+	_bell.pitch_scale = 2.0
+	_bell.play()
+
+
 func wake() -> void:
 	_play("wake", 0.9)
 

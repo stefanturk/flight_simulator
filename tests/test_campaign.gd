@@ -63,8 +63,25 @@ func _initialize() -> void:
 	_land(p, c, s)
 	ok(s.state == "busy", "landing during the raid does not count")
 	p.flight.mode = Flight.Mode.FLY
-	for u: Unit in s.raiders.duplicate(): p.war.hurt_unit(u, 999.0, 0)
-	c.update(0.016)
+	var sizes := []
+	for wave in Campaign.WAVES:
+		var up := s.raiders.filter(func(u: Unit) -> bool: return is_instance_valid(u) and u.alive and u.falling < 0.0)
+		sizes.append(up.size())
+		if wave == 1: # going back to before this wave: it has still to come
+			for u: Unit in up:
+				p.war.unmade.emit(u)
+				p.war.drop(u)
+			ok(s.wave == 1, "going back in time takes back only the last wave")
+			c.update(Campaign.BREATH + 0.1)
+			up = s.raiders.filter(func(u: Unit) -> bool: return is_instance_valid(u) and u.alive and u.falling < 0.0)
+		for u: Unit in up:
+			p.war.hurt_unit(u, 10.0, Unit.Team.LOCALS)
+			p.war.hurt_unit(u, 999.0, 0)
+		c.update(0.016)
+		if wave < Campaign.WAVES - 1:
+			ok(s.state == "busy", "wave %d beaten, the raid goes on" % (wave + 1))
+			c.update(Campaign.BREATH + 0.1)
+	ok(sizes[0] >= 3 and sizes[2] > sizes[0], "waves of %s" % str(sizes))
 	ok(s.state == "clear", "raid beaten: %s" % c.said)
 	_land(p, c, s)
 	ok(s.state == "friend", "landing makes friends: %s" % c.said)

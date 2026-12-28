@@ -94,6 +94,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_F: war.fire_missile()
 		KEY_C: war.drop_flares()
 		KEY_G: next_weapon()
+		KEY_TAB: war.next_mark()
 		KEY_ENTER, KEY_KP_ENTER:
 			if flight.mode == Flight.Mode.WRECKED and dead_for > 0.4: start_over()
 
@@ -279,6 +280,7 @@ func _set_state(s: Array) -> void:
 	flight.stalled = false
 	flight.stall_warning = false
 	flight.spin_dir = 0.0
+	flight.free = flight.basis.y.y < -0.1
 	flight.warp = 0.0
 	flight.lost_wing = 0.0
 	flight.wreck_reason = ""
@@ -437,10 +439,11 @@ func _move_camera(dt: float) -> void:
 	var fwd := flight.forward()
 	if not dead and speed > 25.0 and flight.mode == Flight.Mode.FLY:
 		fwd = (fwd * 0.7 + flight.vel / speed * 0.3).normalized()
-	var rolling := flight.spin_dir != 0.0 or absf(flight.omega.z) > 2.4
+	var rolling := flight.spin_dir != 0.0 or flight.roll != 0.0
 	var up := flight.basis.y if not rolling else _look.y
 	var level := Vector3.UP if absf(fwd.y) < 0.96 else _look.y
-	up = up.lerp(level, 0.62 * (1.0 - smoothstep(0.7, 0.96, absf(fwd.y))))
+	# upside down the view goes over with you
+	up = up.lerp(level, 0.62 * (1.0 - smoothstep(0.7, 0.96, absf(fwd.y))) * smoothstep(-0.25, 0.1, flight.basis.y.y))
 	if up.length() < 0.1 or absf(up.normalized().dot(fwd)) > 0.99:
 		up = _look.y
 	if not dead:

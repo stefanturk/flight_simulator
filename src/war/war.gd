@@ -14,6 +14,7 @@ class Missile:
 	var age := 0.0
 	var life := 9.0
 	var agile := 1.0
+	var push := 150.0 # how fast it gains speed
 	var top := 330.0
 	var hurt := 45.0
 	var wet := false
@@ -46,6 +47,7 @@ var warden: Warden # and the old machine
 # what you have locked, for the sight and the missiles
 var mark: Unit
 var lock := 0.0
+var _chosen := false
 var missiles_left := 4.0
 var flares_ready := 1.0
 var locking := 0.0 # an enemy is locking on to you, 0..1
@@ -175,6 +177,8 @@ func hurt_unit(u: Unit, much: float, by: int) -> void:
 			player.net.hit_unit(u, much)
 		return
 	if by == Unit.Team.YOU and not by_wing and u.team == Unit.Team.LOCALS: locals_hit.emit()
+	# in a raid the town and your wingmen help, but the fight is yours to win
+	if u.wave > 0 and (by != Unit.Team.YOU or by_wing): much *= 0.5 if by_wing else 0.2
 	u.hp -= much
 	u.flash = 1.0
 	if by == Unit.Team.YOU: u.hunting = true
@@ -760,13 +764,15 @@ func _missile_node() -> Node3D:
 func launch(from: Vector3, own: Vector3, way: Vector3, team: int, target: Object, at_you: bool) -> Missile:
 	var m := Missile.new()
 	m.pos = from
-	m.vel = own + way * 35.0
+	m.vel = own + way * (35.0 if team != Unit.Team.YOU else 140.0)
+	m.top = 380.0
 	m.team = team
 	m.target = target
 	m.at_you = at_you
 	if team == Unit.Team.YOU:
-		m.agile = 1.9
-		m.top = 430.0
+		m.agile = 4.2
+		m.top = maxf(700.0, own.length() + 330.0) # always leaves your own plane behind
+		m.push = 420.0
 		m.hurt = 70.0
 	m.node = _missile_node()
 	m.trail = fx.trail(0.8, 3.6, Color(0.82, 0.82, 0.84, 0.75), 1.0, 5.0)
@@ -794,7 +800,7 @@ func _shoot_missile() -> void:
 		m.bait = me() + player.aim * 6000.0
 	if f.mode == Flight.Mode.WATER:
 		m.wet = true
-		m.top = 95.0
+		m.top = maxf(95.0, f.vel.length() + 50.0)
 	if player.net: player.net.missile(m)
 
 
@@ -858,7 +864,7 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 		else: m.bait -= moved
 		var rel := goal - m.pos
 		var far := rel.length()
-		var speed := move_toward(m.vel.length(), m.top, (150.0 if not m.wet else 40.0) * dt)
+		var speed := move_toward(m.vel.length(), m.top, (m.push if not m.wet else 40.0) * dt)
 		var tgo := clampf(far / maxf(speed - gv.dot(rel / maxf(far, 1.0)), 60.0), 0.0, 6.0)
 		var want := (rel + gv * tgo * 0.85).normalized()
 		var way := m.vel.normalized()
@@ -914,15 +920,57 @@ func _step_mark(dt: float) -> void:
 		var far := rel.length()
 		if far > LOCK_FAR: continue
 		var off := player.aim.angle_to(rel)
-		if off > 0.55: continue
-		var score := off * 2.2 + far / LOCK_FAR - (0.35 if u == mark else 0.0) - (1.5 if u.kind == "core" else 0.0)
+		# the one you have stays yours through a hard turn
+		if off > (1.0 if u == mark else 0.55): continue
+		if u == mark and _chosen: # picked with Tab
+			pick = u
+			break
+		var score := off * 2.2 + far / LOCK_FAR - (0.35 if u == mark else 0.0) - (1.5 if u.kind == "core" else 0.0) - (0.25 if u.spec.move == "air" else 0.0)
 		if score < best:
 			best = score
 			pick = u
 	if pick != mark:
 		mark = pick
 		lock = 0.0
-	if mark: lock = minf(lock + dt / 0.9, 1.0)
+		_chosen = false
+	if mark:
+		var had := lock
+		lock = minf(lock + dt / 0.9, 1.0)
+		if had < 1.0 and lock >= 1.0: player.sound.locked()
+
+
+## Tab: the next enemy in front of you, going round from the nearest to where you aim.
+func next_mark() -> void:
+	var list: Array = []
+	for u in units:
+		if not u.alive or u.falling >= 0.0 or u.safe or not hostile(Unit.Team.YOU, u.team): continue
+		if big and big.you_inside and u.kind != "core": continue
+		var rel := u.pos - me()
+		if rel.length() < LOCK_FAR and player.aim.angle_to(rel) < 0.55: list.append([player.aim.angle_to(rel), u])
+	if list.size() < 2: return
+	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	# the least recently chosen comes first, so pressing again visits everyone
+	var pick: Unit = null
+	for e: Array in list:
+		var u: Unit = e[1]
+		if u != mark and (pick == null or u.chosen_at < pick.chosen_at): pick = u
+	if mark: mark.chosen_at = clock
+	pick.chosen_at = clock + 0.001
+	mark = pick
+	lock = 0.0
+	_chosen = true
+
+
+## The nearest enemy, wherever it is.
+func nearest_foe(most := 9000.0) -> Unit:
+	var pick: Unit = null
+	for u in units:
+		if not u.alive or u.falling >= 0.0 or u.safe or not hostile(Unit.Team.YOU, u.team): continue
+		var far := u.pos.distance_to(me())
+		if far < most:
+			most = far
+			pick = u
+	return pick
 
 
 ## Where to shoot so a round meets the marked target, or zero.

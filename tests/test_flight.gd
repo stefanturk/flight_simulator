@@ -77,6 +77,30 @@ func _init() -> void:
 		fast.append(peak[0])
 	ok(fast[1] > fast[0] + 60.0 and fast[1] < 480.0, "sling throws you out of a dive: %.0f m/s against %.0f" % [fast[1], fast[0]])
 	f = Flight.new(); f.can_sling = true; f.turn = 1.0; fly(f, 6.0); ok(not &"sling" in f.events, "ordinary flying does not set it off")
+	# agility: pulling and turning at an ordinary speed, without stalling
+	f = Flight.new(); f.pitch = 1.0; var way0 := f.vel.normalized(); var most_a := [0.0, false, 0.0]
+	fly(f, 2.0, func(x: Flight) -> void: most_a[0] = maxf(most_a[0], x.g_load); most_a[1] = most_a[1] or x.stalled)
+	ok(rad_to_deg(way0.angle_to(f.vel)) > 50.0 and not most_a[1], "S bends the path %.0f degrees in 2 s, %.1f g, no stall" % [rad_to_deg(way0.angle_to(f.vel)), most_a[0]])
+	f = Flight.new(); h0 = heading(f); f.turn = 1.0; fly(f, 4.0)
+	ok(heading(f) - h0 > 62.0 and absf(f.altitude - 1500.0) < 120.0, "D turns %.0f degrees in 4 s, height change %.0f m" % [heading(f) - h0, f.altitude - 1500.0])
+	# a full loop, just by holding S
+	f = Flight.new(); f.pitch = 1.0; var seen := [false, false, 0.0]
+	for i in 60 * 14:
+		f.step(1.0 / 60.0, exp(-f.altitude / 4600.0))
+		seen[0] = seen[0] or f.basis.y.y < -0.9; seen[1] = seen[1] or f.stalled
+		if seen[0] and f.basis.y.y > 0.95 and f.forward().y > -0.2: break
+		seen[2] += 1.0 / 60.0
+	ok(seen[0] and f.basis.y.y > 0.95 and seen[2] < 11.0 and not seen[1], "holding S flies a whole loop in %.1f s, wings %.0f degrees off level at the end" % [seen[2], absf(rad_to_deg(f.bank()))])
+	# half a loop, let go: it stays upside down and holds its height
+	f = Flight.new(); f.pitch = 1.0
+	for i in 600:
+		f.step(1.0 / 60.0, 0.75)
+		if f.basis.y.y < -0.97: break
+	f.pitch = 0.0; fly(f, 1.5); var high0 := f.altitude; fly(f, 8.0)
+	ok(f.basis.y.y < -0.9 and absf(f.altitude - high0) < 90.0, "upside down it stays upside down: %.2f, height change %.0f m in 8 s" % [f.basis.y.y, f.altitude - high0])
+	f.turn = 1.0; var b0 := f.bank(); fly(f, 0.5); ok(absf(wrapf(f.bank() - b0, -PI, PI)) > 0.5, "D rolls it from there"); fly(f, 2.5); f.turn = 0.0; fly(f, 3.0); ok(f.basis.y.y > 0.95, "and it comes back upright")
+	f = Flight.new(); f.roll = 1.0; fly(f, 0.45); f.roll = 0.0; fly(f, 0.5); var kept := f.bank(); fly(f, 1.0)
+	ok(absf(kept) > 0.5 and absf(wrapf(f.bank() - kept, -PI, PI)) < 0.35, "let go in the middle of a roll and it stays: %.0f, then %.0f degrees" % [rad_to_deg(kept), rad_to_deg(f.bank())])
 	var worst := 0.0
 	for s in 6:
 		f = Flight.new(); f.altitude = 9000.0; seed(s); fly(f, 60.0, func(x: Flight) -> void:

@@ -11,7 +11,8 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 | Control | Slower. Keep holding at zero power for the brakes |
 | Arrows | Look around and aim. The view drifts back when you let go |
 | Space | Fire |
-| F | Homing missile (waits for the brackets to close) |
+| F | Homing missile. Point the white circle near an enemy, wait for LOCKED (about a second), then press F |
+| Tab | Next target |
 | C | Flares, against missiles |
 | G | Next weapon |
 | M | Star map: arrows choose, Enter jumps |

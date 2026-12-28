@@ -55,8 +55,8 @@ func _initialize() -> void:
 	# the host's battle is the guest's battle
 	var s := ca.sites[0]
 	var s2 := cb.sites[0]
-	_go(pa, ca, s, 3500.0)
-	_go(pb, cb, s2, 3300.0)
+	_go(pa, ca, s, 3200.0)
+	_go(pb, cb, s2, 3000.0)
 	await _both(a, b, 4.0)
 	ok(s.guards.size() > 0 and s2.guards.size() == s.guards.size() and s2.raiders.size() == s.raiders.size(), "both wake %s: %d defenders and %d raiders in each game" % [s2.title, s2.guards.size(), s2.raiders.size()])
 	var worst := 0.0
@@ -76,7 +76,11 @@ func _initialize() -> void:
 	pb.war.hurt_unit(one, 200.0, 0)
 	await _both(a, b, 0.5)
 	ok((not there.alive or there.falling >= 0.0) and (not one.alive or one.falling >= 0.0), "and so does the kill, in both")
-	for u: Unit in s.raiders.duplicate(): if is_instance_valid(u): pa.war.hurt_unit(u, 999.0, 0)
+	for w in Campaign.WAVES:
+		for u in pa.war.alive(Unit.Team.RAIDERS): if u.wave > 0: pa.war.hurt_unit(u, 999.0, 0)
+		if w < Campaign.WAVES - 1: ca.update(Campaign.BREATH + 0.1)
+		await _both(a, b, 0.4)
+		if w < Campaign.WAVES - 1: ok(s.wave == w + 2 and s2.wave == s.wave and cb._left(s2.raiders) == ca._left(s.raiders), "wave %d comes in both games, %d raiders" % [s2.wave, cb._left(s2.raiders)])
 	await _both(a, b, 0.5)
 	pa.autopilot = func(x: Player) -> void: Pilot._hold(x.flight, 700.0)
 	pb.autopilot = func(x: Player) -> void:

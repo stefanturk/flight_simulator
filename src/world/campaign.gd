@@ -13,7 +13,8 @@ class Site:
 	var state := "new" # new, busy, clear, won, friend
 	var guards: Array[Unit] = []
 	var raiders: Array[Unit] = []
-	var raid_done := false
+	var wave := 0 # waves of raiders that have come so far
+	var next_wave := 0.0 # seconds until the next one
 	var node: Node3D
 	var solids: Array = [] # [x, z, radius, height] in site space
 
@@ -276,15 +277,27 @@ func _tag(s: Site) -> void:
 	for i in s.raiders.size(): s.raiders[i].tag = base + 50 + i
 
 
+const WAVES := 3
+const BREATH := 7.0 # seconds between waves
+
+## The next wave of a raid. Each comes from another side, and the later ones bring heavies.
 func _raid(s: Site) -> void:
 	var rank := sites.find(s)
-	s.raid_done = true
-	for i in 3 + rank / 2:
-		var u := war.add("fighter" if i < 4 else "heavy", Unit.Team.RAIDERS, _spot(s, -700.0 + i * 350.0, -3000.0, 750.0 + i * 70.0), Vector3(0, 0, 1), RAIDER, RAIDER_GLOW)
+	s.wave += 1
+	s.next_wave = BREATH
+	var many := mini(2 + s.wave + rank / 2, 5)
+	var from := Vector3(0, 0, -3000).rotated(Vector3.UP, (s.wave - 1) * 2.1)
+	var across := from.cross(Vector3.UP).normalized()
+	for i in many:
+		var heavy := i >= many - (s.wave - 1 if rank > 0 else int(s.wave == WAVES))
+		var p := from + across * (i - (many - 1) * 0.5) * 350.0
+		var u := war.add("heavy" if heavy else "fighter", Unit.Team.RAIDERS, _spot(s, p.x, p.z, 750.0 + i * 70.0), Vector3(0, 0, 1), RAIDER, RAIDER_GLOW)
 		u.site = s
+		u.wave = s.wave
+		u.tag = rank * 100 + 50 + (s.wave - 1) * 10 + i
 		s.raiders.append(u)
-	say("Raiders are attacking  %s" % s.title, 8.0)
-	_tag(s)
+	if s.wave == 1: say("Raiders are attacking  %s.  Help them" % s.title, 8.0)
+	else: say("The last wave is here" if s.wave == WAVES else "Wave %d of %d" % [s.wave, WAVES], 5.0)
 	if player.net: player.net.site_event("raid", rank)
 
 
@@ -318,7 +331,7 @@ func _stand_down(s: Site) -> void:
 		if is_instance_valid(u) and u in war.units: war.drop(u)
 	s.guards.clear()
 	s.raiders.clear()
-	s.raid_done = false
+	s.wave = 0
 	_no_boss(s)
 	s.state = "new"
 
@@ -335,7 +348,8 @@ func copy_sites(list: Array, hostile: bool) -> void:
 		s.dir = (x[2] as Array).duplicate()
 		s.height = x[3]
 		if x[6]: _wake(s)
-		if x[5] and s.boss == null: _raid(s)
+		if s.boss == null:
+			for w in int(x[5]): _raid(s)
 		s.state = x[4]
 		for u: Unit in s.guards + s.raiders:
 			if not u.tag in x[7]: # already beaten before you came
@@ -351,7 +365,7 @@ func copy_event(what: String, i: int) -> void:
 		"wake":
 			if s.guards.is_empty() and s.boss == null: _wake(s)
 		"raid":
-			if not s.raid_done: _raid(s)
+			if s.wave < WAVES: _raid(s)
 		"sleep": _stand_down(s)
 		"won", "friend":
 			s.state = what
@@ -367,10 +381,11 @@ func _on_unmade(u: Unit) -> void:
 	s.raiders.erase(u)
 	if s.boss or u.team == Unit.Team.LOCALS:
 		s.state = "new"
-		s.raid_done = false
+		s.wave = 0
 		_no_boss(s)
 	else:
-		s.raid_done = false
+		s.wave = mini(s.wave, u.wave - 1)
+		s.next_wave = BREATH
 		if s.state == "clear": s.state = "busy"
 
 
@@ -476,10 +491,16 @@ func update(dt: float) -> void:
 			_stand_down(s)
 			if player.net: player.net.site_event("sleep", sites.find(s))
 			continue
-		if not war.locals_hostile and not s.raid_done and far < minf(5500.0, reach * 0.7) and s.boss == null: _raid(s)
 		var guards := _left(s.guards)
 		var raiders := _left(s.raiders)
-		var beaten := guards == 0 if war.locals_hostile else (s.raid_done and raiders == 0)
+		if not war.locals_hostile and s.boss == null and s.wave < WAVES:
+			if s.wave == 0:
+				if far < minf(3500.0, reach * 0.6): _raid(s)
+			elif raiders == 0:
+				s.next_wave -= dt
+				if s.next_wave <= 0.0: _raid(s)
+			raiders = _left(s.raiders)
+		var beaten := guards == 0 if war.locals_hostile else (s.wave >= WAVES and raiders == 0)
 		if s.boss: beaten = s.boss.dead
 		if beaten and s.state == "busy":
 			s.state = "clear"
@@ -498,6 +519,14 @@ func _left(list: Array[Unit]) -> int:
 	for u in list:
 		if is_instance_valid(u) and u.alive and u.falling < 0.0: n += 1
 	return n
+
+
+## The raid going on near you, or null.
+func raid() -> Site:
+	if war.locals_hostile: return null
+	for s in sites:
+		if s.state == "busy" and s.wave > 0 and (place(s) - war.me()).length() < reach: return s
+	return null
 
 
 ## The nearest place still to be won, for the marker on screen.

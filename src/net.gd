@@ -161,7 +161,7 @@ func _give_world() -> void:
 			gone.append(u.tag if is_instance_valid(u) else -1)
 		var tags := {}
 		for u in player.war.units: if u.alive and u.falling < 0.0: tags[u.tag] = true
-		list.append([s.kind, s.title, s.dir, s.height, s.state, s.raid_done, not s.guards.is_empty() or s.boss != null, tags.keys()])
+		list.append([s.kind, s.title, s.dir, s.height, s.state, s.wave, not s.guards.is_empty() or s.boss != null, tags.keys()])
 	_world.rpc(Galaxy.here, list, player.war.locals_hostile)
 	_peer_ready = false
 

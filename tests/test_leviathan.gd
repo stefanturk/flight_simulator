@@ -37,7 +37,7 @@ func _initialize() -> void:
 	_go(p, c, s, 2500.0)
 	_fly(p, 1.0)
 	var b: Leviathan = s.boss
-	ok(b != null and b.left() == 6 and s.raiders.size() == 6 and not s.raid_done, "it wakes with %d sacs, and nobody else comes" % b.left())
+	ok(b != null and b.left() == 6 and s.raiders.size() == 6 and s.wave == 0, "it wakes with %d sacs, and nobody else comes" % b.left())
 	_fly(p, 1.0)
 	var worst := 0.0
 	var free := 0

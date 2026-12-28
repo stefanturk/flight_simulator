@@ -41,6 +41,7 @@ var died := 0.0
 var level := 1
 var home := [0.0, 1.0, 0.0] # where it belongs, planet space
 var site: Object
+var wave := 0 # which wave of a raid it came with
 var ask := true # still needs its ground height
 var smoke: Fx.Trail
 var flash := 0.0
@@ -56,6 +57,7 @@ var copy_fire := false
 var copy_power := 0.5
 var gear: Dictionary = {}
 var title := "" # wingmen have names
+var chosen_at := -1.0 # when you last picked it with Tab
 var safe := false # cannot be hurt or marked now
 
 # thinking

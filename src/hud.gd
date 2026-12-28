@@ -59,6 +59,9 @@ func _battle(s: Vector2, k: float) -> void:
 				for q in 4: # brackets close in as the lock builds
 					var a := q * PI / 2.0 + PI / 4.0 + (1.0 - war.lock) * 1.2
 					draw_arc(c, r * 1.3, a - 0.42, a + 0.42, 8, Color(col, 0.95), (2.4 if war.lock >= 1.0 else 1.5) * k, true)
+				var ready := war.missiles_left >= 1.0
+				if war.lock >= 1.0: _text(c + Vector2(-150 * k, r * 1.6 + 20 * k), "LOCKED    F  missile" if ready else "LOCKED    reloading", int(20 * k), 0.95 if ready else 0.6, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
+				else: _text(c + Vector2(-150 * k, r * 1.6 + 20 * k), "locking", int(17 * k), 0.7, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 				_text(c + Vector2(r * 1.6, 2 * k), "%s  %.1f km" % [u.spec.say, far / 1000.0], int(16 * k), 0.85)
 				draw_rect(Rect2(c + Vector2(r * 1.6, 9 * k), Vector2(70 * k, 3 * k)), Color(0, 0, 0, 0.4))
 				draw_rect(Rect2(c + Vector2(r * 1.6, 9 * k), Vector2(70 * k * clampf(u.hp / float(u.spec.hp), 0, 1), 3 * k)), col)
@@ -75,6 +78,16 @@ func _battle(s: Vector2, k: float) -> void:
 		if not foe and u.title != "" and c.x >= 0.0: _text(c + Vector2(-60 * k, -20 * k), u.title, int(14 * k), 0.6, HORIZONTAL_ALIGNMENT_CENTER, 120 * k)
 		elif foe and c.x < 0.0 and far < 2600.0 and u.hunting and u.target == null: # someone behind or beside you
 			_edge(u.pos, s, k, Color(col, 0.7), 9.0)
+	# which way to turn: the one you have marked, or else the nearest enemy
+	var next := war.mark if war.mark else war.nearest_foe()
+	if next:
+		var nc := _on_screen(next.pos, s)
+		if nc.x < 0.0 or not Rect2(Vector2.ZERO, s).has_point(nc):
+			_edge(next.pos, s, k, Color(FOE, 0.95), 15.0, 0.28)
+		elif next != war.mark:
+			draw_arc(nc, 24 * k, 0, TAU, 28, Color(FOE, 0.8), 1.8 * k, true)
+			var gap := next.pos.distance_to(war.me())
+			_text(nc + Vector2(-170 * k, 48 * k), "%s  %.1f km    %s" % [next.spec.say, gap / 1000.0, "get closer to lock" if gap > War.LOCK_FAR else "point at it to lock"], int(17 * k), 0.8, HORIZONTAL_ALIGNMENT_CENTER, 340 * k)
 	for m in war.incoming():
 		var far := m.pos.distance_to(war.me())
 		_edge(m.pos, s, k, Color(1, 0.2, 0.1, 0.65 + 0.35 * sin(far * 0.1)), 17.0, 0.16)
@@ -123,6 +136,11 @@ func _battle(s: Vector2, k: float) -> void:
 			if nc.x >= 0.0 and Rect2(Vector2.ZERO, s).grow(-40 * k).has_point(nc): draw_arc(nc, 26 * k, 0, TAU, 32, gold, 2.4 * k, true)
 			else: _edge(np, s, k, gold, 15.0, 0.30)
 			_text(Vector2(0, s.y * 0.19), "Gate %d of %d      %.1f" % [player.gates.passed + 1, Gates.COUNT, player.gates.left], int(24 * k), 0.9, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		var raid := cam.raid()
+		if raid:
+			var left := cam._left(raid.raiders)
+			var line := "Raid on %s      wave %d of %d      " % [raid.title, raid.wave, Campaign.WAVES]
+			_text(Vector2(0, 54 * k), line + ("%d left" % left if left > 0 else "more on the way"), int(20 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 		if cam.said_for > 0.0: _text(Vector2(0, s.y * 0.13), cam.said, int(27 * k), 0.95 * clampf(cam.said_for, 0.0, 1.0), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	# weapon, its heat, and its quirk for a few seconds
 	var gun := player.guns
@@ -271,7 +289,7 @@ func _draw() -> void:
 	var a := 0.92 if paused else clampf(help / 2.0, 0.0, 1.0) * 0.92
 	if a > 0.01:
 		var lines := [
-			["W / S", "nose down / up"], ["A / D", "turn"], ["Q / E", "roll"], ["Shift", "faster,  keep holding for afterburner"], ["Control", "slower"], ["Arrows", "look and aim"], ["Space", "fire"], ["F", "missile"], ["C", "flares"], ["G", "next weapon"], ["M", "star map"], ["N", "fly with a friend on this wifi (paused: leave)"], ["R", "go back in time"]]
+			["W / S", "nose down / up"], ["A / D", "turn"], ["Q / E", "roll"], ["Shift", "faster,  keep holding for afterburner"], ["Control", "slower"], ["Arrows", "look and aim"], ["Space", "fire"], ["F", "missile:  point at an enemy, wait for LOCKED"], ["Tab", "next target"], ["C", "flares"], ["G", "next weapon"], ["M", "star map"], ["N", "fly with a friend on this wifi (paused: leave)"], ["R", "go back in time"]]
 		if paused:
 			lines.append_array([["T", "time of day"], ["I", "flip up and down"], ["H", "hide the display"], ["Esc", "back to flying"]])
 		var y := s.y * 0.20
