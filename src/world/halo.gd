@@ -16,7 +16,6 @@ var height := 2300.0
 var opened := false
 var _mat := ShaderMaterial.new()
 var _heart := MeshInstance3D.new()
-var _light := OmniLight3D.new()
 signal reached
 
 
@@ -55,8 +54,6 @@ func setup(f: PlanetFrame, star: Galaxy.Star) -> void:
 	var hot := StandardMaterial3D.new()
 	hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	hot.albedo_color = Color(glow.r * 2.0 + 0.4, glow.g * 2.0 + 0.4, glow.b * 2.0 + 0.4)
-	hot.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	hot.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ball.material = hot
 	_heart.mesh = ball
 	_heart.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -65,7 +62,7 @@ func setup(f: PlanetFrame, star: Galaxy.Star) -> void:
 	for i in 3: # turning hoops around the light
 		var t := TorusMesh.new()
 		t.inner_radius = 48.0 + i * 15.0
-		t.outer_radius = 51.0 + i * 15.0
+		t.outer_radius = 54.0 + i * 15.0
 		t.rings = 64
 		var iron := StandardMaterial3D.new()
 		iron.albedo_color = Color(0.3, 0.31, 0.33)
@@ -85,7 +82,7 @@ func _ring() -> Mesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# the band's outline: [distance from the centre, across, inner face?, light strip?]
-	var line := [[R, -WIDE + 60.0, 1.0, 0.0], [R, WIDE - 60.0, 1.0, 0.0], [R - RIM, WIDE - 25.0, 0.0, 0.0], [R - RIM, WIDE, 0.0, 1.0], [R + THICK * 0.6, WIDE + 30.0, 0.0, 0.0], [R + THICK, WIDE * 0.6, 0.0, 0.0], [R + THICK, -WIDE * 0.6, 0.0, 0.0], [R + THICK * 0.6, -WIDE - 30.0, 0.0, 0.0], [R - RIM, -WIDE, 0.0, 0.0], [R - RIM, -WIDE + 25.0, 0.0, 1.0]]
+	var line := [[R, -WIDE + 60.0, 1.0, 0.0], [R, WIDE - 60.0, 1.0, 0.0], [R - RIM, WIDE - 14.0, 0.0, 1.0], [R - RIM, WIDE, 0.0, 0.0], [R + THICK * 0.6, WIDE + 30.0, 0.0, 0.0], [R + THICK, WIDE * 0.6, 0.0, 0.0], [R + THICK, -WIDE * 0.6, 0.0, 0.0], [R + THICK * 0.6, -WIDE - 30.0, 0.0, 0.0], [R - RIM, -WIDE, 0.0, 1.0], [R - RIM, -WIDE + 14.0, 0.0, 0.0]]
 	var steps := 256
 	for i in steps:
 		var a0 := TAU * i / steps
