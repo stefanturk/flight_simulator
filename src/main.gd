@@ -160,6 +160,13 @@ func _find_place(kind: String) -> void:
 		player.landmarks = Landmarks.new()
 		add_child(player.landmarks)
 		player.landmarks.setup(c, star)
+		if star.halo:
+			player.halo = Halo.new()
+			add_child(player.halo)
+			player.halo.setup(frame, star)
+			player.halo.reached.connect(func() -> void:
+				var g := Galaxy.won_site("Halo", true, 6)
+				c.say("The halo gives you something old:  %s   (G to switch)" % g.name, 11.0))
 		player.sky_life = SkyLife.new()
 		add_child(player.sky_life)
 		player.sky_life.setup(frame, star)

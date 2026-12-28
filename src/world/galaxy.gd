@@ -21,6 +21,7 @@ class Star:
 	var hour := 16.0
 	var hostile := false
 	var boss := false
+	var halo := false
 	var links: Array[int] = []
 
 static var FILE := "user://galaxy.json" # tests point this somewhere else
@@ -72,6 +73,13 @@ static func make() -> void:
 	far.sort_custom(func(a: Star, b: Star) -> bool: return a.at.distance_to(stars[0].at) > b.at.distance_to(stars[0].at))
 	far[0].boss = true
 	far[0].clue += ", and something enormous in the sky"
+	# great rings: one next to home, and a few more far apart
+	var near := stars.filter(func(s: Star) -> bool: return s.number in stars[0].links and s.radius > 30000.0 and not s.boss)
+	if near.is_empty(): near = stars.filter(func(s: Star) -> bool: return s.number in stars[0].links)
+	for s: Star in [near[0]] + stars.filter(func(x: Star) -> bool: return x.number % 6 == 5 and x.radius > 30000.0 and not x.boss):
+		if s.halo: continue
+		s.halo = true
+		s.clue += ", a ring too big to be natural"
 
 
 static func _link(a: Star, b: Star) -> void:

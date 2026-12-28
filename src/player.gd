@@ -12,6 +12,7 @@ var war := War.new()
 var campaign: Campaign
 var landmarks: Landmarks
 var sky_life: SkyLife
+var halo: Halo
 var sun_height := 1.0
 var hull := 100.0
 var hit_flash := 0.0
@@ -166,6 +167,7 @@ func step(delta: float) -> void:
 	if campaign: campaign.update(delta)
 	if landmarks: landmarks.update(self)
 	if sky_life: sky_life.update(delta, self)
+	if halo: halo.update(delta, self)
 	# the cannons swivel a little: near the lead mark, they shoot at it
 	var shoot := aim
 	guns.power = 1.0 + (1.0 - hull / 100.0) * 0.9 if Galaxy.has("spite") else 1.0
