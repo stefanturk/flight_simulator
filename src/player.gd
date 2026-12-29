@@ -56,7 +56,8 @@ var _cam_ground := -1e9
 var _start_up := Vector3.UP
 var _roll_held := 0.0
 var _watch := Vector3.ZERO
-var _look_idle := 9.0
+const REWIND_HOLD := 1.0
+var rewind_hold := 0.0 # 0 to 1 while Delete is held; -1 once used, until it is let go
 var shop := Shop.new()
 var earned := 0 # salvage just picked up, for the display
 var earned_for := 0.0
@@ -119,22 +120,20 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if not k.pressed or k.echo or autopilot.is_valid():
 		return
 	if secrets: secrets.key(k.physical_keycode)
-	if shop.site and k.physical_keycode in [KEY_A, KEY_D, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
-		if k.physical_keycode == KEY_A: shop.move(-1)
-		elif k.physical_keycode == KEY_D: shop.move(1)
+	if shop.site and k.physical_keycode in [KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		if k.physical_keycode in [KEY_A, KEY_LEFT]: shop.move(-1)
+		elif k.physical_keycode in [KEY_D, KEY_RIGHT]: shop.move(1)
 		elif shop.buy(self): sound.chime(5)
 		return
 	match k.physical_keycode:
-		KEY_Q: flight.barrel_roll(-1.0)
-		KEY_E: flight.barrel_roll(1.0)
+		KEY_LEFT: flight.barrel_roll(-1.0)
+		KEY_RIGHT: flight.barrel_roll(1.0)
 		KEY_I: flip_pitch = not flip_pitch
-		KEY_R:
-			if flight.mode == Flight.Mode.WRECKED: rewind() # in flight it takes Esc, then R
-		KEY_F: war.fire_missile()
-		KEY_C: war.drop_flares()
-		KEY_B: if not (fires and fires.drop()): war.bombs.drop()
-		KEY_G: next_weapon()
-		KEY_TAB: war.next_mark()
+		KEY_SHIFT: war.fire_missile()
+		KEY_META, KEY_SLASH: war.drop_flares() # Command; / too, because macOS keeps Command + Space for itself
+		KEY_ALT: if not (fires and fires.drop()): war.bombs.drop()
+		KEY_E, KEY_G: next_weapon()
+		KEY_Q, KEY_TAB: war.next_mark()
 		KEY_ENTER, KEY_KP_ENTER:
 			if flight.mode == Flight.Mode.WRECKED and dead_for > 0.4: start_over()
 
@@ -147,24 +146,22 @@ func _read_keys(dt: float) -> void:
 	flight.pitch = (_held(KEY_S) - _held(KEY_W)) * (-1.0 if flip_pitch else 1.0)
 	flight.turn = _held(KEY_D) - _held(KEY_A)
 	# a tap is one roll; keep holding and it keeps rolling
-	var r := _held(KEY_E) - _held(KEY_Q)
+	var r := _held(KEY_RIGHT) - _held(KEY_LEFT)
 	_roll_held = _roll_held + dt if r != 0.0 else 0.0
 	flight.roll = r if _roll_held > 0.45 and flight.spin_dir == 0.0 else 0.0
-	flight.faster = _held(KEY_SHIFT) > 0.0
-	flight.slower = _held(KEY_CTRL) > 0.0
+	flight.faster = _held(KEY_UP) > 0.0
+	flight.slower = _held(KEY_DOWN) > 0.0
 	guns.firing = _held(KEY_SPACE) > 0.0
 	if shop.site: # the same keys choose and buy here
 		flight.turn = 0.0
 		guns.firing = false
-	var lx := _held(KEY_LEFT) - _held(KEY_RIGHT)
-	var ly := _held(KEY_UP) - _held(KEY_DOWN)
-	_look_idle = 0.0 if lx != 0.0 or ly != 0.0 or guns.firing else _look_idle + dt
-	look_yaw = clampf(look_yaw + lx * 1.9 * dt, -PI, PI)
-	look_pitch = clampf(look_pitch + ly * 1.4 * dt, -1.2, 1.2)
-	if _look_idle > 1.6: # let go and the view drifts back ahead
-		var k := 1.0 - exp(-2.2 * dt)
-		look_yaw = lerpf(look_yaw, 0.0, k)
-		look_pitch = lerpf(look_pitch, 0.0, k)
+	# hold Delete for a second to go back in time; letting go cancels, and each time needs a new press
+	if _held(KEY_BACKSPACE) + _held(KEY_DELETE) == 0.0: rewind_hold = 0.0
+	elif rewind_hold >= 0.0:
+		rewind_hold += dt / REWIND_HOLD
+		if rewind_hold >= 1.0:
+			rewind()
+			rewind_hold = -1.0
 
 
 func step(delta: float) -> void:

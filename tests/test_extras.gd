@@ -37,7 +37,7 @@ func _extras() -> void:
 		for x: float in [0.0, 160.0]:
 			_go(p, c, s, 9000.0)
 			level.call(alt, 160.0)
-			war.bombs.left = 4.0
+			war.bombs.left = 2.0
 			var ahead := -160.0 * Bombs.fall_time(alt - 60.0, 0.0) - 120.0
 			var tank: Unit = put.call("tank", x, ahead, 60.0)
 			tank.ground = 60.0
@@ -45,7 +45,7 @@ func _extras() -> void:
 			p.step(1.0 / 60.0)
 			var seen := war.bombs.aim == tank
 			war.bombs.drop()
-			used = war.bombs.left == 3.0
+			used = war.bombs.left == 1.0
 			for i in 60 * 16:
 				p.hull = 100.0
 				p.step(1.0 / 60.0)

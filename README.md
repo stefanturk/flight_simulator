@@ -6,24 +6,22 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 |---|---|
 | W / S | Nose down / nose up |
 | A / D | Turn left / right |
-| Q / E | Roll: tap for one roll, hold to keep rolling |
-| Shift | Faster. Keep holding at full power for the afterburner |
-| Control | Slower. Keep holding at zero power for the brakes |
-| Arrows | Look around and aim. The view drifts back when you let go |
+| Up / Down | Faster / slower. Hold Up at full power for the afterburner, Down at zero power for the brakes |
+| Left / Right | Roll: tap for one roll, hold to keep rolling |
 | Space | Fire |
-| F | Homing missile. Point the white circle near an enemy, wait for LOCKED (about a second), then press F. Under water it is a torpedo |
-| Tab | Next target |
-| C | Flares, against missiles |
-| G | Next weapon |
+| Shift | Homing missile. Point the white circle near an enemy, wait for LOCKED (about a second), then press Shift. Under water it is a torpedo |
+| Option | Guided bomb: it steers itself onto the marked tank, gun or boat below you. With water aboard and a fire near, it drops the water |
+| Command, or / | Flares, against missiles |
+| Q | Next target (Tab too) |
+| E | Next weapon (G too) |
 | M | Star map: arrows choose, Enter jumps |
 | N | Fly with a friend on the same wifi |
-| B | Guided bomb: it steers itself onto the marked tank, gun or boat below you. With water aboard and a fire near, it drops the water |
-| Esc, then R | Go back in time about 9 seconds (after a crash, R alone) |
+| Delete, held for a second | Go back in time about 9 seconds |
 | Enter | Start over after a crash |
 | Esc | Pause and show more keys: T time of day, I flip up and down, H hide the display |
 
 - **Stall:** too slow, or pulling too hard, and the wing lets go. Let go of S, add power, wait for speed.
-- **Land:** slow to about 300 km/h over flat, open ground and tap W to sink gently. The wheels come out by themselves and the bottom line talks you down. Shift takes off. Stopped, let go of Control and press it again to back up; A and D turn.
+- **Land:** slow to about 300 km/h over flat, open ground and tap W to sink gently. The wheels come out by themselves and the bottom line talks you down. Up takes off. Stopped, let go of Down and press it again to back up; A and D turn.
 - **Dive:** point the nose steeply into the sea. Belly first at speed breaks the ship. Flat and fast skips.
 - **Trees and boulders are solid.** Clipping a tree with a wing tears the wing off. You can fly under the giant trees.
 
@@ -48,14 +46,14 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Buildings fall** if you shoot them enough. Bombs bring down even the biggest towers in one to three hits.
 - **Weapons** look and sound different by kind, and Quiet ones really are quiet.
 - **Damage stays.** Light hits make the plane pull to one side and turn slower. Badly hit, the engines cough and lose power. Below about a fifth you are going down: glide to a landing.
-- **Salvage:** everything you shoot down pays salvage. Stop in a town that is not your enemy and four offers come up: a weapon, two upgrades, and a pilot or a rumour. A and D choose, Space buys, Shift takes off. There are new offers after you settle another place.
+- **Salvage:** everything you shoot down pays salvage. Stop in a town that is not your enemy and four offers come up: a weapon, two upgrades, and a pilot or a rumour. A and D choose, Space buys, Up takes off. There are new offers after you settle another place.
 - **Repairs:** land in any town that is not your enemy (the green cross shows the nearest one). A full repair takes up to 20 seconds, and includes a new wing. Landing on open ground only patches you up to 60%. Nothing repairs you in the air, except the Mender ability.
 - **Parked, you are left alone** unless you shoot.
 - **Lost wing:** the plane leans that way. Steer against it and land.
 - **Upgrades you can see:** a turret that shoots close planes by itself, a force field, steering vanes, armour plates.
 - **More salvage:** beating raid waves (20, 30, 40), settling a place (60, bosses 150), secrets (100), all nine gates (150), and stunts: through arches, bones and between towers, under giant trees, very low, low and upside down. Stunts in a row multiply up to 5 times.
 - **Mayhem is free:** hurt anybody, people on the pavement too, and you get at least one star. No fines, ever. The more you do, the more police come: planes, then tanks on land and boats at sea. Outrun them, or stop in a town to hide. If they bring you down you are WASTED. At war with a world, the same mayhem also pays.
-- **Fires:** bombs and falling towers set buildings alight, and fire jumps from one to the next. Skim just above water for a couple of seconds to fill your tank, then B over the flames. Putting fires out cools the police down and fills your missiles.
+- **Fires:** bombs and falling towers set buildings alight, and fire jumps from one to the next. Skim just above water for a couple of seconds to fill your tank, then Option over the flames. Putting fires out cools the police down and fills your missiles.
 - **Every world builds its own way:** nine kinds of towns, from mud hives to glass shards, each in its own colours.
 - **Towns in the clouds, on mountains and under the sea:** the first float with a runway on top. The second have huge siege guns and cable cars. The third have boats and submarines: dive, and stop over the great dome to dock.
 - **Strange plants:** every world but Home has two kinds of its own. The soft ones burst and fill your afterburner. The rest are solid, and so is coral.
@@ -63,7 +61,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Cities:** bridges between skyscrapers, floating gardens, and on the glass-tower worlds a cable into space.
 - **Secrets:** more than before, and no list of them here.
 - **Compass at the top:** houses are towns, diamonds are fleets and patrols, question marks are secrets. Green ones are settled.
-- **Cruise** also works from about 2.7 km up when no enemies are near: hold Shift.
+- **Cruise** also works from about 2.7 km up when no enemies are near: hold Up.
 - **Surprises:** a golden raider that runs from you, and others you can find yourself.
 
 ## With a friend
@@ -72,10 +70,10 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 2. Both join the same wifi, start the game and press **N**. If macOS asks about devices on the local network, allow it.
 3. You meet in one of your two worlds and share its battles. **N** again switches to a duel, and back. **Esc, then N** leaves.
 
-Wingmen stay home while a friend is with you, and R takes only you back in time. Guest wifi often blocks this; use a normal one.
+Wingmen stay home while a friend is with you, and Delete takes only you back in time. Guest wifi often blocks this; use a normal one.
 
-macOS uses Control + arrow keys to switch desktops, so do not press those together
-(or turn it off in System Settings > Keyboard > Keyboard Shortcuts > Mission Control).
+In the air Command + Q picks a target instead of quitting: press Esc first, then Command + Q.
+macOS opens Spotlight on Command + Space. If that gets in the way while you fire, use / for flares.
 
 ## For building
 - **Never run more than one copy of the game at once.** It most likely crashed the Mac's graphics driver twice (2026-12-28). `tools/try.sh` and `tools/shot.sh` refuse to start a second copy.

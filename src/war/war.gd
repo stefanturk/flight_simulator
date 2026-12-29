@@ -51,8 +51,12 @@ var warden: Warden # and the old machine
 var mark: Unit
 var lock := 0.0
 var _chosen := false
-var missiles_left := 4.0
-var flares_ready := 1.0
+var missiles_left := float(carry())
+var flares_left := float(carry())
+
+## How many missiles, how many bombs and how many flares you can hold: 2 of each, up to 5 with racks.
+static func carry() -> int:
+	return 2 + mini(int(Galaxy.upgrades.get("racks", 0)), 3)
 var locking := 0.0 # an enemy is locking on to you, 0..1
 var jam := 0.0
 var _side := 1.0
@@ -249,8 +253,8 @@ func step(dt: float, moved: Vector3) -> void:
 	clock += dt
 	jam = maxf(jam - dt, 0.0)
 	var quick := 1.0 + 0.2 * int(Galaxy.upgrades.get("loader", 0))
-	missiles_left = minf(missiles_left + dt / 7.0 * quick, 4.0)
-	flares_ready = minf(flares_ready + dt / 6.0 * quick, 1.0)
+	missiles_left = minf(missiles_left + dt / 7.0 * quick, carry())
+	flares_left = minf(flares_left + dt / 6.0 * quick, carry())
 	var b := frame.basis()
 	var back := b.transposed()
 	var attackers := 0
@@ -752,8 +756,8 @@ func _step_rounds(dt: float, moved: Vector3) -> void:
 				continue
 			if r.size() == 7 and c.distance_to(mine) < 17.0 and Galaxy.has("graze"): # a near miss, counted once
 				r.append(true)
-				missiles_left = minf(missiles_left + 0.12, 4.0)
-				flares_ready = minf(flares_ready + 0.1, 1.0)
+				missiles_left = minf(missiles_left + 0.12, carry())
+				flares_left = minf(flares_left + 0.1, carry())
 		by_gun = r[3] == Unit.Team.YOU and r.size() == 8
 		by_wing = r[3] == Unit.Team.YOU and not by_gun
 		var struck := hits(a - moved, b, r[3], r[4])
@@ -887,8 +891,8 @@ func _shoot_missile() -> void:
 
 
 func drop_flares() -> void:
-	if flares_ready < 1.0 or not you_can_be_seen(): return
-	flares_ready = 0.0
+	if flares_left < 1.0 or not you_can_be_seen(): return
+	flares_left -= 1.0
 	jam = 2.5
 	var f := player.flight
 	for i in 8:
@@ -1140,8 +1144,8 @@ func clear_shots() -> void:
 		u.wait_missile = maxf(u.wait_missile, 4.0)
 	_mm.visible_instance_count = 0
 	for f in _flare_nodes: f.visible = false
-	missiles_left = 4.0
-	flares_ready = 1.0
+	missiles_left = carry()
+	flares_left = carry()
 	lock = 0.0
 
 

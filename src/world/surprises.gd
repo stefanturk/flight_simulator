@@ -191,7 +191,7 @@ func _step_saucer(dt: float, p: Player) -> void:
 			return
 	if _here_for > 12.0 and not _hinted:
 		_hinted = true
-		p.campaign.say("It seems to copy you.  Try a few rolls  (Q or E)", 7.0)
+		p.campaign.say("It seems to copy you.  Try a few rolls  (left or right arrow)", 7.0)
 
 
 func come(p: Player) -> void:
@@ -215,7 +215,7 @@ func gift(p: Player) -> void:
 	var g: Dictionary = Gear.FOUND.probe
 	if not Galaxy.weapons.any(func(w: Dictionary) -> bool: return w.name == g.name):
 		Galaxy.weapons.append(g.duplicate())
-		p.campaign.say("It likes you.  It leaves you its  %s   (G to switch)" % g.name, 10.0)
+		p.campaign.say("It likes you.  It leaves you its  %s   (E to switch)" % g.name, 10.0)
 		p.earn(50, "A new friend")
 	else:
 		p.campaign.say("It is happy to see you again", 6.0)

@@ -33,7 +33,7 @@ func _wreck_text(s: Vector2, k: float) -> void:
 			draw_rect(Rect2(Vector2(0, s.y * 0.38), Vector2(s.x, s.y * 0.20)), Color(0, 0, 0, 0.45 * a))
 			_text(Vector2(0, s.y * 0.38 + 146 * k), "WASTED", int(lerpf(230.0, 130.0, minf(a * 1.4, 1.0)) * k), a, HORIZONTAL_ALIGNMENT_CENTER, s.x, Color(0.78, 0.10, 0.08))
 		_text(Vector2(0, s.y * 0.80), player.flight.wreck_reason, int(42 * k), 0.95 * a, HORIZONTAL_ALIGNMENT_CENTER, s.x)
-		_text(Vector2(0, s.y * 0.80 + 46 * k), "R  go back in time        Enter  start over", int(23 * k), 0.85 * a, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_text(Vector2(0, s.y * 0.80 + 46 * k), "Hold Delete  go back in time        Enter  start over", int(23 * k), 0.85 * a, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 
 
 func _on_screen(p: Vector3, s: Vector2) -> Vector2:
@@ -63,7 +63,7 @@ func _battle(s: Vector2, k: float) -> void:
 					var a := q * PI / 2.0 + PI / 4.0 + (1.0 - war.lock) * 1.2
 					draw_arc(c, r * 1.3, a - 0.42, a + 0.42, 8, Color(col, 0.95), (2.4 if war.lock >= 1.0 else 1.5) * k, true)
 				var ready := war.missiles_left >= 1.0
-				if war.lock >= 1.0: _text(c + Vector2(-150 * k, r * 1.6 + 20 * k), "LOCKED    F  missile" if ready else "LOCKED    reloading", int(20 * k), 0.95 if ready else 0.6, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
+				if war.lock >= 1.0: _text(c + Vector2(-150 * k, r * 1.6 + 20 * k), "LOCKED    Shift  missile" if ready else "LOCKED    reloading", int(20 * k), 0.95 if ready else 0.6, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 				else: _text(c + Vector2(-150 * k, r * 1.6 + 20 * k), "locking", int(17 * k), 0.7, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 				_text(c + Vector2(r * 1.6, 2 * k), "%s  %.1f km" % [u.spec.say, far / 1000.0], int(16 * k), 0.85)
 				draw_rect(Rect2(c + Vector2(r * 1.6, 9 * k), Vector2(70 * k, 3 * k)), Color(0, 0, 0, 0.4))
@@ -96,7 +96,7 @@ func _battle(s: Vector2, k: float) -> void:
 		_edge(m.pos, s, k, Color(1, 0.2, 0.1, 0.65 + 0.35 * sin(far * 0.1)), 17.0, 0.16)
 	if not war.incoming().is_empty():
 		var near := war.incoming()[0].pos.distance_to(war.me())
-		_text(Vector2(0, s.y * 0.24), "MISSILE  %d m      C  flares" % int(near) if war.flares_ready >= 1.0 else "MISSILE  %d m      turn hard" % int(near), int(28 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_text(Vector2(0, s.y * 0.24), "MISSILE  %d m      Command  flares" % int(near) if war.flares_left >= 1.0 else "MISSILE  %d m      turn hard" % int(near), int(28 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	elif player.storm and player.storm.charge > 0.0:
 		_text(Vector2(0, s.y * 0.24), "Static building.  Dive, or take the charge", int(24 * k), 0.9, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	elif war.locking > 0.25:
@@ -104,15 +104,17 @@ func _battle(s: Vector2, k: float) -> void:
 	# right side: missiles, flares, hull
 	var x := s.x - 64.0 * k
 	var y := s.y - 70.0 * k
-	for i in 4:
+	for i in War.carry():
 		var full := clampf(war.missiles_left - i, 0.0, 1.0)
 		var r := Rect2(x - (i + 1) * 20 * k, y - 30 * k, 8 * k, 34 * k)
 		draw_rect(r, Color(0, 0, 0, 0.35))
 		draw_rect(Rect2(r.position + Vector2(0, r.size.y * (1.0 - full)), Vector2(r.size.x, r.size.y * full)), Color(1, 1, 1, 0.95 if full >= 1.0 else 0.35))
 	_text(Vector2(x - 330 * k, y + 26 * k), "torpedoes" if player.flight.mode == Flight.Mode.WATER else "missiles", int(17 * k), 0.6, HORIZONTAL_ALIGNMENT_RIGHT, 330 * k)
-	draw_arc(Vector2(x - 122 * k, y - 13 * k), 13 * k, -PI / 2, -PI / 2 + TAU * war.flares_ready, 24, Color(1, 0.85, 0.5, 0.95 if war.flares_ready >= 1.0 else 0.4), 4 * k, true)
+	var some := war.flares_left >= 1.0 # the ring is the next one coming, the number is how many you have
+	draw_arc(Vector2(x - 130 * k, y - 13 * k), 15 * k, -PI / 2, -PI / 2 + TAU * (1.0 if war.flares_left >= War.carry() else fmod(war.flares_left, 1.0)), 24, Color(1, 0.85, 0.5, 0.95 if some else 0.4), 4 * k, true)
+	_text(Vector2(x - 150 * k, y - 6 * k), str(int(war.flares_left)), int(18 * k), 0.95 if some else 0.5, HORIZONTAL_ALIGNMENT_CENTER, 40 * k)
 	_text(Vector2(x - 160 * k, y + 26 * k), "flares", int(17 * k), 0.6)
-	for i in Bombs.MOST:
+	for i in War.carry():
 		var full := clampf(war.bombs.left - i, 0.0, 1.0)
 		var at := Vector2(x - (188 + i * 20) * k, y - 13 * k)
 		draw_circle(at, 7 * k, Color(0, 0, 0, 0.35))
@@ -122,7 +124,7 @@ func _battle(s: Vector2, k: float) -> void:
 		var w := Rect2(x - 340 * k, y - 104 * k, 340 * k, 5 * k)
 		draw_rect(w, Color(0, 0, 0, 0.35))
 		draw_rect(Rect2(w.position + Vector2(w.size.x * (1.0 - player.fires.tank), 0), Vector2(w.size.x * player.fires.tank, w.size.y)), Color(0.35, 0.7, 1.0, 0.95))
-		if player.fires.tank >= 0.35 and player.fires.near(): _text(Vector2(0, s.y * 0.74), "B  drop the water", int(24 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		if player.fires.tank >= 0.35 and player.fires.near(): _text(Vector2(0, s.y * 0.74), "Option  drop the water", int(24 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if player.fires: # what burns
 		for b in player.fires.fires:
 			var bc := _on_screen(player.fires._place(b), s)
@@ -132,7 +134,7 @@ func _battle(s: Vector2, k: float) -> void:
 		if bc.x < 0.0 or not Rect2(Vector2.ZERO, s).grow(-60 * k).has_point(bc): bc = Vector2(s.x * 0.5, s.y * 0.80) # under your nose
 		var q := 15.0 * k
 		draw_polyline(PackedVector2Array([bc + Vector2(-q, -q), bc + Vector2(q, -q), bc + Vector2(q, q), bc + Vector2(-q, q), bc + Vector2(-q, -q)]), Color(1, 0.75, 0.2, 0.95), 2.2 * k, true)
-		_text(bc + Vector2(-150 * k, -q - 9 * k), "B  bomb the %s" % String(war.bombs.aim.spec.say).to_lower(), int(18 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
+		_text(bc + Vector2(-150 * k, -q - 9 * k), "Option  bomb the %s" % String(war.bombs.aim.spec.say).to_lower(), int(18 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 	if player.earned_for > 0.0:
 		var tint := FOE if player.earned < 0 else Color.WHITE
 		draw_string(_font, Vector2(0, s.y * 0.70), "%+d salvage" % player.earned + ("      " + player.earned_why if player.earned_why != "" else ""), HORIZONTAL_ALIGNMENT_CENTER, s.x, int(24 * k), Color(tint, 0.95 * clampf(player.earned_for, 0.0, 1.0)))
@@ -398,14 +400,14 @@ func _draw() -> void:
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * f.fuel, bar.size.y)), c)
 	var say := ""
 	if f.mode == Flight.Mode.LANDED:
-		say = "A / D  choose        Space  buy        Shift  take off        Control  back up" if player.shop.site else ("Backing up.  A / D  turn" if f.backing else "Landed.  Shift  take off        Control  back up")
+		say = "A / D  choose        Space  buy        Up arrow  take off        Down arrow  back up" if player.shop.site else ("Backing up.  A / D  turn" if f.backing else "Landed.  Up arrow  take off        Down arrow  back up")
 	elif player.campaign and player.campaign.docked:
-		say = "A / D  choose        Space  buy        Shift  leave the dock" if player.shop.site else "Docked.   Shift  leave"
+		say = "A / D  choose        Space  buy        Up arrow  leave the dock" if player.shop.site else "Docked.   Up arrow  leave"
 	elif f.cruising:
 		say = "Cruise"
 	elif f.gear_down and f.altitude - f.ground < 170.0 and player.rewinding <= 0.0: # talks you down
 		var kmh := f.vel.length() * 3.6
-		say = "Wheels down.   " + ("Too fast:  hold Control" if kmh > 400.0 else ("Too steep:  ease up" if f.vel.y < -14.0 else ("Level the wings" if f.basis.y.y < 0.8 else "Good.  Let it sink")))
+		say = "Wheels down.   " + ("Too fast:  hold the down arrow" if kmh > 400.0 else ("Too steep:  ease up" if f.vel.y < -14.0 else ("Level the wings" if f.basis.y.y < 0.8 else "Good.  Let it sink")))
 	if player.rewinding > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, s), Color(0.35, 0.55, 0.85, 0.16))
 		_text(Vector2(0, s.y * 0.40), "Rewinding", int(40 * k), 0.9, HORIZONTAL_ALIGNMENT_CENTER, s.x)
@@ -427,15 +429,20 @@ func _draw() -> void:
 	if player.shop.site: _shop(s, k)
 	if say != "":
 		_text(Vector2(0, s.y - 44 * k), say, int(24 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	if player.rewind_hold > 0.08 and player.rewinding <= 0.0: # fills while Delete is held
+		var rc := Vector2(s.x * 0.5, s.y * 0.62)
+		draw_arc(rc, 34 * k, 0, TAU, 48, Color(1, 1, 1, 0.22), 6 * k, true)
+		draw_arc(rc, 34 * k, -PI / 2, -PI / 2 - TAU * minf(player.rewind_hold, 1.0), 48, Color(1, 1, 1, 0.95), 6 * k, true)
+		_text(Vector2(0, rc.y + 66 * k), "Going back in time", int(20 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	var a := 0.92 if paused else clampf(help / 2.0, 0.0, 1.0) * 0.92
 	if a > 0.01:
 		var lines := [
-			["W / S", "nose down / up"], ["A / D", "turn"], ["Q / E", "roll"], ["Shift", "faster,  keep holding for afterburner"], ["Control", "slower"], ["Arrows", "look and aim"], ["Space", "fire"], ["F", "missile:  point at an enemy, wait for LOCKED"], ["Tab", "next target"], ["C", "flares"], ["G", "next weapon"], ["M", "star map"], ["N", "fly with a friend on this wifi (paused: leave)"], ["B", "guided bomb,  or water after skimming the sea"], ["Esc, R", "go back in time"]]
+			["W / S", "nose down / up"], ["A / D", "turn"], ["Up / Down", "faster / slower,  keep holding Up for afterburner"], ["Left / Right", "roll"], ["Space", "fire"], ["Shift", "missile:  point at an enemy, wait for LOCKED"], ["Option", "guided bomb,  or water after skimming the sea"], ["Command", "flares  (or /)"], ["Q", "next target"], ["E", "next weapon"], ["M", "star map"], ["N", "fly with a friend on this wifi (paused: leave)"], ["Delete", "hold for a second to go back in time"]]
 		if paused:
 			lines.append_array([["T", "time of day"], ["I", "flip up and down"], ["H", "hide the display"], ["Esc", "back to flying"]])
 		var y := s.y * 0.17
-		draw_rect(Rect2(left - 24 * k, y - 78 * k, 610 * k, (lines.size() * 36 + 108) * k), Color(0.02, 0.03, 0.05, 0.42 * a))
+		draw_rect(Rect2(left - 24 * k, y - 78 * k, 640 * k, (lines.size() * 36 + 108) * k), Color(0.02, 0.03, 0.05, 0.42 * a))
 		_text(Vector2(left, y - 26 * k), world_name, int(28 * k), a)
 		for i in lines.size():
 			_text(Vector2(left, y + (22 + i * 36) * k), lines[i][0], int(21 * k), a)
-			_text(Vector2(left + 110 * k, y + (22 + i * 36) * k), lines[i][1], int(21 * k), a * 0.75)
+			_text(Vector2(left + 140 * k, y + (22 + i * 36) * k), lines[i][1], int(21 * k), a * 0.75)

@@ -237,7 +237,7 @@ func _find_place(kind: String) -> void:
 			player.halo.reached.connect(func() -> void:
 				var g := Galaxy.won_site("Halo", true, 6)
 				player.earn(100, "The halo")
-				c.say("The halo gives you something old:  %s   (G to switch)" % g.name, 11.0))
+				c.say("The halo gives you something old:  %s   (E to switch)" % g.name, 11.0))
 		if star.hollow:
 			player.hollow = Hollow.new()
 			add_child(player.hollow)
@@ -245,7 +245,7 @@ func _find_place(kind: String) -> void:
 			player.hollow.reached.connect(func() -> void:
 				var g := Galaxy.won_site("Hollow", true, 7)
 				player.earn(100, "The hollow moon")
-				c.say("The crystal turns into a weapon:  %s   (G to switch)" % g.name, 11.0))
+				c.say("The crystal turns into a weapon:  %s   (E to switch)" % g.name, 11.0))
 		if star.gates:
 			player.gates = Gates.new()
 			add_child(player.gates)
@@ -254,8 +254,8 @@ func _find_place(kind: String) -> void:
 				var g := Galaxy.won_site("Gates", true, 6)
 				var k := Galaxy.keys()
 				if Galaxy.unveil(): c.say("The last key turns.  A world that was on no map is now one jump from Home", 14.0)
-				elif k < Galaxy.KEYS: c.say("The gates wake.  Key %d of %d, and a weapon:  %s   (G to switch)" % [k, Galaxy.KEYS, g.name], 11.0)
-				else: c.say("The gates wake, and give you a weapon:  %s   (G to switch)" % g.name, 11.0))
+				elif k < Galaxy.KEYS: c.say("The gates wake.  Key %d of %d, and a weapon:  %s   (E to switch)" % [k, Galaxy.KEYS, g.name], 11.0)
+				else: c.say("The gates wake, and give you a weapon:  %s   (E to switch)" % g.name, 11.0))
 		if star.storm:
 			player.storm = Storm.new()
 			add_child(player.storm)
@@ -267,7 +267,7 @@ func _find_place(kind: String) -> void:
 			player.oddity.found.connect(func() -> void:
 				var g := Galaxy.found_odd(star.odd)
 				player.earn(100, "What on earth")
-				c.say("You found it.  It gives you the  %s   (G to switch)" % g.name, 11.0))
+				c.say("You found it.  It gives you the  %s   (E to switch)" % g.name, 11.0))
 		player.surprises = Surprises.new()
 		add_child(player.surprises)
 		await player.surprises.setup(player, star)
@@ -474,9 +474,9 @@ func _trial() -> void:
 		times.append((now - last_us) / 1000.0)
 	last_us = now
 	if n == 61:
-		_key(KEY_SHIFT, true)
+		_key(KEY_UP, true)
 	elif n == 240:
-		_key(KEY_SHIFT, false)
+		_key(KEY_UP, false)
 		_key(KEY_A, true)
 	elif n == 330:
 		_key(KEY_A, false)
@@ -527,16 +527,16 @@ func _keys_check() -> void:
 		[KEY_W, func() -> bool: return f.forward().y < -0.15, "W pushes the nose down"],
 		[KEY_A, func() -> bool: return f.basis.x.y > 0.3, "A banks left"],
 		[KEY_D, func() -> bool: return f.basis.x.y < -0.3, "D banks right"],
-		[KEY_SHIFT, func() -> bool: return f.throttle > 0.95 and f.vel.length() > 135.0, "Shift goes faster"],
-		[KEY_CTRL, func() -> bool: return f.throttle < 0.05 and f.vel.length() < 125.0, "Control slows"],
-		[KEY_E, func() -> bool: return _spun, "E rolls"],
-		[KEY_Q, func() -> bool: return _spun, "Q rolls"],
-		[KEY_LEFT, func() -> bool: return player.look_yaw > 1.0 and absf(f.bank()) < 0.2, "left arrow looks left and does not steer"],
-		[KEY_UP, func() -> bool: return player.look_pitch > 0.8 and absf(f.forward().y) < 0.2, "up arrow looks up and does not steer"],
+		[KEY_UP, func() -> bool: return f.throttle > 0.95 and f.vel.length() > 135.0, "up arrow goes faster"],
+		[KEY_DOWN, func() -> bool: return f.throttle < 0.05 and f.vel.length() < 125.0, "down arrow slows"],
+		[KEY_RIGHT, func() -> bool: return _spun, "right arrow rolls"],
+		[KEY_LEFT, func() -> bool: return _spun, "left arrow rolls"],
 		[KEY_SPACE, func() -> bool: return player.guns.rounds.size() > 5, "Space fires"],
-		[KEY_B, func() -> bool: return player.war.bombs.falling.size() == 1, "B drops a bomb"],
-		[KEY_R, func() -> bool: return player.rewinding == 0.0, "R alone does not go back in time"],
-		[KEY_ESCAPE, func() -> bool: return player.rewinding > 0.0 and not get_tree().paused, "Esc, then R does"]]
+		[KEY_SHIFT, func() -> bool: return player.war.missiles_left < War.carry(), "Shift fires a missile"],
+		[KEY_META, func() -> bool: return player.war.flares_left < War.carry(), "Command drops flares"],
+		[KEY_ALT, func() -> bool: return player.war.bombs.falling.size() == 1, "Option drops a bomb"],
+		[KEY_R, func() -> bool: return player.rewinding == 0.0, "R does not go back in time"],
+		[KEY_BACKSPACE, func() -> bool: return player.rewinding > 0.0, "holding Delete does"]]
 	var slot := n / 90
 	var at := n % 90
 	if slot >= plan.size():
@@ -553,7 +553,6 @@ func _keys_check() -> void:
 		player.look_yaw = 0.0
 		player.look_pitch = 0.0
 		_key(plan[slot][0], true)
-		if plan[slot][0] == KEY_ESCAPE: _key(KEY_R, true) # at once: while paused this check stands still
 	elif at == 80:
 		var good: bool = plan[slot][1].call()
 		_keys_fail += 0 if good else 1
@@ -580,17 +579,18 @@ func _crash_check() -> void:
 			if f.mode == Flight.Mode.WRECKED and player.dead_for > 1.0:
 				_key(KEY_W, false)
 				print("ok    wrecked: %s, %d pieces, ship hidden %s" % [f.wreck_reason, player.wreck.pieces.size(), not player.ship.visible])
-				_key(KEY_R, true); _key(KEY_R, false)
+				_key(KEY_BACKSPACE, true)
 				_crash_step = 1; _crash_n = 0
 		1:
-			if _crash_n == 150:
+			if _crash_n == 75: _key(KEY_BACKSPACE, false)
+			if _crash_n == 210:
 				var good := f.mode == Flight.Mode.FLY and player.ship.visible and player.wreck == null and f.altitude > f.water + 30.0
 				print(("ok    " if good else "FAIL  ") + "rewound to %.0f m, %.0f m/s" % [f.altitude, f.vel.length()])
 				_keys_fail += 0 if good else 1
 				f.wreck("Test")
-			if _crash_n == 230:
+			if _crash_n == 290:
 				_key(KEY_ENTER, true); _key(KEY_ENTER, false)
-			if _crash_n == 260:
+			if _crash_n == 320:
 				var good := f.mode == Flight.Mode.FLY and player.wreck == null and player.away() < 1.0
 				print(("ok    " if good else "FAIL  ") + "started over at %.0f m" % f.altitude)
 				_keys_fail += 0 if good else 1
@@ -646,7 +646,7 @@ func _site_won(s: Campaign.Site, friendly: bool, c: Campaign) -> void:
 	var g := Galaxy.won_site(s.title, friendly, c.sites.find(s))
 	player.earn(150 if s.boss else 60, "%s settled" % s.title)
 	var joins := Galaxy.new_pilot() if friendly and Galaxy.wing.is_empty() else ""
-	c.say("%s  %s.   New weapon:  %s   (G to switch)%s" % [s.title, Campaign.ending(s, friendly), g.name, "      %s joins you as wingman" % joins if joins != "" else ""], 11.0)
+	c.say("%s  %s.   New weapon:  %s   (E to switch)%s" % [s.title, Campaign.ending(s, friendly), g.name, "      %s joins you as wingman" % joins if joins != "" else ""], 11.0)
 	if c.sites.all(func(x: Campaign.Site) -> bool: return x.state in ["won", "friend"]):
 		var a := Galaxy.won_world(friendly)
 		if friendly and joins == "": joins = Galaxy.new_pilot()
@@ -696,6 +696,16 @@ func _map_key(code: Key) -> void:
 				_jump_to(hud.map_pick)
 
 
+## Command drops flares and Q picks a target, so Command + Q in the air is almost never meant to quit.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_WM_CLOSE_REQUEST: return
+	if player and not opts.has("shot") and not get_tree().paused and not placing and Input.is_physical_key_pressed(KEY_META):
+		player.war.next_mark()
+		player.campaign.say("To quit:  Esc, then Command + Q", 5.0)
+		return
+	get_tree().quit()
+
+
 func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if player == null or opts.has("shot") and not opts.has("keys") or not k.pressed or k.echo:
@@ -713,11 +723,6 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_ESCAPE:
 			get_tree().paused = not get_tree().paused
 			hud.paused = get_tree().paused
-		KEY_R: # going back in time takes two keys, so it never happens by accident
-			if get_tree().paused and not placing:
-				get_tree().paused = false
-				hud.paused = false
-				player.rewind()
 		KEY_H:
 			hud.visible = not hud.visible
 		KEY_T:

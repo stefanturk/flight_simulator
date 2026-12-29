@@ -87,7 +87,7 @@ func light(s: Campaign.Site, n: int) -> bool:
 	fires.append(f)
 	if fires.size() == 1 and not _told:
 		_told = true
-		player.campaign.say("Fire!  It will spread.  Skim over water to fill up, then B drops it", 7.0)
+		player.campaign.say("Fire!  It will spread.  Skim over water to fill up, then Option drops it", 7.0)
 	return true
 
 
@@ -139,7 +139,7 @@ func douse(at: Vector3) -> int:
 	if n > 0:
 		saved += n
 		player.law.heat = maxf(player.law.heat - 0.5 * n, 0.0)
-		player.war.missiles_left = 4.0
+		player.war.missiles_left = War.carry()
 		player.flight.fuel = 1.0
 		player.sound.chime(7)
 		player.campaign.say("%d %s put out.  %s" % [n, "fire" if n == 1 else "fires", "The city is safe" if fires.is_empty() else "%d still burning" % fires.size()], 5.0)
@@ -156,7 +156,7 @@ func update(dt: float, moved: Vector3) -> void:
 		tank = minf(tank + dt / FILL, 1.0)
 		if had < 1.0 and tank >= 1.0:
 			player.sound.chime(4)
-			if not fires.is_empty(): player.campaign.say("Tank full.  B over the fire", 4.0)
+			if not fires.is_empty(): player.campaign.say("Tank full.  Option over the fire", 4.0)
 	_spray.emitting = scooping
 	_spray.position = Vector3(0, f.water + 0.5, 4.0)
 	_fall.emitting = not _drops.is_empty()

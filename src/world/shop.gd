@@ -1,12 +1,13 @@
 class_name Shop
 extends RefCounted
-## Four offers in every town that will have you. Stop there and they come up: A and D choose, Space buys, Shift flies on.
+## Four offers in every town that will have you. Stop there and they come up: A and D choose, Space buys, Up flies on.
 ## You pay with salvage from what you shoot down. A town has new offers after you settle another place.
 
 const UPGRADES := {
 	"armour": {"name": "Armour plates", "say": "Hits hurt 12% less", "cost": 90},
 	"engine": {"name": "Engine tuning", "say": "8% more thrust", "cost": 80},
 	"loader": {"name": "Quick loader", "say": "Missiles, bombs and flares reload 20% faster", "cost": 80},
+	"racks": {"name": "Bigger racks", "say": "Carry one more missile, bomb and flare", "cost": 70, "most": 3},
 	"gunner": {"name": "Turret", "say": "A gun on your back that shoots at close planes by itself", "cost": 110, "most": 3},
 	"shield": {"name": "Force field", "say": "Takes hits before your hull does, and recharges", "cost": 120, "most": 3},
 	"nimble": {"name": "Steering vanes", "say": "Climbs, turns and rolls about 10% tighter", "cost": 80, "most": 3},
@@ -48,7 +49,7 @@ static func make(title: String) -> Array:
 	var fresh := UPGRADES.keys().filter(func(u: String) -> bool: return int(Galaxy.upgrades.get(u, 0)) < int(UPGRADES[u].get("most", MOST)) and (out.size() < 2 or out[1].what != u))
 	var unseen := fresh.filter(func(u: String) -> bool: return not Galaxy.upgrades.has(u))
 	if not unseen.is_empty(): fresh = unseen
-	var new_parts := unseen.filter(func(u: String) -> bool: return u in ["gunner", "shield", "nimble"])
+	var new_parts := unseen.filter(func(u: String) -> bool: return u in ["racks", "gunner", "shield", "nimble"])
 	if not new_parts.is_empty(): fresh = new_parts
 	if not fresh.is_empty():
 		var u: String = fresh[rng.randi() % fresh.size()]
@@ -106,7 +107,7 @@ func buy(p: Player) -> bool:
 		"weapon":
 			Galaxy.weapons.append(o.gear)
 			Galaxy.using = Galaxy.weapons.size() - 1
-			note = "%s is fitted.   G switches back" % o.name
+			note = "%s is fitted.   E switches back" % o.name
 		"pilot":
 			var called := Galaxy.new_pilot()
 			if called == "": return false
