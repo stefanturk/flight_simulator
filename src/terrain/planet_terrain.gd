@@ -169,11 +169,7 @@ func _load_array(kinds: Array, _srgb: bool) -> Texture2DArray:
 			var path := "res://assets/textures/%s_%s_2k.jpg" % [t, k]
 			if ResourceLoader.exists(path):
 				var img: Image = (load(path) as Texture2D).get_image()
-				if img.is_compressed():
-					img.decompress()
-				img.convert(Image.FORMAT_RGB8)
-				img.resize(2048, 2048)
-				img.generate_mipmaps()
+				assert(img.is_compressed() and img.has_mipmaps() and img.get_width() == 2048, "import %s compressed for the graphics chip" % path)
 				imgs.append(img)
 				break
 	assert(imgs.size() == TEXTURES.size(), "missing terrain textures")
