@@ -17,6 +17,7 @@ var tree_kinds := [5.0, 6.0, 7.0, 8.0]
 var _lamp: ArrayMesh
 var mat: ShaderMaterial # of the buildings, when they are not the ordinary kind
 var _car: ArrayMesh
+var _stuff: Array[ArrayMesh] = []
 
 
 func _init(builder: Builder, _world_seed: int, r: float) -> void:
@@ -147,8 +148,16 @@ func build(s: Campaign.Site, rng: RandomNumberGenerator) -> void:
 	s.node.add_child(g)
 	var lm := _many(s, _lamp, lamps.size(), 1500.0)
 	for i in lamps.size(): lm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, lamps[i][2]), Vector3(lamps[i][0], _drop(lamps[i][0], lamps[i][1]) + 0.1, lamps[i][1])))
+	if _stuff.is_empty(): for k in 3: _stuff.append(b.furniture(k))
+	for k in 3:
+		var here := range(lamps.size()).filter(func(i: int) -> bool: return (i * 7 + int(absf(float(lamps[i][0])))) % 5 == k)
+		var fm := _many(s, _stuff[k], here.size(), 700.0)
+		for i in here.size():
+			var l: Array = lamps[here[i]]
+			var z := float(l[1]) + 7.0
+			fm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, 0.0), Vector3(float(l[0]) + 1.1, _drop(l[0], z) + 0.12, z)))
 	var cm := _many(s, _car, cars.size(), 1500.0)
-	for i in cars.size(): cm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, float(cars[i][2]) + PI * (i % 2)), Vector3(cars[i][0], _drop(cars[i][0], cars[i][1]) + 0.25, cars[i][1])))
+	for i in cars.size(): cm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, float(cars[i][2]) + PI * (i % 2)), Vector3(cars[i][0], _drop(cars[i][0], cars[i][1]) + 0.17, cars[i][1])))
 	# trees
 	var tm := MultiMesh.new()
 	tm.transform_format = MultiMesh.TRANSFORM_3D

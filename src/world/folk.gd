@@ -149,36 +149,39 @@ func _make_red(b: Builder) -> void:
 	add_child(_red)
 
 
-## A small walking figure, 1.75 m tall. COLOR: r = legs, g = skin, b = which leg. The shader swings the legs.
+## A walking figure, 1.78 m tall. COLOR: r = legs, g = skin, b = which side, a = 1, or 0.5 hair, 0 shoes. The shader swings the limbs.
 func _person() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var part := func(at: Vector3, r0: float, r1: float, tall: float, col: Color) -> void:
-		for i in 7:
-			var a := TAU * i / 7.0
-			var b := TAU * (i + 1) / 7.0
-			var p := [Vector3(cos(a) * r0, 0, sin(a) * r0 * 0.7), Vector3(cos(b) * r0, 0, sin(b) * r0 * 0.7), Vector3(cos(b) * r1, tall, sin(b) * r1 * 0.7), Vector3(cos(a) * r1, tall, sin(a) * r1 * 0.7)]
-			for k: int in [0, 1, 2, 0, 2, 3]:
-				st.set_color(col)
-				st.set_normal(Vector3(p[k].x, 0.02, p[k].z).normalized())
-				st.add_vertex(at + p[k])
-			for k: int in [3, 2]:
-				st.set_color(col)
-				st.set_normal(Vector3.UP)
-				st.add_vertex(at + p[k])
-			st.set_color(col)
-			st.set_normal(Vector3.UP)
-			st.add_vertex(at + Vector3(0, tall * 1.03, 0))
-	part.call(Vector3(-0.10, 0, 0), 0.07, 0.10, 0.85, Color(1, 0, 0))
-	part.call(Vector3(0.10, 0, 0), 0.07, 0.10, 0.85, Color(1, 0, 1))
-	part.call(Vector3(0, 0.80, 0), 0.17, 0.23, 0.62, Color(0, 0, 0.5))
-	part.call(Vector3(-0.27, 0.78, 0), 0.05, 0.07, 0.60, Color(0, 0, 1))
-	part.call(Vector3(0.27, 0.78, 0), 0.05, 0.07, 0.60, Color(0, 0, 0))
-	part.call(Vector3(0, 1.42, 0), 0.06, 0.12, 0.14, Color(0, 1, 0.5))
-	part.call(Vector3(0, 1.56, 0), 0.12, 0.07, 0.20, Color(0, 1, 0.5))
+	var part := func(at: Vector3, rows: Array, col: Color) -> void: # rows: [height, half width, half depth, further back]
+		var n := 9
+		var point := func(i: int, k: int) -> Array:
+			var r: Array = rows[i]
+			var a := TAU * k / n
+			var up: Array = rows[mini(i + 1, rows.size() - 1)]
+			var down: Array = rows[maxi(i - 1, 0)]
+			var slope := (float(down[1]) - float(up[1])) / maxf(float(up[0]) - float(down[0]), 0.01)
+			return [at + Vector3(cos(a) * float(r[1]), r[0], sin(a) * float(r[2]) + (float(r[3]) if r.size() > 3 else 0.0)), Vector3(cos(a) / maxf(float(r[1]), 0.01), slope / maxf(float(r[1]), 0.01), sin(a) / maxf(float(r[2]), 0.01)).normalized()]
+		for i in rows.size() - 1:
+			for k in n:
+				for c: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0)]:
+					var q: Array = point.call(i + c.x, (k + c.y) % n)
+					st.set_color(col)
+					st.set_normal(q[1])
+					st.add_vertex(q[0])
+	for x: float in [-1.0, 1.0]:
+		var side := 0.5 + x * 0.5
+		part.call(Vector3(x * 0.095, 0, 0), [[0.07, 0.045, 0.05], [0.28, 0.058, 0.066], [0.48, 0.056, 0.060], [0.70, 0.078, 0.085], [0.88, 0.092, 0.10]], Color(1, 0, side, 1))
+		part.call(Vector3(x * 0.10, 0, -0.04), [[0.0, 0.042, 0.125], [0.05, 0.045, 0.12], [0.09, 0.038, 0.06, 0.04], [0.10, 0.0, 0.0, 0.04]], Color(1, 0, side, 0))
+		part.call(Vector3(x * 0.235, 0, 0), [[0.82, 0.032, 0.034], [1.08, 0.041, 0.044], [1.32, 0.052, 0.058], [1.42, 0.035, 0.045], [1.44, 0.0, 0.0]], Color(0, 0, side, 1))
+		part.call(Vector3(x * 0.235, 0, 0), [[0.71, 0.0, 0.0], [0.73, 0.026, 0.036], [0.82, 0.026, 0.030]], Color(0, 1, side, 1))
+	part.call(Vector3.ZERO, [[0.80, 0.150, 0.105], [0.92, 0.158, 0.110], [1.04, 0.142, 0.100], [1.26, 0.190, 0.122], [1.38, 0.188, 0.105], [1.45, 0.085, 0.070], [1.47, 0.05, 0.05]], Color(0, 0, 0.5, 1))
+	part.call(Vector3.ZERO, [[1.42, 0.050, 0.052], [1.53, 0.050, 0.056], [1.57, 0.066, 0.082], [1.66, 0.078, 0.096], [1.74, 0.068, 0.084], [1.77, 0.0, 0.0]], Color(0, 1, 0.5, 1))
+	part.call(Vector3.ZERO, [[1.60, 0.070, 0.060, 0.048], [1.67, 0.086, 0.088, 0.022], [1.74, 0.080, 0.096, 0.008], [1.79, 0.045, 0.055, 0.008], [1.80, 0.0, 0.0]], Color(0, 0, 0.5, 0.5))
 	var m := st.commit()
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://src/world/person.gdshader")
+	mat.set_shader_parameter(&"accent", player.campaign.accent)
 	m.surface_set_material(0, mat)
 	return m
 

@@ -50,10 +50,21 @@ void fragment() {
 	float along = g.x < g.y && !avenue ? p.y : p.x;
 	float dash = (1.0 - smoothstep(0.14, 0.18 + px, s)) * step(0.5, fract(along / 9.0)) * clamp(0.4 / px, 0.0, 1.0);
 	col = mix(col, vec3(0.55), dash * 0.7);
+	float over = max(g.x, g.y), cross_ = g.x < g.y ? p.x : p.y; // crossings, stop lines and kerbs
+	if (!avenue) {
+		float zebra = step(11.5, over) * step(over, 15.0) * step(s, 8.3) * step(0.5, fract(cross_ / 1.3));
+		zebra = max(zebra, step(16.2, over) * step(over, 16.7) * step(s, 8.3));
+		col = mix(col, vec3(0.42), zebra * 0.75 * (0.6 + 0.4 * grain) * clamp(0.6 / px, 0.0, 1.0));
+		col = mix(col, vec3(0.20, 0.195, 0.185), smoothstep(9.0, 9.0 + px, s) * (1.0 - smoothstep(9.4, 9.4 + px, s)) * clamp(0.5 / px, 0.0, 1.0));
+		float wheel = smoothstep(0.7, 0.15, abs(abs(s - 4.4) - 0.9));
+		col *= 1.0 - 0.22 * wheel * street;
+		vec2 lid = fract(p / vec2(31.0, 37.0)) * vec2(31.0, 37.0) - vec2(12.0, 17.0);
+		col *= 1.0 - 0.5 * street * smoothstep(0.46, 0.42, length(lid)) * clamp(0.3 / px, 0.0, 1.0);
+	}
 	ALBEDO = col;
 	ROUGHNESS = mix(mix(0.85, 0.45, street), 0.06, pool);
 	SPECULAR = 0.35;
-	float rim = (1.0 - smoothstep(0.25, 0.4 + px, abs(s - 9.6))) * clamp(0.6 / px, 0.25, 1.0);
+	float rim = (1.0 - smoothstep(0.09, 0.16 + px, abs(s - 9.55))) * clamp(0.6 / px, 0.25, 1.0);
 	// wheels on the ground: white coming, red going
 	float side = g.x < g.y && !avenue ? sign(fract(p.x / lot + 0.5) - 0.5) : sign(fract(p.y / lot + 0.5) - 0.5);
 	float lane = 1.0 - smoothstep(1.0, 1.6 + px * 0.5, abs(s - 4.2));

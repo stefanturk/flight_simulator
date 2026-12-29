@@ -63,7 +63,7 @@ void fragment() {
 		col = paint * mix(vec3(1.0), grit, surf == 0 ? 0.8 : 0.9) * (surf == 2 ? 0.75 : 0.9);
 		// rain runs down from ledges and sills, and the foot of a wall is splashed
 		float streak = vn(vec2(UV.x * 2.3, UV.y * 0.10) + v_id) * vn(vec2(UV.x * 7.1, UV.y * 0.22));
-		col *= mix(1.08, 0.62, smoothstep(0.18, 0.62, streak) * step(abs(n.y), 0.5));
+		col *= mix(1.04, 0.80, smoothstep(0.18, 0.62, streak) * step(abs(n.y), 0.5));
 		col *= mix(1.05, 0.72, smoothstep(0.4, 0.8, big));
 		col *= mix(vec3(0.62, 0.58, 0.50), vec3(1.0), smoothstep(-0.3, 1.6 + big * 2.0, v_p.y));
 	} else if (surf == 3) {
@@ -80,9 +80,9 @@ void fragment() {
 	} else if (surf == 8) {
 		col = mix(vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1))) * 1.15, c.rgb, 0.45) * mix(1.1, 0.7, big);
 	} else if (surf == 9 || surf == 10) { // asphalt with paint, patches and lamps
-		float worn = smoothstep(0.25, 0.6, vn(UV * 3.1) * 0.6 + vn(UV * 11.0) * 0.4);
+		float worn = smoothstep(0.45, 1.15, dot(grit, vec3(0.333))) * mix(0.7, 1.0, vn(UV * 0.7));
 		float patch_ = step(0.80, h21(floor(UV / vec2(3.1, 7.3)) + v_id));
-		col = c.rgb * mix(1.15, 0.75, big) * mix(1.0, 0.72, patch_);
+		col = c.rgb * mix(1.15, 0.75, big) * mix(1.0, surf == 9 ? 0.80 : 0.90, patch_);
 		float x = abs(UV.x), line = 0.0;
 		if (surf == 9) {
 			line = (1.0 - smoothstep(0.07, 0.09 + px, x)) * step(0.5, fract(UV.y / 6.0));
@@ -95,15 +95,23 @@ void fragment() {
 			line = max(line, (1.0 - smoothstep(0.42, 0.47 + px, abs(x - half_ + 1.2))));
 			line = max(line, step(8.0, z) * step(z, 36.0) * step(2.0, x) * step(x, 14.6) * step(0.42, fract(x / 2.1)));
 			line = max(line, step(95.0, z) * step(z, 122.0) * step(5.0, x) * step(x, 9.5));
+			vec2 bay = abs(fract(vec2(UV.x / 7.5 + 0.5, UV.y / 15.0)) - 0.5) * vec2(7.5, 15.0); // the slabs it is laid in
+			col *= 1.0 - 0.38 * smoothstep(0.10 + px, 0.04, min(3.75 - bay.x, 7.5 - bay.y)) * clamp(0.12 / px, 0.0, 1.0);
+			float tyre = 0.0;
+			for (int i = 0; i < 5; i++) { // black lines where others touched down
+				float q = float(i);
+				tyre = max(tyre, smoothstep(0.34, 0.10, abs(abs(UV.x - sin(q * 7.3) * 5.0 - (z - 90.0) * 0.004 * sin(q * 3.1)) - 1.35)) * smoothstep(50.0 + q * 17.0, 72.0 + q * 17.0, z) * smoothstep(190.0 + q * 22.0, 120.0 + q * 17.0, z));
+			}
+			col *= 1.0 - 0.55 * tyre * (0.6 + 0.4 * vn(UV * vec2(5.0, 0.4)));
 			float marks = smoothstep(9.0, 2.0, x) * smoothstep(40.0, 90.0, z) * smoothstep(230.0, 130.0, z);
 			col *= 1.0 - 0.6 * marks * vn(vec2(UV.x * 2.2, UV.y * 0.035));
 			if (x > half_) col = mix(col, vec3(0.16, 0.15, 0.13) * grit, 0.6);
 			vec2 l = vec2(x - half_ + 0.1, (fract(UV.y / 14.0) - 0.5) * 14.0);
 			float r = 0.22 + px * 0.9;
-			glow += mix(trim, vec3(1.0, 0.8, 0.5), 0.35) * (1.0 - smoothstep(r * 0.5, r, length(l))) * mix(1.5, 5.0, night) * clamp(0.5 / r, 0.0, 1.0); // or far lights melt into one glare
+			glow += mix(trim, vec3(1.0, 0.8, 0.5), 0.75) * (1.0 - smoothstep(r * 0.5, r, length(l))) * mix(0.5, 4.0, night) * clamp(0.5 / r, 0.0, 1.0); // or far lights melt into one glare
 		}
 		line *= clamp((surf == 9 ? 0.16 : 0.35) / px, 0.0, 1.0);
-		col = mix(col, vec3(0.62, 0.61, 0.57), line * mix(0.45, 0.95, worn));
+		col = mix(col, vec3(0.50, 0.49, 0.46), line * mix(0.40, 0.92, worn));
 		rough = mix(rough, 0.6, line);
 	} else if (surf == 11) {
 		col = mix(tone > 0.75 ? wall2 : (tone > 0.25 ? vec3(0.15, 0.155, 0.16) : vec3(0.33, 0.33, 0.325)), vec3(0.3), 0.1) * mix(1.1, 0.75, big);

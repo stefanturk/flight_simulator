@@ -19,7 +19,11 @@ var clock := 0.0
 var bend := 100000.0
 
 
+var _stuff: Array = []
+var builder_: Builder
+
 func _init(builder: Builder, world_seed: int, radius: float) -> void:
+	builder_ = builder
 	b = builder
 	bend = radius
 	var rng := RandomNumberGenerator.new()
@@ -173,6 +177,7 @@ func build(s: Campaign.Site, rng: RandomNumberGenerator, radius: float) -> void:
 		mi.multimesh = mm
 		s.node.add_child(mi)
 	s.node.add_child(_ground(radius))
+	_furnish(s, builder_, radius)
 	s.node.add_child(_traffic(rng, s))
 	high.build(s, rng)
 	if not tallest.is_empty():
@@ -191,6 +196,36 @@ func build(s: Campaign.Site, rng: RandomNumberGenerator, radius: float) -> void:
 			mi.set_meta("tower", tallest)
 			s.node.add_child(mi)
 			rings.append(mi)
+
+
+## Lamps, benches, planters and shelters along the inner streets, in pieces so that far ones cost nothing.
+func _furnish(s: Campaign.Site, b: Builder, radius: float) -> void:
+	if _stuff.is_empty(): _stuff = [b.lamp(), b.furniture(0), b.furniture(1), b.furniture(2)]
+	var lists := {}
+	var n := int(620.0 / LOT)
+	for i in range(-n, n + 1):
+		for j in range(-n * 3, n * 3):
+			for across in 2:
+				for side: float in [-1.0, 1.0]:
+					var a := i * LOT + side * 10.6
+					var c := (j + 0.5) * LOT / 3.0
+					if absf(fposmod(c / LOT + 0.5, 1.0) - 0.5) * LOT < 14.0: continue # not on a crossing
+					var x := c if across else a
+					var z := a if across else c
+					if absf(x) < AVENUE + 4.0 or Vector2(x, z).length() > 640.0: continue
+					var turn := (0.0 if side > 0.0 else PI) if not across else (-PI * 0.5 if side > 0.0 else PI * 0.5)
+					var kind := 0 if (j + i) % 2 == 0 else 1 + absi(i * 5 + j * 3 + across) % 3
+					lists.get_or_add([kind, floori(x / 320.0), floori(z / 320.0)], []).append(Transform3D(Basis(Vector3.UP, turn - (PI * 0.5 if kind == 0 else 0.0)), Vector3(x, 0.2 - (x * x + z * z) / (2.0 * radius), z)))
+	for key: Array in lists:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _stuff[key[0]]
+		mm.instance_count = lists[key].size()
+		for i in mm.instance_count: mm.set_instance_transform(i, lists[key][i])
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.visibility_range_end = 620.0
+		s.node.add_child(mi)
 
 
 func _ground(radius: float) -> MeshInstance3D:

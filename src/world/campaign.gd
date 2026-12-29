@@ -262,11 +262,27 @@ func _build(s: Site) -> void:
 	_runway(s)
 
 
+var _edge: ArrayMesh # a light beside the runway
+
 func _runway(s: Site) -> void:
 	var run := MeshInstance3D.new()
 	run.position.y = 0.1 if s.city else 0.0
 	run.mesh = builder.runway(s.run, 34.0, frame.radius)
 	s.node.add_child(run)
+	if _edge == null: _edge = builder.edge_light()
+	var many := int(s.run / 28.0)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _edge
+	mm.instance_count = (many + 1) * 2
+	for i in many + 1:
+		for q in 2:
+			var z := (i / float(many) - 0.5) * s.run
+			mm.set_instance_transform(i * 2 + q, Transform3D(Basis.IDENTITY, Vector3((q * 2 - 1) * 18.6, run.position.y + 0.2 - (z * z + 346.0) / (2.0 * frame.radius), z)))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.visibility_range_end = 900.0 + s.run * 0.5
+	s.node.add_child(mi)
 	Wards.build(s, builder, frame.radius)
 
 

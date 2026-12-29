@@ -49,6 +49,35 @@ class Shape:
 			c.append(col)
 			uv.append(Vector2(q.dot(side), q.dot(up)))
 
+	## Rings of the same number of points, joined smoothly, and closed at both ends.
+	func shell(rings: Array, col: Color) -> void:
+		var many: int = rings[0].size()
+		var mids := []
+		for r: PackedVector3Array in rings:
+			var o := Vector3.ZERO
+			for q in r: o += q / many
+			mids.append(o)
+		var norm := func(i: int, k: int) -> Vector3:
+			var r: PackedVector3Array = rings[i]
+			var x := (r[(k + 1) % many] - r[(k + many - 1) % many]).cross(rings[mini(i + 1, rings.size() - 1)][k] - rings[maxi(i - 1, 0)][k]).normalized()
+			return -x if x.dot(r[k] - mids[i]) < 0.0 else x
+		for i in rings.size() - 1:
+			for k in many:
+				var l := (k + 1) % many
+				for t: Array in [[[i, k], [i, l], [i + 1, l]], [[i, k], [i + 1, l], [i + 1, k]]]:
+					var p := [rings[t[0][0]][t[0][1]], rings[t[1][0]][t[1][1]], rings[t[2][0]][t[2][1]]]
+					var o := [norm.call(t[0][0], t[0][1]), norm.call(t[1][0], t[1][1]), norm.call(t[2][0], t[2][1])]
+					var order := [0, 2, 1] if (p[1] - p[0]).cross(p[2] - p[0]).dot(o[0] + o[1] + o[2]) > 0.0 else [0, 1, 2]
+					for q: int in order:
+						v.append(move * (p[q] as Vector3))
+						n.append(move.basis * (o[q] as Vector3))
+						c.append(col)
+						uv.append(Vector2(p[q].z, p[q].y))
+		for e in 2:
+			var r: PackedVector3Array = rings[-e]
+			var way: Vector3 = (mids[0] - mids[1] if e == 0 else mids[-1] - mids[-2]).normalized()
+			for k in range(1, many - 1): tri(r[0], r[k], r[k + 1], way, col)
+
 	func done(m: Material) -> ArrayMesh:
 		var a := []
 		a.resize(Mesh.ARRAY_MAX)
@@ -73,7 +102,7 @@ func _init(world_seed: int, p_trim: Color) -> void:
 	tower_win = [RIBBON, CURTAIN, HOLES, RIBBON][rng.randi() % 4]
 	tiled = CLAY if rng.randf() < 0.55 else SLATE
 	var earthy := rng.randf() < 0.7
-	wall = Color.from_hsv(rng.randf_range(0.03, 0.13) if earthy else rng.randf(), rng.randf_range(0.08, 0.26) if earthy else rng.randf_range(0.03, 0.10), rng.randf_range(0.48, 0.62))
+	wall = Color.from_hsv(rng.randf_range(0.03, 0.13) if earthy else rng.randf(), rng.randf_range(0.08, 0.26) if earthy else rng.randf_range(0.02, 0.06), rng.randf_range(0.48, 0.62))
 	trim = p_trim
 	if _tex.is_empty():
 		for part in ["color", "shape"]:
@@ -84,7 +113,7 @@ func _init(world_seed: int, p_trim: Color) -> void:
 			_tex.append(arr)
 	material.shader = load("res://src/world/building.gdshader")
 	material.set_shader_parameter(&"wall", wall)
-	material.set_shader_parameter(&"wall2", Color.from_hsv(fposmod(wall.h + rng.randf_range(-0.06, 0.06), 1.0), minf(wall.s * 1.8, 0.38), wall.v * 0.74))
+	material.set_shader_parameter(&"wall2", Color.from_hsv(fposmod(wall.h + rng.randf_range(-0.06, 0.06), 1.0), minf(wall.s * 1.7, 0.32), wall.v * 0.74))
 	material.set_shader_parameter(&"trim", trim)
 	material.set_shader_parameter(&"scan_color", _tex[0])
 	material.set_shader_parameter(&"scan_shape", _tex[1])
@@ -457,25 +486,78 @@ func lamp() -> ArrayMesh:
 	return s.done(material)
 
 
+## A row of rounded rings, one behind the other: [z, half width, bottom, top].
+func _hull(s: Shape, rows: Array, col: Color, square := 0.5, n := 14) -> void:
+	var rings := []
+	for r: Array in rows:
+		var ring := PackedVector3Array()
+		for k in n:
+			var a := TAU * (k + 0.5) / n
+			ring.append(Vector3(signf(cos(a)) * pow(absf(cos(a)), square) * float(r[1]), (float(r[2]) + float(r[3])) * 0.5 + signf(sin(a)) * pow(absf(sin(a)), square) * (float(r[3]) - float(r[2])) * 0.5, r[0]))
+		rings.append(ring)
+	s.shell(rings, col)
+
+
+func _wheel(s: Shape, x: float, z: float, r: float, wide: float) -> void:
+	var out := signf(x)
+	var o := Vector3(x + out * wide * 0.5, r, z)
+	for i in 14:
+		var p := Vector3(0, cos(i * TAU / 14), sin(i * TAU / 14))
+		var q := Vector3(0, cos((i + 1) * TAU / 14), sin((i + 1) * TAU / 14))
+		s.tri(o, o + p * r, o + q * r, Vector3(out, 0, 0), ink(ASPHALT))
+		s.tri(o + Vector3(out * 0.012, 0, 0), o + p * r * 0.62 + Vector3(out * 0.012, 0, 0), o + q * r * 0.62 + Vector3(out * 0.012, 0, 0), Vector3(out, 0, 0), ink(METAL, NONE, 0.0, 0.5 if i % 2 else 0.0))
+		var back := Vector3(-out * wide, 0, 0)
+		s.tri(o + p * r, o + q * r, o + q * r + back, (p + q).normalized(), ink(ASPHALT))
+		s.tri(o + p * r, o + q * r + back, o + p * r + back, (p + q).normalized(), ink(ASPHALT))
+		s.tri(o + Vector3(-out * wide * 0.25, 0.05, 0), o + Vector3(-out * wide * 0.25, 0.05, 0) + p * r * 1.24, o + Vector3(-out * wide * 0.25, 0.05, 0) + q * r * 1.24, Vector3(out, 0, 0), ink(GLASS)) # the arch
+
+
 func car(lit := false) -> ArrayMesh:
 	var s := Shape.new()
-	if lit: _lights(s, 0.62, 2.16)
-	slab(s, cut(rect(0.92, 2.15), 0.08), 0.32, 0.86, ink(CAR), true)
-	var low := rect(0.86, 1.25, Vector2(0, 0.15))
-	var high := rect(0.70, 0.75, Vector2(0, 0.2))
-	for i in 4:
-		var j := (i + 1) % 4
-		var a := Vector3(low[i].x, 0.86, low[i].y)
-		var b := Vector3(low[j].x, 0.86, low[j].y)
-		var c := Vector3(high[j].x, 1.42, high[j].y)
-		var d := Vector3(high[i].x, 1.42, high[i].y)
-		var nm := (b - a).cross(d - a).normalized()
-		s.quad(a, b, c, d, nm if nm.y > 0.0 else -nm, ink(GLASS), Vector2.ZERO, Vector2(1.5, 0.6))
-	lid(s, high, 1.43, ink(CAR))
-	for x: float in [-0.84, 0.84]:
-		for z: float in [-1.35, 1.35]:
-			var o := Vector3(x + signf(x) * 0.1, 0.34, z)
-			for i in 10: s.tri(o, o + Vector3(0, cos(i * TAU / 10), sin(i * TAU / 10)) * 0.34, o + Vector3(0, cos((i + 1) * TAU / 10), sin((i + 1) * TAU / 10)) * 0.34, Vector3(signf(x), 0, 0), ink(ASPHALT))
+	if lit: _lights(s, 0.60, 2.13)
+	_hull(s, [[-2.2, 0.60, 0.40, 0.60], [-2.12, 0.80, 0.30, 0.69], [-1.7, 0.90, 0.24, 0.77], [-0.9, 0.93, 0.22, 0.85], [0.5, 0.94, 0.22, 0.90], [1.6, 0.92, 0.25, 0.92], [2.1, 0.82, 0.32, 0.86], [2.2, 0.66, 0.44, 0.76]], ink(CAR), 0.42)
+	_hull(s, [[-1.02, 0.64, 0.78, 0.86], [-0.42, 0.75, 0.78, 1.24], [-0.05, 0.75, 0.78, 1.38], [0.8, 0.75, 0.78, 1.39], [1.35, 0.71, 0.78, 1.22], [1.85, 0.62, 0.78, 0.92]], ink(GLASS), 0.62)
+	_hull(s, [[-0.22, 0.52, 1.30, 1.345], [-0.05, 0.60, 1.31, 1.415], [0.75, 0.60, 1.31, 1.425], [1.0, 0.52, 1.28, 1.36]], ink(CAR), 0.6)
+	for x: float in [-1.0, 1.0]:
+		slab(s, rect(0.10, 0.07, Vector2(x * 0.98, -0.62)), 0.88, 1.0, ink(CAR), true)
+		slab(s, rect(0.02, 0.05, Vector2(x * 0.735, 0.42)), 0.88, 1.34, ink(CAR)) # between the doors
+		for z: float in [-1.36, 1.36]: _wheel(s, x * 0.80, z, 0.34, 0.24)
+	slab(s, rect(0.42, 0.02, Vector2(0, -2.19)), 0.38, 0.50, ink(GLASS)) # the grille
+	lid(s, rect(0.86, 2.05), 0.03, ink(ASPHALT)) # it is dark underneath
+	return s.done(material)
+
+
+## A small light beside the runway.
+func edge_light() -> ArrayMesh:
+	var s := Shape.new()
+	slab(s, ngon(8, 0.22), 0.0, 0.06, ink(METAL))
+	slab(s, ngon(6, 0.07), 0.06, 0.34, ink(METAL, NONE, 0.0, 1.0))
+	slab(s, ngon(8, 0.13), 0.34, 0.50, ink(LAMP))
+	return s.done(material)
+
+
+## What stands on a pavement: 0 bench and bin, 1 a planter, 2 a shelter where people wait.
+func furniture(kind: int) -> ArrayMesh:
+	var s := Shape.new()
+	match kind:
+		0:
+			for i in 4: slab(s, rect(0.055, 0.95, Vector2(-0.18 + i * 0.13, 0)), 0.44, 0.48, ink(CLAY), true)
+			for i in 3: slab(s, rect(0.02, 0.95, Vector2(0.30 + i * 0.02, 0)), 0.56 + i * 0.13, 0.65 + i * 0.13, ink(CLAY), true)
+			for z: float in [-0.8, 0.8]:
+				slab(s, rect(0.24, 0.03, Vector2(0.05, z)), 0.0, 0.44, ink(METAL, NONE, 0.0, 0.5))
+				slab(s, rect(0.02, 0.03, Vector2(0.36, z)), 0.0, 0.92, ink(METAL, NONE, 0.0, 0.5))
+			slab(s, _moved(ngon(10, 0.24), Vector2(0.1, 1.7)), 0.0, 0.85, ink(METAL, NONE, 0.0, 0.5))
+			slab(s, _moved(ngon(10, 0.27), Vector2(0.1, 1.7)), 0.85, 0.92, ink(METAL))
+		1:
+			slab(s, rect(0.6, 1.5), 0.0, 0.55, ink(CONCRETE, NONE, 0.0, 0.5))
+			slab(s, rect(0.5, 1.4), 0.55, 0.57, ink(GRAVEL))
+		2:
+			for z: float in [-1.7, 1.7]: slab(s, rect(0.05, 0.05, Vector2(0.75, z)), 0.0, 2.5, ink(METAL, NONE, 0.0, 0.5))
+			slab(s, rect(0.02, 1.65, Vector2(0.75, 0)), 0.25, 2.3, ink(GLASS))
+			slab(s, rect(0.65, 0.02, Vector2(0.1, 1.72)), 0.25, 2.3, ink(GLASS))
+			slab(s, rect(0.95, 1.95, Vector2(0.0, 0)), 2.5, 2.62, ink(METAL), true)
+			slab(s, rect(0.1, 1.9, Vector2(-0.93, 0)), 2.44, 2.50, ink(LAMP), true)
+			slab(s, rect(0.2, 1.3, Vector2(0.5, 0)), 0.42, 0.48, ink(CLAY), true)
 	return s.done(material)
 
 

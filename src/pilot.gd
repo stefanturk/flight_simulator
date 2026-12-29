@@ -22,7 +22,12 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 				if p.story == null or p.story.act == null or not p.story.act.ready_ or p.story.act.marks().is_empty():
 					_hold(p.flight, maxf(p.flight.ground, 0.0) + 700.0)
 					return
-				var m: Vector3 = p.story.act.marks()[0][0]
+				if o.has("beam"): # the sixth act, once the light burns
+					var fall: Node = p.story.act
+					if fall.stage == 0:
+						fall.go(1)
+						fall.began = p.war.clock - 3.0
+				var m: Vector3 = p.campaign.place(p.story.act.city) + Vector3(0, 40, 0) if o.has("beam") else p.story.act.marks()[0][0]
 				p.hull = 100.0
 				var turn := float(o.get("side", "0")) * PI / 180.0
 				var to := m + Vector3(sin(turn), 0, cos(turn)) * float(o.get("near", "600"))
@@ -33,6 +38,21 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 				p.flight.basis = Basis.looking_at(way, Vector3.UP)
 				p.flight.vel = way * 150.0
 				p.flight.mode = Flight.Mode.FLY
+		"street": # stand beside the first street of the nearest town, to look at people and cars: x=, z=, up=
+			var o := {}
+			for x in OS.get_cmdline_user_args(): if "=" in x: o[x.get_slice("=", 0)] = x.get_slice("=", 1)
+			return func(p: Player) -> void:
+				var s := p.campaign.sites[0]
+				for q in p.campaign.sites: if p.campaign.place(q).length() < p.campaign.place(s).length(): s = q
+				var axes := p.frame.basis() * p.campaign._axes(s)
+				var to := p.campaign.place(s) + axes * Vector3(float(o.get("x", "57")), 0, float(o.get("z", "60")))
+				p.frame.advance(to.x, to.z, 0.0)
+				p.flight.altitude = s.height + float(o.get("up", "3"))
+				p.flight.basis = Basis(Vector3.UP, atan2(axes.z.x, axes.z.z) + float(o.get("turn", "0")) * PI / 180.0)
+				p.flight.vel = Vector3.ZERO
+				p.flight.mode = Flight.Mode.FLY
+				p.hull = 100.0
+				p.ship.visible = false
 		"canyon": # along the canyon, close behind whatever runs there
 			return func(p: Player) -> void:
 				var g := p.gorge

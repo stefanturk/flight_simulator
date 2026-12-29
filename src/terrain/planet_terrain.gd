@@ -155,6 +155,7 @@ func setup(p_frame: PlanetFrame) -> void:
 	material.set_shader_parameter(&"tex_normal", _load_array(["nor_gl"], false))
 	material.set_shader_parameter(&"tex_arm", _load_array(["arm"], false))
 	_build_forest()
+	_build_grass()
 	RenderingServer.call_on_render_thread(_rt_setup)
 	for f in 6:
 		_roots.append(_make_tile(f, 0, 0.0, 0.0, 1.0))
@@ -667,6 +668,7 @@ func update(cam: Camera3D) -> void:
 	for t in _shown:
 		t.node.transform = Transform3D(b, frame.to_world(t.c[0], t.c[1], t.c[2]))
 	visible_tiles = _shown.size()
+	_show_grass(b)
 	_queue.sort_custom(func(a: Array, c: Array) -> bool: return a[0] < c[0])
 	pending = _queue.size() + _making.size()
 	# strips this frame: few while flying, everything while the world is still empty
@@ -763,6 +765,128 @@ func _show(t: Tile) -> void:
 		var e := t.size + mountain_height * 1.4
 		t.node.custom_aabb = AABB(Vector3(-e, -e, -e), Vector3(e, e, e) * 2.0)
 	_shown.append(t)
+
+
+# ---- grass: real blades, only right around you
+const GRASS_REACH := 56.0
+const GRASS_CUT := 5 # patches along the edge of a tile
+var over_ground := 1e9 # how high the ship flies, set from outside
+var grass_on := true
+var grass_used := 0
+var _grass_mesh: Array[ArrayMesh] = [] # thick close to you, thin further out
+var _grass_mat := ShaderMaterial.new()
+var _grass_nodes := {} # which piece of ground -> its grass
+var _grass_free: Array[MeshInstance3D] = []
+
+
+static var _blades: Array[ArrayMesh] = [] # the same on every world
+
+func _build_grass() -> void:
+	_grass_mat.shader = load("res://src/terrain/grass.gdshader")
+	for k: StringName in [&"planet_radius", &"flora", &"dunes", &"snow_line", &"tex_albedo", &"tex_arm"]: _grass_mat.set_shader_parameter(k, material.get_shader_parameter(k))
+	_grass_mat.set_shader_parameter(&"reach", GRASS_REACH)
+	_grass_mat.set_shader_parameter(&"heights", _heights)
+	_grass_mat.set_shader_parameter(&"normals", _normals)
+	_grass_mat.set_shader_parameter(&"land_cover", _cover)
+	_grass_mesh = _blades
+	if not _blades.is_empty(): return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for many: int in [5600, 1250]:
+		var v := PackedVector3Array()
+		var uv := PackedVector2Array()
+		var uv2 := PackedVector2Array()
+		var idx := PackedInt32Array()
+		var foot := Vector2.ZERO
+		for i in many:
+			if i % 4 == 0: foot = Vector2(rng.randf(), rng.randf()) # they grow in tufts
+			var p := foot + Vector2(rng.randfn(), rng.randfn()) * 0.006
+			var own := Vector2(rng.randf(), rng.randf())
+			var turn := rng.randf()
+			var from := v.size()
+			for q: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 0.55), Vector2(1, 0.55), Vector2(0, 1)]:
+				v.append(Vector3(p.x, q.y, p.y))
+				uv.append(Vector2(q.x, turn))
+				uv2.append(own)
+			for k: int in [0, 1, 2, 2, 1, 3, 2, 3, 4]: idx.append(from + k)
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = v
+		a[Mesh.ARRAY_TEX_UV] = uv
+		a[Mesh.ARRAY_TEX_UV2] = uv2
+		a[Mesh.ARRAY_INDEX] = idx
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		_blades.append(m)
+
+
+## Your ship and its exhaust, and the nearest town: [place, axes, radius, half its runway, a great city].
+func blow(at: Vector3, way: Vector3, hard: float, town: Array) -> void:
+	if _grass_mesh.is_empty(): return
+	_grass_mat.set_shader_parameter(&"jet_at", at)
+	_grass_mat.set_shader_parameter(&"jet_way", way)
+	_grass_mat.set_shader_parameter(&"jet", hard)
+	_grass_mat.set_shader_parameter(&"town", Vector3.ZERO if town.is_empty() else Vector3(town[2], town[3], 1.0 if town[4] else 0.0))
+	if town.is_empty(): return
+	_grass_mat.set_shader_parameter(&"town_at", town[0])
+	_grass_mat.set_shader_parameter(&"town_axes", town[1])
+
+
+func _show_grass(b: Basis) -> void:
+	var used := 0
+	var last := _grass_nodes
+	_grass_nodes = {}
+	if grass_on and over_ground < 85.0 and _cam.y > 0.0 and leafy > -1.45:
+		for t in _shown:
+			if t.level != max_level: continue
+			var mid := frame.to_world(t.c[0], t.c[1], t.c[2])
+			if Vector2(mid.x - _cam.x, mid.z - _cam.z).length() > GRASS_REACH + t.size * 0.75: continue
+			var f: Array = FACES[t.face]
+			var c: Vector3 = f[0] + f[1] * t.u + f[2] * t.v
+			var du: Vector3 = f[1] * t.half
+			var dv: Vector3 = f[2] * t.half
+			var span := t.size / GRASS_CUT
+			for i in GRASS_CUT:
+				for j in GRASS_CUT:
+					var u := (i + 0.5) / GRASS_CUT * 2.0 - 1.0
+					var v := (j + 0.5) / GRASS_CUT * 2.0 - 1.0
+					var p := mid + b * ((du * u + dv * v) * frame.radius / c.length())
+					var far := Vector2(p.x - _cam.x, p.z - _cam.z).length() - span * 0.7
+					if far > GRASS_REACH: continue
+					p.y = _cam.y - over_ground
+					var out := false
+					for pl in _planes: if pl.distance_to(p) > span + 30.0: out = true
+					if out: continue
+					used += 1
+					var thick := far < 17.0
+					var key := t.layer * 128 + i * 16 + j * 2 + int(thick)
+					var n: MeshInstance3D = last.get(key)
+					if n:
+						last.erase(key)
+						_grass_nodes[key] = n
+						n.transform = Transform3D(b, mid)
+						continue
+					if _grass_free.is_empty():
+						n = MeshInstance3D.new()
+						n.material_override = _grass_mat
+						n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+						n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+						n.custom_aabb = AABB(Vector3.ONE * -9000.0, Vector3.ONE * 18000.0)
+						add_child(n)
+					else: n = _grass_free.pop_back()
+					_grass_nodes[key] = n
+					n.mesh = _grass_mesh[0 if thick else 1]
+					n.visible = true
+					n.transform = Transform3D(b, mid)
+					n.set_instance_shader_parameter(&"tile_center", Vector4(c.x, c.y, c.z, t.layer))
+					n.set_instance_shader_parameter(&"tile_du", Vector4(du.x, du.y, du.z, 0))
+					n.set_instance_shader_parameter(&"tile_dv", Vector4(dv.x, dv.y, dv.z, 0))
+					n.set_instance_shader_parameter(&"tile_wrap", Vector4(fposmod(t.c[0], PERIOD), fposmod(t.c[1], PERIOD), fposmod(t.c[2], PERIOD), 0.0))
+					n.set_instance_shader_parameter(&"patch_at", Vector4(i / float(GRASS_CUT), j / float(GRASS_CUT), 1.0 / GRASS_CUT, 0.013 if thick else 0.030))
+	grass_used = used
+	for n: MeshInstance3D in last.values():
+		n.visible = false
+		_grass_free.append(n)
 
 
 ## Frees the layers of tiles that have not been needed for a while, deepest first.
@@ -1066,6 +1190,7 @@ func _rt_probe_done(data: PackedByteArray) -> void:
 
 
 func _exit_tree() -> void:
+	for k: StringName in [&"heights", &"normals", &"land_cover"]: _grass_mat.set_shader_parameter(k, null)
 	material.set_shader_parameter(&"heights", null)
 	material.set_shader_parameter(&"normals", null)
 	material.set_shader_parameter(&"land_cover", null)

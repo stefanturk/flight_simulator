@@ -1010,7 +1010,29 @@ func _step_world(dt: float) -> void:
 	_draw_world()
 
 
+## Tells the grass where your ship is and where it must not grow.
+func _mow() -> void:
+	if player == null or opts.has("nograss"):
+		terrain.over_ground = 1e9
+		return
+	var f := player.flight
+	terrain.over_ground = cam.position.y - f.ground
+	if terrain.over_ground > 90.0: return
+	var town := []
+	if player.campaign:
+		var best := 4000.0
+		for s in player.campaign.sites:
+			if s.kind != "base" or s.form in ["cloud", "sunken"]: continue
+			var p := player.campaign.place(s)
+			if p.length() - s.pad > best: continue
+			best = p.length() - s.pad
+			town = [p, frame.basis() * player.campaign._axes(s), s.pad + 60.0, s.run * 0.5, s.city]
+	var hard := clampf(f.throttle + (0.6 if f.boosting else 0.0), 0.15, 1.5) if f.mode != Flight.Mode.WRECKED else 0.0
+	terrain.blow(player.war.me() if player.war else Vector3(0, f.altitude, 0), f.basis * (Vector3.DOWN if f.hovering else Vector3.BACK), hard, town)
+
+
 func _draw_world() -> void:
+	terrain.over_ground = 1e9
 	terrain.update(cam)
 	var sun := frame.dir_to_world(sun_planet)
 	sky.sun_override = sun
@@ -1128,6 +1150,7 @@ func _process(delta: float) -> void:
 	ocean.travel_x = frame.travel_x
 	ocean.travel_z = frame.travel_z
 	var t1 := Time.get_ticks_usec()
+	_mow()
 	terrain.update(cam)
 	_land_ms = (Time.get_ticks_usec() - t1) / 1000.0
 	# under water the air, clouds, and far shadows cannot be seen, so they are not worked out
@@ -1288,6 +1311,6 @@ func _process(delta: float) -> void:
 		print("  land pixel %s" % img.get_pixel(img.get_width() * 2 / 5, img.get_height() * 24 / 25))
 		get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % opts.shot)
 		print("  tiles %d pending %d ground %.1f m" % [terrain.visible_tiles, terrain.pending, terrain.get_probes()[0] if terrain.get_probes() else NAN])
-		print("  drawing %.1f ms, forest to %.0f m, scale %.2f" % [terrain._busy_ms, terrain.tree_reach, get_viewport().scaling_3d_scale])
+		print("  grass patches %d, %.0f m up" % [terrain.grass_used, terrain.over_ground]); print("  drawing %.1f ms, forest to %.0f m, scale %.2f" % [terrain._busy_ms, terrain.tree_reach, get_viewport().scaling_3d_scale])
 		print("%s median %.2f ms, slowest 1%% %.2f ms, travelled %.0f m" % [opts.shot, times[times.size() / 2], times[int(times.size() * 0.99)], frame.travel_x])
 		get_tree().quit()
