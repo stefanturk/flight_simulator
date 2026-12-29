@@ -107,3 +107,7 @@ def ring(x,s):
     q=int(R*s); f=np.linspace(0,1,q); x[:q]=x[:q]*f**.5+x[-q:]*(1-f)**.5; return x[:-q]
 a=t(6.0); n=rng.standard_normal(len(a)); k=np.interp(a,np.linspace(0,6,40),rng.uniform(.55,1,40)); save("twister",ring(low(n,110)*k*14+band(n,140,520)*k[::-1]*3.2+band(n,900,3500)*k*.35,1.0),True)
 a=t(3.0); f=np.cumsum(np.where((a%.75)<.375,620,466))/R; save("alarm",(np.sign(np.sin(2*np.pi*f))*.35+np.sin(2*np.pi*f)+.4*np.sin(6*np.pi*f))*np.minimum(a*30,1)*np.minimum((3-a)*3,1))
+# ---- fights: a round landing, one of them going down, a round going past your ear
+a=t(.07); n=rng.standard_normal(len(a)); save("tick",np.sin(2*np.pi*2100*a)*np.exp(-a*90)+band(n,3000,9000)*np.exp(-a*160)*1.2+np.sin(2*np.pi*840*a)*np.exp(-a*70)*.6)
+a=t(.5); n=rng.standard_normal(len(a)); save("down",(np.sin(2*np.pi*660*a)+.5*np.sin(2*np.pi*1320*a)+.3*np.sin(2*np.pi*1975*a))*np.exp(-a*9)+np.sin(2*np.pi*np.cumsum(150*np.exp(-a*18)+48)/R)*np.exp(-a*11)*1.8+band(n,2500,9000)*np.exp(-a*70)*1.4)
+a=t(.34); n=rng.standard_normal(len(a)); f=np.cumsum(np.interp(a,[0,.12,.34],[2600,1500,620]))/R; e=np.exp(-((a-.1)/.07)**2); save("whizz",(np.sin(2*np.pi*f)*.5+band(n,900,6000)*1.6)*e+band(n,4000,12000)*np.exp(-((a-.06)/.012)**2)*2.5)

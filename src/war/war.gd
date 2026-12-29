@@ -55,6 +55,11 @@ var _chosen := false
 var missiles_left := float(carry("missile"))
 var torpedoes_left := float(carry("torpedo"))
 var flares_left := float(carry("flare"))
+var hit_mark := 0.0 # your shots are landing: fades
+var kill_mark := 0.0
+var streak := 0 # brought down one after the other
+var streak_for := 0.0
+var _tick_at := 0.0
 var cause := "guns" # what hits now: guns or missile
 var by_torpedo := false # what hits now is a torpedo of yours
 var _told_sub := -99.0
@@ -92,6 +97,7 @@ var _asked: Array = []
 var _ask_from := 0
 var _burnt := StandardMaterial3D.new()
 var _gun_heard := 0.0
+var _whizz_at := 0.0
 static var _body_mesh: Mesh
 
 const SEE := 7000.0
@@ -243,6 +249,11 @@ func hurt_unit(u: Unit, much: float, by: int) -> void:
 	if u.wave > 0 and (by != Unit.Team.YOU or by_wing): much *= 0.5 if by_wing else 0.2
 	u.hp -= much
 	u.flash = 1.0
+	if by == Unit.Team.YOU and not by_wing and not by_gun and much > 0.0:
+		hit_mark = 1.0
+		if absf(clock - _tick_at) > 0.055:
+			_tick_at = clock
+			player.sound.tick(u.hp <= 0.0)
 	if by == Unit.Team.YOU: u.hunting = true
 	if u.spec.move == "air" and u.hp < float(u.spec.hp) * 0.55 and u.smoke == null:
 		u.smoke = fx.trail(1.2, 2.6, Color(0.16, 0.15, 0.15, 0.5))
@@ -303,6 +314,10 @@ func step(dt: float, moved: Vector3) -> void:
 	slid = moved
 	clock += dt
 	jam = maxf(jam - dt, 0.0)
+	hit_mark = maxf(hit_mark - dt * 5.0, 0.0)
+	kill_mark = maxf(kill_mark - dt * 1.6, 0.0)
+	streak_for = maxf(streak_for - dt, 0.0)
+	if streak_for == 0.0: streak = 0
 	missiles_left = minf(missiles_left + dt / 7.0 * quick("missile"), carry("missile"))
 	torpedoes_left = minf(torpedoes_left + dt / 7.0 * quick("torpedo"), carry("torpedo"))
 	flares_left = minf(flares_left + dt / 6.0 * quick("flare"), carry("flare"))
@@ -817,6 +832,9 @@ func _step_rounds(dt: float, moved: Vector3) -> void:
 				if r[3] == Unit.Team.POLICE: player.law.hit_at = clock
 				player.hurt(r[4], a)
 				continue
+			if r.size() == 7 and c.distance_to(mine) < 20.0 and clock > _whizz_at:
+				_whizz_at = clock + 0.09
+				fx.heard.append(["whizz", c, 0.9])
 			if r.size() == 7 and c.distance_to(mine) < 17.0 and Galaxy.has("graze"): # a near miss, counted once
 				r.append(true)
 				missiles_left = minf(missiles_left + 0.12, carry("missile"))
@@ -1198,6 +1216,8 @@ func restore(shot: Array) -> void:
 			drop(u)
 	clock = when
 	_gun_heard = 0.0
+	_whizz_at = 0.0
+	streak = 0
 	var b := frame.basis()
 	for u in units:
 		u.enter(frame, b)

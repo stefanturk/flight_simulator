@@ -14,6 +14,8 @@ var _shots := AudioStreamPlayer.new()
 var _once := AudioStreamPlayer.new()
 var _alarm := AudioStreamPlayer.new()
 var _hits := AudioStreamPlayer.new()
+var _tick := AudioStreamPlayer.new()
+var _down := AudioStreamPlayer.new()
 var _warn := AudioStreamPlayer.new()
 var _bell := AudioStreamPlayer.new()
 var _far: Array[AudioStreamPlayer] = []
@@ -56,6 +58,12 @@ func _ready() -> void:
 	_hits.stream = load("res://assets/sounds/hit.wav")
 	_hits.max_polyphony = 3
 	_warn.volume_linear = 0.2
+	_tick.stream = load("res://assets/sounds/tick.wav")
+	_tick.max_polyphony = 3
+	_tick.volume_linear = 0.32
+	_down.stream = load("res://assets/sounds/down.wav")
+	_down.max_polyphony = 3
+	_down.volume_linear = 0.6
 	_bell.stream = load("res://assets/sounds/bell.wav")
 	_bell.max_polyphony = 4
 	_bell.volume_linear = 0.5
@@ -64,7 +72,7 @@ func _ready() -> void:
 		p.bus = &"Outside"
 		add_child(p)
 		_far.append(p)
-	for p: AudioStreamPlayer in [_shots, _once, _alarm, _hits, _warn, _bell, _wheels]:
+	for p: AudioStreamPlayer in [_shots, _once, _alarm, _hits, _warn, _bell, _wheels, _tick, _down]:
 		add_child(p)
 
 
@@ -83,6 +91,13 @@ func hit(much: float) -> void:
 	_hits.pitch_scale = randf_range(0.85, 1.2) * (0.7 if much > 15.0 else 1.0)
 	_hits.volume_linear = clampf(0.25 + much * 0.03, 0.0, 1.0)
 	_hits.play()
+
+
+## Your shot landed; `down`: that was the last one it needed.
+func tick(down: bool) -> void:
+	var p := _down if down else _tick
+	p.pitch_scale = randf_range(0.96, 1.06)
+	p.play()
 
 
 ## One note higher for every gate.
@@ -136,7 +151,7 @@ func _battle(dead: bool) -> void:
 		var p := _far[_far_n]
 		if p.playing and (loud < 0.2 or h[0] == "gunfire"): continue
 		_far_n = (_far_n + 1) % _far.size()
-		var what: String = {"missile": "missile", "flares": "flares", "splash": "flak", "flak": "flak", "gunfire": "gun", "falling": "falling", "pop": "pop", "collapse": "collapse", "ground": "crash", "huge": "blast_huge", "bomb": "bomb", "bomb_fall": "bomb_fall", "saucer": "saucer", "quack": "quack", "siren": "siren", "horn": "horn", "train": "train", "shield": "shield", "burst": "burst", "whale": "whale", "choir": "choir", "echo": "echo", "yum": "yum", "coral": "coral", "spores": "spores", "radio": "radio", "alarm": "alarm"}.get(h[0], ["explosion", "explosion_2", "explosion_3"].pick_random())
+		var what: String = {"missile": "missile", "flares": "flares", "splash": "flak", "flak": "flak", "gunfire": "gun", "falling": "falling", "pop": "pop", "collapse": "collapse", "ground": "crash", "huge": "blast_huge", "bomb": "bomb", "bomb_fall": "bomb_fall", "saucer": "saucer", "quack": "quack", "siren": "siren", "horn": "horn", "train": "train", "shield": "shield", "burst": "burst", "whale": "whale", "choir": "choir", "echo": "echo", "yum": "yum", "coral": "coral", "spores": "spores", "radio": "radio", "alarm": "alarm", "whizz": "whizz"}.get(h[0], ["explosion", "explosion_2", "explosion_3"].pick_random())
 		if far > 1100.0 and what.begins_with("explosion") or far > 1600.0 and what == "crash": what = "boom_far" # only the low part carries
 		if what == "gun": loud *= 0.35
 		if what == "boom_far": loud *= 2.0

@@ -100,6 +100,16 @@ func _battle(s: Vector2, k: float) -> void:
 		_text(Vector2(0, s.y * 0.24), "MISSILE  %d m      Command  flares" % int(near) if war.flares_left >= 1.0 else "MISSILE  %d m      turn hard" % int(near), int(28 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	elif war.locking > 0.25:
 		_text(Vector2(0, s.y * 0.24), "Being locked", int(22 * k), 0.8, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	# your shots landing: four short strokes round the sight, red and wider when it goes down
+	if war.hit_mark > 0.0 or war.kill_mark > 0.0:
+		var c := _on_screen(war.me() + player.flight.forward() * 900.0, s)
+		if c.x >= 0.0:
+			for i in 4:
+				var d := Vector2.from_angle(PI / 4.0 + i * PI / 2.0)
+				if war.kill_mark > 0.0:
+					var r := lerpf(34.0, 16.0, war.kill_mark) * k
+					draw_line(c + d * r, c + d * (r + 15 * k), Color(1.0, 0.25, 0.15, minf(war.kill_mark * 1.6, 1.0)), 3.4 * k, true)
+				else: draw_line(c + d * 13 * k, c + d * 22 * k, Color(1, 1, 1, war.hit_mark), 2.4 * k, true)
 	# right side: missiles, flares, hull
 	var x := s.x - 64.0 * k
 	var y := s.y - 70.0 * k

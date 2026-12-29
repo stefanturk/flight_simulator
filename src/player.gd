@@ -231,6 +231,7 @@ func step(delta: float) -> void:
 		guns.firing = false
 	else:
 		ship.update(delta)
+	_slow_down()
 	hit_flash = maxf(hit_flash - delta * 2.2, 0.0)
 	_safe_for += delta
 	named_for = maxf(named_for - delta, 0.0)
@@ -370,7 +371,34 @@ func _salvage(u: Unit, by_you: bool) -> void:
 	if Style.has("scoop"):
 		war.refill(1.0)
 	if Style.has("welder"): repair(8.0)
-	earn(much * (2 if Powers.deal("double") else 1), "Double salvage" if Powers.deal("double") else "")
+	if war.by_wing or war.by_gun or u.spec.has("inert"):
+		earn(much * (2 if Powers.deal("double") else 1), "Double salvage" if Powers.deal("double") else "")
+		return
+	# quick kills in a row pay more
+	war.kill_mark = 1.0
+	war.streak += 1
+	war.streak_for = 11.0
+	var row: int = war.streak
+	if row >= 2:
+		much += mini(row, 8) * 2
+		sound.chime(mini(row, 9))
+	if row >= 3 or u.kind in ["rival", "ace", "heavy", "gold"]: _linger = LINGER
+	earn(much * (2 if Powers.deal("double") else 1), String(["Two in a row", "Three in a row", "Four in a row", "Five in a row", "Nobody can stop you"][mini(row - 2, 4)]) if row >= 2 else ("Double salvage" if Powers.deal("double") else ""))
+
+
+const LINGER := 0.55
+var _linger := 0.0 # real seconds of slow motion left after a big kill
+
+## A breath of slow motion to see it. Never with a friend, whose game would run on.
+func _slow_down() -> void:
+	if autopilot.is_valid() or DisplayServer.get_name() == "headless": return
+	if net and net.linked() or flight.mode == Flight.Mode.WRECKED or rewinding > 0.0: _linger = 0.0
+	_linger = maxf(_linger - get_process_delta_time() / maxf(Engine.time_scale, 0.1), 0.0)
+	Engine.time_scale = 1.0 - 0.62 * smoothstep(0.0, 0.3, _linger)
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
 
 
 ## Parked and not shooting: nobody aims at you.
@@ -560,6 +588,8 @@ func _remember(dt: float) -> void:
 
 
 func rewind() -> void:
+	_linger = 0.0
+	Engine.time_scale = 1.0
 	if rewinding > 0.0 or _history.size() < 4 or (flight.mode == Flight.Mode.WRECKED and dead_for < 0.4):
 		return
 	var from := maxi(_history.size() - int(REWIND_SECONDS / 0.05), 0)
