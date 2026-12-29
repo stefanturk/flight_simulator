@@ -111,6 +111,7 @@ func step(dt: float, moved: Vector3) -> void:
 		b.node.transform = Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT), b.pos)
 		var hit := b.pos.y <= bottom or b.age > 40.0
 		if war.player.campaign and war.player.campaign.struck(a, b.pos, HURT * 2.0, Unit.Team.YOU): hit = true
+		if war.player.skyway and war.player.skyway.struck(a, b.pos): hit = true
 		if hit: _burst(b)
 		else: keep.append(b)
 	falling = keep
@@ -129,6 +130,7 @@ func _burst(b: Bomb) -> void:
 		if not u.alive or u.falling >= 0.0 or not war.hostile(0, u.team) or u.spec.move == "fixed": continue
 		var near := maxf(u.pos.distance_to(b.pos) - float(u.spec.half), 0.0)
 		if near < WIDE: war.hurt_unit(u, HURT * (1.0 - 0.7 * near / WIDE), Unit.Team.YOU)
+	if war.player.folk: war.player.folk.blast(b.pos, WIDE)
 	if war.player.campaign and not wet:
 		for i in 4: war.player.campaign.struck(b.pos + Vector3(0, 4, 0), b.pos + Vector3(0, 4, 0) + Vector3.RIGHT.rotated(Vector3.UP, i * PI / 2.0) * 26.0, HURT, Unit.Team.YOU)
 	var close := b.pos.distance_to(war.me()) # let go too low and you catch your own blast

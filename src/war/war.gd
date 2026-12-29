@@ -143,6 +143,9 @@ func alive(team := -1) -> Array[Unit]:
 
 func hostile(a: int, b: int) -> bool:
 	if a == b: return false
+	if a == Unit.Team.POLICE or b == Unit.Team.POLICE: # the police only want criminals
+		var o := a if b == Unit.Team.POLICE else b
+		return o == Unit.Team.RAIDERS or o == Unit.Team.YOU and player.law.wanted
 	if a == Unit.Team.RAIDERS or b == Unit.Team.RAIDERS: return true
 	return locals_hostile
 
@@ -702,6 +705,12 @@ func hits(a: Vector3, b: Vector3, team: int, much: float, wide := 0.0, yours := 
 			fx.boom("hit", near[0], 1.0)
 			hurt_unit(u, much, team)
 			return true
+	if team == Unit.Team.YOU and player.folk and not by_gun and not by_wing and player.folk.struck(a, b, much, wide):
+		fx.boom("hit", b, 1.0)
+		return true
+	if player.skyway and player.skyway.struck(a, b):
+		fx.boom("hit", b, 1.0)
+		return true
 	if player.campaign and player.campaign.struck(a, b, much if not by_gun else 0.0, team):
 		fx.boom("hit", b, 1.0)
 		return true
@@ -757,7 +766,7 @@ func _step_rounds(dt: float, moved: Vector3) -> void:
 		var r: Array = rounds[i]
 		var d: Vector3 = ((r[1] as Vector3) - player.flight.vel * (1.0 if can else 0.0)).normalized()
 		_mm.set_instance_transform(i, Transform3D(Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.98 else Vector3.RIGHT) * Basis.from_scale(Vector3(r[6], r[6], 1.0)), r[0]))
-		_mm.set_instance_color(i, [Color(1, 0.55, 0.2), Color(0.35, 1.0, 0.5), Color(1.0, 0.25, 0.2)][r[3]])
+		_mm.set_instance_color(i, [Color(1, 0.55, 0.2), Color(0.35, 1.0, 0.5), Color(1.0, 0.25, 0.2), Color(0.35, 0.6, 1.0)][r[3]])
 
 
 ## The turret on your back shoots by itself at whatever flies close. Weak, but it never sleeps.

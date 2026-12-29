@@ -177,6 +177,18 @@ func _find_place(kind: String) -> void:
 			c.sites[0].state = "friend"
 		for s in c.sites: print("  %s %s %.1f km away, %.0f m up" % [s.kind, s.title, c.place(s).length() / 1000.0, s.height])
 		player.campaign = c
+		player.skyway = Skyway.new()
+		add_child(player.skyway)
+		await player.skyway.setup(c)
+		player.folk = Folk.new()
+		add_child(player.folk)
+		player.folk.setup(player)
+		if opts.has("road") and not player.skyway.links.is_empty(): # begin over a skyway, for pictures
+			var l := player.skyway.links[0]
+			var q := player.skyway.point(l, int(l.dirs.size() * float(opts.road)))
+			frame.advance(q.x + float(opts.get("side", "0")), q.z + float(opts.get("back", "300")), 0.0)
+			l.world.clear()
+			print("  skyway %.1f km, highest %.0f m, legs up to %.0f m" % [l.long / 1000.0, Array(l.high).max(), range(l.high.size()).map(func(i: int) -> float: return l.high[i] - l.land[i]).max()])
 		player.landmarks = Landmarks.new()
 		add_child(player.landmarks)
 		player.landmarks.setup(c, star)

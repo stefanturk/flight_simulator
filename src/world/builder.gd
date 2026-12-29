@@ -3,7 +3,7 @@ extends RefCounted
 ## Makes the buildings of a town from a seed. Each world has its own footprint, wall colours, and way of stacking floors.
 ## Colours of a mesh carry what it is made of: r = kind of window / 4, g = glow, b = surface / 15, a = which wall colour.
 
-enum { PLASTER, CONCRETE, TILES, IRON, CLAY, SLATE, GRAVEL, ASPHALT, PAVING, STREET, RUNWAY, METAL, GLASS, LAMP, CAR }
+enum { PLASTER, CONCRETE, TILES, IRON, CLAY, SLATE, GRAVEL, ASPHALT, PAVING, STREET, RUNWAY, METAL, GLASS, LAMP, CAR, HEAD }
 enum { NONE, HOLES, RIBBON, CURTAIN, SHOP }
 const FLOOR := 3.4
 const BAY := 3.2
@@ -457,8 +457,9 @@ func lamp() -> ArrayMesh:
 	return s.done(material)
 
 
-func car() -> ArrayMesh:
+func car(lit := false) -> ArrayMesh:
 	var s := Shape.new()
+	if lit: _lights(s, 0.62, 2.16)
 	slab(s, cut(rect(0.92, 2.15), 0.08), 0.32, 0.86, ink(CAR), true)
 	var low := rect(0.86, 1.25, Vector2(0, 0.15))
 	var high := rect(0.70, 0.75, Vector2(0, 0.2))
@@ -475,6 +476,27 @@ func car() -> ArrayMesh:
 		for z: float in [-1.35, 1.35]:
 			var o := Vector3(x + signf(x) * 0.1, 0.34, z)
 			for i in 10: s.tri(o, o + Vector3(0, cos(i * TAU / 10), sin(i * TAU / 10)) * 0.34, o + Vector3(0, cos((i + 1) * TAU / 10), sin((i + 1) * TAU / 10)) * 0.34, Vector3(signf(x), 0, 0), ink(ASPHALT))
+	return s.done(material)
+
+
+## Headlamps in front (-z) and red ones behind.
+func _lights(s: Shape, y: float, z: float) -> void:
+	for x: float in [-0.62, 0.62]:
+		s.quad(Vector3(x + 0.2, y - 0.08, -z - 0.03), Vector3(x - 0.2, y - 0.08, -z - 0.03), Vector3(x - 0.2, y + 0.08, -z - 0.03), Vector3(x + 0.2, y + 0.08, -z - 0.03), Vector3(0, 0, -1), ink(HEAD), Vector2.ZERO, Vector2.ONE)
+		s.quad(Vector3(x - 0.2, y - 0.08, z + 0.03), Vector3(x + 0.2, y - 0.08, z + 0.03), Vector3(x + 0.2, y + 0.08, z + 0.03), Vector3(x - 0.2, y + 0.08, z + 0.03), Vector3(0, 0, 1), ink(HEAD, NONE, 0.0, 1.0), Vector2.ZERO, Vector2.ONE)
+
+
+func truck() -> ArrayMesh:
+	var s := Shape.new()
+	slab(s, rect(1.2, 1.0, Vector2(0, -4.6)), 0.5, 2.9, ink(CAR), true)
+	slab(s, rect(1.02, 0.1, Vector2(0, -5.62)), 1.7, 2.6, ink(GLASS))
+	slab(s, rect(1.28, 3.9, Vector2(0, 0.6)), 1.0, 3.7, ink(METAL, NONE, 0.0, 1.0), true)
+	walls(s, rect(1.3, 3.92, Vector2(0, 0.6)), 1.5, 1.62, ink(METAL, NONE, 1.0))
+	for x: float in [-1.05, 1.05]:
+		for z: float in [-4.6, -1.0, 2.4, 3.6]:
+			var o := Vector3(x + signf(x) * 0.24, 0.5, z)
+			for i in 10: s.tri(o, o + Vector3(0, cos(i * TAU / 10), sin(i * TAU / 10)) * 0.5, o + Vector3(0, cos((i + 1) * TAU / 10), sin((i + 1) * TAU / 10)) * 0.5, Vector3(signf(x), 0, 0), ink(ASPHALT))
+	_lights(s, 0.9, 5.65)
 	return s.done(material)
 
 

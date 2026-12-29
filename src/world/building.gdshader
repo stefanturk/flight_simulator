@@ -110,6 +110,8 @@ void fragment() {
 		col = vec3(0.02, 0.028, 0.033); metal = 0.0; rough = 0.06; spec = 0.9; bump = vec2(0.0);
 	} else if (surf == 13) {
 		col = vec3(0.6); glow = (tone > 0.0 || COLOR.g > 0.3 ? vec3(3.0, 0.15, 0.08) * (0.4 + night) * smoothstep(0.2, 0.9, sin(TIME * 2.2 + v_id)) : vec3(1.0, 0.75, 0.45) * night * 7.0);
+	} else if (surf == 15) { // the lamps of a moving car
+		col = vec3(0.3); glow = (tone > 0.5 ? vec3(1.6, 0.05, 0.02) : vec3(1.5, 1.35, 1.1)) * mix(0.8, 5.0, night);
 	} else if (surf == 14) { // car paint
 		float k = h21(vec2(v_id, 9.1));
 		col = k < 0.3 ? vec3(0.55) : (k < 0.5 ? vec3(0.03) : (k < 0.7 ? vec3(0.22, 0.23, 0.25) : (k < 0.85 ? vec3(0.30, 0.03, 0.02) : vec3(0.03, 0.09, 0.22))));

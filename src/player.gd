@@ -65,6 +65,10 @@ var _history: Array = []
 var _save_in := 0.0
 var stunts := Stunts.new()
 var surprises: Surprises
+var skyway: Skyway
+var folk: Folk
+var law := Law.new()
+var _bare := -1e9 # the ground without the skyway on it
 var field := 0.0 # force field: takes hits before the hull does, and comes back by itself
 var field_most := 0.0
 var _shot_at := -99.0
@@ -168,6 +172,9 @@ func step(delta: float) -> void:
 	else:
 		_read_keys(delta)
 	_read_ground()
+	if skyway: # the road is your ground while you are over it
+		if skyway.on_it and flight.mode != Flight.Mode.WRECKED: flight.ground = _bare
+		skyway.hold(self)
 	flight.water = ocean.get_wave_height(Vector3.ZERO)
 	ship.daylight = clampf(0.12 + sun_height * 5.0, 0.12, 1.0)
 	flight.busy = war.nearest_foe(4500.0) != null
@@ -182,7 +189,7 @@ func step(delta: float) -> void:
 			moved += Vector3(flight.vel.x, 0, flight.vel.z) * dt
 			lap += Vector2(flight.vel.x, flight.vel.z).length() * dt * frame.radius / (frame.radius + flight.altitude)
 			left -= dt
-		_check_trees()
+		if not (skyway and skyway.on_it): _check_trees()
 		_remember(delta)
 	if &"wing_off" in flight.events and flight.mode != Flight.Mode.WRECKED:
 		ship.update(0.0)
@@ -214,6 +221,9 @@ func step(delta: float) -> void:
 	aim = (flight.basis if absf(look_yaw) + absf(look_pitch) < 0.02 else look) * Vector3.FORWARD
 	war.step(delta, moved)
 	if campaign: campaign.update(delta)
+	if skyway: skyway.update()
+	if folk: folk.update(delta, self)
+	law.update(delta, self)
 	shop.update(self)
 	earned_for = maxf(earned_for - delta, 0.0)
 	if landmarks: landmarks.update(self)
@@ -296,7 +306,10 @@ func _trail_smoke(dt: float) -> void:
 
 ## Pay for what you shoot down. The same one never pays twice, even after going back in time.
 func _salvage(u: Unit, by_you: bool) -> void:
-	if not by_you or u.has_meta(&"paid") or not war.hostile(0, u.team): return
+	if by_you and u.kind == "police" and not war.by_wing and not war.by_gun:
+		law.did(self, "police")
+		return
+	if not by_you or u.kind == "police" or u.has_meta(&"paid") or not war.hostile(0, u.team): return
 	u.set_meta(&"paid", true)
 	var much := Shop.worth(float(u.spec.hp)) if u.kind != "gold" else Surprises.GOLD_PAY
 	earn(much)
@@ -309,8 +322,8 @@ func resting() -> bool:
 
 ## Salvage for anything but a kill, with a word about why.
 func earn(much: int, why := "") -> void:
-	Galaxy.salvage += much
-	earned = much + (earned if earned_for > 0.0 else 0)
+	Galaxy.salvage = maxi(Galaxy.salvage + much, 0)
+	earned = much + (earned if earned_for > 0.0 and (earned < 0) == (much < 0) else 0)
 	earned_for = 3.0
 	if why != "" or earned == much: earned_why = why
 	Galaxy.save()
@@ -542,6 +555,7 @@ func _read_ground() -> void:
 	_last_answer = p
 	if flight.mode != Flight.Mode.WRECKED:
 		flight.ground = p[0]
+		_bare = p[0]
 		flight.ground_normal = Vector3(p[0] - p[1], 6.0, p[0] - p[2]).normalized()
 	_cam_ground = p[3]
 	if _probe_war > 0: war.got_probes(p, _probe_war)

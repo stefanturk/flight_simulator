@@ -121,7 +121,12 @@ func _battle(s: Vector2, k: float) -> void:
 		var q := 15.0 * k
 		draw_polyline(PackedVector2Array([bc + Vector2(-q, -q), bc + Vector2(q, -q), bc + Vector2(q, q), bc + Vector2(-q, q), bc + Vector2(-q, -q)]), Color(1, 0.75, 0.2, 0.95), 2.2 * k, true)
 		_text(bc + Vector2(-150 * k, -q - 9 * k), "B  bomb the %s" % String(war.bombs.aim.spec.say).to_lower(), int(18 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
-	if player.earned_for > 0.0: _text(Vector2(0, s.y * 0.70), "+%d salvage" % player.earned + ("      " + player.earned_why if player.earned_why != "" else ""), int(24 * k), 0.95 * clampf(player.earned_for, 0.0, 1.0), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	if player.earned_for > 0.0:
+		var tint := FOE if player.earned < 0 else Color.WHITE
+		draw_string(_font, Vector2(0, s.y * 0.70), "%+d salvage" % player.earned + ("      " + player.earned_why if player.earned_why != "" else ""), HORIZONTAL_ALIGNMENT_CENTER, s.x, int(24 * k), Color(tint, 0.95 * clampf(player.earned_for, 0.0, 1.0)))
+	if player.law.stars() > 0: # how badly the police want you
+		var n := player.law.stars()
+		for i in 5: _star(Vector2(s.x * 0.5 + (i - 2) * 34 * k, s.y * 0.165 + 34 * k), 12 * k, Color(1.0, 0.85, 0.3, (0.95 if not player.law.wanted or fmod(player.time, 0.6) < 0.42 else 0.4) if i < n else 0.16))
 	var hb := Rect2(x - 340 * k, y - 88 * k + 70 * k - 70 * k, 340 * k, 7 * k)
 	draw_rect(hb, Color(0, 0, 0, 0.35))
 	var hurt := player.hull / 100.0
@@ -172,6 +177,13 @@ func _battle(s: Vector2, k: float) -> void:
 			var left := cam._left(raid.raiders)
 			var line := "Raid on %s      wave %d of %d      " % [raid.title, raid.wave, Campaign.WAVES]
 			_text(Vector2(0, 92 * k), line + ("%d left" % left if left > 0 else "more on the way"), int(20 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		if player.folk and player.folk.stolen:
+			var rp := player.folk.stolen.pos + Vector3(0, 6, 0)
+			var rc := _on_screen(rp, s)
+			if rc.x >= 0.0 and Rect2(Vector2.ZERO, s).grow(-40 * k).has_point(rc):
+				draw_arc(rc, 17 * k, 0, TAU, 28, Color(1, 0.3, 0.25, 0.95), 2.2 * k, true)
+				_text(rc + Vector2(-150 * k, -26 * k), "stolen car  %.1f km" % (rp.distance_to(war.me()) / 1000.0), int(17 * k), 0.9, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
+			else: _edge(rp, s, k, Color(1, 0.3, 0.25, 0.9), 13.0, 0.31)
 		_compass(cam, s, k)
 		if cam.said_for > 0.0: _text(Vector2(0, s.y * 0.13), cam.said, int(27 * k), 0.95 * clampf(cam.said_for, 0.0, 1.0), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	# weapon, its heat, and its quirk for a few seconds
@@ -229,6 +241,12 @@ func _compass(cam: Campaign, s: Vector2, k: float) -> void:
 			closest = absf(off)
 			name_of = "%s   %.1f km" % [e[2], p.length() / 1000.0]
 	if name_of != "": _text(Vector2(0, y + 36 * k), name_of, int(17 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+
+
+func _star(c: Vector2, r: float, tone: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 10: pts.append(c + Vector2.from_angle(-PI / 2.0 + i * PI / 5.0) * r * (1.0 if i % 2 == 0 else 0.45))
+	draw_colored_polygon(pts, tone)
 
 
 func _sign(c: Vector2, k: float, tone: Color) -> void:

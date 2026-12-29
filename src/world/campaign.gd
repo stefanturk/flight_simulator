@@ -306,8 +306,7 @@ func fell(s: Site, i: int, team := Unit.Team.RAIDERS) -> void:
 	war.fx.boom("ground", at, clampf(float(o[2]) / 11.0, 0.9, 2.2))
 	war.fx.rubble(at, clampf(float(o[2]) / 9.0, 0.8, 2.4))
 	war.fx.heard.append(["collapse", at, 2.0])
-	if team == Unit.Team.YOU and not war.locals_hostile and s.state != "won":
-		for n in 3: _on_locals_hit()
+	if team == Unit.Team.YOU and not _copying: player.law.did(player, "building", Callable(), s)
 	if player.net: player.net.site_event("fell%d" % i, sites.find(s))
 
 

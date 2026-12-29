@@ -39,6 +39,7 @@ func update(dt: float, p: Player) -> void:
 	if _keep("Upside down", over < 60.0 and f.basis.y.y < -0.7 and speed > 70.0, dt, 1.6): did(p, "Low and upside down", 10, 25.0)
 	if _keep("Low", over < 13.0 and speed > 170.0, dt, 3.0): did(p, "Paint scraper", 6, 30.0)
 	if p.campaign and _gap(p, over): did(p, "Between the towers", 10, 20.0)
+	if p.skyway and p.skyway.under: did(p, "Under the skyway", 8, 25.0)
 	if p.landmarks: _nature(p)
 
 

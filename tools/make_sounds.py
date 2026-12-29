@@ -71,3 +71,7 @@ a=t(.7); n=rng.standard_normal(len(a)); save("shield", np.sin(2*np.pi*np.cumsum(
 # a visitor, and the noise a big rubber duck makes
 a=t(2.6); f=np.cumsum(430+170*np.sin(2*np.pi*3.1*a)+60*np.sin(2*np.pi*.7*a))/R; save("saucer",(np.sin(2*np.pi*f)+.4*np.sin(4*np.pi*f+1.2*np.sin(2*np.pi*6*a)))*np.minimum(a*3,1)*np.minimum((2.6-a)*2,1))
 a=t(.55); n=rng.standard_normal(len(a)); f=np.cumsum(np.interp(a,[0,.06,.2,.27,.36,.55],[520,930,840,480,1010,760]))/R; save("quack", np.sign(np.sin(2*np.pi*f))*.35*np.minimum(a*60,1)*np.exp(-np.maximum(a-.3,0)*9)+np.sin(2*np.pi*f)*np.exp(-a*3)+band(n,800,3000)*.25*np.exp(-a*6))
+# ---- civilians: a police siren, a car horn, a balloon bursting
+a=t(2.6); f=np.cumsum(780+330*np.sin(2*np.pi*1.5*a-1.5))/R; save("siren",(np.sin(2*np.pi*f)+.45*np.sin(6*np.pi*f)+.2*np.sin(10*np.pi*f))*np.minimum(a*5,1)*np.minimum((2.6-a)*1.6,1))
+a=t(.55); save("horn",sum(np.sign(np.sin(2*np.pi*q*a))*.35+np.sin(2*np.pi*q*a)+.5*np.sin(4*np.pi*q*a) for q in (415,523))*np.minimum(a*70,1)*np.minimum((.55-a)*18,1))
+a=t(2.0); n=rng.standard_normal(len(a)); save("burst",band(n,300,7000)*np.exp(-a*40)*6+band(n,250,1500)*np.minimum(a*20,1)*np.exp(-a*2.2)*(1+.6*np.sin(2*np.pi*(17*a+4*a*a)))*1.6)

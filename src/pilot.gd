@@ -318,6 +318,51 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 				p.flight.altitude = p.flight.ground + 1.0
 				p.flight.vel = Vector3.ZERO
 				p.flight.mode = Flight.Mode.LANDED
+		"road", "balloon", "airship", "police": # beside civilian life, for pictures
+			return func(p: Player) -> void:
+				var sky := p.skyway
+				if sky == null or sky.links.is_empty() or p.folk == null: return
+				var l := sky.links[0]
+				if p.time < 0.35:
+					var to := Vector3.ZERO
+					var way := Vector3.FORWARD
+					if what == "road":
+						var a := sky.along(l, l.cursor * l.step)
+						to = a[0] + a[3] * 9.0 + a[2] * 9.0
+						way = a[1]
+					elif what == "airship":
+						var x := p.folk.ships[0]
+						x.u = clampf(l.cursor * l.step + x.way * 200.0, 0.0, l.long)
+						p.folk._step_air(0.0)
+						to = x.pos + x.rot * Vector3(75, -10, 150)
+						way = x.rot * Vector3(-0.42, 0.02, -1)
+					elif what == "balloon":
+						var best := 1e9
+						for b in p.folk.balloons:
+							if b.pos.y > -1e5 and b.pos.length() < best:
+								best = b.pos.length()
+								to = b.pos + Vector3(16, 2, 85)
+						way = Vector3(0, 0.02, -1)
+					else:
+						p.law.heat = 3.0
+						p.law.wanted = true
+						p.law._more = 1e9
+						to = Vector3(0, p.flight.altitude, 0)
+						if p.time > 0.3 and p.law.police.is_empty():
+							for i in 2:
+								p.law._send(p, i)
+								var u := p.law.police[-1]
+								var q := p.frame.dir_to_planet(Vector3(-24 + i * 44, p.flight.altitude + p.frame.radius + 6, -62 - i * 30))
+								u.at = [float(q.x), float(q.y), float(q.z)]
+								u.vel = p.flight.vel
+								u._pv = p.frame.basis().transposed() * p.flight.vel
+								u._pr = p.frame.basis().transposed() * p.flight.basis
+					p.frame.advance(to.x, to.z, 0.0)
+					p.flight.altitude = to.y
+					p.flight.basis = Basis.looking_at(way.normalized())
+					p.flight.vel = way.normalized() * (95.0 if what != "balloon" else 70.0)
+					p._look = p.flight.basis
+				_hold(p.flight, p.flight.altitude)
 		"field": # takes a hit on the force field, for pictures
 			return func(p: Player) -> void:
 				_hold(p.flight, 300.0)
