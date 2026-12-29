@@ -605,6 +605,7 @@ func _crash_check() -> void:
 	match _crash_step:
 		0:
 			if _crash_n == 200: _key(KEY_S, true)
+			if _crash_n > 200 and f.forward().y < -0.7: _key(KEY_S, false) # held on, it would fly a whole loop
 			if f.mode == Flight.Mode.WRECKED and player.dead_for > 1.0:
 				_key(KEY_S, false)
 				print("ok    wrecked: %s, %d pieces, ship hidden %s" % [f.wreck_reason, player.wreck.pieces.size(), not player.ship.visible])
