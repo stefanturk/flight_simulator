@@ -841,6 +841,25 @@ func set_pads(list: Array) -> void:
 	RenderingServer.call_on_render_thread(func() -> void: _rd.buffer_update(_pads, 0, b.size(), b))
 
 
+## A canyon along these points: each is [direction, height of its floor], 96 at most. Set before any ground is made.
+func set_gorge(list: Array) -> void:
+	if material == null: return
+	var a := PackedFloat32Array()
+	a.resize(98 * 4)
+	var mid := Vector3.ZERO
+	for x: Array in list: mid += x[0]
+	mid = mid.normalized()
+	var reach := 0.0
+	for i in mini(list.size(), 96):
+		var d: Vector3 = list[i][0]
+		reach = maxf(reach, d.distance_to(mid) * frame.radius)
+		a[8 + i * 4] = d.x; a[9 + i * 4] = d.y; a[10 + i * 4] = d.z; a[11 + i * 4] = list[i][1]
+	a[0] = mid.x; a[1] = mid.y; a[2] = mid.z; a[3] = reach + 2400.0
+	a[4] = mini(list.size(), 96)
+	var b := a.to_byte_array()
+	RenderingServer.call_on_render_thread(func() -> void: _rd.buffer_update(_pads, PADS * 32, b.size(), b))
+
+
 ## Asks for the ground height at up to PROBES planet-space directions. The answer arrives a few
 ## frames later in get_probes().
 func request_probes(dirs: PackedVector3Array) -> void:
@@ -886,7 +905,7 @@ func _rt_setup() -> void:
 	fmt.format = RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM
 	_c_tex = _rd.texture_create(fmt, RDTextureView.new())
 	var none := PackedByteArray()
-	none.resize(PADS * 32)
+	none.resize(PADS * 32 + 98 * 16)
 	_pads = _rd.storage_buffer_create(none.size(), none)
 	for v in [&"height", &"normal", &"trees"]:
 		_sets[v] = _rd.uniform_set_create([_u(RenderingDevice.UNIFORM_TYPE_IMAGE, 0, _h_tex), _u(RenderingDevice.UNIFORM_TYPE_IMAGE, 1, _n_tex)] + ([_u(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 2, _pads)] if v != &"trees" else []) + ([_u(RenderingDevice.UNIFORM_TYPE_IMAGE, 3, _c_tex)] if v == &"normal" else []), _shader[v], 0)

@@ -22,9 +22,9 @@ layout(push_constant, std430) uniform Push {
 } pc;
 
 #if defined(PASS_TREES)
-layout(set = 1, binding = 1, std430) restrict readonly buffer Pads { vec4 pads[48]; }; // direction, radius | height
+layout(set = 1, binding = 1, std430) restrict readonly buffer Pads { vec4 pads[48]; vec4 gorge[98]; }; // direction, radius | height; then the canyon: middle, reach | count | points, floor
 #else
-layout(set = 0, binding = 2, std430) restrict readonly buffer Pads { vec4 pads[48]; };
+layout(set = 0, binding = 2, std430) restrict readonly buffer Pads { vec4 pads[48]; vec4 gorge[98]; };
 #endif
 const int PAD_COUNT = 24;
 
@@ -80,6 +80,21 @@ vec2 gullies(vec3 p, vec3 side) {
 		wt += w;
 	}
 	return sum / max(wt, 1e-4);
+}
+
+// How far it is to the middle of the canyon, and how high its floor lies there. See src/world/gorge.gd
+float gorge_far(vec3 dir, out float low) {
+	low = 0.0;
+	float R = pc.origin.w, best = 1e9;
+	if (gorge[0].w <= 0.0 || length(dir - gorge[0].xyz) * R > gorge[0].w) return best;
+	int n = int(gorge[1].x);
+	for (int i = 2; i < n + 1; i++) {
+		vec3 a = gorge[i].xyz, ab = gorge[i + 1].xyz - a, o = dir - a;
+		float t = clamp(dot(o, ab) / max(dot(ab, ab), 1e-16), 0.0, 1.0);
+		float d = length(o - ab * t) * R;
+		if (d < best) { best = d; low = mix(gorge[i].w, gorge[i + 1].w, t); }
+	}
+	return best;
 }
 
 // height above sea level (m); mask returns erosion: negative in gullies, positive on ridges
@@ -178,6 +193,18 @@ float planet_height(vec3 dir, float texel, out float mask) {
 		if (r <= 0.0) break;
 		float far_ = length(dir - pads[i * 2].xyz) * R;
 		if (far_ < r * 1.7) height = mix(pads[i * 2 + 1].x, height, smoothstep(r, r * 1.7, far_));
+	}
+	float low, far = gorge_far(dir, low);
+	if (far < 2400.0) {
+		// first a high plain, so that it is deep everywhere, then cut down through its layers
+		float rim = low + 205.0 + noised(p / 900.0 + 7.0).x * 34.0;
+		height = mix(height, max(height, rim), smoothstep(2300.0, 620.0, far));
+		float open_ = smoothstep(34.0, 90.0, far);
+		float w = far + (noised(p / 210.0 + 3.0).x * 34.0 + noised(p / 74.0 + 9.0).x * 15.0 + noised(p / 23.0 + 1.0).x * 4.0) * open_;
+		float wall = smoothstep(38.0, 82.0, w) * 78.0 + smoothstep(98.0, 134.0, w) * 66.0 + smoothstep(152.0, 192.0, w) * 66.0;
+		wall += max(w - 26.0, 0.0) * 0.12 + max(w - 200.0, 0.0) * 0.5;
+		float cut = low + wall;
+		if (cut < height) { height = cut; mask = mix(mask, noised(p / 31.0).x * 0.6, 0.7); }
 	}
 	return height;
 }
@@ -283,6 +310,8 @@ void main() {
 		if (pads[i * 2].w <= 0.0) break;
 		if (length(dir - pads[i * 2].xyz) * pc.origin.w < pads[i * 2].w * 1.25) return;
 	}
+	float low_;
+	if (gorge_far(dir, low_) < 34.0) return; // the canyon floor stays free
 	bool stone = false, odd = false;
 	if (pc.shape.w > 0.5 && !sea && h > 4.0 && h < snow * 0.8 && f > 0.80) { // stands of this world's own strange plants
 		float stand = smoothstep(0.02, 0.30, noised(wp / 760.0 + 91.0).x + noised(wp / 230.0 + 17.0).x * 0.45);

@@ -36,6 +36,25 @@ func _wreck_text(s: Vector2, k: float) -> void:
 		_text(Vector2(0, s.y * 0.80 + 46 * k), "Hold Delete  go back in time        Enter  start over", int(23 * k), 0.85 * a, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 
 
+## Who is talking, and what the story wants from you.
+func _story(s: Vector2, k: float) -> void:
+	var st := player.story
+	if st.line() != "" and (player.jobs == null or player.jobs.line() == ""): _text(Vector2(64 * k, 64 * k), st.line(), int(22 * k), 0.95, HORIZONTAL_ALIGNMENT_LEFT, -1, Story.GOLD)
+	if st.now.is_empty() or player.rewinding > 0.0: return
+	var who: Array = Story.WHO[st.now[0]]
+	var tone := Color(String(who[1]))
+	var a := clampf(minf(st.said_for, st.now_for - st.said_for) * 4.0, 0.0, 1.0)
+	var w := 900.0 * k
+	var x := (s.x - w) * 0.5
+	var size := int(23 * k)
+	var high := _font.get_multiline_string_size(st.now[1], HORIZONTAL_ALIGNMENT_LEFT, w - 48 * k, size).y
+	var y := s.y - 84 * k - high
+	draw_rect(Rect2(x, y - 40 * k, w, high + 56 * k), Color(0.02, 0.03, 0.05, 0.62 * a))
+	draw_rect(Rect2(x, y - 40 * k, 5 * k, high + 56 * k), Color(tone, a))
+	_text(Vector2(x + 24 * k, y - 12 * k), String(who[0]), int(18 * k), a, HORIZONTAL_ALIGNMENT_LEFT, -1, tone)
+	draw_multiline_string(_font, Vector2(x + 24 * k, y + 16 * k), st.now[1], HORIZONTAL_ALIGNMENT_LEFT, w - 48 * k, size, -1, Color(1, 1, 1, 0.96 * a))
+
+
 func _on_screen(p: Vector3, s: Vector2) -> Vector2:
 	var c := player.cam
 	if c.is_position_behind(p): return Vector2(-1, -1)
@@ -278,6 +297,7 @@ func places(cam: Campaign) -> Array:
 	if player.surprises and not player.surprises.duck_at.is_empty() and not player.surprises.duck_met:
 		var d := player.surprises.duck_at
 		list.append([player.frame.to_world(d[0], d[1], d[2]), "?", "Something yellow", SECRET, 1.0])
+	if player.gorge: list.append([player.gorge.place(6), "?", "The long canyon", Color(1.0, 0.7, 0.45), 0.8])
 	if player.volcano: list.append([player.volcano.position, "?", "Volcano", Color(1.0, 0.5, 0.2), 0.8])
 	if player.outposts:
 		for x in player.outposts.posts: if not x.gone: list.append([player.outposts.place(x), x.kind, Outposts.NAMES[x.kind], FOE, 0.9])
@@ -435,6 +455,10 @@ func _map(s: Vector2, k: float) -> void:
 			break
 		_swords(to + Vector2(0, -24 * k), k * 1.4, Color(1.0, 0.36, 0.26))
 	for n: int in Powers.deals: _text(put.call(Galaxy.stars[n].at) + Vector2(-60 * k, -20 * k), "x2" if Powers.deals[n].kind == "double" else "half price", int(15 * k), 1.0, HORIZONTAL_ALIGNMENT_CENTER, 120 * k, Color(0.45, 1.0, 0.6))
+	if Story.star() >= 0:
+		var sc: Vector2 = put.call(Galaxy.stars[Story.star()].at)
+		draw_arc(sc, (30.0 + 3.0 * sin(Time.get_ticks_msec() / 300.0)) * k, 0, TAU, 36, Story.GOLD, 2.6 * k, true)
+		_text(sc + Vector2(-90 * k, 56 * k), "story", int(16 * k), 1.0, HORIZONTAL_ALIGNMENT_CENTER, 180 * k, Story.GOLD)
 	if Powers.flagship >= 0: _text(put.call(Galaxy.stars[Powers.flagship].at) + Vector2(-90 * k, -36 * k), "dreadnought", int(15 * k), 1.0, HORIZONTAL_ALIGNMENT_CENTER, 180 * k, Color(1.0, 0.45, 0.3))
 	var p := Galaxy.stars[map_pick]
 	var fight := Powers.war_at(map_pick)
@@ -684,6 +708,7 @@ func _draw() -> void:
 	if not player.course.is_empty(): goals.append([player.course_at() + player.war.me() + Vector3(0, 120, 0), player.course.name, Color(0.35, 1.0, 0.85, 0.95)])
 	var task := player.jobs.mark() if player.jobs else {}
 	if not task.is_empty(): goals.append([task.at, task.name, Color(1.0, 0.82, 0.3, 0.95)])
+	if player.story: for m: Array in player.story.marks(): goals.append([m[0], m[1], Story.GOLD])
 	if player.weather: for m: Array in player.weather.marks(): goals.append([m[0], m[1], Color(0.45, 0.85, 1.0, 0.95)])
 	for g: Array in goals:
 		var to: Vector3 = g[0]
@@ -693,6 +718,7 @@ func _draw() -> void:
 			_text(cc + Vector2(-200 * k, -20 * k), "%s   %.1f km" % [g[1], to.distance_to(player.war.me()) / 1000.0], int(18 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, 400 * k, g[2])
 		else: _edge(to, s, k, g[2], 15.0, 0.33)
 	if player.jobs and player.jobs.line() != "" and not player.shop.site: _text(Vector2(64 * k, 64 * k), player.jobs.line(), int(22 * k), 0.95, HORIZONTAL_ALIGNMENT_LEFT, -1, Color(1.0, 0.82, 0.3))
+	if player.story and not player.shop.site: _story(s, k)
 	if player.flight.hovering: _text(Vector2(0, s.y * 0.80), "Hovering.   W S  rise and sink     A D  turn     Up  fly on", int(18 * k), 0.8, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if say != "":
 		_text(Vector2(0, s.y - 44 * k), say, int(24 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)
@@ -707,7 +733,7 @@ func _draw() -> void:
 			["W / S", "nose down / up"], ["A / D", "turn"], ["Up / Down", "faster / slower,  keep holding Up for afterburner"], ["Left / Right", "roll"], ["Space", "fire"], ["Shift", "missile:  point at an enemy, wait for LOCKED"], ["Option", "guided bomb,  or water after skimming the sea"], ["Command", "flares  (or /)"], ["Q", "next target"], ["E", "next weapon"], ["M", "planet map,  M again for the stars"], ["Delete", "hold for a second to go back in time"]]
 		if Net.ON: lines.append(["N", "fly with a friend on this wifi (paused: leave)"])
 		if paused:
-			lines.append_array([["T", "time of day"], ["I", "flip up and down"], ["H", "hide the display"], ["Enter", "main screen (your game is saved)"], ["Esc", "back to flying"]])
+			lines.append_array([["T", "time of day"], ["H", "hide the display"], ["Enter", "main screen (your game is saved)"], ["Esc", "back to flying"]])
 		var y := s.y * 0.17
 		draw_rect(Rect2(left - 24 * k, y - 78 * k, 640 * k, (lines.size() * 36 + 108) * k), Color(0.02, 0.03, 0.05, 0.42 * a))
 		_text(Vector2(left, y - 26 * k), world_name, int(28 * k), a)

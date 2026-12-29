@@ -111,3 +111,6 @@ a=t(3.0); f=np.cumsum(np.where((a%.75)<.375,620,466))/R; save("alarm",(np.sign(n
 a=t(.07); n=rng.standard_normal(len(a)); save("tick",np.sin(2*np.pi*2100*a)*np.exp(-a*90)+band(n,3000,9000)*np.exp(-a*160)*1.2+np.sin(2*np.pi*840*a)*np.exp(-a*70)*.6)
 a=t(.5); n=rng.standard_normal(len(a)); save("down",(np.sin(2*np.pi*660*a)+.5*np.sin(2*np.pi*1320*a)+.3*np.sin(2*np.pi*1975*a))*np.exp(-a*9)+np.sin(2*np.pi*np.cumsum(150*np.exp(-a*18)+48)/R)*np.exp(-a*11)*1.8+band(n,2500,9000)*np.exp(-a*70)*1.4)
 a=t(.34); n=rng.standard_normal(len(a)); f=np.cumsum(np.interp(a,[0,.12,.34],[2600,1500,620]))/R; e=np.exp(-((a-.1)/.07)**2); save("whizz",(np.sin(2*np.pi*f)*.5+band(n,900,6000)*1.6)*e+band(n,4000,12000)*np.exp(-((a-.06)/.012)**2)*2.5)
+# ---- a foot as big as a house comes down, and a gun as long as a town goes off
+a=t(3.2); n=rng.standard_normal(len(a)); save("stomp",thump(a,95,27,9,2.6)*3+low(n,190)*np.exp(-a*4)*7+low(n,70)*np.exp(-a*1.5)*12+band(n,300,2600)*np.exp(-a*13)*1.1)
+a=t(6.0); n=rng.standard_normal(len(a)); save("hammer",thump(a,210,24,5,1.1)*3+low(n,420)*np.exp(-a*1.6)*7+low(n,80)*np.exp(-a*.7)*15+band(n,900,7000)*np.exp(-a*7)*2+np.sin(2*np.pi*np.cumsum(700*np.exp(-a*1.3)+60)/R)*np.exp(-a*1.4)*.5)

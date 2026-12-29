@@ -69,6 +69,7 @@ var power := 1.0 # what the damage leaves of the engines
 var lost_wing := 0.0 # -1 left, 1 right
 var wreck_reason := ""
 var nimble := 1.0 # steering vanes bought in towns
+var narrow := false # down in a canyon, where nobody wants to land
 var gear_down := false # the wheels come out by themselves, low and slow
 var backing := false # rolling backward on the ground
 var busy := false # enemies are close: no cruising
@@ -186,7 +187,7 @@ func _engine(dt: float) -> void:
 		fuel = minf(fuel + dt / 6.0 * fuel_rate, 1.0)
 	warp = move_toward(warp, 1.0 if cruising else 0.0, dt * (0.5 if cruising else 1.2))
 	var over := altitude - maxf(ground, water)
-	var out := mode == Mode.LANDED or hovering and over < 170.0 or mode == Mode.FLY and ground > water - 0.5 and over < (170.0 if not gear_down else 220.0) and vel.length() < (118.0 if not gear_down else 135.0)
+	var out := mode == Mode.LANDED or hovering and over < 170.0 or mode == Mode.FLY and ground > water - 0.5 and over < (170.0 if not gear_down else 220.0) and vel.length() < (118.0 if not gear_down else 135.0) * (0.6 if narrow else 1.0)
 	if out != gear_down:
 		gear_down = out
 		events.append(&"gear")

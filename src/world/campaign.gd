@@ -591,6 +591,7 @@ func trouble(but := "") -> String:
 	if but != "battle" and p.front and p.front.fighting(): return "battle"
 	if but != "rival" and p.rival and p.rival.here(): return "rival"
 	if but != "gold" and p.surprises and is_instance_valid(p.surprises.gold): return "gold"
+	if but != "story" and p.story and p.story.busy(): return "story"
 	if but != "siege":
 		var robbing: bool = p.jobs != null and p.jobs.heist != null
 		for s in sites:

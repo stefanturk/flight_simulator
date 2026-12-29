@@ -38,6 +38,12 @@ func _ready() -> void:
 	Galaxy.make()
 	if opts.is_empty() and not Galaxy.keep: Galaxy.start()
 	if opts.has("star") and Jump.now == null: Galaxy.here = int(opts.star)
+	if opts.has("act"): # act=N: that act of the story begins at once, for pictures and tests
+		Story.tale = {"act": int(opts.act), "ally": opts.get("ally", "sunny")}
+		Story.forced = Story.ACTS[int(opts.act)].id
+		if Jump.now == null: Galaxy.here = Story.star()
+		opts["star"] = str(Galaxy.here)
+		if not opts.has("at"): opts["at"] = "coast"
 	if opts.has("title") and not opts.has("at"): opts["at"] = "coast"
 	var titled := (opts.is_empty() or opts.has("title")) and Jump.now == null
 	if titled: # everything begins at Home, whatever world you were on
@@ -177,10 +183,10 @@ func _find_place(kind: String) -> void:
 		var c := Campaign.new()
 		add_child(c)
 		c.setup(player, int(terrain.seed_value))
-		player.war.locals_hostile = Powers.hostile(star) if Galaxy.keep else star.hostile
+		player.war.locals_hostile = (Powers.hostile(star) if Galaxy.keep else star.hostile) and Story.star() != star.number # whoever needs you lets you in
 		c.site_won.connect(_site_won.bind(c))
 		c.great = star.boss
-		c.visited = opts.has("flagship") or Galaxy.keep and Powers.flagship == star.number
+		c.visited = opts.has("flagship") or Galaxy.keep and Powers.flagship == star.number or Story.due("ship", star.number)
 		c.serpent = star.serpent
 		c.warden = star.warden
 		c.cities = star.city
@@ -193,6 +199,16 @@ func _find_place(kind: String) -> void:
 			add_child(v)
 			if await v.find(player, c, star): player.volcano = v
 			else: v.queue_free()
+		if star.number == Gorge.STAR and not opts.has("nogorge"):
+			var gg := Gorge.new()
+			add_child(gg)
+			if await gg.find(player, c): player.gorge = gg
+			else: gg.queue_free()
+		if opts.has("canyon") and player.gorge: # canyon=<point>: fly along it from there
+			for go in 3:
+				var q := player.gorge.place(int(opts.canyon))
+				frame.advance(q.x, q.z, 0.0)
+				player.flight.altitude = q.y - Gorge.RIM + float(opts.get("rise", "30"))
 		if opts.has("form"): # or beside a special town
 			for i in c.sites.size(): if c.sites[i].form == opts.form: opts["site"] = str(i)
 		if opts.has("site"): # begin beside a stronghold, for pictures and tests
@@ -337,6 +353,11 @@ func _find_place(kind: String) -> void:
 		if opts.has("rival"): # rival=N: they come at once, beaten N times before; for pictures
 			Rival.tale = {"won": int(opts.rival), "lost": 1, "met": int(opts.rival) + 1, "last": "missile"}
 			player.rival.come.call_deferred()
+		if Galaxy.keep or opts.has("act"):
+			player.story = Story.new()
+			add_child(player.story)
+			player.story.setup(player)
+			if opts.has("act"): player.story._wait = 0.0
 		player.secrets = Secrets.new()
 		add_child(player.secrets)
 		player.secrets.fling.connect(func(to: int) -> void:

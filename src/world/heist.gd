@@ -8,6 +8,7 @@ const KINDS := {
 	"gold": {"pay": 150, "stars": 3},
 	"train": {"pay": 130, "stars": 3},
 	"crown": {"pay": 260, "stars": 5},
+	"plans": {"pay": 0, "stars": 4}, # for the story
 }
 const EYES := 4300.0 # how far the town can see
 const LOW := 130.0
@@ -121,6 +122,27 @@ static func crate(big := 1.0) -> Node3D:
 	return n
 
 
+## A glowing block in a dark cage.
+static func plans() -> Node3D:
+	_paint()
+	var n := Node3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(3.2, 3.2, 3.2)
+	var blue := StandardMaterial3D.new()
+	blue.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	blue.albedo_color = Color(0.35, 1.5, 3.2)
+	_bit(n, box, blue, Vector3(0, 2.4, 0))
+	for x: float in [-1.0, 1.0]:
+		for y: float in [-1.0, 1.0]:
+			for i in 3:
+				var bar := BoxMesh.new()
+				bar.size = Vector3(0.6, 0.6, 0.6)
+				bar.size[i] = 4.8
+				var at := Vector3(x, y, 0) if i == 2 else (Vector3(x, 0, y) if i == 1 else Vector3(0, x, y))
+				_bit(n, bar, _dark, at * 2.1 + Vector3(0, 2.4, 0))
+	return n
+
+
 static func crown() -> Node3D:
 	_paint()
 	var n := Node3D.new()
@@ -178,6 +200,10 @@ func _build() -> void:
 			var n := crown()
 			_beam(n, 160.0)
 			put.call(n, tall + Vector3(0, 4.0, 0))
+		"plans":
+			var n := plans()
+			_beam(n, 260.0)
+			put.call(n, tall + Vector3(0, 4.0, 0))
 
 
 ## The highest roof in town.
@@ -224,12 +250,13 @@ func mark() -> Dictionary:
 		var far := _at(i).distance_to(player.war.me())
 		if far < best:
 			best = far
-			out = {"at": _at(i) + Vector3(0, 6, 0), "name": {"plane": "Stop beside it", "gold": "Crate %d of 3" % (got + 1), "crown": "The crown"}[job.loot]}
+			out = {"at": _at(i) + Vector3(0, 6, 0), "name": {"plane": "Stop beside it", "gold": "Crate %d of 3" % (got + 1), "crown": "The crown", "plans": "The plans"}[job.loot]}
 	return out
 
 
 func line() -> String:
 	var t := String(job.name)
+	if stage == AWAY and job.has("story"): return t + "      Land at  %s  for Sunny,  or at  %s  for General Brakk" % [job.story.sunny.title, job.story.brakk.title]
 	if stage == AWAY: return t + "      " + ("Lose the police, or outrun them.  Land at %s" % (job.from as Campaign.Site).title if player.law.wanted else "Land at %s" % (job.from as Campaign.Site).title)
 	if train: return t + ("      Stay close  %d%%" % int(hooked / HOOK * 100.0) if hooked > 0.0 else "")
 	if alarm: return t + "      The alarm is on.  Take it and run"
@@ -288,7 +315,7 @@ func update(dt: float) -> String:
 		var n: Node3D = things[i][0]
 		n.position = _at(i)
 		n.basis = player.frame.basis() * player.campaign._axes(job.to)
-		if job.loot == "crown": n.rotate_object_local(Vector3.UP, player.war.clock * 0.7)
+		if job.loot in ["crown", "plans"]: n.rotate_object_local(Vector3.UP, player.war.clock * 0.7)
 	if f.mode == Flight.Mode.WRECKED or player.rewinding > 0.0: return ""
 	if stage == SNEAK:
 		if train: _rob_train(dt, me)
@@ -315,7 +342,7 @@ func _rob_town(dt: float, me: Vector3) -> void:
 				_take(i)
 				_go()
 				return
-		elif d.length() < (48.0 if job.loot == "crown" else 34.0):
+		elif d.length() < (48.0 if job.loot in ["crown", "plans"] else 34.0):
 			_take(i)
 			if got == things.size():
 				_go()
@@ -348,8 +375,8 @@ func _carry(dt: float) -> void:
 		rope.bottom_radius = 0.05
 		rope.height = 7.0
 		_bit(_hang, rope, _rope, Vector3(0, -3.5, 0))
-		var what := crown() if job.loot == "crown" else crate(0.6)
-		what.scale = Vector3.ONE * (0.45 if job.loot == "crown" else 1.0)
+		var what := crown() if job.loot == "crown" else (plans() if job.loot == "plans" else crate(0.6))
+		what.scale = Vector3.ONE * (0.45 if job.loot in ["crown", "plans"] else 1.0)
 		what.position.y = -8.4
 		_hang.add_child(what)
 		add_child(_hang)

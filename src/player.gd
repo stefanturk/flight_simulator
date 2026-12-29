@@ -48,8 +48,6 @@ var aim := Vector3.FORWARD
 const REWIND_SECONDS := 9.0
 const REWIND_SHOW := 1.5 # how long the rewind takes to watch
 
-## Off = like a real stick: W pushes the nose down, S pulls it up.
-static var flip_pitch := false
 var _look := Basis.IDENTITY
 var _back := 17.0
 var _shake := 0.0
@@ -73,7 +71,9 @@ var _save_in := 0.0
 var stunts := Stunts.new()
 var surprises: Surprises
 var rival: Rival
+var story: Story
 var volcano: Volcano
+var gorge: Gorge
 var skyway: Skyway
 var rail: Railway
 var folk: Folk
@@ -140,7 +140,6 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	match k.physical_keycode:
 		KEY_LEFT when not flight.hovering: flight.barrel_roll(-1.0)
 		KEY_RIGHT when not flight.hovering: flight.barrel_roll(1.0)
-		KEY_I: flip_pitch = not flip_pitch
 		KEY_SHIFT: war.fire_missile()
 		KEY_META, KEY_SLASH: war.drop_flares() # Command; / too, because macOS keeps Command + Space for itself
 		KEY_ALT: if not (fires and fires.drop()): war.bombs.drop()
@@ -155,7 +154,7 @@ func _held(a: Key) -> float:
 
 
 func _read_keys(dt: float) -> void:
-	flight.pitch = (_held(KEY_S) - _held(KEY_W)) * (-1.0 if flip_pitch else 1.0)
+	flight.pitch = _held(KEY_S) - _held(KEY_W) # W pushes the nose down, S pulls it up
 	if flight.hovering: flight.pitch = _held(KEY_W) - _held(KEY_S) # there W rises
 	flight.turn = _held(KEY_D) - _held(KEY_A)
 	# a tap is one roll; keep holding and it keeps rolling
@@ -272,7 +271,11 @@ func step(delta: float) -> void:
 	stunts.update(delta, self)
 	if surprises: surprises.update(delta, self)
 	if rival: rival.update(delta)
+	if story: story.update(delta)
 	if volcano: volcano.update(delta)
+	if gorge:
+		gorge.update()
+		flight.narrow = gorge.deep
 	if secrets: secrets.update(delta, self)
 	if sky_life: sky_life.update(delta, self)
 	if halo: halo.update(delta, self)
@@ -627,6 +630,7 @@ func start_over() -> void:
 	if _start.is_empty(): return
 	law.forget(self) # a new start, and nobody looking for you
 	if jobs: jobs.crashed()
+	if story: story.crashed()
 	_clear_wreck()
 	war.clear_shots()
 	_start[16] = war.snapshot() # what you have beaten stays beaten

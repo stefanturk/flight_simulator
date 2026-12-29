@@ -47,6 +47,7 @@ var by_wing := false # this hit came from a wingman, not from you
 var big: Capital # the great ship, when there is one
 var beast: Leviathan # and the great serpent
 var warden: Warden # and the old machine
+var giant: Node3D # something enormous from the story: the walker or the Hammer
 
 # what you have locked, for the sight and the missiles
 var mark: Unit
@@ -194,7 +195,7 @@ func hostile(a: int, b: int) -> bool:
 
 
 func you_can_be_seen() -> bool:
-	return player.flight.mode != Flight.Mode.WRECKED and player.rewinding <= 0.0 and not (big and big.you_inside)
+	return player.flight.mode != Flight.Mode.WRECKED and player.rewinding <= 0.0 and not (big and big.you_inside) and not (giant and giant.you_inside)
 
 
 func me() -> Vector3:
@@ -285,8 +286,8 @@ func end_unit(u: Unit, by: int) -> void:
 		_:
 			_gone(u)
 			fx.boom("ground", u.pos + Vector3(0, 1, 0), 1.25)
-			if not u.kind in ["sac", "seal", "eye", "generator", "core"]: fx.blaze(u.pos, 24.0)
-			if u.kind in ["sac", "seal", "eye"]: # nothing of these is left hanging in the air
+			if not u.kind in ["sac", "seal", "eye", "generator", "core", "knee", "heart", "cooler"]: fx.blaze(u.pos, 24.0)
+			if u.kind in ["sac", "seal", "eye", "heart"]: # nothing of these is left hanging in the air
 				killed.emit(u, by == Unit.Team.YOU)
 				return
 			for mi: MeshInstance3D in u.find_children("*", "MeshInstance3D", true, false): mi.material_overlay = _burnt
@@ -683,10 +684,11 @@ func _think_land(u: Unit, dt: float) -> void:
 ## Guns bolted to the great ship.
 func _think_fixed(u: Unit, dt: float) -> void:
 	if u.kind in ["sac", "seal", "eye"]: return # carried by the leviathan or the Warden
-	u.vel = Vector3.ZERO
-	if u.kind in ["generator", "core"] or not u.hunting: return
+	u.vel = u.ride
+	if u.kind in ["generator", "core", "heart", "cooler"] or u.spec.has("inert") or not u.hunting: return
 	var rel := place_of(u.target) - u.pos
 	if u.kind == "deckgun": _flak(u, dt, 3200.0, 2.8)
+	elif u.kind == "railgun": _flak(u, dt, 2200.0, 2.4, 13.0, 2.2)
 	else:
 		u.aim_gun((rel + Vector3(0, rel.length() * 0.12, 0)).normalized(), dt, 0.9)
 		_try_missile(u, rel, rel.length(), dt, 14.0)
@@ -800,7 +802,7 @@ func hits(a: Vector3, b: Vector3, team: int, much: float, wide := 0.0, yours := 
 	if player.campaign and player.campaign.struck(a, b, much if not by_gun else 0.0, team):
 		fx.boom("hit", b, 1.0)
 		return true
-	if big and big.stops(b) or beast and beast.stops(b) or warden and warden.stops(b):
+	if big and big.stops(b) or beast and beast.stops(b) or warden and warden.stops(b) or giant and giant.stops(b):
 		fx.boom("hit", a, 1.2)
 		return true
 	return false

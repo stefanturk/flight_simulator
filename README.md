@@ -17,7 +17,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 | M | Map of the world you are on: arrows turn it, Enter sets a course. M again shows the stars: arrows choose, Enter jumps |
 | Delete, held for a second | Go back in time about 9 seconds. Your damage goes back to what it was, and anything you bought since is refunded |
 | Enter | Start over after a crash |
-| Esc | Pause and show more keys: T time of day, I flip up and down, H hide the display. Enter goes to the main screen |
+| Esc | Pause and show more keys: T time of day, H hide the display. Enter goes to the main screen |
 
 - **Stall:** too slow, or pulling too hard, and the wing lets go. Let go of S, add power, wait for speed.
 - **Land:** slow to about 300 km/h over flat, open ground and tap W to sink gently. The wheels come out by themselves and the bottom line talks you down. Up takes off. Stopped, let go of Down and press it again to back up; A and D turn.

@@ -146,11 +146,15 @@ func drop() -> void:
 func _done() -> void:
 	var pay := int(job.pay)
 	var called := String(job.name)
+	var tale: Act = job.get("story")
 	if heist: heist.finish()
 	_kept = true
 	drop()
 	_kept = false
 	Galaxy.jobs_done += 1
+	if tale:
+		tale.delivered()
+		return
 	player.earn(pay, called)
 	player.sound.chime(9)
 	player.campaign.say("Job done:  %s" % called, 6.0)
@@ -158,7 +162,10 @@ func _done() -> void:
 
 ## You started over: whatever you were stealing is back where it was.
 func crashed() -> void:
-	if heist and heist.stage == Heist.AWAY: _failed("They got it back.  Somebody will ask again")
+	if heist and heist.stage == Heist.AWAY and job.has("story"): # the plans go back to their tower
+		var o := job
+		take(o)
+	elif heist and heist.stage == Heist.AWAY: _failed("They got it back.  Somebody will ask again")
 	elif heist: # everything still stands
 		var o := job
 		take(o)
@@ -173,7 +180,7 @@ func _failed(why: String) -> void:
 func mark() -> Dictionary:
 	if job.is_empty(): return {}
 	match String(job.kind):
-		"heist": return heist.mark()
+		"heist": return heist.mark() if not (job.has("story") and heist.stage == Heist.AWAY) else {}
 		"raid":
 			var x: Outposts.Post = job.post
 			var goal := player.outposts.place(x) + Vector3(0, 40, 0)

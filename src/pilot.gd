@@ -15,6 +15,38 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 			return func(p: Player) -> void:
 				if is_nan(h[0]): h[0] = p.flight.altitude
 				_hold(p.flight, h[0])
+		"look": # hang in the air beside whatever the story points at: near=, side=, over=, aim=
+			var o := {}
+			for x in OS.get_cmdline_user_args(): if "=" in x: o[x.get_slice("=", 0)] = x.get_slice("=", 1)
+			return func(p: Player) -> void:
+				if p.story == null or p.story.act == null or not p.story.act.ready_ or p.story.act.marks().is_empty():
+					_hold(p.flight, maxf(p.flight.ground, 0.0) + 700.0)
+					return
+				var m: Vector3 = p.story.act.marks()[0][0]
+				p.hull = 100.0
+				var turn := float(o.get("side", "0")) * PI / 180.0
+				var to := m + Vector3(sin(turn), 0, cos(turn)) * float(o.get("near", "600"))
+				if to.distance_to(p.war.me()) > 6.0:
+					p.frame.advance(to.x, to.z, 0.0)
+					p.flight.altitude = maxf(m.y + float(o.get("over", "0")), maxf(p.flight.ground, 0.0) + 30.0)
+				var way := (Vector3(-sin(turn), 0, -cos(turn)) * float(o.get("near", "600")) + Vector3(0, float(o.get("aim", "0")) - float(o.get("over", "0")), 0)).normalized()
+				p.flight.basis = Basis.looking_at(way, Vector3.UP)
+				p.flight.vel = way * 150.0
+				p.flight.mode = Flight.Mode.FLY
+		"canyon": # along the canyon, close behind whatever runs there
+			return func(p: Player) -> void:
+				var g := p.gorge
+				if g == null or p.flight.mode == Flight.Mode.WRECKED: return
+				var u: float = float(g.where()[2]) / Gorge.STRIDE
+				var x := g._spline(minf(u + 1.6, Gorge.POINTS - 1.0))
+				var d: Vector3 = x[0]
+				var r := p.frame.radius + float(x[1]) + 52.0
+				var to := (p.frame.to_world(float(d.x) * r, float(d.y) * r, float(d.z) * r) - p.war.me()).normalized()
+				var side := (p.flight.basis * Vector3.FORWARD).cross(to).y
+				p.flight.basis = p.flight.basis.slerp(Basis.looking_at(to, Vector3.UP) * Basis(Vector3.BACK, clampf(side * 3.0, -1.0, 1.0)), 0.07).orthonormalized()
+				p.flight.vel = to * 118.0
+				p.flight.throttle = 0.6
+				p.guns.firing = p.story != null and p.story.act != null and p.story.act.stage == 1 and fmod(p.time, 3.0) < 1.6
 		"boost":
 			var h2 := f.altitude
 			return func(p: Player) -> void:

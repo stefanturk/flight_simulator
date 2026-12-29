@@ -30,6 +30,13 @@ const KINDS := {
 	"dish": {"hp": 800.0, "r": 14.0, "half": 0.0, "move": "still", "say": "Radar dish", "inert": true, "pay": 110},
 	"depot": {"hp": 550.0, "r": 26.0, "half": 0.0, "move": "still", "say": "Fuel depot", "inert": true, "pay": 80},
 	"relay": {"hp": 650.0, "r": 7.0, "half": 0.0, "move": "still", "say": "Signal tower", "inert": true, "pay": 90},
+	"knee": {"hp": 230.0, "r": 17.0, "half": 0.0, "move": "fixed", "say": "Knee joint", "inert": true, "pay": 30},
+	"heart": {"hp": 340.0, "r": 21.0, "half": 0.0, "move": "fixed", "say": "The heart", "pay": 100},
+	"cooler": {"hp": 260.0, "r": 24.0, "half": 0.0, "move": "fixed", "say": "Cooler", "pay": 40},
+	"mast": {"hp": 170.0, "r": 9.0, "half": 0.0, "move": "fixed", "say": "Black antenna", "inert": true, "pay": 20},
+	"railgun": {"hp": 130.0, "r": 8.0, "half": 0.0, "move": "fixed", "say": "Train gun", "model": "artillery", "scale": 1.35, "muzzle": 15.0, "gun": 2.6, "pay": 25},
+	"raillauncher": {"hp": 100.0, "r": 7.5, "half": 0.0, "move": "fixed", "say": "Train launcher", "model": "launcher", "scale": 1.5, "muzzle": 2.6, "gun": 2.7, "pay": 25},
+	"engine": {"hp": 420.0, "r": 7.0, "half": 16.0, "move": "fixed", "say": "Armoured engine", "inert": true, "pay": 60},
 	"submarine": {"hp": 140.0, "r": 5.0, "half": 26.0, "move": "deep", "say": "Submarine"},
 }
 enum Team { YOU, LOCALS, RAIDERS, POLICE, HOLD, ATTACK } # the last two: a war between powers, see front.gd
@@ -72,6 +79,7 @@ var title := "" # wingmen have names
 var chosen_at := -1.0 # when you last picked it with Tab
 var leads := false # you follow it to a job
 var leaving := false # its war is over
+var ride := Vector3.ZERO # carried by something that moves this fast
 var safe := false # cannot be hurt or marked now
 
 # thinking
@@ -119,8 +127,8 @@ static func make(what: String, whose: int, paint: Color, accent: Color) -> Unit:
 		u.add_child(mi)
 		return u
 	if what == "eye" or u.spec.has("inert"): return u # the Warden and the outposts draw these
-	if what in ["generator", "core", "seal"]:
-		u._orb({"generator": 7.0, "core": 13.0, "seal": 22.0}[what], accent)
+	if what in ["generator", "core", "seal", "heart", "cooler"]:
+		u._orb({"generator": 7.0, "core": 13.0, "seal": 22.0, "heart": 17.0, "cooler": 18.0}[what], accent)
 		return u
 	var file: String = u.spec.get("model", what)
 	if not _models.has(file):
