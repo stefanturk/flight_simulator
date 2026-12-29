@@ -14,6 +14,7 @@ signal fling(to: int)
 var echo := Node3D.new()
 var _echo_path: Array = []
 var _echo_at := -1.0
+var _echo_time := 0.0
 var _beside := 0.0
 var _echo_paid := false
 var _was_rewinding := false
@@ -125,12 +126,15 @@ func _step_echo(dt: float, p: Player) -> void:
 		return
 	if _was_rewinding:
 		_was_rewinding = false
-		_echo_at = 10.0 # a little ahead of you
+		_echo_at = 0.0
+		_echo_time = float(_echo_path[0][18]) + 0.5 # a little ahead of you
 		_beside = 0.0
 		_echo_paid = false
 	if _echo_at < 0.0: return
-	_echo_at += dt * 20.0 # as fast as it was written down
+	_echo_time += dt
 	var i := int(_echo_at)
+	while i < _echo_path.size() - 1 and float(_echo_path[i + 1][18]) <= _echo_time: i += 1
+	_echo_at = i
 	if i >= _echo_path.size() - 1:
 		_echo_at = -1.0
 		echo.visible = false
@@ -139,7 +143,7 @@ func _step_echo(dt: float, p: Player) -> void:
 		return
 	var a := _echo_pose(_echo_path[i])
 	var b := _echo_pose(_echo_path[i + 1])
-	echo.transform = a.interpolate_with(b, _echo_at - i)
+	echo.transform = a.interpolate_with(b, clampf((_echo_time - float(_echo_path[i][18])) / maxf(float(_echo_path[i + 1][18]) - float(_echo_path[i][18]), 0.001), 0.0, 1.0))
 	echo.visible = true
 	var d := echo.position.distance_to(p.war.me())
 	if d < 90.0 and p.flight.mode == Flight.Mode.FLY: _beside += dt
@@ -226,7 +230,7 @@ func _make_whale() -> void:
 	var at := func(i: int, j: int) -> Vector3: # nose at z = -70, tail at 70
 		var t := j / float(rows)
 		var a := TAU * (i % n) / n
-		var w := 15.5 * pow(sin(PI * pow(clampf(t * 0.97 + 0.015, 0.0, 1.0), 0.62)), 0.8) + 0.4
+		var w := 15.5 * pow(sin(PI * pow(t, 0.62)), 0.6) + 0.05
 		var h := w * lerpf(0.86, 0.75, t)
 		var y := sin(a) * h
 		if y < 0.0: y *= lerpf(1.18, 0.8, smoothstep(0.1, 0.6, t)) # the great throat

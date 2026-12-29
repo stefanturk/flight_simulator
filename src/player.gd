@@ -401,7 +401,7 @@ func _clear_wreck() -> void:
 
 func _state() -> Array:
 	return [frame.ex.duplicate(), frame.ey.duplicate(), frame.ez.duplicate(), frame.travel_x, frame.travel_z,
-		flight.basis, flight.vel, flight.altitude, flight.throttle, flight.fuel, flight.sweep, flight.mode, lap, _look, flight.ground, flight.ground_normal, war.snapshot(), hull]
+		flight.basis, flight.vel, flight.altitude, flight.throttle, flight.fuel, flight.sweep, flight.mode, lap, _look, flight.ground, flight.ground_normal, war.snapshot(), hull, time]
 
 
 func _set_state(s: Array) -> void:

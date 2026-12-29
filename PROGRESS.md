@@ -98,3 +98,10 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 
 - Bombs (war/bombs.gd), bought parts you can see (ship/kit.gd), stunts (world/stunts.gd), golden raider, visitor and duck (world/surprises.gd). Pictures: kit=1, meet=duck|visitor|gold.
 - Nothing heals in the air but Mender. Parked and not shooting, Player.resting() keeps enemies off you.
+
+## Civil life (2026-12-28, night)
+- world/skyway.gd (roads), folk.gd (cars, balloons, airships, stolen car), law.gd (fines, stars, police), high_city.gd (bridges, gardens), space_lift.gd, secrets.gd (spoilers inside).
+- Crimes are logged with the war clock, so going back in time undoes them. Civil life is local to each game in two-player.
+- Flying cars move in traffic.gdshader; City.flyer() is the same sum for hits. Change both together.
+- Without graphics a MultiMesh forgets what is put in it: keep your own copy (Site.sky_paths).
+- Pictures: road=0.3, fly=road|airship|balloon|police|bridge|lift and those in pilot.gd. nolife=1 leaves civil life out, to measure it (about 0.1 ms).

@@ -54,6 +54,10 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Lost wing:** the plane leans that way. Steer against it and land.
 - **Upgrades you can see:** a turret that shoots close planes by itself, a force field, steering vanes, armour plates.
 - **More salvage:** beating raid waves (20, 30, 40), settling a place (60, bosses 150), secrets (100), all nine gates (150), and stunts: through arches, bones and between towers, under giant trees, very low, low and upside down. Stunts in a row multiply up to 5 times.
+- **Civilians:** cars, trucks, balloons, cargo airships and flying cars. In peace, hitting them costs salvage and brings the police. Get away for a while, or land in a town and pay the fine. Far too much means war. If you are already at war with them, it pays instead.
+- **Skyways:** raised roads join the towns. Follow one to find the next town, fly under it, or land on it.
+- **Cities:** bridges between skyscrapers, floating gardens, and on the glass-tower worlds a cable into space.
+- **Secrets:** more than before, and no list of them here.
 - **Compass at the top:** houses are towns, diamonds are fleets and patrols, question marks are secrets. Green ones are settled.
 - **Cruise** also works from about 2.7 km up when no enemies are near: hold Shift.
 - **Surprises:** a golden raider that runs from you, and others you can find yourself.

@@ -29,7 +29,7 @@ func _all() -> void:
 	p.rewind()
 	ok(p.rewinding > 0.0, "back in time")
 	var seen := 0
-	for i in 60 * 9:
+	for i in 60 * 13:
 		p.step(1.0 / 60.0)
 		seen += int(x.echo.visible)
 	ok(seen > 120 and x._echo_paid and Galaxy.salvage >= 100, "the echo flew for %.1f s, %d salvage" % [seen / 60.0, Galaxy.salvage])

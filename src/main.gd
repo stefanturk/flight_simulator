@@ -183,7 +183,11 @@ func _find_place(kind: String) -> void:
 		player.folk = Folk.new()
 		add_child(player.folk)
 		player.folk.setup(player)
-		if opts.has("road") and not player.skyway.links.is_empty(): # begin over a skyway, for pictures
+		if opts.has("nolife"): # leaves civil life out, to measure what it costs
+			for n: Node3D in [player.folk, player.skyway]: n.queue_free()
+			player.folk = null
+			player.skyway = null
+		if opts.has("road") and player.skyway and not player.skyway.links.is_empty(): # begin over a skyway, for pictures
 			var l := player.skyway.links[0]
 			var q := player.skyway.point(l, int(l.dirs.size() * float(opts.road)))
 			frame.advance(q.x + float(opts.get("side", "0")), q.z + float(opts.get("back", "300")), 0.0)
