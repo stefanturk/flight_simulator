@@ -1,7 +1,7 @@
 class_name Gear
 extends RefCounted
 ## Weapons made from a number, so the same number always gives the same weapon. Each family has a quirk.
-## Also the abilities you get for winning whole worlds.
+## Also the abilities that some great markets teach.
 
 const FIRST := {"name": "Twin Cannons", "family": "cannon", "note": "steady and reliable", "every": 0.075, "speed": 950.0, "hurt": 5.0, "count": 1, "spread": 0.0, "drop": 1.0, "heat": 0.0, "spin": 0.0, "kick": 0.0, "size": 1.0, "color": [1.0, 0.49, 0.14]}
 const FAMILIES := {
@@ -60,7 +60,7 @@ static func look(g: Dictionary) -> Dictionary:
 	return l
 
 
-## Won whole worlds give one of these. The first three come from friends, the others from conquest.
+## Great markets teach these for money, each only one of them. Bend is learned on the hidden world.
 const ABILITIES := {
 	"skim": {"name": "Skim", "say": "Fly very low and the afterburner refills, even while it burns"},
 	"sling": {"name": "Sling", "say": "Dive to build up charge, then pull level to be thrown forward"},

@@ -49,7 +49,7 @@ func _shop() -> void:
 	p.flight.faster = false
 	p.shop.update(p)
 	ok(p.shop.offers.slice(0, 4).all(func(o: Dictionary) -> bool: return o.sold), "what you bought stays sold")
-	Galaxy.won_site("Somewhere", true, 1)
+	Galaxy.won_site("Somewhere", true)
 	ok(Shop.make(s.title).any(func(o: Dictionary) -> bool: return not o.sold), "new offers after you settle another place")
 	_rack(p, s)
 	_back(p)
@@ -207,12 +207,13 @@ func _market(p: Player, s: Campaign.Site) -> void:
 	for go in 120:
 		var next := -1
 		for i in p.shop.offers.size():
-			if not p.shop.offers[i].sold and int(p.shop.offers[i].cost) > 0: next = i
+			if not p.shop.offers[i].sold and not p.shop.offers[i].has("where") and int(p.shop.offers[i].cost) > 0: next = i
 		if next < 0: break
 		p.shop.pick = next
-		Galaxy.salvage = 5000
+		Galaxy.salvage = 50000
 		if p.shop.buy(p): bought += 1
-	ok(bought >= 40 and War.carry("missile") == 5 and War.carry("torpedo") == 5 and Galaxy.jump_range() == 3, "bought everything: %d things, room for %d missiles" % [bought, War.carry("missile")])
+	var here := Shop.native(18)
+	ok(bought >= 25 and Shop.UPGRADES.keys().all(func(u: String) -> bool: return int(Galaxy.upgrades.get(u, 0)) == (int(Shop.UPGRADES[u].get("most", Shop.MOST)) if u in here else mini(int(Shop.UPGRADES[u].get("most", Shop.MOST)), Shop.COMMON))), "bought %d things: two levels of everything, all of what it makes: %s" % [bought, here])
 	ok(Style.has(Style.part_of(18)) and int(Galaxy.look.paint) == 18 and int(Galaxy.look.glow) == Style.glow_of(18), "the part, the paint and the engines are on the plane")
 	p.shop.turn(1); p.shop.turn(1); p.shop.turn(1)
 	for i in p.shop.offers.size():

@@ -4,7 +4,7 @@ extends Node3D
 ## Nothing is lost when it goes wrong. Going back in time also puts the loot back.
 
 const KINDS := {
-	"plane": {"pay": 70, "stars": 3},
+	"plane": {"pay": 160, "stars": 3},
 	"gold": {"pay": 150, "stars": 3},
 	"train": {"pay": 130, "stars": 3},
 	"crown": {"pay": 260, "stars": 5},
@@ -61,7 +61,7 @@ static func offer(p: Player, s: Campaign.Site, rng: RandomNumberGenerator) -> Di
 	match k:
 		"plane":
 			o.plane = Hangar.wanted()
-			o.merge({"name": "Heist:  the %s" % Hangar.title(o.plane), "say": "A secret plane stands on the runway of %s.  Steal it, and it is yours" % t.title})
+			o.merge({"name": "Heist:  the %s" % Hangar.title(o.plane), "say": "A secret plane stands on the runway of %s.  Steal it, and great markets can build you one" % t.title})
 		"gold": o.merge({"name": "Heist:  %s gold" % t.title, "say": "Three crates in %s.  Snatch them with your hook, flying low" % t.title})
 		"crown": o.merge({"name": "Heist:  the crown", "say": "It stands on the highest tower of %s.  Every police plane will come" % t.title})
 	return o
@@ -390,7 +390,11 @@ func _carry(dt: float) -> void:
 
 
 func finish() -> void:
-	if job.loot == "plane" and not job.plane in Galaxy.planes: Galaxy.planes.append(job.plane)
+	if job.loot != "plane": return
+	Galaxy.look.plane = _was_plane # they keep it, and you keep the drawings
+	Galaxy.learn({"plane": job.plane, "cost": 450 + 250 * Galaxy.plans.filter(func(x: Dictionary) -> bool: return x.has("plane")).size()})
+	player.take_gear()
+	player.campaign.say("You copied its drawings.  Any great market can build you a %s now" % Hangar.title(job.plane), 10.0)
 
 
 ## Given up or gone wrong: the loot goes back.

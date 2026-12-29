@@ -39,16 +39,22 @@ func _initialize() -> void:
 			if not to in seen: seen.append(to)
 	ok(seen.size() == known.size() and straight, "the arrow keys reach %d of %d worlds, and the opposite key goes back" % [seen.size(), known.size()])
 	ok(Galaxy.keep and Galaxy.weapons.size() == 1, "a new game starts with one weapon")
-	Galaxy.won_site("Oruk", true, 1)
-	var a := Galaxy.won_world(true)
-	ok(a == "skim" and Galaxy.has("skim"), "befriending a world gives %s" % a)
+	Galaxy.won_site("Oruk", true)
+	ok(Galaxy.won_world(true) and not Galaxy.won_world(true) and Galaxy.weapons.size() == 1 and Galaxy.abilities.is_empty(), "befriending a world gives no weapon and no ability")
+	Galaxy.gain(Gear.weapon(5))
+	Galaxy.abilities = ["skim"]
+	Galaxy.goods = ["gnome"]
+	Galaxy.learn({"gear": Gear.weapon(9), "cost": 200})
+	Galaxy.played = 1234.0
+	Thieves.purse = {"Honest Bob": 40}
 	Galaxy.here = 3
 	Galaxy.using = 1
 	Galaxy.save()
 	var gun: String = Galaxy.weapons[1].name
-	Galaxy.here = 0; Galaxy.using = 0; Galaxy.done = {}; Galaxy.taken = {}; Galaxy.weapons = [Gear.FIRST]; Galaxy.abilities = []
+	Galaxy.here = 0; Galaxy.using = 0; Galaxy.done = {}; Galaxy.taken = {}; Galaxy.weapons = [Gear.FIRST]; Galaxy.abilities = []; Galaxy.goods = []; Galaxy.plans = []; Galaxy.played = 0.0; Thieves.purse = {}
 	Galaxy.start()
 	ok(Galaxy.here == 3 and Galaxy.done.get(0) == "friend" and Galaxy.taken.get(0, {}).get("Oruk") == "friend" and Galaxy.weapons[Galaxy.using].name == gun and Galaxy.has("skim"), "saved and loaded: at %s with %s" % [Galaxy.now().title, gun])
+	ok(Goods.has("gnome") and Galaxy.plans.size() == 1 and Galaxy.played == 1234.0 and int(Thieves.purse["Honest Bob"]) == 40, "so are goods, blueprints, time and what thieves hold")
 	FileAccess.open(Galaxy.FILE, FileAccess.WRITE).store_string("{broken")
 	Galaxy.start()
 	ok(true, "a damaged save does not crash the game")

@@ -16,7 +16,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 | E | Next weapon (G too) |
 | M | Map of the world you are on: arrows turn it, Enter sets a course. M again shows the stars: arrows choose, Enter jumps |
 | Delete, held for a second | Go back in time about 9 seconds. Your damage goes back to what it was, and anything you bought since is refunded |
-| Enter | Start over after a crash |
+| Enter | Start over after a crash. Clears your stars, and costs a little (the screen says how much). Going back in time is always free |
 | Esc | Pause and show more keys: T time of day, H hide the display. Enter goes to the main screen |
 
 - **Stall:** too slow, or pulling too hard, and the wing lets go. Let go of S, add power, wait for speed.
@@ -28,37 +28,41 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Follow the marker** to the nearest stronghold. A world has up to five: towns, fleets, and sky patrols.
 - **Friend:** raiders attack towns when you come close. Shoot the raiders down, then land on the runway.
 - **Conquer:** shoot the locals and the whole world turns on you. Destroy the defenses, then land. Fleets and sky patrols need no landing.
-- Each stronghold gives a generated weapon with a quirk. Settle every stronghold on a world to get an ability.
+- Each stronghold you settle pays. Settle all of them on a world and every shop there sells to you for less.
 - **M** opens the star map: 28 worlds, each with its own sky, plants, and landmarks. Progress saves by itself.
 - **Wingmen:** making friends can bring pilots along, up to three. They get better with every enemy they shoot down.
 - **The great ship:** the world farthest from home has one. Shoot out its four generators, fly in through the bow, destroy the core, and get out before it blows.
 - **Diving:** point the nose where you are going, or hold W near the surface, and you go in. Shallow and level you skip like a stone. A belly-flop hurts; only a huge one, or more than 1,500 km/h, breaks the plane.
 - **Leviathans:** three worlds have a serpent half a kilometre long that leaps out of the sea. Burst the six glowing sacs on its back, in the air or under water. Keep moving when it spits.
-- **Halos:** five worlds have a ring 12 km across. Fly through the light at its heart for a gift.
+- **Halos:** five worlds have a ring 12 km across. Fly through the light at its heart to find out something.
 - **Hollow moons:** six worlds have one in the sky. In one end, out of the other, and touch the crystal on the way.
 - **Old gates:** seven worlds, Home included, have nine stone rings in the sky. Start at a pillar of light and fly through all nine, never more than 9 seconds apart. Each course gives a key. Five keys show you something.
 - **Weather:** it changes every few minutes: rain, storms, fog, snow, dust and falling stars, depending on the world. Bad weather hides you a little. A tornado carries you up and pays if you ride it; the afterburner breaks you out. Fly over a fallen star stone to collect it.
 - **Storms:** three worlds never see the sun. The lightning is only for show.
 - **Asteroids:** two worlds are so small you can lap them in a couple of minutes.
 - **Two worlds hide something that should not be there.**
-- **Abilities** need no buttons. Graze: rounds that just miss you reload missiles and flares. Skim: fly very low and the afterburner refills. Sling: dive to charge the yellow bar, pull level to be thrown forward.
+- **Abilities** need no buttons. Some great markets teach one each; the star map says which. Graze: rounds that just miss you reload missiles and flares. Skim: fly very low and the afterburner refills. Sling: dive to charge the yellow bar, pull level to be thrown forward.
 - **Birds, and the manta rays in the sea,** are harmless, but a ray is solid and will bump you.
 - **Great cities:** six worlds have a downtown with skyscrapers. Quikan and Vesthekaek have three each; Udrath, Logaek, Zeran and Orliek have one.
 - **Buildings fall** if you shoot them enough. Bombs bring down even the biggest towers in one to three hits.
 - **Weapons** look and sound different by kind, and Quiet ones really are quiet.
 - **Damage stays.** Light hits make the plane pull to one side and turn slower. Badly hit, the engines cough and lose power. Below about a fifth you are going down: glide to a landing.
-- **Salvage:** everything you shoot down pays salvage. Stop in a town that is not your enemy and four offers come up: a weapon, two upgrades, and a pilot or a rumour. A and D choose, Space buys, Up takes off. There are new offers after you settle another place.
+- **Galactic Credits:** everything you shoot down pays. Weapons and abilities are never given away, only sold. Stop in a town that is not your enemy and four offers come up: a weapon, two upgrades, and a pilot or a rumour. A and D choose, Space buys, Up takes off. Shelves change after about half an hour of flying, and after you settle another place.
+- **Prices:** the first two levels of an upgrade are cheap and sold everywhere. Each level costs far more than the one before, and from the third on only the worlds that make it sell it, 30% cheaper than elsewhere. The star map and the cards say where.
+- **Blueprints:** secrets, heists and strange finds show you how something is built. Any great market can then make it for you, for money.
+- **Thieves:** now and then somebody hooks a ray onto you and reels in your credits. Shoot them or get out of reach. They get about a tenth (25 to 400), and shooting them down brings it back, even much later.
+- **Not on any map:** two very odd traders wander from world to world and never stay long. Hold the down arrow beside them to stop in the air and trade. What they sell is illegal and mostly silly.
 - **Shops:** A and D choose, W and S change shelf. Small towns have four offers and the paint of their world. **Great markets** are the towns that are harder to reach: in the clouds, under the sea, on mountains, between skyscrapers. They sell every upgrade, more weapons, engine colours, and one rare part that at most a few worlds have. The star map (M) shows in gold what each world sells, and the compass marks great markets with two roofs.
 - **Wars:** three powers fight over the galaxy whether you are there or not. The star map shows who owns what and where they fight. On such a world follow the crossed swords, and shoot at the side you want to fight: the other one hires you. Friends can be attacked without warning.
-- **Laser:** every town that trades sells one (120 salvage) until you own it. It is a solid beam that hits at once and burns while you hold Space, for about three seconds before it needs to cool.
+- **Laser:** every town that trades sells one (120 credits) until you own it. It is a solid beam that hits at once and burns while you hold Space, for about three seconds before it needs to cool.
 - **Three weapons fly with you.** The others wait in town: stop in any town that sells to you and open the shelf *Your weapons*. The one you choose takes the place of the one you are using.
 - **Your plane:** put your own paint together for free on the shelf *Your plane*: pattern, three colours and finish. There are also 28 paints, 7 engine colours and 12 rare parts to find. Changing between the ones you own is free in any town.
 - **Repairs:** land in any town that is not your enemy (the green cross shows the nearest one). A full repair takes up to 20 seconds, and includes a new wing. Landing on open ground only patches you up to 60%. Nothing repairs you in the air, except the Mender ability.
 - **Parked, you are left alone** unless you shoot.
 - **Lost wing:** the plane leans that way. Steer against it and land.
 - **Upgrades you can see:** a turret on your back that shoots close planes by itself (more barrels with each level), a force field, steering vanes, armour plates.
-- **More salvage:** beating raid waves (20, 30, 40), settling a place (60, bosses 150), secrets (100), all nine gates (150), and stunts: through arches, bones and between towers, under giant trees, very low, low and upside down. Stunts in a row multiply up to 5 times.
-- **Mayhem is free:** hurt anybody, people on the pavement too, and you get at least one star. No fines, ever. The more you do, the more police come: planes, then tanks on land and boats at sea. Get about 2 km away from them and stay out of sight: the stars go one by one, in 10 to 40 seconds depending on how many there are. Stopping in a town hides you too. If they bring you down you are WASTED, and any crash clears your stars.
+- **More credits:** beating raid waves (20, 30, 40), settling a place (110, bosses 220), a whole world (250), secrets (150 to 200), all nine gates (150), and stunts: through arches, bones and between towers, under giant trees, very low, low and upside down. Stunts in a row multiply up to 5 times.
+- **Mayhem is free:** hurt anybody, people on the pavement too, and you get at least one star. No bill for what you break. The more you do, the more police come: planes, then tanks on land and boats at sea. Get about 2 km away from them and stay out of sight: the stars go one by one, in 10 to 40 seconds depending on how many there are. Stopping in a town hides you too. If they bring you down you are WASTED: starting over then costs 4 to 12% of your credits, more with more stars and never more than 380. A plain crash costs 2%, at most 30. With under 40 credits it is free.
 - **One thing at a time:** raids, wars, the police and pilots who come looking for you wait for each other, and after each there is a minute and a half of peace.
 - **At war with a world**, the same mayhem also pays.
 - **Fires:** bombs and falling towers set buildings alight, and fire jumps from one to the next. Skim just above water for a couple of seconds to fill your tank, then Option over the flames. Putting fires out cools the police down and fills your missiles.
@@ -74,10 +78,10 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Secrets:** more than before, and no list of them here.
 - **Compass at the top:** houses are towns, diamonds are fleets and patrols, question marks are secrets. Green ones are settled.
 - **The story:** eight chapters. When someone calls you over the radio, follow the marker, or ignore it and do your own thing: it waits. Who you help in the middle changes how it ends. It saves by itself, and crashing only takes you back a little.
-- **Heists:** the biggest jobs. Steal a secret plane, a town's gold, a train's safe or a crown. Fly in below 130 m so nobody sees you (higher is fine at night or in bad weather), grab it, shake off the police and land where it was ordered. Four secret planes to collect: Wasp, Hammer, Ghost and Comet; change planes in any shop. Failing costs nothing.
+- **Heists:** the biggest jobs. Steal a secret plane, a town's gold, a train's safe or a crown. Fly in below 130 m so nobody sees you (higher is fine at night or in bad weather), grab it, shake off the police and land where it was ordered. Four secret planes: steal one and great markets can build you a copy. Change planes in any shop. Failing costs nothing.
 - **Jobs:** towns that trade with you have a shelf of them. Follow a squadron on a raid, deliver a parcel in time, fly a course of rings, or hunt a wanted raider. One at a time, and failing costs nothing.
 - **Hover jets** (150, in great markets): slow down and keep holding Down until the plane stops in the air. S sets it down anywhere, W lifts it straight off, A and D turn, Left and Right slide, Up flies on.
-- **Reasons to travel:** some worlds pay double salvage or sell at half price for a few jumps, and now and then a dreadnought sits over one (250 for sinking it). The star map shows them and the radio tells you.
+- **Reasons to travel:** some worlds pay double or sell at half price for a few jumps, and now and then a dreadnought sits over one (250 for sinking it). The star map shows them and the radio tells you.
 - **Raider posts:** radar dishes, fuel depots and signal towers. They take a while to destroy, pay well, and make raids smaller and slower. They are rebuilt after four days.
 - **Railways** join some towns or circle them. Trains can be derailed.
 - **Walls, moats and force fields** guard some towns.

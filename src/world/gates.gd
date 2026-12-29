@@ -1,7 +1,7 @@
 class_name Gates
 extends Node3D
 ## Nine old stone rings hanging in the air. Fly through all of them in order, from either end, before the light
-## runs out, and they wake: a key, a weapon and salvage. Enough keys show the way to a world that is on no map.
+## runs out, and they wake: a key, a blueprint and money. Enough keys show the way to a world that is on no map.
 
 const COUNT := 9
 const IN := 66.0
@@ -161,7 +161,7 @@ func update(dt: float, player: Player) -> void:
 		else: _was[i] = Vector3.INF
 	if not _told and not open and near < 5000.0:
 		_told = true
-		campaign.say("Old gates.  Start at a pillar of light, fly through all nine:  a weapon, 150 salvage and a key", 10.0)
+		campaign.say("Old gates.  Start at a pillar of light, fly through all nine:  150 credits, a blueprint and a key", 10.0)
 	if next >= 0:
 		if player.rewinding > 0.0: left = TIME + 7.0 # time to come round again
 		elif flying: left -= dt

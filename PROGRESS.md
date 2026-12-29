@@ -180,3 +180,12 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - Pictures: fly=street x= z= up= turn= tilt= uses the town's own directions (the runway lies along z).
 - The town in the cave runs at about 23 ms a frame, more than other places (17 to 18). Lamps, rock, hanging towers and shadows each account for less than 1 ms of it.
 - At night the picture is exposed longer, so everything that glows needs about a sixth of its daylight brightness (city.gdshader, street.gdshader, culture.gdshader, City.ring, Cave).
+
+## Economy (2026-12-29, late)
+- Galactic Credits are `Galaxy.salvage` in the code and in saved games. `player.earn()` never goes below zero.
+- Nothing hands out gear. `Galaxy.learn()` adds a blueprint to `Galaxy.plans`, and `Shop.stock()` of great markets sells it.
+- shop.gd: `price()` with `STEEP`, `native()` and `made_at()` (which world makes what), `taught()` (abilities), `season()` (stock changes every 1800 s of `Galaxy.played`, each town at its own moment).
+- `player.toll()` is the price of starting over, `law.caught` the stars at the moment of the crash. `start_over()` also clears the undo lists of the shop and the thieves, so a later rewind cannot refund.
+- thieves.gd, smugglers.gd, goods.gd, trinkets.gd. SPOILERS: Stefan finds the goods himself.
+- Pictures: `smugglers=ship|market` begins beside them, `thief=1` brings a thief at once, `goods=gnome,moustache` puts goods on.
+- Installing the version of that evening: one hidden start crashed in the engine's drawing step and the next hung until its time limit, both with empty logs. Six starts afterwards were fine. Cause unknown.

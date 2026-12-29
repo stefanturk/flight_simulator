@@ -132,7 +132,7 @@ func _extras() -> void:
 	war.hurt_unit(x.gold, 999.0, 0)
 	ok(Galaxy.salvage == Surprises.GOLD_PAY, "and pays %d" % Galaxy.salvage)
 	x.come(p)
-	var guns := Galaxy.weapons.size()
+	var guns := Galaxy.plans.size()
 	for i in 60 * 5:
 		p.step(1.0 / 60.0)
 		x.update(1.0 / 60.0, p)
@@ -141,7 +141,7 @@ func _extras() -> void:
 		p.flight.events.append(&"barrel_roll")
 		x.update(1.0 / 60.0, p)
 		p.flight.events.clear()
-	ok(Galaxy.weapons.size() == guns + 1 and x.state == "leaving", "three rolls and it gives you the %s" % Galaxy.weapons[-1].name)
+	ok(Galaxy.plans.size() == guns + 1 and x.state == "leaving", "three rolls and it draws you the %s" % Galaxy.plans[-1].gear.name)
 	for i in 60 * 3: x.update(1.0 / 60.0, p)
 	ok(x.state == "away" and not x.saucer.visible, "then it is gone")
 	x.duck_at = Unit.spot(p.frame, [p.frame.ey[0], p.frame.ey[1], p.frame.ey[2]], 0.0, -80.0, 0.0)

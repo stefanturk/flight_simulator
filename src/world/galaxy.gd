@@ -53,7 +53,11 @@ static var carried: Array = [0] # which of your weapons are with you
 static var abilities: Array = []
 static var wing: Array = [] # [{name, kills}], pilots who fly with you
 const MOST_WING := 3
-static var salvage := 0 # from what you shoot down; towns take it as payment
+static var salvage := 0 # Galactic Credits. The name is from when it was scrap, and saved games know it by this one
+static var played := 0.0 # seconds of flying: shops change with it
+static var goods: Array = [] # illegal ones, see goods.gd
+static var plans: Array = [] # blueprints: [{"gear" or "plane" or "ability", "cost"}]. Great markets sell these
+static var egg := 0.0 # when it was bought
 static var upgrades := {} # armour, engine, loader -> how many
 static var parts: Array = [] # rare parts, see style.gd
 static var paints: Array = [] # worlds whose paint you own
@@ -322,6 +326,11 @@ static func start() -> void:
 	abilities = d.get("abilities", [])
 	wing = d.get("wing", [])
 	salvage = int(d.get("salvage", 0))
+	played = float(d.get("played", 0.0))
+	goods = d.get("goods", [])
+	plans = d.get("plans", [])
+	egg = float(d.get("egg", 0.0))
+	Thieves.purse = d.get("purse", {})
 	upgrades = d.get("upgrades", {})
 	bought = d.get("bought", {})
 	parts = d.get("parts", [])
@@ -360,6 +369,11 @@ static func reset() -> void:
 	abilities = []
 	wing = []
 	salvage = 0
+	played = 0.0
+	goods = []
+	plans = []
+	egg = 0.0
+	Thieves.purse = {}
 	upgrades = {}
 	parts = []
 	paints = []
@@ -382,7 +396,7 @@ static func save() -> void:
 	# write beside it first, so a crash can never leave half a save
 	var f := FileAccess.open(FILE + ".new", FileAccess.WRITE)
 	if f == null: return
-	f.store_string(JSON.stringify({"here": home_star if home_star >= 0 else here, "done": done, "taken": taken, "weapons": weapons, "using": using, "carried": hands(), "abilities": abilities, "wing": wing, "salvage": salvage, "upgrades": upgrades, "bought": bought, "parts": parts, "paints": paints, "glows": glows, "look": look, "razed": razed, "jobs_done": jobs_done, "planes": planes, "rival": Rival.tale, "story": Story.tale, "powers": Powers.save()}))
+	f.store_string(JSON.stringify({"here": home_star if home_star >= 0 else here, "done": done, "taken": taken, "weapons": weapons, "using": using, "carried": hands(), "abilities": abilities, "wing": wing, "salvage": salvage, "played": played, "goods": goods, "plans": plans, "egg": egg, "purse": Thieves.purse, "upgrades": upgrades, "bought": bought, "parts": parts, "paints": paints, "glows": glows, "look": look, "razed": razed, "jobs_done": jobs_done, "planes": planes, "rival": Rival.tale, "story": Story.tale, "powers": Powers.save()}))
 	f.close()
 	DirAccess.rename_absolute(FILE + ".new", FILE)
 
@@ -392,12 +406,21 @@ static func now() -> Star:
 	return stars[here]
 
 
-static func won_site(title: String, friendly: bool, rank: int) -> Dictionary:
+static func won_site(title: String, friendly: bool) -> void:
 	taken.get_or_add(here, {})[title] = "friend" if friendly else "won"
-	var g := Gear.weapon(hash(title) + (0 if friendly else 5000), rank + done.size())
-	gain(g)
 	save()
-	return g
+
+
+## You found out how something is made. Great markets can build it for you now. Returns its name.
+static func learn(p: Dictionary) -> String:
+	var called := String(p.gear.name) if p.has("gear") else Hangar.title(p.plane) if p.has("plane") else String(Gear.ABILITIES[p.ability].name)
+	if not knows(p): plans.append(p)
+	save()
+	return called
+
+
+static func knows(p: Dictionary) -> bool:
+	return plans.any(func(x: Dictionary) -> bool: return x.has("gear") and p.has("gear") and x.gear.name == p.gear.name or x.has("plane") and x.plane == p.get("plane") or x.has("ability") and x.ability == p.get("ability"))
 
 
 ## The weapons you fly with, always with the one you are using among them.
@@ -452,28 +475,18 @@ static func lose(g: Dictionary, before: Dictionary) -> void:
 	hands()
 
 
-static func found_odd(what: String) -> Dictionary:
+static func found_odd(what: String) -> String:
 	taken.get_or_add(here, {})["Odd"] = "friend"
-	var g: Dictionary = Gear.FOUND[what].duplicate()
-	gain(g)
-	save()
-	return g
+	return learn({"gear": Gear.FOUND[what].duplicate(), "cost": 340})
 
 
-## Every stronghold here is settled. Returns the new ability, or "" if you have them all.
-static func won_world(friendly: bool) -> String:
-	if done.has(here): return ""
+## Every stronghold here is settled. True the first time. From now on this world sells to you for less.
+static func won_world(friendly: bool) -> bool:
+	if done.has(here): return false
 	done[here] = "friend" if friendly else "won"
-	var got := ""
-	var order := ["skim", "mender", "graze", "echo", "sling", "long_burn", "phase", "salvo", "spite"] if friendly else ["sling", "graze", "phase", "salvo", "skim", "spite", "mender", "echo", "long_burn"]
-	if here == SECRET: order = ["bend"]
-	for a: String in order:
-		if not a in abilities:
-			got = a
-			abilities.append(a)
-			break
+	if here == SECRET: learn({"ability": "bend", "cost": 600})
 	save()
-	return got
+	return true
 
 
 ## A pilot joins you: with your first friends, and then with every world you befriend.

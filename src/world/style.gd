@@ -67,6 +67,12 @@ static func known_for(star: int) -> String:
 	if star >= Galaxy.COUNT: return ""
 	var t := "Sells  %s" % paint(star).name
 	if great(star): t = "Great market:  %s,  %s engines,  %s" % [PARTS[part_of(star)].name, String(GLOWS[glow_of(star)][0]).to_lower(), paint(star).name]
+	if star != 0 or great(star):
+		var made := Shop.native(star).map(func(u: String) -> String: return String(Shop.UPGRADES[u].name).to_lower())
+		t += ".   Makes " + " and ".join(made)
+		var art := Shop.taught(star)
+		if art != "": t += ",  teaches " + Gear.ABILITIES[art].name
+	if Goods.has("map") and Goods.over(star) != "": t += "        " + ("BLACK SAILS NOW" if Goods.over(star) == "ship" else "NIGHT MARKET NOW")
 	return t
 
 

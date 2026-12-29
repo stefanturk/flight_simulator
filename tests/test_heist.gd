@@ -75,7 +75,8 @@ func _initialize() -> void:
 	p.flight.mode = Flight.Mode.LANDED
 	p.war.clock += 1.0
 	j.update(0.02)
-	ok(j.job.is_empty() and kind in Galaxy.planes and Hangar.now() == kind and c.quiet == null, "delivered, and it is yours")
+	ok(j.job.is_empty() and not kind in Galaxy.planes and Galaxy.knows({"plane": kind}) and Hangar.now() == "" and c.quiet == null, "delivered, and markets can build it")
+	Galaxy.planes.append(kind)
 	ok(Shop.stock(from).any(func(o: Dictionary) -> bool: return o.what == "plane"), "towns let you change planes")
 	ok(Hangar.wanted() != kind, "the next one is the %s" % Hangar.title(Hangar.wanted()))
 	for k: String in Hangar.PLANES.keys() + [""]: # every shape, and back again

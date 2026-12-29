@@ -255,9 +255,9 @@ func _initialize() -> void:
 	ok(h.over_at < 0.0, "not if you go back in time")
 	h.over_at = then
 	_at(Vector3(6000, 0, 0), 900.0)
-	var guns := Galaxy.weapons.size()
+	var guns := Galaxy.plans.size()
 	_tick(45.0)
 	_over(7)
-	ok(Story.over() and Story.star() == -1 and Galaxy.weapons.size() == guns + 1, "the story is over, and you got %s" % Galaxy.weapons[-1].name)
+	ok(Story.over() and Story.star() == -1 and Galaxy.plans.size() == guns + 1, "the story is over, and you got the drawings of %s" % Galaxy.plans[-1].gear.name)
 	print("PASS" if fails == 0 else "FAIL  %d" % fails)
 	quit(fails)

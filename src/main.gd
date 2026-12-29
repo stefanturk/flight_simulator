@@ -340,27 +340,28 @@ func _find_place(kind: String) -> void:
 			add_child(player.halo)
 			player.halo.setup(frame, star)
 			player.halo.reached.connect(func() -> void:
-				var g := Galaxy.won_site("Halo", true, 6)
-				player.earn(100, "The halo")
-				c.say("The halo gives you something old:  %s   %s" % [g.name, Galaxy.where_is_it()], 11.0))
+				Galaxy.won_site("Halo", true)
+				player.earn(200, "The halo")
+				c.say("Old writing on the halo:  how to build the  %s.   Great markets can read it" % Galaxy.learn({"gear": Gear.weapon(hash("Halo") + star.number, 7), "cost": 280}), 11.0))
 		if star.hollow:
 			player.hollow = Hollow.new()
 			add_child(player.hollow)
 			player.hollow.setup(frame, star)
 			player.hollow.reached.connect(func() -> void:
-				var g := Galaxy.won_site("Hollow", true, 7)
-				player.earn(100, "The hollow moon")
-				c.say("The crystal turns into a weapon:  %s   %s" % [g.name, Galaxy.where_is_it()], 11.0))
+				Galaxy.won_site("Hollow", true)
+				player.earn(200, "The hollow moon")
+				c.say("The crystal shows you a drawing:  the  %s.   Great markets can build it" % Galaxy.learn({"gear": Gear.weapon(hash("Hollow") + star.number, 8), "cost": 300}), 11.0))
 		if star.gates:
 			player.gates = Gates.new()
 			add_child(player.gates)
 			await player.gates.setup(c, star)
 			player.gates.finished.connect(func() -> void:
-				var g := Galaxy.won_site("Gates", true, 6)
+				Galaxy.won_site("Gates", true)
+				var called := Galaxy.learn({"gear": Gear.weapon(hash("Gates") + star.number, 7), "cost": 280})
 				var k := Galaxy.keys()
 				if Galaxy.unveil(): c.say("The last key turns.  A world that was on no map is now one jump from Home", 14.0)
-				elif k < Galaxy.KEYS: c.say("The gates wake.  Key %d of %d, and a weapon:  %s   %s" % [k, Galaxy.KEYS, g.name, Galaxy.where_is_it()], 11.0)
-				else: c.say("The gates wake, and give you a weapon:  %s   %s" % [g.name, Galaxy.where_is_it()], 11.0))
+				elif k < Galaxy.KEYS: c.say("The gates wake.  Key %d of %d, and a blueprint:  %s.   Great markets can build it" % [k, Galaxy.KEYS, called], 11.0)
+				else: c.say("The gates wake, and show you a blueprint:  %s.   Great markets can build it" % called, 11.0))
 		Weather.forced = opts.get("weather", "")
 		player.weather = Weather.new()
 		add_child(player.weather)
@@ -370,9 +371,9 @@ func _find_place(kind: String) -> void:
 			add_child(player.oddity)
 			await player.oddity.setup(c, star)
 			player.oddity.found.connect(func() -> void:
-				var g := Galaxy.found_odd(star.odd)
-				player.earn(100, "What on earth")
-				c.say("You found it.  It gives you the  %s   %s" % [g.name, Galaxy.where_is_it()], 11.0))
+				var called := Galaxy.found_odd(star.odd)
+				player.earn(150, "What on earth")
+				c.say("You found it.  And under it, a drawing of the  %s.   Great markets can build it" % called, 11.0))
 		mark("landmarks, halo, gates")
 		player.outposts = Outposts.new()
 		add_child(player.outposts)
@@ -422,6 +423,22 @@ func _find_place(kind: String) -> void:
 					if not su.duck_at.is_empty():
 						var dp := frame.to_world(su.duck_at[0], su.duck_at[1], su.duck_at[2])
 						frame.advance(dp.x, dp.z + 260.0, 0.0)
+		player.trinkets = Trinkets.new()
+		add_child(player.trinkets)
+		player.trinkets.setup(player)
+		player.thieves = Thieves.new()
+		add_child(player.thieves)
+		player.thieves.setup(player)
+		if opts.has("thief"): player.thieves._in = 0.3 # for pictures
+		player.smugglers = Smugglers.new()
+		add_child(player.smugglers)
+		player.smugglers.forced = opts.get("smugglers", "")
+		await player.smugglers.setup(player)
+		if opts.has("smugglers"): # begin beside them: off= sideways, back= behind, rise= above
+			var ps := player.smugglers.place()
+			frame.advance(ps.x + float(opts.get("off", "0")), ps.z + float(opts.get("back", "140")), 0.0)
+			player.flight.altitude = player.smugglers.height + float(opts.get("rise", "10"))
+		if opts.has("goods"): Galaxy.goods = Array((opts.goods as String).split(","))
 		mark("surprises, story, secrets")
 		player.sky_life = SkyLife.new()
 		add_child(player.sky_life)
@@ -945,24 +962,22 @@ func _profile() -> void:
 	last_us = now
 
 
-## A stronghold is settled: a new weapon, and an ability when it was the last one here.
+## A stronghold is settled: it pays, and a whole world of friends sells to you for less.
 func _site_won(s: Campaign.Site, friendly: bool, c: Campaign) -> void:
-	var g := Galaxy.won_site(s.title, friendly, c.sites.find(s))
-	player.earn(150 if s.boss else 60, "%s settled" % s.title)
+	Galaxy.won_site(s.title, friendly)
+	player.earn(220 if s.boss else 110, "%s settled" % s.title)
 	var joins := Galaxy.new_pilot() if friendly and Galaxy.wing.is_empty() else ""
-	c.say("%s  %s.   New weapon:  %s   %s%s" % [s.title, Campaign.ending(s, friendly), g.name, Galaxy.where_is_it(), "      %s joins you as wingman" % joins if joins != "" else ""], 11.0)
+	c.say("%s  %s%s" % [s.title, Campaign.ending(s, friendly), ".      %s joins you as wingman" % joins if joins != "" else ""], 9.0)
 	if s.visiting:
 		(Galaxy.taken[Galaxy.here] as Dictionary).erase(s.title) # another may come here one day
 		if Galaxy.taken[Galaxy.here].is_empty(): Galaxy.taken.erase(Galaxy.here)
 		Powers.flagship = -1
 		Powers.flag_until = Powers.day + 3
 		player.earn(Powers.FLAG_PAY, "Dreadnought sunk")
-	if c.sites.all(func(x: Campaign.Site) -> bool: return x.visiting or x.state in ["won", "friend"]):
-		var a := Galaxy.won_world(friendly)
+	if c.sites.all(func(x: Campaign.Site) -> bool: return x.visiting or x.state in ["won", "friend"]) and Galaxy.won_world(friendly):
 		if friendly and joins == "": joins = Galaxy.new_pilot()
-		player.take_gear()
-		if a != "": c.say("%s is %s.   New ability:  %s.  %s" % [star.title, "your ally" if friendly else "conquered", Gear.ABILITIES[a].name, Gear.ABILITIES[a].say + ("      %s joins you" % joins if joins != "" else "")], 14.0)
-		else: c.say("%s is %s" % [star.title, "your ally" if friendly else "conquered"], 10.0)
+		player.earn(250, "%s is yours" % star.title if not friendly else "%s is your friend" % star.title)
+		c.say("%s is %s.   Every shop here sells to you for less now%s" % [star.title, "your ally" if friendly else "conquered", ".      %s joins you" % joins if joins != "" else ""], 13.0)
 
 
 func _jump_to(where: int) -> void:

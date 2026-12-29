@@ -271,13 +271,10 @@ func _end(winner: int) -> void:
 			Powers.regard[a] = minf(float(Powers.regard[a]) + 1.0, 6.0)
 			Powers.wins[a] = int(Powers.wins[a]) + 1
 		if b >= 0: Powers.regard[b] = maxf(float(Powers.regard[b]) - 1.0, -6.0)
-		player.earn(120 if w.kind == "sneak" else 150, "Battle won")
+		var first := a < 0 or int(Powers.wins[a]) % 2 == 1
+		player.earn((130 if w.kind == "sneak" else 160) + (60 if first else 0), "Battle won")
 		var gift := ""
-		if a < 0 or int(Powers.wins[a]) % 2 == 1:
-			var g := Gear.weapon(randi() % 1000000, 4 + Galaxy.done.size())
-			Galaxy.gain(g)
-			gift = "   They give you the  %s   %s" % [g.name, Galaxy.where_is_it()]
-		else:
+		if not first:
 			var joins := Galaxy.new_pilot()
 			if joins != "": gift = "   %s joins you as wingman" % joins
 		campaign.say("%s won, thanks to you%s" % [who, gift], 11.0)

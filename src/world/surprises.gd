@@ -213,10 +213,9 @@ func leave() -> void:
 
 func gift(p: Player) -> void:
 	var g: Dictionary = Gear.FOUND.probe
-	if not Galaxy.weapons.any(func(w: Dictionary) -> bool: return w.name == g.name):
-		Galaxy.gain(g.duplicate())
-		p.campaign.say("It likes you.  It leaves you its  %s   %s" % [g.name, Galaxy.where_is_it()], 10.0)
-		p.earn(50, "A new friend")
+	if not Galaxy.knows({"gear": g}) and not Galaxy.weapons.any(func(w: Dictionary) -> bool: return w.name == g.name):
+		p.campaign.say("It likes you.  It draws you a picture of its  %s.   Great markets can build it" % Galaxy.learn({"gear": g.duplicate(), "cost": 360}), 10.0)
+		p.earn(100, "A new friend")
 	else:
 		p.campaign.say("It is happy to see you again", 6.0)
 		p.earn(50, "An old friend")

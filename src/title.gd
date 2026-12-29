@@ -193,7 +193,7 @@ func _draw() -> void:
 		y += 44 * k
 		if list[i] == "Continue":
 			var where := Galaxy.stars[back_to].title
-			_say(Vector2(x + 24 * k, y - 8 * k), "%s      %d salvage      %d %s settled" % [where, Galaxy.salvage, Galaxy.done.size(), "world" if Galaxy.done.size() == 1 else "worlds"], 21 * k, 0.7 * a, _thin)
+			_say(Vector2(x + 24 * k, y - 8 * k), "%s      %d Galactic Credits      %d %s settled" % [where, Galaxy.salvage, Galaxy.done.size(), "world" if Galaxy.done.size() == 1 else "worlds"], 21 * k, 0.7 * a, _thin)
 			y += 28 * k
 		y += 18 * k
 	_say(Vector2(x + 4 * k, s.y - 70 * k), "Up  Down  choose        Enter  go        W A S D  look around", 20 * k, 0.6 * a, _thin)

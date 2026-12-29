@@ -137,7 +137,7 @@ static func tick(ambush := false) -> void:
 	Galaxy.save()
 
 
-const DEALS := {"double": "Double salvage", "sale": "Half prices"}
+const DEALS := {"double": "Double pay", "sale": "Half prices"}
 const FLAG_PAY := 250
 
 ## Reasons to travel: double pay, half prices, and now and then a dreadnought to hunt.
@@ -157,7 +157,7 @@ static func _tempt(rng: RandomNumberGenerator) -> void:
 		if not big.is_empty():
 			flagship = big[rng.randi() % big.size()]
 			flag_until = day + 6
-			news.append("A dreadnought is over  %s,  %s.   %d salvage for whoever sinks it" % [Galaxy.stars[flagship].title, _away(flagship), FLAG_PAY])
+			news.append("A dreadnought is over  %s,  %s.   %d credits for whoever sinks it" % [Galaxy.stars[flagship].title, _away(flagship), FLAG_PAY])
 
 
 static func _away(s: int) -> String:
@@ -172,7 +172,7 @@ static func deal(kind: String) -> bool:
 
 static func deal_at(star: int) -> String:
 	var t := ""
-	if star == flagship: t = "A dreadnought is here:  %d salvage for sinking it" % FLAG_PAY
+	if star == flagship: t = "A dreadnought is here:  %d credits for sinking it" % FLAG_PAY
 	if deals.has(star): t += ("        " if t else "") + "%s for %d more jumps" % [DEALS[deals[star].kind], maxi(int(deals[star].until) - day, 1)]
 	return t
 

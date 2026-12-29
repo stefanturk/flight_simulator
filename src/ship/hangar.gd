@@ -1,6 +1,6 @@
 class_name Hangar
 extends RefCounted
-## The planes you own. You begin with one; the others are prototypes, and the only way to get one is to steal it.
+## The planes you own. You begin with one; the others are prototypes, and you have to steal one before a great market can build you a copy.
 
 const PLANES := {
 	"wasp": {"name": "Wasp", "say": "Turns 25% harder.  Thin skin", "nimble": 0.25, "harm": 1.2},
@@ -25,7 +25,7 @@ static func title(kind: String) -> String:
 
 ## A prototype you do not have yet, or "".
 static func wanted() -> String:
-	for k: String in PLANES: if not k in Galaxy.planes: return k
+	for k: String in PLANES: if not k in Galaxy.planes and not Galaxy.knows({"plane": k}): return k
 	return ""
 
 

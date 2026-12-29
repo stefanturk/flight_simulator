@@ -63,7 +63,7 @@ var outposts: Outposts
 var jobs: Jobs
 var course := {} # where you want to go, picked on the planet map: {dir, height, name}
 var front: Front # a war between powers, when there is one
-var earned := 0 # salvage just picked up, for the display
+var earned := 0 # credits just picked up, for the display
 var earned_for := 0.0
 var earned_why := ""
 var _history: Array = []
@@ -71,6 +71,9 @@ var _save_in := 0.0
 var stunts := Stunts.new()
 var surprises: Surprises
 var rival: Rival
+var thieves: Thieves
+var smugglers: Smugglers
+var trinkets: Trinkets
 var story: Story
 var volcano: Volcano
 var gorge: Gorge
@@ -172,6 +175,7 @@ func _read_keys(dt: float) -> void:
 	if shop.site: # the same keys choose and buy here
 		flight.turn = 0.0
 		flight.pitch = 0.0
+		flight.slide = 0.0
 		guns.firing = false
 	# hold Delete for a second to go back in time; letting go cancels, and each time needs a new press
 	if _held(KEY_BACKSPACE) + _held(KEY_DELETE) == 0.0: rewind_hold = 0.0
@@ -188,6 +192,7 @@ func step(delta: float) -> void:
 		if secrets: secrets.update(delta, self)
 		return
 	time += delta
+	Galaxy.played += delta
 	if autopilot.is_valid():
 		autopilot.call(self)
 	else:
@@ -274,6 +279,9 @@ func step(delta: float) -> void:
 	stunts.update(delta, self)
 	if surprises: surprises.update(delta, self)
 	if rival: rival.update(delta)
+	if thieves: thieves.update(delta)
+	if smugglers: smugglers.update(delta)
+	if trinkets: trinkets.update(delta)
 	if story: story.update(delta)
 	if volcano: volcano.update(delta)
 	if gorge:
@@ -320,7 +328,7 @@ func next_weapon() -> void:
 func take_gear() -> void:
 	guns.use(Galaxy.weapons[Galaxy.using])
 	named_for = 5.0
-	flight.burn_time = (14.0 if Galaxy.has("long_burn") else 7.0) * Hangar.get_of("burn", 1.0)
+	flight.burn_time = (14.0 if Galaxy.has("long_burn") else 7.0) * (1.25 if Goods.has("cola") else 1.0) * Hangar.get_of("burn", 1.0)
 	flight.can_skim = Galaxy.has("skim")
 	flight.can_sling = Galaxy.has("sling")
 	var heavy := jobs != null and jobs.heist != null and jobs.heist.heavy()
@@ -369,6 +377,8 @@ func _trail_smoke(dt: float) -> void:
 ## Pay for what you shoot down. The same one never pays twice, even after going back in time.
 func _salvage(u: Unit, by_you: bool) -> void:
 	if rival: rival.fell(u, by_you, war.cause)
+	if thieves and by_you: thieves.fell(u)
+	if trinkets and by_you and u.spec.move == "air": trinkets.fell(u.pos)
 	if by_you and u.team == Unit.Team.POLICE and not war.by_wing and not war.by_gun:
 		law.did(self, "police")
 		return
@@ -376,11 +386,13 @@ func _salvage(u: Unit, by_you: bool) -> void:
 	u.set_meta(&"paid", true)
 	var much := int(u.spec.pay) if u.spec.has("pay") else Shop.worth(float(u.spec.hp)) if u.kind != "gold" else Surprises.GOLD_PAY
 	much = int(roundf(much * (1.0 + 0.1 * int(Galaxy.upgrades.get("magnet", 0)))))
+	var lucky := Goods.has("dice") and randf() < 0.12
+	if lucky: much *= 3
 	if Style.has("scoop"):
 		war.refill(1.0)
 	if Style.has("welder"): repair(8.0)
 	if war.by_wing or war.by_gun or u.spec.has("inert"):
-		earn(much * (2 if Powers.deal("double") else 1), "Double salvage" if Powers.deal("double") else "")
+		earn(much * (2 if Powers.deal("double") else 1), "Lucky dice" if lucky else "Double pay" if Powers.deal("double") else "")
 		return
 	# quick kills in a row pay more
 	war.kill_mark = 1.0
@@ -391,7 +403,7 @@ func _salvage(u: Unit, by_you: bool) -> void:
 		much += mini(row, 8) * 2
 		sound.chime(mini(row, 9))
 	if row >= 3 or u.kind in ["rival", "ace", "heavy", "gold"]: _linger = LINGER
-	earn(much * (2 if Powers.deal("double") else 1), String(["Two in a row", "Three in a row", "Four in a row", "Five in a row", "Nobody can stop you"][mini(row - 2, 4)]) if row >= 2 else ("Double salvage" if Powers.deal("double") else ""))
+	earn(much * (2 if Powers.deal("double") else 1), String(["Two in a row", "Three in a row", "Four in a row", "Five in a row", "Nobody can stop you"][mini(row - 2, 4)]) if row >= 2 and not lucky else ("Lucky dice" if lucky else "Double pay" if Powers.deal("double") else ""))
 
 
 const LINGER := 0.55
@@ -411,11 +423,11 @@ func _exit_tree() -> void:
 
 ## Parked and not shooting: nobody aims at you.
 func resting() -> bool:
-	if campaign and campaign.docked and time - _shot_at > 8.0: return true
+	if (campaign and campaign.docked or smugglers and smugglers.trading) and time - _shot_at > 8.0: return true
 	return flight.mode == Flight.Mode.LANDED and flight.vel.length() < 14.0 and time - _shot_at > 8.0
 
 
-## Salvage for anything but a kill, with a word about why.
+## Credits for anything but a kill, with a word about why.
 func earn(much: int, why := "") -> void:
 	Galaxy.salvage = maxi(Galaxy.salvage + much, 0)
 	earned = much + (earned if earned_for > 0.0 and (earned < 0) == (much < 0) else 0)
@@ -438,6 +450,7 @@ func course_at() -> Vector3:
 ## Something hit you.
 func hurt(much: float, from: Vector3) -> void:
 	if flight.mode == Flight.Mode.WRECKED or rewinding > 0.0: return
+	if Goods.has("gnome") and much < 40.0 and randf() < 0.08: return # nobody can prove it
 	if Galaxy.has("phase") and much < 20.0 and absf(flight.omega.z) > 2.6: return
 	if field > 0.0:
 		var held := minf(field, much)
@@ -535,6 +548,7 @@ func _break_up() -> void:
 	# the parts carry on along the surface, not through it
 	if v.dot(into) < 0.0: v = v.slide(into) * 0.42 + into * minf(-v.dot(into) * 0.16, 22.0)
 	wreck = Wreck.from_ship(ship, v, flight.omega, flight.ground, flight.water)
+	law.caught = law.stars() if law.wasted(self) else 0
 	wreck.smoke = war.fx
 	add_child(wreck)
 	wreck.explode(ship.position, v, in_sea)
@@ -630,8 +644,21 @@ func _step_rewind(dt: float) -> void:
 	_ask_ground()
 
 
+## What starting over costs: a tow, or a fine that grows with your stars. Going back in time is always free.
+func toll() -> int:
+	if Galaxy.salvage < 40: return 0
+	var n := law.caught
+	var much := clampf(Galaxy.salvage * (0.02 + 0.02 * n), 5.0 + 10.0 * n, 30.0 + 70.0 * n) * (0.5 if Goods.has("insurance") else 1.0)
+	return mini(int(much), Galaxy.salvage)
+
+
 func start_over() -> void:
 	if _start.is_empty(): return
+	if flight.mode == Flight.Mode.WRECKED:
+		var fee := toll()
+		if fee > 0: earn(-fee, "Police fine" if law.caught > 0 else "Tow truck")
+	shop.settle()
+	if thieves: thieves._log.clear()
 	law.forget(self) # a new start, and nobody looking for you
 	if jobs: jobs.crashed()
 	if story: story.crashed()

@@ -1,6 +1,6 @@
 class_name Law
 extends RefCounted
-## Mayhem is free fun: hurting anybody brings stars and the police, never a bill. The more you do, the more of them come.
+## Mayhem is free fun: hurting anybody brings stars and the police, and only costs money if they catch you and you start over. The more you do, the more of them come.
 ## At war with that world the same things also pay. Going back in time takes it all back.
 
 const LOOT := {"person": 1, "car": 4, "truck": 9, "flyer": 5, "balloon": 8, "airship": 60, "train": 45, "building": 8, "bridge": 12, "cabin": 10, "police": 10}
@@ -23,9 +23,14 @@ var _quiet := 0.0 # seconds since the last one
 var _more := 0.0
 var _more_low := 0.0
 var _blink := 0.0
+var caught := 0 # stars you had when they brought you down
 var escaping := false # they are losing you
 var _away := 0.0 # seconds out of their sight
 var _pardon := -99.0 # when you started again with a clean name
+
+
+func _slip() -> float: # how fast they forget you
+	return Hangar.get_of("hide", 1.0) * (1.35 if Goods.has("plates") else 1.0)
 
 
 ## Are you at war with whoever lives here?
@@ -64,7 +69,7 @@ func did(p: Player, what: String, undo := Callable(), s: Campaign.Site = null) -
 
 ## Seconds until all the stars are gone, if you stay away.
 func left() -> float:
-	return maxf(HEAD - _away, 0.0) + maxf(heat - 0.4, 0.0) * PER_STAR / Hangar.get_of("hide", 1.0)
+	return maxf(HEAD - _away, 0.0) + maxf(heat - 0.4, 0.0) * PER_STAR / _slip()
 
 
 func _heat_up(p: Player, much: float, paid: int, undo: Callable) -> void:
@@ -112,8 +117,8 @@ func update(dt: float, p: Player) -> void:
 	if p.weather and p.weather.murk > 0.4 and close: close = police.any(func(u: Unit) -> bool: return u.alive and u.unseen < 1.5 and u.pos.distance_to(p.war.me()) < 900.0) # they cannot see far in this
 	_away = 0.0 if close else _away + dt
 	escaping = wanted and _away > 1.5 and _quiet > 1.5
-	if _away > HEAD: heat = maxf(heat - dt / PER_STAR * Hangar.get_of("hide", 1.0), 0.0)
-	elif _quiet > 12.0: heat = maxf(heat - dt / 45.0 * Hangar.get_of("hide", 1.0), 0.0)
+	if _away > HEAD: heat = maxf(heat - dt / PER_STAR * _slip(), 0.0)
+	elif _quiet > 12.0: heat = maxf(heat - dt / 45.0 * _slip(), 0.0)
 	if not wanted: return
 	_blink += dt
 	for u in police:
@@ -127,7 +132,7 @@ func update(dt: float, p: Player) -> void:
 	if p.shop.site:
 		heat = 0.0
 		_call_off(p)
-		p.campaign.say("New paint, new number.  The police have no idea it is you", 6.0)
+		p.campaign.say("The smugglers throw a blanket over you.  The police fly past" if p.shop.site.kind == "smuggler" else "New paint, new number.  The police have no idea it is you", 6.0)
 		return
 	_more -= dt
 	_more_low -= dt

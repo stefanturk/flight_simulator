@@ -86,12 +86,12 @@ func _initialize() -> void:
 	for i in Galaxy.KEYS:
 		ok(not Galaxy.unveiled(), "%d keys: still hidden" % Galaxy.keys())
 		Galaxy.here = with[i].number
-		Galaxy.won_site("Gates", true, 6)
+		Galaxy.won_site("Gates", true)
 		Galaxy.unveil()
 	ok(Galaxy.unveiled() and Galaxy.SECRET in Galaxy.stars[0].links and Galaxy.SECRET in Galaxy.reach(0), "five keys: %s is one jump from home" % Galaxy.stars[Galaxy.SECRET].title)
 	ok(not Galaxy.unveil(), "and it appears only once")
 	Galaxy.here = Galaxy.SECRET
-	ok(Galaxy.won_world(false) == "bend", "winning it teaches Bend")
+	ok(Galaxy.won_world(false) and Galaxy.knows({"ability": "bend"}) and not Galaxy.has("bend"), "winning it lets you buy Bend")
 	# the finds
 	for i in [11, 17]:
 		var o := Oddity.new()
@@ -107,7 +107,7 @@ func _initialize() -> void:
 		p.autopilot = func(x: Player) -> void: Pilot._hold(x.flight, h)
 		_fly(p, 12.0)
 		Galaxy.here = i
-		ok(hits[0] == 1, "%s found once (%d) %s; gives %s" % [o.kind, hits[0], p.flight.wreck_reason, Galaxy.found_odd(o.kind).name])
+		ok(hits[0] == 1, "%s found once (%d) %s; shows how to build the %s" % [o.kind, hits[0], p.flight.wreck_reason, Galaxy.found_odd(o.kind)])
 		p.oddity = null
 		o.queue_free()
 	# graze and bend

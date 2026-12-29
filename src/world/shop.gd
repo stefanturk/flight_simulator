@@ -1,8 +1,9 @@
 class_name Shop
 extends RefCounted
 ## Offers in every town that will have you. Stop there and they come up: A and D choose, W and S change shelf, Space buys, Up flies on.
-## You pay with salvage from what you shoot down. Small towns have four offers and the paint of their world, and new ones
-## after you settle another place. Great markets (see style.gd) sell every upgrade, more weapons, and what no other place has.
+## You pay with Galactic Credits. Small towns have four offers and the paint of their world. Great markets (see style.gd) sell every
+## upgrade, more weapons, and what no other place has. Shelves change after half an hour of flying, or when you settle a place.
+## The first levels are cheap and sold everywhere. From the third on, only the world that makes a thing sells it, a little cheaper.
 
 const UPGRADES := {
 	"armour": {"name": "Armour plates", "say": "Hits hurt 12% less", "cost": 90},
@@ -18,12 +19,17 @@ const UPGRADES := {
 	"radar": {"name": "Radar", "say": "Sees twice as far.  Level 2 shows submarines", "cost": 80, "most": 3},
 	"hover": {"name": "Hover jets", "say": "Hold Down to stop in the air and land anywhere.  W lifts straight off", "cost": 150, "most": 1},
 	"jump": {"name": "Long jump drive", "say": "Jump one world farther on the star map", "cost": 300, "most": 2, "market": true},
-	"magnet": {"name": "Salvage magnet", "say": "10% more salvage for everything you shoot down", "cost": 160, "most": 5, "market": true},
+	"magnet": {"name": "Credit magnet", "say": "10% more credits for everything you shoot down", "cost": 160, "most": 5, "market": true},
 	"gunner": {"name": "Turret", "say": "A gun on your back that shoots at close planes by itself", "cost": 110, "most": 3},
 	"shield": {"name": "Force field", "say": "Takes hits before your hull does, and recharges", "cost": 120, "most": 3},
 	"nimble": {"name": "Steering vanes", "say": "Climbs, turns and rolls about 10% tighter", "cost": 80, "most": 3},
 }
 const MOST := 4 # of each upgrade, unless it says otherwise
+const STEEP := [1.0, 2.5, 6.0, 14.0, 30.0] # what each level costs, times the price of the first
+const COMMON := 2 # levels that every shop sells
+const HALF_HOUR := 1800.0
+const NATIVE := 0.7
+const FRIEND := 0.9
 
 var site: Campaign.Site = null
 var pick := 0
@@ -42,23 +48,79 @@ static func stage() -> int:
 	return n
 
 
+static func era() -> int:
+	return int(Galaxy.played / HALF_HOUR)
+
+
+## Changes when a town gets new stock: every half hour of flying, each town at its own moment, and after a victory.
+static func season(title: String) -> int:
+	return stage() * 1000 + int((Galaxy.played + absi(hash(title)) % int(HALF_HOUR)) / HALF_HOUR)
+
+
+static func price(u: String, has: int) -> int:
+	return int(roundf(int(UPGRADES[u].cost) * float(STEEP[mini(has, STEEP.size() - 1)]) / 5.0)) * 5
+
+
+## The upgrades this world makes itself.
+static func native(star: int) -> Array:
+	if star >= Galaxy.COUNT: return []
+	var all := UPGRADES.keys()
+	if not Style.great(star): return [all[star % all.size()]]
+	var n := Style._place(star)
+	return [all[n % all.size()], all[(n + 9) % all.size()]]
+
+
+## The nearest world with a market that makes it, or "".
+static func made_at(u: String) -> String:
+	var best := 1000
+	var out := ""
+	for i in Galaxy.COUNT:
+		if i == Galaxy.here or not Style.great(i) or not u in native(i): continue
+		var far := Galaxy.hops(i)
+		if far < best:
+			best = far
+			out = Galaxy.stars[i].title
+	return out
+
+
+## How many levels you can buy here.
+static func levels(u: String) -> int:
+	var most := int(UPGRADES[u].get("most", MOST))
+	return most if u in native(Galaxy.here) else mini(most, COMMON)
+
+
+## The abilities a world teaches, for money.
+static func taught(star: int) -> String:
+	if not Style.great(star): return ""
+	var all := Gear.ABILITIES.keys().filter(func(a: String) -> bool: return a != "bend")
+	return all[(Style._place(star) * 4 + 2) % all.size()]
+
+
+static func hire() -> int:
+	return 160 * int(pow(2.0, Galaxy.wing.size()))
+
+
+static func arms(least: int) -> int: # dearer with every weapon you own
+	return least + 12 * mini(Galaxy.done.size(), 10) + 35 * maxi(Galaxy.weapons.size() - 1, 0)
+
+
 static func make(title: String) -> Array:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(title) + stage() * 977
+	rng.seed = hash(title) + season(title) * 977
 	var out := []
 	var g := Gear.weapon(rng.randi() % 1000000, 1 + Galaxy.done.size())
-	out.append({"what": "weapon", "gear": g, "name": g.name, "say": String(g.note), "cost": 70 + 12 * mini(Galaxy.done.size(), 10) + rng.randi_range(0, 4) * 10})
-	var ups := UPGRADES.keys().filter(func(u: String) -> bool: return not UPGRADES[u].has("market") and int(Galaxy.upgrades.get(u, 0)) < int(UPGRADES[u].get("most", MOST)))
+	out.append({"what": "weapon", "gear": g, "name": g.name, "say": String(g.note), "cost": arms(80) + rng.randi_range(0, 4) * 10})
+	var ups := UPGRADES.keys().filter(func(u: String) -> bool: return not UPGRADES[u].has("market") and int(Galaxy.upgrades.get(u, 0)) < levels(u))
 	if not ups.is_empty():
 		var u: String = ups[rng.randi() % ups.size()]
 		var has := int(Galaxy.upgrades.get(u, 0))
-		out.append({"what": u, "name": "%s %d" % [UPGRADES[u].name, has + 1], "say": UPGRADES[u].say, "cost": int(UPGRADES[u].cost) * (has + 1)})
+		out.append({"what": u, "name": "%s %d" % [UPGRADES[u].name, has + 1], "say": UPGRADES[u].say, "cost": price(u, has)})
 	var tip := rumour(rng)
-	if Galaxy.wing.size() < Galaxy.MOST_WING and rng.randf() < 0.45: out.append({"what": "pilot", "name": "A pilot for hire", "say": "Flies with you, and gets better with every kill", "cost": 160 + 80 * Galaxy.wing.size()})
+	if Galaxy.wing.size() < Galaxy.MOST_WING and rng.randf() < 0.45: out.append({"what": "pilot", "name": "A pilot for hire", "say": "Flies with you, and gets better with every kill", "cost": hire()})
 	elif tip != "": out.append({"what": "rumour", "name": "A rumour", "say": "Somebody saw something strange, and will say where", "tip": tip, "cost": 25})
-	else: out.append({"what": "pilot", "name": "A pilot for hire", "say": "Flies with you, and gets better with every kill", "cost": 160 + 80 * Galaxy.wing.size()} if Galaxy.wing.size() < Galaxy.MOST_WING else {"what": "weapon", "gear": Gear.weapon(rng.randi() % 1000000, 2 + Galaxy.done.size()), "cost": 130})
+	else: out.append({"what": "pilot", "name": "A pilot for hire", "say": "Flies with you, and gets better with every kill", "cost": hire()} if Galaxy.wing.size() < Galaxy.MOST_WING else {"what": "weapon", "gear": Gear.weapon(rng.randi() % 1000000, 2 + Galaxy.done.size()), "cost": arms(140)})
 	# a second upgrade, always one you do not have yet while there is one
-	var fresh := UPGRADES.keys().filter(func(u: String) -> bool: return not UPGRADES[u].has("market") and int(Galaxy.upgrades.get(u, 0)) < int(UPGRADES[u].get("most", MOST)) and (out.size() < 2 or out[1].what != u))
+	var fresh := UPGRADES.keys().filter(func(u: String) -> bool: return not UPGRADES[u].has("market") and int(Galaxy.upgrades.get(u, 0)) < levels(u) and (out.size() < 2 or out[1].what != u))
 	var unseen := fresh.filter(func(u: String) -> bool: return not Galaxy.upgrades.has(u))
 	if not unseen.is_empty(): fresh = unseen
 	var new_parts := unseen.filter(func(u: String) -> bool: return u in ["rack_missile", "gunner", "shield", "nimble", "radar", "hover"])
@@ -66,18 +128,19 @@ static func make(title: String) -> Array:
 	if not fresh.is_empty():
 		var u: String = fresh[rng.randi() % fresh.size()]
 		var has := int(Galaxy.upgrades.get(u, 0))
-		out.append({"what": u, "name": "%s %d" % [UPGRADES[u].name, has + 1], "say": UPGRADES[u].say, "cost": int(UPGRADES[u].cost) * (has + 1)})
+		out.append({"what": u, "name": "%s %d" % [UPGRADES[u].name, has + 1], "say": UPGRADES[u].say, "cost": price(u, has)})
 	for i in out.size():
 		var o: Dictionary = out[i]
 		if not o.has("name"): o.merge({"name": o.gear.name, "say": o.gear.note})
-		o.sold = Galaxy.bought.get("%s %d" % [title, stage()], []).has(float(i))
+		o.sold = Galaxy.bought.get("%s %d" % [title, season(title)], []).has(float(i))
 	return out
 
 
-const SHELVES := ["Offers", "Weapons and crew", "Upgrades", "Your plane", "Your weapons", "Jobs"]
+const SHELVES := ["Offers", "Weapons and crew", "Upgrades", "Your plane", "Your weapons", "Jobs", "Under the counter"]
 
 ## Everything on sale here, shelf by shelf.
 static func stock(s: Campaign.Site) -> Array:
+	if s.kind == "smuggler": return Goods.stock(s)
 	var out := []
 	var star := Galaxy.here
 	if not Style.is_market(s):
@@ -85,16 +148,16 @@ static func stock(s: Campaign.Site) -> Array:
 		for o: Dictionary in out: o.shelf = 0
 	else:
 		var rng := RandomNumberGenerator.new()
-		rng.seed = hash(s.title) + stage() * 977
-		var past: Array = Galaxy.bought.get("%s %d" % [s.title, stage()], [])
+		rng.seed = hash(s.title) + season(s.title) * 977
+		var past: Array = Galaxy.bought.get("%s %d" % [s.title, season(s.title)], [])
 		var kinds := {}
 		for i in 60: # three weapons that work differently
 			if kinds.size() == 3: break
 			var g := Gear.weapon(rng.randi() % 1000000, 3 + Galaxy.done.size())
 			if kinds.has(g.family): continue
 			kinds[g.family] = true
-			out.append({"what": "weapon", "gear": g, "name": g.name, "say": String(g.note), "cost": 110 + 12 * mini(Galaxy.done.size(), 10) + rng.randi_range(0, 4) * 10, "shelf": 1})
-		if Galaxy.wing.size() < Galaxy.MOST_WING: out.append({"what": "pilot", "name": "A pilot for hire", "say": "Flies with you, and gets better with every kill", "cost": 160 + 80 * Galaxy.wing.size(), "shelf": 1})
+			out.append({"what": "weapon", "gear": g, "name": g.name, "say": String(g.note), "cost": arms(130) + rng.randi_range(0, 4) * 10, "shelf": 1})
+		if Galaxy.wing.size() < Galaxy.MOST_WING: out.append({"what": "pilot", "name": "A pilot for hire", "say": "Flies with you, and gets better with every kill", "cost": hire(), "shelf": 1})
 		var tip := rumour(rng)
 		if tip != "": out.append({"what": "rumour", "name": "A rumour", "say": "Somebody saw something strange, and will say where", "tip": tip, "cost": 25, "shelf": 1})
 		for o: Dictionary in out:
@@ -103,10 +166,17 @@ static func stock(s: Campaign.Site) -> Array:
 		if star < Galaxy.COUNT and Style.great(star):
 			var part := Style.part_of(star)
 			out.append({"what": "part", "part": part, "name": Style.PARTS[part].name, "say": String(Style.PARTS[part].say), "cost": Style.PARTS[part].cost, "sold": Style.has(part), "shelf": 2, "rare": true})
+		var art := taught(star)
+		if art != "": out.append({"what": "ability", "ability": art, "name": Gear.ABILITIES[art].name, "say": String(Gear.ABILITIES[art].say), "cost": art_price(), "sold": Galaxy.has(art), "shelf": 2, "rare": true})
+		for x: Dictionary in Galaxy.plans: # what you have found the drawings of
+			if x.has("gear") and not Galaxy.weapons.any(func(w: Dictionary) -> bool: return w.name == x.gear.name): out.append({"what": "weapon", "gear": x.gear.duplicate(), "id": x.gear.name, "name": x.gear.name, "say": String(x.gear.note), "cost": int(x.cost), "sold": false, "shelf": 1, "rare": true})
+			if x.has("ability") and not Galaxy.has(x.ability): out.append({"what": "ability", "ability": x.ability, "name": Gear.ABILITIES[x.ability].name, "say": String(Gear.ABILITIES[x.ability].say), "cost": int(x.cost), "sold": false, "shelf": 2, "rare": true})
+			if x.has("plane") and not x.plane in Galaxy.planes: out.append({"what": "hull", "plane": x.plane, "name": "The %s" % Hangar.title(x.plane), "say": String(Hangar.PLANES[x.plane].say), "cost": int(x.cost), "sold": false, "shelf": 3, "rare": true})
 		for u: String in UPGRADES:
 			var n := int(Galaxy.upgrades.get(u, 0))
 			var full := n >= int(UPGRADES[u].get("most", MOST))
-			out.append({"what": u, "name": "%s %d" % [UPGRADES[u].name, n if full else n + 1], "say": UPGRADES[u].say, "cost": int(UPGRADES[u].cost) * (n + 1), "sold": full, "shelf": 2})
+			out.append({"what": u, "name": "%s %d" % [UPGRADES[u].name, n if full else n + 1], "say": UPGRADES[u].say, "cost": price(u, n), "sold": full, "shelf": 2})
+			if not full and n >= levels(u): out[-1].where = made_at(u)
 	if star < Galaxy.COUNT:
 		var p := Style.paint(star)
 		out.append({"what": "paint", "name": p.name, "say": p.say, "cost": 60, "sold": star in Galaxy.paints, "shelf": 3, "rare": true})
@@ -119,8 +189,18 @@ static func stock(s: Campaign.Site) -> Array:
 	if not Galaxy.planes.is_empty(): out.append({"what": "plane", "name": "Change plane", "say": "Now:  %s.   %s" % [Hangar.title(Hangar.now()), Hangar.PLANES[Hangar.now()].say if Hangar.PLANES.has(Hangar.now()) else "Good at everything"], "cost": 0, "sold": false, "shelf": 3})
 	for f: String in Style.FREE: out.append({"what": "own_" + f, "name": Style.FREE[f], "say": "Now:  %s.   Space changes it" % Style.own_name(f) if int(Galaxy.look.get("paint", -1)) == Style.OWN else "Paint the plane your own way", "cost": 0, "sold": false, "shelf": 3})
 	if not Galaxy.glows.is_empty(): out.append({"what": "reglow", "name": "Change engines", "say": "Now:  %s" % Style.glow_name(), "cost": 0, "sold": false, "shelf": 3})
-	if Powers.deal("sale"): for o: Dictionary in out: o.cost = int(o.cost) / 2
+	var made := native(star)
+	for o: Dictionary in out:
+		var less := 0.5 if Powers.deal("sale") else FRIEND if Galaxy.done.has(star) else 1.0
+		if o.what in made and int(UPGRADES[o.what].get("most", MOST)) > 0:
+			less = minf(less, NATIVE)
+			o.local = true
+		if less < 1.0 and int(o.cost) > 0: o.cost = maxi(int(o.cost * less / 5.0) * 5, 5)
 	return out + rack()
+
+
+static func art_price() -> int:
+	return 260 + 170 * Galaxy.abilities.size()
 
 
 ## All the weapons you own: three fly with you, and here you choose which.
@@ -147,6 +227,10 @@ static func rumour(rng: RandomNumberGenerator) -> String:
 		var part := Style.part_of(s.number)
 		if part != "" and not Style.has(part): known.append("The great market at %s sells  %s:  %s" % [s.title, Style.PARTS[part].name, String(Style.PARTS[part].say).to_lower()])
 		if s.city > 0 and not Galaxy.done.has(s.number): known.append("The towers of %s reach the clouds" % s.title)
+		var trade := Goods.over(s.number)
+		if trade != "" and s.number != Galaxy.here: known.append("Black sails were seen over %s.  They never stay long" % s.title if trade == "ship" else "There is a market in the sky at %s, for now.  You did not hear it here" % s.title)
+		var art := taught(s.number)
+		if art != "" and not Galaxy.has(art): known.append("%s teaches  %s:  %s" % [s.title, Gear.ABILITIES[art].name, String(Gear.ABILITIES[art].say).to_lower()])
 	return "" if known.is_empty() else String(known[rng.randi() % known.size()])
 
 
@@ -156,6 +240,7 @@ func update(p: Player) -> void:
 	if p.campaign and (p.flight.mode == Flight.Mode.LANDED or p.campaign.docked) and p.flight.vel.length() < 3.0 and not p.flight.faster and not p.flight.backing and p.campaign.raid() == null:
 		for s in p.campaign.sites:
 			if p.campaign.mends(s) and not (p.jobs and p.jobs.heist and p.jobs.heist.shut(s)) and (p.campaign.docked == s if s.form == "sunken" or p.campaign.docked else true) and (p.campaign.place(s) - p.war.me()).length() < s.pad * 1.25: here = s
+	if p.smugglers and p.smugglers.trading and p.flight.vel.length() < 7.0 and not p.flight.faster: here = p.smugglers.site
 	if here == site: return
 	site = here
 	note = ""
@@ -168,7 +253,7 @@ func update(p: Player) -> void:
 var jobs: Jobs
 
 func _jobs() -> Array:
-	return jobs.offers(site) if jobs else []
+	return jobs.offers(site) if jobs and site.kind == "base" else []
 
 
 func shelf() -> Array: # the numbers of the offers beside the chosen one
@@ -203,8 +288,11 @@ func buy(p: Player) -> bool:
 	if site == null: return false
 	var o: Dictionary = offers[pick]
 	if o.sold: return false
+	if o.has("where"):
+		note = "This level is only made on some worlds.  The nearest is %s" % o.where if o.where != "" else "Nobody makes this level any more"
+		return false
 	if Galaxy.salvage < int(o.cost):
-		note = "%d more salvage needed.  Shoot something down" % (int(o.cost) - Galaxy.salvage)
+		note = "%d more credits needed.  Shoot something down" % (int(o.cost) - Galaxy.salvage)
 		return false
 	var undo := Callable()
 	var look := Galaxy.look.duplicate()
@@ -225,6 +313,23 @@ func buy(p: Player) -> bool:
 			note = "%s will take off with you" % called
 			undo = func() -> void: Galaxy.wing = Galaxy.wing.filter(func(w: Dictionary) -> bool: return w.name != called)
 		"rumour": note = o.tip
+		"ability":
+			Galaxy.abilities.append(o.ability)
+			note = "You know it by heart now"
+			undo = func() -> void: Galaxy.abilities.erase(o.ability)
+		"hull":
+			Galaxy.planes.append(o.plane)
+			Galaxy.look.plane = o.plane
+			note = "The %s is yours" % Hangar.title(o.plane)
+			undo = func() -> void:
+				Galaxy.planes.erase(o.plane)
+				Galaxy.look.plane = look.get("plane", "")
+		"good":
+			Galaxy.goods.append(o.good)
+			if o.good == "egg": Galaxy.egg = Galaxy.played
+			note = "Pleasure doing business.  We never met"
+			p.smugglers.sold()
+			undo = func() -> void: Galaxy.goods.erase(o.good)
 		"part":
 			Galaxy.parts.append(o.part)
 			note = "Fitted"
@@ -271,9 +376,9 @@ func buy(p: Player) -> bool:
 	Galaxy.salvage -= int(o.cost)
 	var free: bool = o.what in ["repaint", "plane", "reglow", "fit", "job", "drop_job"] or String(o.what).begins_with("own_")
 	o.sold = not free
-	var key := "%s %d" % [site.title, stage()]
+	var key := "%s %d" % [site.title, season(site.title)]
 	for k: String in Galaxy.bought.keys(): # older offers are gone for good
-		if not k.ends_with(" %d" % stage()): Galaxy.bought.erase(k)
+		if k.begins_with(site.title + " ") and k != key: Galaxy.bought.erase(k)
 	var mark: Variant = null if free else o.id if o.has("id") else (float(pick) if o.shelf == 0 else null)
 	if mark != null: (Galaxy.bought.get_or_add(key, []) as Array).append(mark)
 	var give_back := func() -> void:
@@ -290,6 +395,11 @@ func buy(p: Player) -> bool:
 	else: offers = offers.filter(func(x: Dictionary) -> bool: return x.shelf < 4) + rack() + _jobs()
 	Galaxy.save()
 	return true
+
+
+## You started over: what you bought stays bought.
+func settle() -> void:
+	_log.clear()
 
 
 ## You went back to before you bought these: the money comes back, and they are on the shelf again.

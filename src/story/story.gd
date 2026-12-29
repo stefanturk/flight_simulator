@@ -170,8 +170,8 @@ func _thanks() -> void:
 	var g: Dictionary = Gear.FAMILIES["swarm" if ally() == "sunny" else "rail"].duplicate(true)
 	if ally() == "sunny": g.merge({"name": "Sunny's Goodbye", "family": "swarm", "note": "three darts at a time, and they never give up", "count": 3, "seek": 3.6, "color": [0.8, 0.45, 1.0]}, true)
 	else: g.merge({"name": "The Little Hammer", "family": "rail", "note": "a small piece of the big one", "hurt": 120.0, "every": 0.9, "size": 4.2, "color": [1.0, 0.45, 0.15]}, true)
-	Galaxy.gain(g)
-	player.campaign.say("%s:  %s   %s" % [g.name, g.note, Galaxy.where_is_it()], 12.0)
+	Galaxy.learn({"gear": g, "cost": 150})
+	player.campaign.say("A blueprint:  %s,  %s.   Great markets build it for you, at a friend's price" % [g.name, g.note], 12.0)
 
 
 ## Begin this act again from the start.

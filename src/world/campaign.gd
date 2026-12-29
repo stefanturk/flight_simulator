@@ -721,6 +721,7 @@ func trouble(but := "") -> String:
 	if but != "raid" and raid() != null: return "raid"
 	if but != "battle" and p.front and p.front.fighting(): return "battle"
 	if but != "rival" and p.rival and p.rival.here(): return "rival"
+	if but != "thief" and p.thieves and p.thieves.here(): return "thief"
 	if but != "gold" and p.surprises and is_instance_valid(p.surprises.gold): return "gold"
 	if but != "story" and p.story and p.story.busy(): return "story"
 	if but != "siege":

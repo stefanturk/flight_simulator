@@ -33,7 +33,7 @@ func _wreck_text(s: Vector2, k: float) -> void:
 			draw_rect(Rect2(Vector2(0, s.y * 0.38), Vector2(s.x, s.y * 0.20)), Color(0, 0, 0, 0.45 * a))
 			_text(Vector2(0, s.y * 0.38 + 146 * k), "WASTED", int(lerpf(230.0, 130.0, minf(a * 1.4, 1.0)) * k), a, HORIZONTAL_ALIGNMENT_CENTER, s.x, Color(0.78, 0.10, 0.08))
 		_text(Vector2(0, s.y * 0.80), player.flight.wreck_reason, int(42 * k), 0.95 * a, HORIZONTAL_ALIGNMENT_CENTER, s.x)
-		_text(Vector2(0, s.y * 0.80 + 46 * k), "Hold Delete  go back in time        Enter  start over", int(23 * k), 0.85 * a, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_text(Vector2(0, s.y * 0.80 + 46 * k), "Hold Delete  go back in time" + ("  (free)" if player.toll() > 0 else "") + "        Enter  start over" + ("  (%d credits)" % player.toll() if player.toll() > 0 else ""), int(23 * k), 0.85 * a, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 
 
 ## Who is talking, and what the story wants from you.
@@ -168,7 +168,7 @@ func _battle(s: Vector2, k: float) -> void:
 		_text(bc + Vector2(-150 * k, -q - 9 * k), "Option  bomb the %s" % String(war.bombs.aim.spec.say).to_lower(), int(18 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 	if player.earned_for > 0.0:
 		var tint := FOE if player.earned < 0 else Color.WHITE
-		draw_string(_font, Vector2(0, s.y * 0.70), "%+d salvage" % player.earned + ("      " + player.earned_why if player.earned_why != "" else ""), HORIZONTAL_ALIGNMENT_CENTER, s.x, int(24 * k), Color(tint, 0.95 * clampf(player.earned_for, 0.0, 1.0)))
+		draw_string(_font, Vector2(0, s.y * 0.70), "%+d credits" % player.earned + ("      " + player.earned_why if player.earned_why != "" else ""), HORIZONTAL_ALIGNMENT_CENTER, s.x, int(24 * k), Color(tint, 0.95 * clampf(player.earned_for, 0.0, 1.0)))
 	if player.law.stars() > 0: # how badly the police want you
 		var n := player.law.stars()
 		for i in 5: _star(Vector2(s.x * 0.5 + (i - 2) * 34 * k, s.y * 0.165 + 34 * k), 12 * k, Color(1.0, 0.85, 0.3, (0.95 if not player.law.wanted or fmod(player.time, 0.6) < 0.42 else 0.4) if i < n else 0.16))
@@ -301,9 +301,15 @@ func places(cam: Campaign) -> Array:
 		list.append([player.frame.to_world(d[0], d[1], d[2]), "?", "Something yellow", SECRET, 1.0])
 	if player.gorge: list.append([player.gorge.place(6), "?", "The long canyon", Color(1.0, 0.7, 0.45), 0.8])
 	if player.volcano: list.append([player.volcano.position, "?", "Volcano", Color(1.0, 0.5, 0.2), 0.8])
+	if player.smugglers and player.smugglers.open(): list.append([player.smugglers.place(), "?", "Black sails" if player.smugglers.kind == "ship" else "A market on no map", SECRET, 1.0])
 	if player.outposts:
 		for x in player.outposts.posts: if not x.gone: list.append([player.outposts.place(x), x.kind, Outposts.NAMES[x.kind], FOE, 0.9])
 	return list
+
+
+static func money(n: int) -> String:
+	var t := str(n)
+	return t if n < 1000 else t.left(-3) + "," + t.right(3)
 
 
 ## One of those signs.
@@ -384,7 +390,7 @@ func _shop(s: Vector2, k: float) -> void:
 	var y := s.y * 0.17
 	var all := shop.shelves()
 	draw_rect(Rect2(0, y - 98 * k, s.x, h + 168 * k), Color(0.01, 0.015, 0.03, 0.42))
-	_text(Vector2(0, y - 60 * k), "%s%s        %d salvage" % [shop.site.title, ("  capital" if shop.site.capital else "") + ("  great market" if Style.is_market(shop.site) else ""), Galaxy.salvage], int(27 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	_text(Vector2(0, y - 60 * k), "%s%s        %s Galactic Credits" % [shop.site.title, ("  capital" if shop.site.capital else "") + ("  great market" if Style.is_market(shop.site) else ""), money(Galaxy.salvage)], int(27 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	for i in all.size(): # the shelves, W and S go between them
 		var here: bool = all[i] == shop.offers[shop.pick].shelf
 		_text(Vector2(s.x * 0.5 + (i - all.size() * 0.5) * 230 * k, y - 20 * k), Shop.SHELVES[all[i]], int(20 * k), 0.95 if here else 0.4, HORIZONTAL_ALIGNMENT_CENTER, 230 * k)
@@ -407,8 +413,8 @@ func _shop(s: Vector2, k: float) -> void:
 		if o.has("rare") and not o.sold: _text(r.position + Vector2(0, 154 * k), "only here" if o.what == "paint" else "rare", int(16 * k), 0.75, HORIZONTAL_ALIGNMENT_RIGHT, w - 18 * k)
 		if o.what == "paint": # what it looks like
 			for q in 3: draw_rect(Rect2(r.end.x - (104 - q * 29) * k, r.position.y + 112 * k, 26 * k, 14 * k), Color(String(Style.paint(Galaxy.here).colours[q])))
-		var poor := Galaxy.salvage < int(o.cost)
-		_text(r.position + Vector2(18, 154) * k, "Yours" if o.sold else String(o.tag) if o.has("tag") else ("Free" if int(o.cost) == 0 else "%d salvage" % int(o.cost)), int(20 * k), (0.5 if poor else 0.95) * a)
+		var poor := Galaxy.salvage < int(o.cost) or o.has("where")
+		_text(r.position + Vector2(18, 154) * k, "Yours" if o.sold else ("Made at %s" % o.where if o.where != "" else "Not made any more") if o.has("where") else String(o.tag) if o.has("tag") else ("Free" if int(o.cost) == 0 else "%s credits%s" % [money(int(o.cost)), ",  made here" if o.has("local") else ""]), int(20 * k), (0.5 if poor else 0.95) * a)
 	if shop.note != "": _text(Vector2(0, y + h + 40 * k), shop.note, int(22 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 
 
@@ -483,9 +489,11 @@ func _map(s: Vector2, k: float) -> void:
 	for i in Galaxy.parts.size():
 		var a: Dictionary = Style.PARTS[Galaxy.parts[i]]
 		_text(Vector2(64 * k, (106 + (Galaxy.abilities.size() + i) * 28) * k), "%s:  %s" % [a.name, a.say], int(16 * k), 0.8, HORIZONTAL_ALIGNMENT_LEFT, -1, Color(1.0, 0.82, 0.35))
+	for i in Galaxy.goods.size():
+		_text(Vector2(64 * k, (114 + (Galaxy.abilities.size() + Galaxy.parts.size() + i) * 28) * k), String(Goods.called(Galaxy.goods[i]).name), int(16 * k), 0.7, HORIZONTAL_ALIGNMENT_LEFT, -1, Color(0.8, 0.6, 1.0))
 	for i in Galaxy.wing.size():
 		_text(Vector2(s.x - 464 * k, (64 + i * 28) * k), "Wingman  %s     rank %d,  %d kills" % [Galaxy.wing[i].name, Galaxy.rank(i) + 1, int(Galaxy.wing[i].kills)], int(17 * k), 0.75, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k)
-	_text(Vector2(s.x - 464 * k, (64 + Galaxy.wing.size() * 28) * k), "%d salvage" % Galaxy.salvage, int(17 * k), 0.75, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k)
+	_text(Vector2(s.x - 464 * k, (64 + Galaxy.wing.size() * 28) * k), "%s Galactic Credits" % money(Galaxy.salvage), int(17 * k), 0.75, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k)
 
 
 ## One press, one step that way. Every world can be reached, and the opposite key always brings you back.
@@ -681,6 +689,8 @@ func _draw() -> void:
 		say = "A / D  choose        W / S  shelf        Space  buy        Up arrow  take off        Down arrow  back up" if player.shop.site else ("Backing up.  A / D  turn" if f.backing else "Landed.  Up arrow  take off        Down arrow  back up")
 	elif player.campaign and player.campaign.docked:
 		say = "A / D  choose        W / S  shelf        Space  buy        Up arrow  leave the dock" if player.shop.site else "Docked.   Up arrow  leave"
+	elif player.smugglers and player.smugglers.near:
+		say = "A / D  choose        Space  buy        Up arrow  fly on" if player.shop.site else "Hold the down arrow to stop and trade"
 	elif f.cruising:
 		say = "Cruise"
 	elif f.gear_down and f.altitude - f.ground < 170.0 and player.rewinding <= 0.0: # talks you down
@@ -695,6 +705,12 @@ func _draw() -> void:
 		_text(Vector2(0, s.y * 0.30), "STALL.  Let go of S, add power", int(30 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	elif f.stall_warning:
 		_text(Vector2(0, s.y * 0.30), "Too slow" if f.vel.length() < 85.0 else "Pulling too hard", int(26 * k), 0.8, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	if player.thieves and player.thieves.hooked():
+		var w := 340.0 * k
+		var y := s.y * 0.245
+		_text(Vector2(0, y), "%s is reeling in %d credits" % [player.thieves.called(), Thieves.worth()], int(22 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x, Thieves.TRIM)
+		draw_rect(Rect2((s.x - w) * 0.5, y + 12 * k, w, 6 * k), Color(0, 0, 0, 0.45))
+		draw_rect(Rect2((s.x - w) * 0.5, y + 12 * k, w * player.thieves.grab, 6 * k), Thieves.TRIM)
 	# where the guns point
 	if f.mode != Flight.Mode.WRECKED and player.rewinding <= 0.0:
 		var far := player.ship.position + player.aim * 900.0
