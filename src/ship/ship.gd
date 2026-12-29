@@ -109,8 +109,7 @@ func _ready() -> void:
 
 ## Puts on the paint and engine colour you chose in a shop.
 func wear() -> void:
-	var n := int(Galaxy.look.get("paint", -1))
-	var p := Style.paint(n) if n >= 0 else {}
+	var p := Style.worn()
 	for s: Array in _skins:
 		var m: ShaderMaterial = s[0]
 		m.set_shader_parameter(&"pattern", p.get("pattern", 0))

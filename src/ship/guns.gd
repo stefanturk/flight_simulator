@@ -137,13 +137,19 @@ func update(dt: float, ship: Transform3D, aim: Vector3, ship_vel: Vector3, water
 	var tone := Color.WHITE
 	var beam := gear.has("beam")
 	if beam: _shine(dt, ship, aim, water, ground_near)
+	for b in _bolts:
+		b[2] -= dt
+		b[0] -= slide
+		b[1] -= slide
+	_bolts = _bolts.filter(func(b: Array) -> bool: return b[2] > 0.0)
 	while not beam and firing and not jammed and _wait <= 0.0 and rounds.size() < 150 and shots < 3:
 		shots += 1
 		_wait += float(gear.every) / (0.25 + 0.75 * spin if float(gear.spin) > 0.0 else 1.0)
 		_side = -_side
 		var from := ship * Vector3(1.98 * _side, -0.16, -2.6)
 		var to := ship.origin + aim * 900.0
-		for i in int(gear.count):
+		if gear.has("arc"): _spark(from, aim)
+		for i in (0 if gear.has("arc") else int(gear.count)):
 			var s: float = gear.spread
 			var way := ((to - from).normalized() + Vector3(randfn(0, s), randfn(0, s), randfn(0, s))).normalized()
 			var wake: Fx.Trail = null
@@ -182,9 +188,20 @@ func update(dt: float, ship: Transform3D, aim: Vector3, ship_vel: Vector3, water
 			to += war.mark.vel * (to.length() / maxf(v.length(), 1.0))
 			var off := v.angle_to(to)
 			if off < 0.6 and off > 1e-4: r[1] = v.rotated(v.cross(to).normalized(), minf(off, 1.1 * dt))
+		if gear.has("seek") and war and float(r[2]) > 0.12:
+			var prey := _closest(r[0], (r[1] as Vector3).normalized(), 1300.0, 0.75)
+			if prey:
+				var v2: Vector3 = r[1]
+				var to2 := prey.pos + prey.vel * ((prey.pos - (r[0] as Vector3)).length() / maxf(v2.length(), 1.0)) - (r[0] as Vector3)
+				var off2 := v2.angle_to(to2)
+				if off2 > 1e-3: r[1] = v2.rotated(v2.cross(to2).normalized(), minf(off2, float(gear.seek) * dt))
 		var before: Vector3 = r[0]
 		r[0] += r[1] * dt - slide
 		r[2] += dt
+		if gear.has("burst") and war and _pops(r[0]):
+			hits += 1
+			if r[4]: r[4].on = false
+			continue
 		if war and war.hits(before - slide, r[0], Unit.Team.YOU, float(gear.hurt) * power, float(gear.get("wide", 0.0)), true):
 			hits += 1
 			_land(r, before.lerp(r[0], 0.5))
@@ -206,8 +223,15 @@ func update(dt: float, ship: Transform3D, aim: Vector3, ship_vel: Vector3, water
 			if r[4]: war.fx.feed(r[4], r[0], dt)
 		elif r[4]: r[4].on = false
 	rounds = keep
-	_mm.visible_instance_count = mini(rounds.size(), 160)
-	for i in _mm.visible_instance_count:
+	var bolts := mini(_bolts.size(), 90)
+	_mm.visible_instance_count = mini(rounds.size() + bolts, 160)
+	for i in bolts: # lightning, piece by piece
+		var q: Array = _bolts[_bolts.size() - 1 - i]
+		var span: Vector3 = q[1] - q[0]
+		var w: float = maxf(0.26, (q[0] as Vector3).length() * 0.0016) * float(q[3])
+		_mm.set_instance_transform(_mm.visible_instance_count - 1 - i, Transform3D(Basis.looking_at(span.normalized(), Vector3.UP if absf(span.normalized().y) < 0.98 else Vector3.RIGHT) * Basis.from_scale(Vector3(w, w, span.length() * 1.25)), (q[0] + q[1]) * 0.5))
+		_mm.set_instance_color(_mm.visible_instance_count - 1 - i, Color.WHITE)
+	for i in _mm.visible_instance_count - bolts:
 		var d: Vector3 = ((rounds[i][1] as Vector3) - ship_vel).normalized()
 		var up := Vector3.UP if absf(d.y) < 0.98 else Vector3.RIGHT
 		var gone: float = float(rounds[i][2]) * speed
@@ -297,6 +321,71 @@ func _shine(dt: float, ship: Transform3D, aim: Vector3, water: float, ground_nea
 	_burn.light_energy = randf_range(9.0, 14.0)
 
 
+var _bolts: Array = [] # [from, to, seconds left, width]
+
+## The enemy closest to where this is pointing.
+func _closest(from: Vector3, way: Vector3, reach: float, cone: float, but: Array = []) -> Unit:
+	var best: Unit = null
+	var least := 1e9
+	for u in war.units:
+		if not u.alive or u.falling >= 0.0 or u in but or not war.hostile(0, u.team) or u.spec.move == "deep": continue
+		var to := u.pos - from
+		var far := to.length()
+		if far > reach: continue
+		var off := way.angle_to(to)
+		if off > cone: continue
+		var score := far * (1.0 + off * 2.0)
+		if score < least:
+			least = score
+			best = u
+	return best
+
+
+func _fork(a: Vector3, b: Vector3, wide: float) -> void:
+	var n := clampi(int(a.distance_to(b) / 28.0), 3, 12)
+	var side := (b - a).normalized().cross(Vector3.UP).normalized()
+	var over := side.cross((b - a).normalized())
+	var last := a
+	for i in range(1, n + 1):
+		var p := a.lerp(b, i / float(n))
+		if i < n: p += (side * randfn(0, 1) + over * randfn(0, 1)) * a.distance_to(b) * 0.022
+		_bolts.append([last, p, 0.07, wide])
+		last = p
+
+
+## Lightning: it finds what is in front of you and jumps on to two more.
+func _spark(from: Vector3, aim: Vector3) -> void:
+	if war == null: return
+	var got: Array = []
+	var at := from
+	for go in 3:
+		var u := _closest(at, aim, float(gear.arc) * (1.0 if go == 0 else 0.55), 0.24 if go == 0 else PI, got)
+		if u == null: break
+		_fork(at, u.pos, 1.0 - go * 0.25)
+		war.hurt_unit(u, float(gear.hurt) * power * (1.0 - go * 0.25), Unit.Team.YOU)
+		war.fx.boom("hit", u.pos, 0.8)
+		hits += 1
+		got.append(u)
+		at = u.pos
+	if got.is_empty(): _fork(from, from + aim * 170.0 + Vector3(randfn(0, 14), randfn(0, 14), randfn(0, 14)), 0.7)
+
+
+## A shell bursts when an enemy is close enough.
+func _pops(at: Vector3) -> bool:
+	var reach := float(gear.burst)
+	if not war.units.any(func(u: Unit) -> bool: return u.alive and u.falling < 0.0 and war.hostile(0, u.team) and u.pos.distance_squared_to(at) < pow(reach * 0.62 + float(u.spec.r), 2.0)): return false
+	_burst_at(at)
+	return true
+
+
+func _burst_at(at: Vector3) -> void:
+	war.fx.boom("flak", at, 1.5)
+	for u in war.units.duplicate():
+		if not u.alive or u.falling >= 0.0 or not war.hostile(0, u.team): continue
+		var far := maxf(u.pos.distance_to(at) - float(u.spec.r), 0.0)
+		if far < float(gear.burst): war.hurt_unit(u, float(gear.hurt) * power * (1.0 - 0.55 * far / float(gear.burst)), Unit.Team.YOU)
+
+
 ## What the round does where it lands, beside its sparks or dust.
 func _land(r: Array, at: Vector3) -> void:
 	if r[4]: r[4].on = false
@@ -304,3 +393,4 @@ func _land(r: Array, at: Vector3) -> void:
 	match gear.get("family", "cannon"):
 		"rail": war.fx.boom("ground", at, 0.55)
 		"pulse": war.fx.boom("pop", at, 0.8)
+		"flak": _burst_at(at)

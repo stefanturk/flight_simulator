@@ -70,8 +70,40 @@ static func known_for(star: int) -> String:
 	return t
 
 
+## Your own paint job, put together in any town. Free, like changing between the ones you own.
+const FREE := {"p": "Pattern", "a": "Main colour", "b": "Second colour", "c": "Third colour", "f": "Finish"}
+const TONES := [["White", "eceef0"], ["Silver", "a9adb3"], ["Gunmetal", "3a3d42"], ["Black", "0d0e10"], ["Red", "b3140f"], ["Wine", "5a1020"], ["Orange", "e2571b"], ["Gold", "e8a90c"], ["Sand", "b99a66"], ["Olive", "4a5228"], ["Forest", "1f3b2c"], ["Lime", "6df23c"], ["Teal", "0c6f74"], ["Sky", "49b6e8"], ["Blue", "0b4f8a"], ["Navy", "14213d"], ["Purple", "4b2a86"], ["Pink", "ff4fa3"], ["Brown", "4a2f1a"], ["Cream", "efe0c0"]]
+const OWN := -2
+
+
+static func own() -> Dictionary:
+	return Galaxy.look.get_or_add("own", {"p": 0, "a": 2, "b": 6, "c": 0, "f": 0})
+
+
+static func own_paint() -> Dictionary:
+	var o := own()
+	return {"name": "Your own", "say": "", "pattern": int(o.p) + 1, "colours": [TONES[int(o.a)][1], TONES[int(o.b)][1], TONES[int(o.c)][1]], "finish": FINISHES[int(o.f)][1]}
+
+
+static func worn() -> Dictionary: # what the plane wears now, or {} as built
+	var n := int(Galaxy.look.get("paint", -1))
+	return own_paint() if n == OWN else paint(n) if n >= 0 else {}
+
+
+static func change(part: String) -> void:
+	var o := own()
+	var many: int = {"p": PATTERNS.size(), "f": FINISHES.size()}.get(part, TONES.size())
+	if int(Galaxy.look.get("paint", -1)) == OWN: o[part] = (int(o[part]) + 1) % many # the first press only puts it on
+	Galaxy.look.paint = OWN
+
+
+static func own_name(part: String) -> String:
+	var n := int(own()[part])
+	return String(PATTERNS[n] if part == "p" else FINISHES[n][0] if part == "f" else TONES[n][0])
+
+
 static func next_paint() -> void:
-	var all := [-1] + Galaxy.paints
+	var all := [-1] + ([OWN] if Galaxy.look.has("own") else []) + Galaxy.paints
 	Galaxy.look.paint = all[(all.find(int(Galaxy.look.get("paint", -1))) + 1) % all.size()]
 
 
@@ -82,7 +114,7 @@ static func next_glow() -> void:
 
 static func paint_name() -> String:
 	var p := int(Galaxy.look.get("paint", -1))
-	return "Factory grey" if p < 0 else String(paint(p).name)
+	return "Your own" if p == OWN else "Factory grey" if p < 0 else String(paint(p).name)
 
 
 static func glow_name() -> String:

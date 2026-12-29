@@ -11,7 +11,12 @@ const FAMILIES := {
 	"lance": {"note": "hits almost at once, but overheats", "nouns": ["Lance", "Needle", "Ray"], "every": 0.05, "speed": 4200.0, "hurt": 4.2, "count": 1, "spread": 0.0, "drop": 0.0, "heat": 0.030, "spin": 0.0, "kick": 0.0, "size": 1.3},
 	"rail": {"note": "one huge shot that shoves you backward", "nouns": ["Rail", "Spike", "Verdict"], "every": 1.05, "speed": 2700.0, "hurt": 62.0, "count": 1, "spread": 0.0, "drop": 0.15, "heat": 0.0, "spin": 0.0, "kick": 14.0, "size": 3.0},
 	"pulse": {"note": "slow glowing bolts with a wide bite", "nouns": ["Pulser", "Heart", "Bloom"], "every": 0.20, "speed": 560.0, "hurt": 17.0, "count": 1, "spread": 0.004, "drop": 0.0, "heat": 0.012, "spin": 0.0, "kick": 0.4, "size": 3.4, "wide": 6.0},
+	"swarm": {"note": "little darts that chase whatever is closest", "nouns": ["Swarm", "Hornets", "Pack"], "every": 0.15, "speed": 520.0, "hurt": 8.0, "count": 1, "spread": 0.035, "drop": 0.0, "heat": 0.0, "spin": 0.0, "kick": 0.0, "size": 1.0, "seek": 2.7},
+	"flak": {"note": "shells that burst beside planes. Close is good enough", "nouns": ["Burster", "Popper", "Cracker"], "every": 0.5, "speed": 760.0, "hurt": 34.0, "count": 1, "spread": 0.006, "drop": 0.6, "heat": 0.0, "spin": 0.0, "kick": 1.2, "size": 2.0, "burst": 42.0},
+	"arc": {"note": "lightning that jumps from one enemy to the next. Get close", "nouns": ["Arc", "Storm", "Fork"], "every": 0.11, "speed": 3000.0, "hurt": 8.0, "count": 1, "spread": 0.0, "drop": 0.0, "heat": 0.02, "spin": 0.0, "kick": 0.0, "size": 1.0, "arc": 750.0},
 }
+## What shops and victories give: only kinds that feel different from each other. You start with cannons, and the laser covers the lances.
+const DEALT := ["spinner", "scatter", "rail", "pulse", "swarm", "flak", "arc"]
 const WORDS := ["Ember", "Hollow", "Glass", "Thunder", "Pale", "Iron", "Mirror", "Salt", "Violet", "Widow", "Comet", "Moth", "Tidal", "Quiet", "Royal", "Feral"]
 
 ## How a family looks and sounds: width and length of a round (m), brightness, white core, flash, sound, loudness.
@@ -22,6 +27,9 @@ const LOOKS := {
 	"lance": {"wide": 0.24, "long": 240.0, "bright": 16.0, "core": 0.9, "flash": 0.8, "sound": "gun_lance", "loud": 0.3, "pitch": 1.0},
 	"rail": {"wide": 0.8, "long": 170.0, "bright": 26.0, "core": 1.0, "flash": 3.6, "sound": "gun_rail", "loud": 0.85, "pitch": 1.0, "wake": 1.0},
 	"pulse": {"wide": 2.3, "long": 3.1, "bright": 7.0, "core": 0.75, "flash": 1.5, "sound": "gun_pulse", "loud": 0.5, "pitch": 1.0, "throb": 1.0},
+	"swarm": {"wide": 0.5, "long": 2.2, "bright": 13.0, "core": 0.7, "flash": 0.6, "sound": "gun_swarm", "loud": 0.4, "pitch": 1.0, "wake": 0.45},
+	"flak": {"wide": 0.95, "long": 3.0, "bright": 9.0, "core": 0.4, "flash": 2.4, "sound": "gun_flak", "loud": 0.7, "pitch": 1.0, "wake": 0.3},
+	"arc": {"wide": 0.3, "long": 6.0, "bright": 16.0, "core": 0.9, "flash": 1.4, "sound": "gun_arc", "loud": 0.4, "pitch": 1.0},
 }
 ## The first word of a name changes how the weapon looks and sounds, never how hard it hits.
 const MOODS := {
@@ -80,8 +88,7 @@ const FOUND := {
 static func weapon(number: int, rank := 0) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = number
-	var keys := FAMILIES.keys()
-	var fam: String = keys[rng.randi() % keys.size()]
+	var fam: String = DEALT[rng.randi() % DEALT.size()]
 	var g: Dictionary = FAMILIES[fam].duplicate()
 	var better := 1.0 + rank * 0.07
 	g.family = fam

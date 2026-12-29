@@ -16,6 +16,9 @@ static var wars: Array = [] # [{star, by, kind, left}]
 static var aces: Array = [{}, {}, {}] # each power's best pilot: {name, downed, kills}
 static var wins: Array = [0, 0, 0]
 static var day := 0
+static var deals := {} # star -> {kind, until}: a reason to go there
+static var flagship := -1 # the world a dreadnought is bombarding
+static var flag_until := 0
 static var news: Array = [] # to be read out over the radio
 static var _first := {}
 
@@ -28,10 +31,13 @@ static func clear() -> void:
 	wins = [0, 0, 0]
 	day = 0
 	news = []
+	deals = {}
+	flagship = -1
+	flag_until = 0
 
 
 static func save() -> Dictionary:
-	return {"owners": owners, "regard": regard, "wars": wars, "aces": aces, "wins": wins, "day": day}
+	return {"owners": owners, "regard": regard, "wars": wars, "aces": aces, "wins": wins, "day": day, "deals": deals, "flagship": flagship, "flag_until": flag_until}
 
 
 static func load_from(d: Dictionary) -> void:
@@ -42,6 +48,9 @@ static func load_from(d: Dictionary) -> void:
 	aces = d.get("aces", aces)
 	wins = (d.get("wins", wins) as Array).map(func(x: Variant) -> int: return int(x))
 	day = int(d.get("day", 0))
+	flagship = int(d.get("flagship", -1))
+	flag_until = int(d.get("flag_until", 0))
+	for k in d.get("deals", {}): deals[int(k)] = {"kind": String(d.deals[k].kind), "until": int(d.deals[k].until)}
 	for w: Dictionary in d.get("wars", []): wars.append({"star": int(w.star), "by": int(w.by), "kind": String(w.kind), "left": int(w.left)})
 
 
@@ -124,7 +133,59 @@ static func tick(ambush := false) -> void:
 		var star: int = pool[rng.randi() % pool.size()]
 		if star == Galaxy.here or star == 0 and Galaxy.done.size() < 2: continue
 		if _start(star, rng) and not near: near = true
+	_tempt(rng)
 	Galaxy.save()
+
+
+const DEALS := {"double": "Double salvage", "sale": "Half prices"}
+const FLAG_PAY := 250
+
+## Reasons to travel: double pay, half prices, and now and then a dreadnought to hunt.
+static func _tempt(rng: RandomNumberGenerator) -> void:
+	for s: int in deals.keys(): if int(deals[s].until) <= day: deals.erase(s)
+	var near := range(Galaxy.COUNT).filter(func(s: int) -> bool: return s != Galaxy.here and not deals.has(s) and not Galaxy.stars[s].links.is_empty() and Galaxy.hops(s) <= 3)
+	while deals.size() < 3 and not near.is_empty():
+		var s: int = near.pop_at(rng.randi() % near.size())
+		var kind: String = "double" if deals.size() % 2 == 0 else "sale"
+		deals[s] = {"kind": kind, "until": day + rng.randi_range(4, 7)}
+		if day > 1: news.append("%s at  %s,  %s" % [DEALS[kind], Galaxy.stars[s].title, _away(s)])
+	if flagship >= 0 and day >= flag_until and flagship != Galaxy.here:
+		flagship = -1
+		flag_until = day + 2
+	if flagship < 0 and day >= maxi(flag_until, 3):
+		var big := near.filter(func(s: int) -> bool: return Galaxy.stars[s].radius > 20000.0 and not Galaxy.stars[s].boss and not Galaxy.stars[s].serpent and not Galaxy.stars[s].warden)
+		if not big.is_empty():
+			flagship = big[rng.randi() % big.size()]
+			flag_until = day + 6
+			news.append("A dreadnought is over  %s,  %s.   %d salvage for whoever sinks it" % [Galaxy.stars[flagship].title, _away(flagship), FLAG_PAY])
+
+
+static func _away(s: int) -> String:
+	var n := Galaxy.hops(s)
+	return "one jump away" if n == 1 else "%d jumps away" % n
+
+
+## Is this on where you are now?
+static func deal(kind: String) -> bool:
+	return Galaxy.keep and deals.has(Galaxy.here) and deals[Galaxy.here].kind == kind
+
+
+static func deal_at(star: int) -> String:
+	var t := ""
+	if star == flagship: t = "A dreadnought is here:  %d salvage for sinking it" % FLAG_PAY
+	if deals.has(star): t += ("        " if t else "") + "%s for %d more jumps" % [DEALS[deals[star].kind], maxi(int(deals[star].until) - day, 1)]
+	return t
+
+
+## Things worth hearing about on the radio.
+static func tips() -> Array:
+	var out := []
+	for w: Dictionary in wars:
+		if w.star == Galaxy.here: continue
+		out.append("There is fighting at  %s,  %s.   Press M twice for the stars" % [Galaxy.stars[w.star].title, _away(w.star)])
+	for s: int in deals: if s != Galaxy.here: out.append("%s at  %s,  %s" % [DEALS[deals[s].kind], Galaxy.stars[s].title, _away(s)])
+	if flagship >= 0 and flagship != Galaxy.here: out.append("The dreadnought over  %s  is still there,  %s" % [Galaxy.stars[flagship].title, _away(flagship)])
+	return out
 
 
 static func _start(star: int, rng: RandomNumberGenerator, kind := "") -> bool:

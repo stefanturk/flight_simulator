@@ -69,6 +69,7 @@ var copy_power := 0.5
 var gear: Dictionary = {}
 var title := "" # wingmen have names
 var chosen_at := -1.0 # when you last picked it with Tab
+var leads := false # you follow it to a job
 var leaving := false # its war is over
 var safe := false # cannot be hurt or marked now
 

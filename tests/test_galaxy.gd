@@ -24,7 +24,7 @@ func _initialize() -> void:
 		if float(g.heat) > 0.0: dps *= clampf(0.42 / (float(g.heat) / float(g.every)), 0.0, 1.0) * 0.6 + 0.4
 		low = minf(low, dps)
 		high = maxf(high, dps)
-	ok(fams.size() == Gear.FAMILIES.size() and low > 35.0 and high < 260.0, "weapons: %s, damage a second %.0f to %.0f" % [fams, low, high])
+	ok(fams.size() == Gear.DEALT.size() and low > 35.0 and high < 275.0, "weapons: %s, damage a second %.0f to %.0f" % [fams, low, high])
 	ok(Gear.weapon(123) == Gear.weapon(123), "the same number gives the same weapon")
 	Galaxy.start()
 	var known := Galaxy.stars.filter(func(x: Galaxy.Star) -> bool: return not x.links.is_empty())

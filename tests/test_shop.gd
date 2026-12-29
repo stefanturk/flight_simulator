@@ -32,7 +32,7 @@ func _shop() -> void:
 	c._stand_down(s)
 	s.state = "friend"
 	p.shop.update(p)
-	ok(p.shop.site == s and p.shop.offers.size() == 6 and p.shop.offers[5].name == "Laser" and p.shop.offers[4].what == "paint", "stopping in a town brings up %d offers" % p.shop.offers.size())
+	ok(p.shop.site == s and p.shop.offers.size() == 11 and p.shop.offers[5].name == "Laser" and p.shop.offers[4].what == "paint", "stopping in a town brings up %d offers" % p.shop.offers.size())
 	Galaxy.salvage = 0
 	ok(not p.shop.buy(p) and p.shop.note != "", "you cannot buy without salvage: %s" % p.shop.note)
 	var guns := Galaxy.weapons.size()

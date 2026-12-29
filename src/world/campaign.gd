@@ -27,6 +27,7 @@ class Site:
 	var solids: Array = [] # [x, z, radius, height, hp, when it fell or -1, its MultiMesh, number in it, turn and size] in site space
 	var lots := {} # in a city: which building stands on which plot
 	var city := false
+	var visiting := false # here for a while; the world can be settled without it
 	var form := "" # "", peak, cloud or sunken: where this town stands
 	var paid := 0 # waves already paid for
 	var bridges: Array[Dictionary] = [] # over a city, see high_city.gd
@@ -51,6 +52,7 @@ var builder: Builder
 var paint := Color(0.42, 0.40, 0.37)
 var accent := Color(0.1, 0.75, 0.8)
 var lane := 0.0
+var visited := false # a dreadnought is passing through
 var great := false # the raiders' great ship is here
 var cities := 0 # how many of the towns are great cities
 var downtown: City
@@ -117,6 +119,7 @@ func find_sites() -> void:
 	if great: plans.append(["capital", 9.0, 17.0])
 	if serpent: plans.append(["beast", 6.0, 20.0])
 	for f in forms: plans.append([f, 9.0, 24.0]) # always last, so the older places stay where they were
+	if visited: plans.append(["capital", 9.0, 17.0])
 	for plan: Array in plans:
 		var best := -1e9
 		var pick: Site = null
@@ -173,6 +176,7 @@ func find_sites() -> void:
 			if best > (-90.0 if plan[0] == "city" else -30.0): break
 		if pick and best > -4000.0:
 			pick.title = "The Warden" if pick.kind == "warden" else ("Dreadnought " if pick.kind == "capital" else ("Leviathan " if pick.kind == "beast" else "")) + make_name(rng)
+			pick.visiting = visited and plan == plans[-1]
 			sites.append(pick)
 	_vary()
 	var pads := []

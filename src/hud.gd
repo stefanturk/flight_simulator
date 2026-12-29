@@ -356,8 +356,8 @@ func _shop(s: Vector2, k: float) -> void:
 	_text(Vector2(0, y - 60 * k), "%s%s        %d salvage" % [shop.site.title, "  great market" if Style.is_market(shop.site) else "", Galaxy.salvage], int(27 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	for i in all.size(): # the shelves, W and S go between them
 		var here: bool = all[i] == shop.offers[shop.pick].shelf
-		_text(Vector2(s.x * 0.5 + (i - all.size() * 0.5) * 250 * k, y - 20 * k), Shop.SHELVES[all[i]], int(20 * k), 0.95 if here else 0.4, HORIZONTAL_ALIGNMENT_CENTER, 250 * k)
-		if here: draw_rect(Rect2(s.x * 0.5 + (i - all.size() * 0.5 + 0.5) * 250 * k - 40 * k, y - 13 * k, 80 * k, 2 * k), Color(1, 1, 1, 0.9))
+		_text(Vector2(s.x * 0.5 + (i - all.size() * 0.5) * 230 * k, y - 20 * k), Shop.SHELVES[all[i]], int(20 * k), 0.95 if here else 0.4, HORIZONTAL_ALIGNMENT_CENTER, 230 * k)
+		if here: draw_rect(Rect2(s.x * 0.5 + (i - all.size() * 0.5 + 0.5) * 230 * k - 40 * k, y - 13 * k, 80 * k, 2 * k), Color(1, 1, 1, 0.9))
 	if first > 0: _text(Vector2(x0 - 44 * k, y + h * 0.55), "<", int(34 * k), 0.9)
 	if first + shown < row.size(): _text(Vector2(x0 + shown * (w + gap) + 2 * k, y + h * 0.55), ">", int(34 * k), 0.9)
 	for i in shown:
@@ -425,10 +425,13 @@ func _map(s: Vector2, k: float) -> void:
 			draw_colored_polygon(PackedVector2Array([tip, tip - way * 12 * k + way.orthogonal() * 7 * k, tip - way * 12 * k - way.orthogonal() * 7 * k]), tone)
 			break
 		_swords(to + Vector2(0, -24 * k), k * 1.4, Color(1.0, 0.36, 0.26))
+	for n: int in Powers.deals: _text(put.call(Galaxy.stars[n].at) + Vector2(-60 * k, -20 * k), "x2" if Powers.deals[n].kind == "double" else "half price", int(15 * k), 1.0, HORIZONTAL_ALIGNMENT_CENTER, 120 * k, Color(0.45, 1.0, 0.6))
+	if Powers.flagship >= 0: _text(put.call(Galaxy.stars[Powers.flagship].at) + Vector2(-90 * k, -36 * k), "dreadnought", int(15 * k), 1.0, HORIZONTAL_ALIGNMENT_CENTER, 180 * k, Color(1.0, 0.45, 0.3))
 	var p := Galaxy.stars[map_pick]
 	var fight := Powers.war_at(map_pick)
 	var line := Powers.title(Powers.owner(map_pick))
 	if not fight.is_empty(): line = "%s is %s  %s.   About %d jumps until it is decided without you" % [Powers.title(fight.by), "making a sneak attack on" if fight.kind == "sneak" else "at war here with", Powers.defenders(fight), maxi(int(fight.left), 1)]
+	if Powers.deal_at(map_pick) != "": _text(Vector2(0, s.y * 0.88 - 74 * k), Powers.deal_at(map_pick), int(19 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x, Color(0.45, 1.0, 0.6))
 	_text(Vector2(0, s.y * 0.88 - 44 * k), line, int(19 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x, Color(1.0, 0.5, 0.4) if not fight.is_empty() else Powers.color(Powers.owner(map_pick)))
 	for i in 3: _text(Vector2(s.x - 464 * k, (104 + (Galaxy.wing.size() + i) * 28) * k), "%s  %s" % [Powers.title(i), Powers.standing(i)], int(17 * k), 0.9, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k, Powers.color(i))
 	_text(Vector2(0, s.y * 0.88), p.title, int(38 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
@@ -668,14 +671,19 @@ func _draw() -> void:
 	if player.rewinding <= 0.0: _battle(s, k)
 	if player.shop.site: _shop(s, k)
 	if help <= 0.0 and not paused and player.campaign: _radar(k, base)
-	if not player.course.is_empty():
-		var to := player.course_at() + player.war.me() + Vector3(0, 120, 0)
+	var goals := []
+	if not player.course.is_empty(): goals.append([player.course_at() + player.war.me() + Vector3(0, 120, 0), player.course.name, Color(0.35, 1.0, 0.85, 0.95)])
+	var task := player.jobs.mark() if player.jobs else {}
+	if not task.is_empty(): goals.append([task.at, task.name, Color(1.0, 0.82, 0.3, 0.95)])
+	for g: Array in goals:
+		var to: Vector3 = g[0]
 		var cc := _on_screen(to, s)
-		var teal := Color(0.35, 1.0, 0.85, 0.95)
 		if cc.x >= 0.0 and Rect2(Vector2.ZERO, s).grow(-40 * k).has_point(cc):
-			draw_arc(cc, 12 * k, 0, TAU, 4, teal, 2.4 * k, true)
-			_text(cc + Vector2(-200 * k, -20 * k), "%s   %.1f km" % [player.course.name, player.course_at().length() / 1000.0], int(18 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, 400 * k, teal)
-		else: _edge(to, s, k, teal, 15.0, 0.33)
+			draw_arc(cc, 12 * k, 0, TAU, 4, g[2], 2.4 * k, true)
+			_text(cc + Vector2(-200 * k, -20 * k), "%s   %.1f km" % [g[1], to.distance_to(player.war.me()) / 1000.0], int(18 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, 400 * k, g[2])
+		else: _edge(to, s, k, g[2], 15.0, 0.33)
+	if player.jobs and player.jobs.line() != "" and not player.shop.site: _text(Vector2(64 * k, 64 * k), player.jobs.line(), int(22 * k), 0.95, HORIZONTAL_ALIGNMENT_LEFT, -1, Color(1.0, 0.82, 0.3))
+	if player.flight.hovering: _text(Vector2(0, s.y * 0.80), "Hovering.   W S  rise and sink     A D  turn     Up  fly on", int(18 * k), 0.8, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if say != "":
 		_text(Vector2(0, s.y - 44 * k), say, int(24 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if player.rewind_hold > 0.08 and player.rewinding <= 0.0: # fills while Delete is held

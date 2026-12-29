@@ -61,6 +61,7 @@ const REWIND_HOLD := 1.0
 var rewind_hold := 0.0 # 0 to 1 while Delete is held; -1 once used, until it is let go
 var shop := Shop.new()
 var outposts: Outposts
+var jobs: Jobs
 var course := {} # where you want to go, picked on the planet map: {dir, height, name}
 var front: Front # a war between powers, when there is one
 var earned := 0 # salvage just picked up, for the display
@@ -133,8 +134,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		elif shop.buy(self): sound.chime(5)
 		return
 	match k.physical_keycode:
-		KEY_LEFT: flight.barrel_roll(-1.0)
-		KEY_RIGHT: flight.barrel_roll(1.0)
+		KEY_LEFT when not flight.hovering: flight.barrel_roll(-1.0)
+		KEY_RIGHT when not flight.hovering: flight.barrel_roll(1.0)
 		KEY_I: flip_pitch = not flip_pitch
 		KEY_SHIFT: war.fire_missile()
 		KEY_META, KEY_SLASH: war.drop_flares() # Command; / too, because macOS keeps Command + Space for itself
@@ -156,6 +157,8 @@ func _read_keys(dt: float) -> void:
 	var r := _held(KEY_RIGHT) - _held(KEY_LEFT)
 	_roll_held = _roll_held + dt if r != 0.0 else 0.0
 	flight.roll = r if _roll_held > 0.45 and flight.spin_dir == 0.0 else 0.0
+	flight.slide = r
+	if flight.hovering: flight.roll = 0.0
 	flight.faster = _held(KEY_UP) > 0.0
 	flight.slower = _held(KEY_DOWN) > 0.0
 	guns.firing = _held(KEY_SPACE) > 0.0
@@ -241,6 +244,7 @@ func step(delta: float) -> void:
 	if campaign: campaign.update(delta)
 	if front: front.update(delta)
 	if outposts: outposts.update(delta)
+	if jobs: jobs.update(delta)
 	if not course.is_empty() and course_at().length() < 1500.0: course = {}
 	if skyway: skyway.update()
 	if rail: rail.run(delta)
@@ -309,6 +313,7 @@ func take_gear() -> void:
 	flight.fuel_rate = 3.0 if Style.has("feed") else 1.0
 	flight.star_drive = Style.has("star")
 	flight.fins = Style.has("fins")
+	flight.hover = int(Galaxy.upgrades.get("hover", 0)) > 0
 	flight.tuned = 1.0 + 0.08 * int(Galaxy.upgrades.get("engine", 0))
 
 
@@ -354,7 +359,7 @@ func _salvage(u: Unit, by_you: bool) -> void:
 	if Style.has("scoop"):
 		war.refill(1.0)
 	if Style.has("welder"): repair(8.0)
-	earn(much)
+	earn(much * (2 if Powers.deal("double") else 1), "Double salvage" if Powers.deal("double") else "")
 
 
 ## Parked and not shooting: nobody aims at you.

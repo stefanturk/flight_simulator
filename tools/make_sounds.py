@@ -98,3 +98,7 @@ a=t(1.0); save("laser",np.sin(2*np.pi*110*a+1.8*np.sin(2*np.pi*220*a))+.6*np.sin
 # ---- a train
 a=t(2.4); n=rng.standard_normal(len(a)); on=lambda t0,d: np.clip((a-t0)*14,0,1)*np.clip((t0+d-a)*7,0,1)
 save("train",sum((np.sin(2*np.pi*f*a)+.5*np.sin(4*np.pi*f*a)+.3*np.sin(6*np.pi*f*a)+.12*np.sin(10*np.pi*f*a)) for f in (277,330,415,494))*(on(0,.7)+on(.95,1.35))*(1+.03*np.sin(2*np.pi*6*a))+low(n,140)*(.4+.6*np.clip(np.sin(2*np.pi*3.4*a),0,1))*5)
+# ---- three more kinds of weapon
+a=t(.34); n=rng.standard_normal(len(a)); f=np.cumsum(500+1500*np.minimum(a*6,1))/R; save("gun_swarm",band(n,900,7000)*np.minimum(a*50,1)*np.exp(-a*13)*2.2+np.sin(2*np.pi*f)*np.exp(-a*16)*.5)
+a=t(.6); n=rng.standard_normal(len(a)); save("gun_flak",low(n,1100)*np.exp(-a*22)*6+np.sin(2*np.pi*(58*a+10*(1-np.exp(-a*40))))*np.exp(-a*9)*1.6+band(n,1500,6000)*np.exp(-a*60)*2)
+a=t(.2); n=rng.standard_normal(len(a)); save("gun_arc",band(crackle(a,70),900,11000)*np.exp(-a*9)*3+np.sign(np.sin(2*np.pi*120*a))*band(n,1500,9000)*np.exp(-a*12)*1.4+np.sin(2*np.pi*118*a)*np.exp(-a*10)*.4)

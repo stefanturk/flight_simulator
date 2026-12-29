@@ -46,6 +46,9 @@ var throttle := 0.55
 var fuel_rate := 1.0 # rare parts, see style.gd
 var star_drive := false
 var fins := false
+var hover := false # hover jets bought in a town
+var hovering := false
+var slide := 0.0 # sideways, only while hovering: + right
 var sweep := 0.0 # 0 open, 1 folded: the wings fold by themselves with speed
 var fuel := 1.0
 var boosting := false
@@ -141,12 +144,24 @@ func step(dt: float, air_density := 1.0) -> void:
 	_t = move_toward(_t, turn, dt * (6.0 if turn != 0.0 else 7.0))
 	_r = move_toward(_r, roll, dt * 4.0)
 	_engine(dt)
+	if hover and mode == Mode.LANDED and pitch > 0.5 and vel.length() < 4.0: # straight up
+		mode = Mode.FLY
+		hovering = true
+		altitude += 0.6
+		vel = Vector3(0, 3.0, 0)
+		events.append(&"hover")
 	if mode == Mode.LANDED:
+		hovering = false
 		_step_landed(dt)
 		return
+	if hover and not hovering and mode == Mode.FLY and braking and vel.length() < 78.0 and absf(bank()) < 1.2 and lost_wing == 0.0 and air_density > 0.05:
+		hovering = true
+		events.append(&"hover")
+	if faster or mode != Mode.FLY: hovering = false
 	var in_water := altitude < water - 0.6
 	if in_water:
 		_step_water(dt)
+	elif hovering: _step_hover(dt)
 	else:
 		_step_air(dt, maxf(air_density, 0.0))
 	altitude += vel.y * dt
@@ -169,7 +184,7 @@ func _engine(dt: float) -> void:
 		fuel = minf(fuel + dt / 6.0 * fuel_rate, 1.0)
 	warp = move_toward(warp, 1.0 if cruising else 0.0, dt * (0.5 if cruising else 1.2))
 	var over := altitude - maxf(ground, water)
-	var out := mode == Mode.LANDED or mode == Mode.FLY and ground > water - 0.5 and over < (170.0 if not gear_down else 220.0) and vel.length() < (118.0 if not gear_down else 135.0)
+	var out := mode == Mode.LANDED or hovering and over < 170.0 or mode == Mode.FLY and ground > water - 0.5 and over < (170.0 if not gear_down else 220.0) and vel.length() < (118.0 if not gear_down else 135.0)
 	if out != gear_down:
 		gear_down = out
 		events.append(&"gear")
@@ -322,6 +337,35 @@ func _step_air(dt: float, dens: float) -> void:
 		vel = vel.normalized() * lerpf(vel.length(), maxf(cruise_limit(), 200.0), 1.0 - exp(-0.9 * warp * dt))
 	elif vel.length() > 430.0:
 		vel *= exp(-1.6 * dt)
+
+
+## Standing on its jets: W and S rise and sink, A and D turn, Left and Right slide, Up flies on.
+func _step_hover(dt: float) -> void:
+	stalled = false
+	stall_warning = false
+	free = false
+	spin_dir = 0.0
+	warp = 0.0
+	alpha = 0.0
+	sweep = move_toward(sweep, 0.0, dt)
+	throttle = 0.0
+	g_load = 1.0
+	var way := forward().slide(Vector3.UP).normalized()
+	way = way.rotated(Vector3.UP, -_t * 1.1 * dt)
+	var right := way.cross(Vector3.UP)
+	var flat := Vector3(vel.x, 0, vel.z)
+	var want := right * slide * 16.0
+	flat = flat.move_toward(want, (17.0 if flat.length() > 20.0 else 10.0) * dt)
+	var over := altitude - maxf(ground, water)
+	var climb := _p * 14.0
+	if climb < 0.0: climb = -minf(-climb, 1.6 + over * 0.45) # touches down softly
+	if water > ground and over < 6.0: climb = maxf(climb, (4.0 - over) * 1.5) # it will not put you in the sea
+	vel = Vector3(flat.x, lerpf(vel.y, climb, 1.0 - exp(-2.6 * dt)), flat.z)
+	vel.y += sin(_clock * 1.9) * 0.25 * dt
+	var nose_up := clampf(flat.dot(way) / 80.0, 0.0, 1.0) * 0.30
+	var tilt := Basis.looking_at(way, Vector3.UP) * Basis(Vector3.RIGHT, nose_up) * Basis(Vector3.BACK, -slide * 0.16 + sin(_clock * 1.3) * 0.012)
+	basis = basis.orthonormalized().slerp(tilt, 1.0 - exp(-3.2 * dt)).orthonormalized()
+	omega = omega.lerp(Vector3.ZERO, 1.0 - exp(-6.0 * dt))
 
 
 func _step_water(dt: float) -> void:

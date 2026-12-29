@@ -16,6 +16,7 @@ const UPGRADES := {
 	"rack_flare": {"name": "Flare rack", "say": "Carry one more set of flares", "cost": 40, "most": 3},
 	"load_flare": {"name": "Flare loader", "say": "Flares come back 25% faster", "cost": 40},
 	"radar": {"name": "Radar", "say": "Sees twice as far.  Level 2 shows submarines", "cost": 80, "most": 3},
+	"hover": {"name": "Hover jets", "say": "Hold Down to stop in the air and land anywhere.  W lifts straight off", "cost": 150, "most": 1},
 	"jump": {"name": "Long jump drive", "say": "Jump one world farther on the star map", "cost": 300, "most": 2, "market": true},
 	"magnet": {"name": "Salvage magnet", "say": "10% more salvage for everything you shoot down", "cost": 160, "most": 5, "market": true},
 	"gunner": {"name": "Turret", "say": "A gun on your back that shoots at close planes by itself", "cost": 110, "most": 3},
@@ -60,7 +61,7 @@ static func make(title: String) -> Array:
 	var fresh := UPGRADES.keys().filter(func(u: String) -> bool: return not UPGRADES[u].has("market") and int(Galaxy.upgrades.get(u, 0)) < int(UPGRADES[u].get("most", MOST)) and (out.size() < 2 or out[1].what != u))
 	var unseen := fresh.filter(func(u: String) -> bool: return not Galaxy.upgrades.has(u))
 	if not unseen.is_empty(): fresh = unseen
-	var new_parts := unseen.filter(func(u: String) -> bool: return u in ["rack_missile", "gunner", "shield", "nimble", "radar"])
+	var new_parts := unseen.filter(func(u: String) -> bool: return u in ["rack_missile", "gunner", "shield", "nimble", "radar", "hover"])
 	if not new_parts.is_empty(): fresh = new_parts
 	if not fresh.is_empty():
 		var u: String = fresh[rng.randi() % fresh.size()]
@@ -73,7 +74,7 @@ static func make(title: String) -> Array:
 	return out
 
 
-const SHELVES := ["Offers", "Weapons and crew", "Upgrades", "Looks", "Your weapons"]
+const SHELVES := ["Offers", "Weapons and crew", "Upgrades", "Your plane", "Your weapons", "Jobs"]
 
 ## Everything on sale here, shelf by shelf.
 static func stock(s: Campaign.Site) -> Array:
@@ -114,8 +115,10 @@ static func stock(s: Campaign.Site) -> Array:
 			out.append({"what": "glow", "number": g, "name": "%s engines" % Style.GLOWS[g][0], "say": "Colours the flame and the glow behind you", "cost": 80, "sold": g in Galaxy.glows, "shelf": 3, "rare": true})
 	if not Galaxy.weapons.any(func(w: Dictionary) -> bool: return w.name == Gear.LASER.name):
 		out.append({"what": "weapon", "gear": Gear.LASER.duplicate(), "id": "laser", "name": Gear.LASER.name, "say": String(Gear.LASER.note), "cost": 120, "sold": false, "shelf": 1 if Style.is_market(s) else 0})
-	if not Galaxy.paints.is_empty(): out.append({"what": "repaint", "name": "Change paint", "say": "Now:  %s" % Style.paint_name(), "cost": 0, "sold": false, "shelf": 3})
+	if not Galaxy.paints.is_empty() or int(Galaxy.look.get("paint", -1)) == Style.OWN: out.append({"what": "repaint", "name": "Change paint", "say": "Now:  %s" % Style.paint_name(), "cost": 0, "sold": false, "shelf": 3})
+	for f: String in Style.FREE: out.append({"what": "own_" + f, "name": Style.FREE[f], "say": "Now:  %s.   Space changes it" % Style.own_name(f) if int(Galaxy.look.get("paint", -1)) == Style.OWN else "Paint the plane your own way", "cost": 0, "sold": false, "shelf": 3})
 	if not Galaxy.glows.is_empty(): out.append({"what": "reglow", "name": "Change engines", "say": "Now:  %s" % Style.glow_name(), "cost": 0, "sold": false, "shelf": 3})
+	if Powers.deal("sale"): for o: Dictionary in out: o.cost = int(o.cost) / 2
 	return out + rack()
 
 
@@ -156,8 +159,15 @@ func update(p: Player) -> void:
 	site = here
 	note = ""
 	if site:
-		offers = stock(site)
+		jobs = p.jobs
+		offers = stock(site) + _jobs()
 		pick = 0
+
+
+var jobs: Jobs
+
+func _jobs() -> Array:
+	return jobs.offers(site) if jobs else []
 
 
 func shelf() -> Array: # the numbers of the offers beside the chosen one
@@ -233,6 +243,15 @@ func buy(p: Player) -> bool:
 			undo = func() -> void:
 				Galaxy.glows.erase(int(o.number))
 				Galaxy.look.glow = look.glow
+		"job":
+			jobs.take(o)
+			note = "Agreed.  Up takes off, and the marker shows the way"
+		"drop_job":
+			jobs.drop()
+			note = "Never mind"
+		"own_p", "own_a", "own_b", "own_c", "own_f":
+			Style.change(String(o.what).right(1))
+			note = Style.own_name(String(o.what).right(1))
 		"repaint":
 			Style.next_paint()
 			note = Style.paint_name()
@@ -246,11 +265,12 @@ func buy(p: Player) -> bool:
 				Galaxy.upgrades[o.what] = int(Galaxy.upgrades.get(o.what, 1)) - 1
 				if int(Galaxy.upgrades[o.what]) <= 0: Galaxy.upgrades.erase(o.what)
 	Galaxy.salvage -= int(o.cost)
-	o.sold = not o.what in ["repaint", "reglow", "fit"]
+	var free: bool = o.what in ["repaint", "reglow", "fit", "job", "drop_job"] or String(o.what).begins_with("own_")
+	o.sold = not free
 	var key := "%s %d" % [site.title, stage()]
 	for k: String in Galaxy.bought.keys(): # older offers are gone for good
 		if not k.ends_with(" %d" % stage()): Galaxy.bought.erase(k)
-	var mark: Variant = o.id if o.has("id") else (float(pick) if o.shelf == 0 else null)
+	var mark: Variant = null if free else o.id if o.has("id") else (float(pick) if o.shelf == 0 else null)
 	if mark != null: (Galaxy.bought.get_or_add(key, []) as Array).append(mark)
 	var give_back := func() -> void:
 		if undo.is_valid(): undo.call()
@@ -258,12 +278,12 @@ func buy(p: Player) -> bool:
 	if int(o.cost) > 0: _log.append([p.time, int(o.cost), give_back])
 	p.take_gear()
 	if o.shelf >= 2: # the next level comes out, and new looks can be changed at once
-		offers = stock(site)
+		offers = stock(site) + _jobs()
 		pick = mini(pick, offers.size() - 1)
 		if o.what == "fit": # follow it to its new place on the shelf
 			for i in offers.size():
 				if offers[i].what == "fit" and offers[i].number == o.number: pick = i
-	else: offers = offers.filter(func(x: Dictionary) -> bool: return x.shelf != 4) + rack()
+	else: offers = offers.filter(func(x: Dictionary) -> bool: return x.shelf < 4) + rack() + _jobs()
 	Galaxy.save()
 	return true
 

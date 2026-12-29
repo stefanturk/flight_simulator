@@ -162,6 +162,7 @@ func _find_place(kind: String) -> void:
 		player.war.locals_hostile = Powers.hostile(star) if Galaxy.keep else star.hostile
 		c.site_won.connect(_site_won.bind(c))
 		c.great = star.boss
+		c.visited = opts.has("flagship") or Galaxy.keep and Powers.flagship == star.number
 		c.serpent = star.serpent
 		c.warden = star.warden
 		c.cities = star.city
@@ -301,6 +302,9 @@ func _find_place(kind: String) -> void:
 				var q := player.outposts.place(player.outposts.posts[int(opts.post)])
 				frame.advance(q.x, q.z + float(opts.get("back", "200")), 0.0)
 			player.flight.altitude = player.outposts.posts[int(opts.post)].height + float(opts.get("rise", "60"))
+		player.jobs = Jobs.new()
+		add_child(player.jobs)
+		player.jobs.setup(player)
 		player.surprises = Surprises.new()
 		add_child(player.surprises)
 		await player.surprises.setup(player, star)
@@ -696,7 +700,11 @@ func _site_won(s: Campaign.Site, friendly: bool, c: Campaign) -> void:
 	player.earn(150 if s.boss else 60, "%s settled" % s.title)
 	var joins := Galaxy.new_pilot() if friendly and Galaxy.wing.is_empty() else ""
 	c.say("%s  %s.   New weapon:  %s   %s%s" % [s.title, Campaign.ending(s, friendly), g.name, Galaxy.where_is_it(), "      %s joins you as wingman" % joins if joins != "" else ""], 11.0)
-	if c.sites.all(func(x: Campaign.Site) -> bool: return x.state in ["won", "friend"]):
+	if s.visiting:
+		Powers.flagship = -1
+		Powers.flag_until = Powers.day + 3
+		player.earn(Powers.FLAG_PAY, "Dreadnought sunk")
+	if c.sites.all(func(x: Campaign.Site) -> bool: return x.visiting or x.state in ["won", "friend"]):
 		var a := Galaxy.won_world(friendly)
 		if friendly and joins == "": joins = Galaxy.new_pilot()
 		player.take_gear()
