@@ -82,6 +82,7 @@ var _cam := Vector3.ZERO
 var _horizon := 1e9
 var _heights := Texture2DArrayRD.new()
 var _normals := Texture2DArrayRD.new()
+var _cover := Texture2DArrayRD.new()
 # render thread only
 var _r: TidewaterRD
 var _rd: RenderingDevice
@@ -89,6 +90,7 @@ var _shader := {}
 var _pipe := {}
 var _h_tex: RID
 var _n_tex: RID
+var _c_tex: RID # what covers the land
 var _sets := {}
 var _pads: RID
 var _pad_data := PackedFloat32Array()
@@ -864,11 +866,13 @@ func _rt_setup() -> void:
 	_h_tex = _rd.texture_create(fmt, RDTextureView.new())
 	fmt.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
 	_n_tex = _rd.texture_create(fmt, RDTextureView.new())
+	fmt.format = RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM
+	_c_tex = _rd.texture_create(fmt, RDTextureView.new())
 	var none := PackedByteArray()
 	none.resize(PADS * 32)
 	_pads = _rd.storage_buffer_create(none.size(), none)
 	for v in [&"height", &"normal", &"trees"]:
-		_sets[v] = _rd.uniform_set_create([_u(RenderingDevice.UNIFORM_TYPE_IMAGE, 0, _h_tex), _u(RenderingDevice.UNIFORM_TYPE_IMAGE, 1, _n_tex)] + ([_u(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 2, _pads)] if v != &"trees" else []), _shader[v], 0)
+		_sets[v] = _rd.uniform_set_create([_u(RenderingDevice.UNIFORM_TYPE_IMAGE, 0, _h_tex), _u(RenderingDevice.UNIFORM_TYPE_IMAGE, 1, _n_tex)] + ([_u(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 2, _pads)] if v != &"trees" else []) + ([_u(RenderingDevice.UNIFORM_TYPE_IMAGE, 3, _c_tex)] if v == &"normal" else []), _shader[v], 0)
 	_probe_in = _rd.storage_buffer_create(PROBES * 16)
 	_probe_out = _rd.storage_buffer_create(PROBES * 4)
 	_sets[&"probe"] = _rd.uniform_set_create([_u(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 0, _probe_in), _u(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 1, _probe_out), _u(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 2, _pads)], _shader[&"probe"], 0)
@@ -878,6 +882,8 @@ func _rt_setup() -> void:
 func _publish() -> void:
 	_heights.texture_rd_rid = _h_tex
 	_normals.texture_rd_rid = _n_tex
+	_cover.texture_rd_rid = _c_tex
+	material.set_shader_parameter(&"land_cover", _cover)
 	material.set_shader_parameter(&"heights", _heights)
 	material.set_shader_parameter(&"normals", _normals)
 	for m in _plant_mat + _plant_far + _plant_thin + _odd_mats(): m.set_shader_parameter(&"heights", _heights)
@@ -1026,12 +1032,13 @@ func _rt_probe_done(data: PackedByteArray) -> void:
 func _exit_tree() -> void:
 	material.set_shader_parameter(&"heights", null)
 	material.set_shader_parameter(&"normals", null)
+	material.set_shader_parameter(&"land_cover", null)
 	for m in _plant_mat + _plant_far + _plant_thin + _odd_mats(): m.set_shader_parameter(&"heights", null)
 	_rock_material.set_shader_parameter(&"heights", null)
 	for rm in _reef_mat:
 		rm.set_shader_parameter(&"heights", null)
 	RenderingServer.call_on_render_thread(func() -> void:
 		for v in _sets: _rd.free_rid(_sets[v])
-		for r in [_h_tex, _n_tex, _probe_in, _probe_out, _pads]:
+		for r in [_h_tex, _n_tex, _c_tex, _probe_in, _probe_out, _pads]:
 			if r.is_valid(): _rd.free_rid(r)
 		for v in _shader: _rd.free_rid(_shader[v]))

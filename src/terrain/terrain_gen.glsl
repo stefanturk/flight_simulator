@@ -185,6 +185,18 @@ void main() {
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0, r32f) uniform restrict readonly image2DArray in_h;
 layout(set = 0, binding = 1, rgba16f) uniform restrict image2DArray io_n;
+layout(set = 0, binding = 3, rgba8) uniform restrict writeonly image2DArray out_c;
+// layers of noise from `size` metres down, leaving out what this tile is too coarse to hold; about 0..1
+float cover(vec3 q, float size, int count, float seed_) {
+	float sum = 0.0, amp = 1.0, all = 0.0;
+	for (int o = 0; o < count; o++) {
+		float k = smoothstep(pc.shape.w * 2.0, pc.shape.w * 4.5, size);
+		sum += noised(q / size + seed_ + float(o) * 7.7).x * amp * k;
+		all += amp;
+		size *= 0.41; amp *= 0.62;
+	}
+	return clamp(sum / all * 1.15 + 0.5, 0.0, 1.0);
+}
 vec3 cube(ivec2 px) { vec2 g = vec2(px - 1); return pc.origin.xyz + pc.du.xyz * g.x + pc.dv.xyz * g.y; }
 void main() {
 	ivec2 px = ivec2(gl_GlobalInvocationID.xy);
@@ -208,6 +220,8 @@ void main() {
 	// octahedral normal in xy, moisture in z, erosion in w
 	vec3 q = dir * R;
 	float moist = noised(q / (pc.shape.x * 0.42) + 91.0).x + 0.5 * noised(q / (pc.shape.x * 0.13) + 53.0).x + 0.22 * noised(q / 1400.0 + 31.0).x;
+	// what covers the land: thickets, dry patches, single shrubs, stony places
+	imageStore(out_c, ivec3(px, l), vec4(cover(q, 640.0, 5, 3.0), cover(q, 2300.0, 5, 47.0), cover(q, 34.0, 3, 19.0), cover(q, 380.0, 5, 83.0)));
 	n /= abs(n.x) + abs(n.y) + abs(n.z);
 	vec2 e = n.z >= 0.0 ? n.xy : (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
 	imageStore(io_n, ivec3(px, l), vec4(e, clamp(moist * 0.6 + 0.5, 0.0, 1.0), imageLoad(io_n, ivec3(px, l)).a));

@@ -5,6 +5,7 @@ render_mode cull_back, depth_draw_opaque, skip_vertex_transform;
 
 uniform sampler2DArray heights : filter_linear, repeat_disable;
 uniform sampler2DArray normals : filter_linear, repeat_disable;
+uniform sampler2DArray land_cover : filter_linear, repeat_disable; // thickets, dry patches, shrubs, stony places
 uniform float planet_radius = 100000.0;
 uniform sampler2DArray tex_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray tex_normal : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -171,6 +172,18 @@ void fragment() {
 		vec3 tint = wet_k < 0.5 ? mix(dry, mid, wet_k * 2.0) : mix(mid, lush, wet_k * 2.0 - 1.0);
 		g.alb = mix(g.alb, tint * lum, mix(0.45, 0.8, far_k) * (1.0 - bare * 0.7));
 		g.alb *= 0.78 + 0.5 * big;
+		// what makes a hillside read as land from afar: dry meadows, stony ridges, green gullies, heath and thickets
+		vec4 lc = textureLod(land_cover, vec3(tex_uv(v_uv), tile_center.w), 0.0);
+		float open_k = smoothstep(40.0, 300.0, dist);
+		float lum2 = dot(g.alb, vec3(0.3, 0.6, 0.1));
+		float dry_k = smoothstep(0.42, 0.66, lc.g + (lc.b - 0.5) * 0.10 - (moist - 0.5) * 0.35 + erosion * 0.10);
+		g.alb = mix(g.alb, vec3(1.75, 1.36, 0.70) * lum2, dry_k * 0.72);
+		float stony = smoothstep(0.56, 0.70, lc.a + erosion * 0.16 + smoothstep(0.97, 0.84, flat_) * 0.18 + (lc.b - 0.5) * 0.16);
+		g.alb = mix(g.alb, vec3(0.245, 0.200, 0.140) * (0.6 + 0.8 * lc.b), stony * 0.62 * open_k);
+		g.alb *= mix(1.0, 0.55, smoothstep(0.0, -0.65, erosion) * open_k);
+		float thick = smoothstep(0.545, 0.60, lc.r + (lc.b - 0.5) * 0.17 - erosion * 0.09 + (moist - 0.5) * 0.12) * (1.0 - stony);
+		float shrub = smoothstep(0.66, 0.74, lc.b + (lc.r - 0.5) * 0.35) * (1.0 - thick);
+		g.alb = mix(g.alb, vec3(0.040, 0.055, 0.021) * (0.55 + 0.9 * lc.b), (thick * 0.80 + shrub * 0.55) * open_k);
 		// forest floor, and the forest itself where trees are too far away to draw
 		g.alb = mix(g.alb, vec3(0.034, 0.052, 0.020) * (0.6 + big), wood * mix(0.35, 0.85, smoothstep(1200.0, 3600.0, dist)));
 		g.alb *= flora;
