@@ -20,6 +20,14 @@ class Site:
 	var lots := {} # in a city: which building stands on which plot
 	var city := false
 	var paid := 0 # waves already paid for
+	var bridges: Array[Dictionary] = [] # over a city, see high_city.gd
+	var isles: Array = [] # [place, radius, depth]
+	var flyers := {} # which flying cars use which street
+	var sky_cars: MultiMesh
+	var sky_ways: Array[bool] = [] # true when it flies across
+	var sky_paths: Array[Color] = [] # street, height, start, speed of each flying car
+	var tower := Vector3.ZERO # top of the control tower, beside the runway
+	var lost := {} # flying cars that were shot: number -> when
 	var falling: Array = [] # [solid, mesh, way it leans, rubble, next puff]
 
 var player: Player
@@ -256,6 +264,16 @@ func struck(a: Vector3, b: Vector3, much: float, team: int) -> bool:
 		var turn := s.node.basis.transposed()
 		var p := turn * (a - s.node.position)
 		var q := turn * (b - s.node.position)
+		if s.city:
+			var x := HighCity.on_bridge(s, p, q, 0.5)
+			if not x.is_empty():
+				x.hp -= much
+				if x.hp <= 0.0:
+					HighCity.drop(s, x, war)
+					if team == Unit.Team.YOU: player.law.did(player, "bridge", Callable(), s)
+				return true
+			if HighCity.in_isle(s, q, 0.0): return true
+			if team == Unit.Team.YOU and downtown and _lose_flyer(s, downtown.flyer_hit(s, p, q, 6.5)): return true
 		if minf(p.y, q.y) > tallest(s): continue
 		var from := Vector2(p.x, p.z)
 		var way := Vector2(q.x, q.z) - from
@@ -273,6 +291,23 @@ func struck(a: Vector3, b: Vector3, much: float, team: int) -> bool:
 			if o[4] <= 0.0: fell(s, i, team)
 			return true
 	return false
+
+
+## A flying car is hit. False if there was none.
+func _lose_flyer(s: Site, i: int) -> bool:
+	if i < 0: return false
+	s.lost[i] = war.clock
+	s.sky_cars.set_instance_transform(i, Folk.NOWHERE)
+	var at := s.node.transform * downtown.flyer(s, i)
+	war.fx.boom("air", at, 0.7)
+	war.fx.rubble(at, 0.6)
+	player.law.did(player, "flyer", func() -> void: _find_flyer(s, i), s)
+	return true
+
+
+func _find_flyer(s: Site, i: int) -> void:
+	s.lost.erase(i)
+	s.sky_cars.set_instance_transform(i, Transform3D.IDENTITY)
 
 
 func tallest(s: Site) -> float:
@@ -347,6 +382,14 @@ func _check_solids(s: Site) -> void:
 	var f := player.flight
 	if f.mode == Flight.Mode.WRECKED or s.solids.is_empty(): return
 	var l := s.node.basis.transposed() * (war.me() - s.node.position)
+	if s.city and f.mode == Flight.Mode.FLY and Vector2(l.x, l.z).length() < s.pad * 1.1:
+		if not HighCity.on_bridge(s, l, l + Vector3(0, 0.01, 0), 2.5).is_empty():
+			f.wreck("Hit a sky bridge")
+			return
+		if HighCity.in_isle(s, l, 2.0):
+			f.wreck("Hit a floating garden")
+			return
+		if downtown and _lose_flyer(s, downtown.flyer_hit(s, l, l + Vector3(0, 0.01, 0), 6.0)): player.hurt(18.0, war.me() + f.vel.normalized() * 5.0)
 	if l.y > tallest(s) or l.y < -20.0 or Vector2(l.x, l.z).length() > s.pad * 1.3: return
 	var here := Vector2(l.x, l.z)
 	for i: int in _near(s, here, here):
@@ -638,6 +681,8 @@ func update(dt: float) -> void:
 			s.node.transform = Transform3D(b * _axes(s), p)
 		if far < s.pad + 600.0: _check_solids(s)
 		if not s.falling.is_empty(): _step_falling(s, dt)
+		if s.city and s.node: HighCity.update(s, war, dt)
+		for i: int in s.lost.keys(): if war.clock - float(s.lost[i]) > 45.0: _find_flyer(s, i)
 		if s.boss:
 			s.boss.transform = Transform3D(b * _axes(s), p)
 			if dt > 0.0: s.boss.step(dt)

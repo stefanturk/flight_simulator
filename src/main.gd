@@ -189,6 +189,10 @@ func _find_place(kind: String) -> void:
 			frame.advance(q.x + float(opts.get("side", "0")), q.z + float(opts.get("back", "300")), 0.0)
 			l.world.clear()
 			print("  skyway %.1f km, highest %.0f m, legs up to %.0f m" % [l.long / 1000.0, Array(l.high).max(), range(l.high.size()).map(func(i: int) -> float: return l.high[i] - l.land[i]).max()])
+		if star.city > 1:
+			player.lift = SpaceLift.new()
+			add_child(player.lift)
+			player.lift.setup(player, c.sites.filter(func(s: Campaign.Site) -> bool: return s.city)[0] if c.sites.any(func(s: Campaign.Site) -> bool: return s.city) else c.sites[0])
 		player.landmarks = Landmarks.new()
 		add_child(player.landmarks)
 		player.landmarks.setup(c, star)
@@ -233,6 +237,12 @@ func _find_place(kind: String) -> void:
 		player.surprises = Surprises.new()
 		add_child(player.surprises)
 		await player.surprises.setup(player, star)
+		player.secrets = Secrets.new()
+		add_child(player.secrets)
+		player.secrets.fling.connect(func(to: int) -> void:
+			if Net.now: Net.now.jump(to)
+			_jump_to(to))
+		await player.secrets.setup(player)
 		if opts.has("meet"): # for pictures: duck, visitor or gold
 			var su := player.surprises
 			match opts.meet:

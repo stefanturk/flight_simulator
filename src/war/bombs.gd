@@ -20,7 +20,9 @@ var left := float(MOST)
 var falling: Array[Bomb] = []
 var aim: Unit # what the next one would go for
 var spot := Vector3.INF # where the next one would come down
+var ducks := false
 var _mesh: ArrayMesh
+var _duck: ArrayMesh
 var _side := 1.0
 
 
@@ -79,10 +81,28 @@ func drop() -> void:
 	b.vel = f.vel - f.basis.y * 4.0
 	b.goal = aim
 	b.node = MeshInstance3D.new()
-	(b.node as MeshInstance3D).mesh = _mesh
+	(b.node as MeshInstance3D).mesh = _toy() if ducks else _mesh
 	add_child(b.node)
 	falling.append(b)
-	war.fx.heard.append(["bomb_fall", b.pos, 0.8])
+	war.fx.heard.append(["quack" if ducks else "bomb_fall", b.pos, 0.8])
+
+
+func _toy() -> ArrayMesh:
+	if _duck: return _duck
+	var ball := SphereMesh.new()
+	ball.radius = 1.0
+	ball.height = 2.0
+	ball.radial_segments = 20
+	ball.rings = 10
+	for x: Array in [[Color(1.0, 0.72, 0.03), [[Vector3.ZERO, Vector3(1.0, 0.75, 1.35)], [Vector3(0, 0.5, 1.15), Vector3(0.42, 0.4, 0.5)], [Vector3(0, 1.15, -0.8), Vector3.ONE * 0.65]]], [Color(1.0, 0.25, 0.02), [[Vector3(0, 1.05, -1.45), Vector3(0.38, 0.1, 0.34)]]], [Color(0.01, 0.01, 0.01), [[Vector3(0.35, 1.35, -1.31), Vector3.ONE * 0.12], [Vector3(-0.35, 1.35, -1.31), Vector3.ONE * 0.12]]]]:
+		var st := SurfaceTool.new()
+		for q: Array in x[1]: st.append_from(ball, 0, Transform3D(Basis.from_scale(q[1]), q[0]))
+		_duck = st.commit(_duck) if _duck else st.commit()
+		var m := StandardMaterial3D.new()
+		m.albedo_color = x[0]
+		m.roughness = 0.35
+		_duck.surface_set_material(_duck.get_surface_count() - 1, m)
+	return _duck
 
 
 func clear() -> void:
@@ -125,6 +145,7 @@ func _burst(b: Bomb) -> void:
 		war.fx.rubble(b.pos, 1.6)
 		war.fx.blaze(b.pos, 20.0, 1.3)
 	war.fx.heard.append(["bomb", b.pos, 2.5])
+	if ducks: war.fx.heard.append(["quack", b.pos, 3.0])
 	war.fx.shake = maxf(war.fx.shake, 0.7 * clampf(1.0 - b.pos.distance_to(war.me()) / 700.0, 0.0, 1.0))
 	for u in war.units.duplicate():
 		if not u.alive or u.falling >= 0.0 or not war.hostile(0, u.team) or u.spec.move == "fixed": continue

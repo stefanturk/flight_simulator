@@ -323,7 +323,7 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 				var sky := p.skyway
 				if sky == null or sky.links.is_empty() or p.folk == null: return
 				var l := sky.links[0]
-				if p.time < 0.35:
+				if p.time > 0.06 and p.time < 0.35:
 					var to := Vector3.ZERO
 					var way := Vector3.FORWARD
 					if what == "road":
@@ -361,6 +361,46 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 					p.flight.altitude = to.y
 					p.flight.basis = Basis.looking_at(way.normalized())
 					p.flight.vel = way.normalized() * (95.0 if what != "balloon" else 70.0)
+					p._look = p.flight.basis
+				_hold(p.flight, p.flight.altitude)
+		"lanterns", "whale", "slab", "dough", "bridge", "lift": # beside something, for pictures
+			return func(p: Player) -> void:
+				var x := p.secrets
+				if x == null: return
+				var to := Vector3.INF
+				var way := Vector3.FORWARD
+				var s := p.campaign.sites[0]
+				if what == "whale":
+					if x.whale_state == "away" and p.time > 0.2: x.call_whale(p)
+					if x.whale_state == "here":
+						if p.time < 0.4: x._whale_for = 5.0
+						to = x._whale_at - x._whale_way * 120.0 - x._whale_way.cross(Vector3.UP) * 75.0 + Vector3(0, 14, 0)
+						way = x._whale_way.rotated(Vector3.UP, 0.25)
+				elif p.time > 0.1 and p.time < 0.5:
+					if what == "lanterns":
+						s.state = "friend"
+						p.war.locals_hostile = false
+						to = s.node.position + s.node.basis.z * 520.0 + Vector3(0, 230, 0)
+						way = -s.node.basis.z
+					elif what == "slab" and not x.slab_at.is_empty():
+						to = x.slab.position + x.slab.basis.z * 170.0 + x.slab.basis.x * 40.0
+						way = -x.slab.basis.z
+					elif what == "dough" and not x.dough_at.is_empty():
+						way = -x.doughnut.basis.z
+						to = x.doughnut.position - way * 125.0 + x.doughnut.basis.x * 14.0
+					elif what == "bridge" and not s.bridges.is_empty():
+						var b: Dictionary = s.bridges[0]
+						way = s.node.basis * ((b.b as Vector3) - (b.a as Vector3)).cross(Vector3.UP).normalized()
+						to = s.node.transform * (((b.a as Vector3) + (b.b as Vector3)) * 0.5) - way * 90.0 + Vector3(0, 22, 0)
+					elif what == "lift" and p.lift:
+						to = p.lift.position + Vector3(260, 150, 520)
+						way = (p.lift.position + Vector3(0, 190, 0) - to).normalized()
+				if to.is_finite():
+					p.frame.advance(to.x, to.z, 0.0)
+					if what == "whale": x._whale_at -= Vector3(to.x, 0, to.z)
+					p.flight.altitude = to.y
+					p.flight.basis = Basis.looking_at(way.normalized())
+					p.flight.vel = way.normalized() * 40.0
 					p._look = p.flight.basis
 				_hold(p.flight, p.flight.altitude)
 		"field": # takes a hit on the force field, for pictures

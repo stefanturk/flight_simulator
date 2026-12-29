@@ -75,3 +75,18 @@ a=t(.55); n=rng.standard_normal(len(a)); f=np.cumsum(np.interp(a,[0,.06,.2,.27,.
 a=t(2.6); f=np.cumsum(780+330*np.sin(2*np.pi*1.5*a-1.5))/R; save("siren",(np.sin(2*np.pi*f)+.45*np.sin(6*np.pi*f)+.2*np.sin(10*np.pi*f))*np.minimum(a*5,1)*np.minimum((2.6-a)*1.6,1))
 a=t(.55); save("horn",sum(np.sign(np.sin(2*np.pi*q*a))*.35+np.sin(2*np.pi*q*a)+.5*np.sin(4*np.pi*q*a) for q in (415,523))*np.minimum(a*70,1)*np.minimum((.55-a)*18,1))
 a=t(2.0); n=rng.standard_normal(len(a)); save("burst",band(n,300,7000)*np.exp(-a*40)*6+band(n,250,1500)*np.minimum(a*20,1)*np.exp(-a*2.2)*(1+.6*np.sin(2*np.pi*(17*a+4*a*a)))*1.6)
+# ---- things nobody tells you about
+a=t(9.0); x=np.zeros(len(a))
+for at,d,f0,f1,v in ((0,3.2,150,92,1),(2.9,1.6,210,330,.7),(4.6,2.6,300,120,.8),(6.6,2.2,95,140,.9)):
+    b=np.clip((a-at)/d,0,1); on=np.sin(np.pi*b)**.6*(a>=at)*(a<at+d); f=np.cumsum(f0+(f1-f0)*b**1.4+5*np.sin(2*np.pi*4.2*a))/R
+    x+=v*on*(np.sin(2*np.pi*f)+.5*np.sin(4*np.pi*f+.4)+.22*np.sin(6*np.pi*f)+.1*np.sin(10*np.pi*f))
+y=x.copy()
+for k,g in ((.31,.5),(.53,.4),(.89,.32),(1.37,.22)): q=int(R*k); y[q:]+=g*x[:-q]
+save("whale",y*np.minimum((9-a)*1.2,1))
+a=t(5.4); save("choir",sum(np.sin(2*np.pi*f*a+1.6*np.sin(2*np.pi*v*a+f))*(.7+.3*np.sin(2*np.pi*v*.7*a+f)) for f,v in ((220,4.1),(233,4.7),(247,3.6),(262,5.2),(277,4.4),(311,3.9),(440,5.0),(466,4.5),(494,4.9)))*np.sin(np.pi*a/5.4)**1.2)
+a=t(1.6); n=rng.standard_normal(len(a)); save("echo",np.sin(2*np.pi*np.cumsum(900*np.exp(-a*2.4)+80)/R)*np.exp(-a*2.2)*np.minimum(a*20,1)+band(n,1500,8000)*np.exp(-a*6)*.8)
+a=t(1.5); x=np.zeros(len(a))
+for i,f in enumerate((523,659,784,1047,1319)): b=np.maximum(a-i*.09,0); x+=(a>=i*.09)*(np.sin(2*np.pi*f*b)+.35*np.sin(6*np.pi*f*b))*np.exp(-b*5)
+save("yum",x)
+a=t(1.7); n=rng.standard_normal(len(a)); x=np.sign(np.sin(2*np.pi*np.cumsum(120+25*np.sin(2*np.pi*2.2*a)+15*np.sin(2*np.pi*5.1*a))/R)); syl=np.clip(np.sin(2*np.pi*4.6*a)+.35,0,1)*(a>.12)*(a<1.5)
+save("radio",(band(x,500+0,1900)*syl*2+band(n,900,3000)*.28)*((a>.02)&(a<1.62))+band(n,900,4000)*((a>1.55)&(a<1.64)))

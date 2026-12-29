@@ -68,6 +68,8 @@ var surprises: Surprises
 var skyway: Skyway
 var folk: Folk
 var law := Law.new()
+var lift: SpaceLift
+var secrets: Secrets
 var _bare := -1e9 # the ground without the skyway on it
 var field := 0.0 # force field: takes hits before the hull does, and comes back by itself
 var field_most := 0.0
@@ -114,6 +116,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if not k.pressed or k.echo or autopilot.is_valid():
 		return
+	if secrets: secrets.key(k.physical_keycode)
 	if shop.site and k.physical_keycode in [KEY_A, KEY_D, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 		if k.physical_keycode == KEY_A: shop.move(-1)
 		elif k.physical_keycode == KEY_D: shop.move(1)
@@ -165,6 +168,7 @@ func _read_keys(dt: float) -> void:
 func step(delta: float) -> void:
 	if rewinding > 0.0:
 		_step_rewind(delta)
+		if secrets: secrets.update(delta, self)
 		return
 	time += delta
 	if autopilot.is_valid():
@@ -223,12 +227,14 @@ func step(delta: float) -> void:
 	if campaign: campaign.update(delta)
 	if skyway: skyway.update()
 	if folk: folk.update(delta, self)
+	if lift: lift.update(delta, self)
 	law.update(delta, self)
 	shop.update(self)
 	earned_for = maxf(earned_for - delta, 0.0)
 	if landmarks: landmarks.update(self)
 	stunts.update(delta, self)
 	if surprises: surprises.update(delta, self)
+	if secrets: secrets.update(delta, self)
 	if sky_life: sky_life.update(delta, self)
 	if halo: halo.update(delta, self)
 	if hollow: hollow.update(delta, self)

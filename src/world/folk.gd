@@ -247,10 +247,10 @@ func _airship() -> ArrayMesh:
 		for k: int in [0, 1, 2, 0, 2, 3]: add.call(pts[k], -nm, c, Vector2(w - uv[k].x, uv[k].y))
 	for i in 4: # fins
 		var o := Vector3(cos(PI * 0.25 + i * PI * 0.5), sin(PI * 0.25 + i * PI * 0.5), 0)
-		quad.call(o * 9.0 + Vector3(0, 0, 40), o * 25.0 + Vector3(0, 0, 57), o * 25.0 + Vector3(0, 0, 72), o * 5.0 + Vector3(0, 0, 70), Color(0, 0, 0.5), 20.0, 20.0)
+		quad.call(o * 10.0 + Vector3(0, 0, 45), o * 20.5 + Vector3(0, 0, 60), o * 20.5 + Vector3(0, 0, 73), o * 4.0 + Vector3(0, 0, 71), Color(0, 0, 0.5), 20.0, 20.0)
 	for s: float in [-1.0, 1.0]: # the lit banners, just off the skin
 		var x := s * (SHIP_WIDE + 0.25)
-		quad.call(Vector3(x, -5.5, 26.0 * s), Vector3(x, -5.5, -26.0 * s), Vector3(x, 5.5, -26.0 * s), Vector3(x, 5.5, 26.0 * s), Color(1, 0, 0), 52.0, 11.0)
+		quad.call(Vector3(x, -4.5, -14.0 + 19.0 * s), Vector3(x, -4.5, -14.0 - 19.0 * s), Vector3(x, 4.5, -14.0 - 19.0 * s), Vector3(x, 4.5, -14.0 + 19.0 * s), Color(1, 0, 0), 38.0, 11.0)
 		for z: float in [-18.0, 14.0]: # engines
 			for k in 4:
 				var a := k * PI * 0.5 + PI * 0.25

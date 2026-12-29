@@ -213,6 +213,7 @@ func _compass(cam: Campaign, s: Vector2, k: float) -> void:
 	if player.halo and not old.has("Halo"): list.append([player.halo.position, "?", "Something huge", SECRET, 1.0])
 	if player.hollow and not old.has("Hollow"): list.append([player.hollow.position, "?", "A strange moon", SECRET, 1.0])
 	if player.gates and not player.gates.open: list.append([player.gates._rings[0].position, "?", "Old stones", SECRET, 1.0])
+	if player.lift and not player.lift.reached: list.append([player.lift.position, "?", "A cable into the sky", SECRET, 1.0])
 	if player.oddity and not player.oddity.got: list.append([player.frame.to_world(player.oddity.at[0], player.oddity.at[1], player.oddity.at[2]), "?", "Something that should not be here", SECRET, 1.0])
 	if player.surprises and not player.surprises.duck_at.is_empty() and not player.surprises.duck_met:
 		var d := player.surprises.duck_at

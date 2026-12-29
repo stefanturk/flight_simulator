@@ -6,13 +6,14 @@ uniform float span = 1000.0;
 uniform float bend = 100000.0;
 uniform vec3 trim : source_color = vec3(0.1, 0.7, 0.8);
 uniform float night = 0.0;
+uniform float clock = 0.0; // the same clock as city.gd, which works out who was hit
 varying vec3 v_p;
 varying float v_way;
 void vertex() {
 	v_p = VERTEX;
 	v_way = sign(INSTANCE_CUSTOM.w);
 	float reach = sqrt(max(span * span - INSTANCE_CUSTOM.x * INSTANCE_CUSTOM.x, 1.0));
-	float s = fract(INSTANCE_CUSTOM.z + TIME * INSTANCE_CUSTOM.w / (2.0 * reach)) * 2.0 - 1.0;
+	float s = fract(INSTANCE_CUSTOM.z + clock * INSTANCE_CUSTOM.w / (2.0 * reach)) * 2.0 - 1.0;
 	float small = smoothstep(1.0, 0.94, abs(s));
 	vec3 v = VERTEX * small;
 	if (v_way < 0.0) v.z = -v.z;

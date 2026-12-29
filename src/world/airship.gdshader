@@ -21,7 +21,7 @@ void fragment() {
 		glow = mix(trim, vec3(1.0, 0.75, 0.35), step(0.5, h21(floor(letter / 7.0)))) * (0.05 + on * led * 1.5) * mix(1.5, 2.4, night);
 	} else if (COLOR.b > 0.25) {
 		col = vec3(0.09, 0.095, 0.10);
-		if (COLOR.b < 0.75) col = trim * 0.35 + 0.05;
+		if (COLOR.b < 0.75) { float out_ = length(v_p.xy); col = mix(vec3(0.40, 0.41, 0.42), trim * 0.22 + 0.03, step(16.5, out_)) * (0.86 + 0.14 * step(0.08, fract(out_ / 2.6))) * (0.9 + 0.1 * step(0.1, fract(v_p.z / 3.1))); }
 		float win = step(0.35, fract(UV.x / 1.6)) * step(1.6, UV.y) * step(UV.y, 3.2) * step(abs(v_p.x), 3.6) * step(2.4, abs(v_p.x)) * step(0.75, COLOR.b);
 		glow = vec3(1.0, 0.75, 0.45) * win * mix(0.05, 1.6, night);
 		if (COLOR.g > 0.5) glow = v_p.y < -20.0 ? vec3(0.9, 0.95, 1.0) * mix(1.0, 7.0, night) : vec3(8.0, 0.3, 0.2) * smoothstep(0.5, 0.9, sin(TIME * 2.3));

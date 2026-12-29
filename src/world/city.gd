@@ -14,10 +14,14 @@ var street := ShaderMaterial.new()
 var cars := ShaderMaterial.new()
 var ring := StandardMaterial3D.new()
 var rings: Array[Node3D] = []
+var high := HighCity.new(self)
+var clock := 0.0
+var bend := 100000.0
 
 
 func _init(builder: Builder, world_seed: int, radius: float) -> void:
 	b = builder
+	bend = radius
 	var rng := RandomNumberGenerator.new()
 	rng.seed = world_seed * 17 + 11
 	var other := Color.from_hsv(fposmod(b.trim.h + rng.randf_range(0.3, 0.55), 1.0), 0.85, 1.0)
@@ -169,7 +173,8 @@ func build(s: Campaign.Site, rng: RandomNumberGenerator, radius: float) -> void:
 		mi.multimesh = mm
 		s.node.add_child(mi)
 	s.node.add_child(_ground(radius))
-	s.node.add_child(_traffic(rng))
+	s.node.add_child(_traffic(rng, s))
+	high.build(s, rng)
 	if not tallest.is_empty():
 		for i in 3:
 			var t := TorusMesh.new()
@@ -208,7 +213,7 @@ func _ground(radius: float) -> MeshInstance3D:
 	return mi
 
 
-func _traffic(rng: RandomNumberGenerator) -> MultiMeshInstance3D:
+func _traffic(rng: RandomNumberGenerator, s: Campaign.Site) -> MultiMeshInstance3D:
 	var box := BoxMesh.new()
 	box.size = Vector3(4.2, 1.7, 11.0)
 	box.material = cars
@@ -226,7 +231,11 @@ func _traffic(rng: RandomNumberGenerator) -> MultiMeshInstance3D:
 		if not across_x and absf(line) < AVENUE: line = signf(line + 0.1) * LOT * 2.0
 		mm.set_instance_transform(i, Transform3D.IDENTITY)
 		mm.set_instance_color(i, Color(1.0 if across_x else 0.0, 0, 0))
-		mm.set_instance_custom_data(i, Color(line + way * 6.0, 26.0 + 34.0 * (rng.randi() % 6) + way * 6.0, rng.randf(), way * rng.randf_range(32.0, 58.0)))
+		s.sky_paths.append(Color(line + way * 6.0, 26.0 + 34.0 * (rng.randi() % 6) + way * 6.0, rng.randf(), way * rng.randf_range(32.0, 58.0)))
+		mm.set_instance_custom_data(i, s.sky_paths[i])
+		s.sky_ways.append(across_x)
+		s.flyers.get_or_add(Vector2i(int(across_x), roundi(line / LOT)), []).append(i)
+	s.sky_cars = mm
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.custom_aabb = AABB(Vector3(-PAD, -30, -PAD), Vector3(PAD * 2.0, 320, PAD * 2.0))
@@ -234,7 +243,32 @@ func _traffic(rng: RandomNumberGenerator) -> MultiMeshInstance3D:
 	return mi
 
 
+## Where a flying car is now, in site space. The same sum as in traffic.gdshader.
+func flyer(s: Campaign.Site, i: int) -> Vector3:
+	var c := s.sky_paths[i]
+	var reach := sqrt(maxf(pow(PAD - 40.0, 2.0) - c.r * c.r, 1.0))
+	var z := (fposmod(c.b + clock * c.a / (2.0 * reach), 1.0) * 2.0 - 1.0) * reach
+	var v := Vector3(c.r, c.g, z)
+	if s.sky_ways[i]: v = Vector3(v.z, v.y, -v.x)
+	v.y -= (v.x * v.x + v.z * v.z) / (2.0 * bend)
+	return v
+
+
+## The flying car that a line from a to b touches, or -1. Site space.
+func flyer_hit(s: Campaign.Site, a: Vector3, c: Vector3, room: float) -> int:
+	if s.sky_cars == null or minf(a.y, c.y) > 240.0: return -1
+	var p := (a + c) * 0.5
+	for key: Vector2i in [Vector2i(0, roundi(p.x / LOT)), Vector2i(1, roundi(-p.z / LOT))]:
+		for i: int in s.flyers.get(key, []):
+			if s.lost.has(i): continue
+			var q := flyer(s, i)
+			if absf(q.y - p.y) < 40.0 and Geometry3D.get_closest_point_to_segment(q, a, c).distance_to(q) < room: return i
+	return -1
+
+
 func update(dt: float, night: float) -> void:
+	clock = fmod(clock + dt, 36000.0)
+	cars.set_shader_parameter(&"clock", clock)
 	for m: ShaderMaterial in [glass, street, cars]: m.set_shader_parameter(&"night", night)
 	for i in rings.size():
 		if not is_instance_valid(rings[i]): continue

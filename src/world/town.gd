@@ -101,6 +101,7 @@ func build(s: Campaign.Site, rng: RandomNumberGenerator) -> void:
 							if rng.randf() < 0.85: tree.call(hx + rng.randf_range(-6, 1), z + e * rng.randf_range(2.0, 6.0), rng.randf_range(4.5, 11.0))
 					for k in 3: tree.call(x + rng.randf_range(-24, 24), z + rng.randf_range(-2, 2), rng.randf_range(5.0, 9.0))
 	put.call("mast", -44.0, 30.0 + rng.randf_range(-20.0, 20.0), 0.0)
+	if not s.solids.is_empty(): s.tower = Vector3(s.solids[-1][0], s.solids[-1][3], s.solids[-1][1])
 
 	# streets
 	var street := Builder.ink(Builder.STREET)

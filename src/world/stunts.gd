@@ -40,6 +40,7 @@ func update(dt: float, p: Player) -> void:
 	if _keep("Low", over < 13.0 and speed > 170.0, dt, 3.0): did(p, "Paint scraper", 6, 30.0)
 	if p.campaign and _gap(p, over): did(p, "Between the towers", 10, 20.0)
 	if p.skyway and p.skyway.under: did(p, "Under the skyway", 8, 25.0)
+	if p.campaign: _city(p)
 	if p.landmarks: _nature(p)
 
 
@@ -62,6 +63,22 @@ func _gap(p: Player, over: float) -> bool:
 			if gap < 38.0: sides[0 if to.dot(side) > 0.0 else 1] = true
 		if sides[0] and sides[1]: return true
 	return false
+
+
+## Under a sky bridge, or behind the water of a floating garden.
+func _city(p: Player) -> void:
+	for s in p.campaign.sites:
+		if s.node == null or not s.city: continue
+		var l := s.node.basis.transposed() * (p.war.me() - s.node.position)
+		if Vector2(l.x, l.z).length() > s.pad: continue
+		for x: Dictionary in s.bridges:
+			if x.fell >= 0.0: continue
+			var q := Geometry3D.get_closest_point_to_segment(Vector3(l.x, (x.a as Vector3).y, l.z), x.a, x.b)
+			var gap := q.y - l.y
+			if gap > 6.0 and gap < 45.0 and Vector2(q.x - l.x, q.z - l.z).length() < 7.0: did(p, "Under the sky bridge", 12, 8.0)
+		for x: Array in s.isles:
+			var d: Vector3 = l - (x[0] as Vector3)
+			if d.y < -float(x[2]) - 2.0 and d.y > -float(x[2]) - 45.0 and Vector2(d.x, d.z).length() < 16.0: did(p, "Under the floating garden", 15, 20.0)
 
 
 func _nature(p: Player) -> void:
