@@ -228,8 +228,8 @@ func update(dt: float, ship: Transform3D, aim: Vector3, ship_vel: Vector3, water
 	for i in bolts: # lightning, piece by piece
 		var q: Array = _bolts[_bolts.size() - 1 - i]
 		var span: Vector3 = q[1] - q[0]
-		var w: float = maxf(0.26, (q[0] as Vector3).length() * 0.0016) * float(q[3])
-		_mm.set_instance_transform(_mm.visible_instance_count - 1 - i, Transform3D(Basis.looking_at(span.normalized(), Vector3.UP if absf(span.normalized().y) < 0.98 else Vector3.RIGHT) * Basis.from_scale(Vector3(w, w, span.length() * 1.25)), (q[0] + q[1]) * 0.5))
+		var w: float = clampf(minf((q[0] as Vector3).distance_to(war.me()), (q[1] as Vector3).distance_to(war.me())) * 0.003, 0.05, 1.2) * float(q[3])
+		_mm.set_instance_transform(_mm.visible_instance_count - 1 - i, Transform3D(Basis.looking_at(span.normalized(), Vector3.UP if absf(span.normalized().y) < 0.98 else Vector3.RIGHT) * Basis.from_scale(Vector3(w, w, span.length() * 1.08)), (q[0] + q[1]) * 0.5))
 		_mm.set_instance_color(_mm.visible_instance_count - 1 - i, Color.WHITE)
 	for i in _mm.visible_instance_count - bolts:
 		var d: Vector3 = ((rounds[i][1] as Vector3) - ship_vel).normalized()
@@ -342,13 +342,13 @@ func _closest(from: Vector3, way: Vector3, reach: float, cone: float, but: Array
 
 
 func _fork(a: Vector3, b: Vector3, wide: float) -> void:
-	var n := clampi(int(a.distance_to(b) / 28.0), 3, 12)
+	var n := clampi(int(a.distance_to(b) / 16.0), 8, 18)
 	var side := (b - a).normalized().cross(Vector3.UP).normalized()
 	var over := side.cross((b - a).normalized())
 	var last := a
 	for i in range(1, n + 1):
-		var p := a.lerp(b, i / float(n))
-		if i < n: p += (side * randfn(0, 1) + over * randfn(0, 1)) * a.distance_to(b) * 0.022
+		var p := a.lerp(b, pow(i / float(n), 1.5)) # short pieces close to you, so they stay thin
+		if i < n: p += (side * randfn(0, 1) + over * randfn(0, 1)) * a.distance_to(b) * 0.022 * minf(i / 4.0, 1.0)
 		_bolts.append([last, p, 0.07, wide])
 		last = p
 

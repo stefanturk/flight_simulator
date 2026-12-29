@@ -14,7 +14,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 | Command, or / | Flares, against missiles |
 | Q | Next target (Tab too) |
 | E | Next weapon (G too) |
-| M | Star map: arrows choose, Enter jumps |
+| M | Map of the world you are on: arrows turn it, Enter sets a course. M again shows the stars: arrows choose, Enter jumps |
 | N | Fly with a friend on the same wifi |
 | Delete, held for a second | Go back in time about 9 seconds. Your damage goes back to what it was, and anything you bought since is refunded |
 | Enter | Start over after a crash |
@@ -51,7 +51,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Wars:** three powers fight over the galaxy whether you are there or not. The star map shows who owns what and where they fight. On such a world follow the crossed swords, and shoot at the side you want to fight: the other one hires you. Friends can be attacked without warning.
 - **Laser:** every town that trades sells one (120 salvage) until you own it. It is a solid beam that hits at once and burns while you hold Space, for about three seconds before it needs to cool.
 - **Three weapons fly with you.** The others wait in town: stop in any town that sells to you and open the shelf *Your weapons*. The one you choose takes the place of the one you are using.
-- **Your plane:** 28 paints, 7 engine colours and 12 rare parts. Changing between the ones you own is free in any town.
+- **Your plane:** put your own paint together for free on the shelf *Your plane*: pattern, three colours and finish. There are also 28 paints, 7 engine colours and 12 rare parts to find. Changing between the ones you own is free in any town.
 - **Repairs:** land in any town that is not your enemy (the green cross shows the nearest one). A full repair takes up to 20 seconds, and includes a new wing. Landing on open ground only patches you up to 60%. Nothing repairs you in the air, except the Mender ability.
 - **Parked, you are left alone** unless you shoot.
 - **Lost wing:** the plane leans that way. Steer against it and land.
@@ -66,6 +66,13 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Cities:** bridges between skyscrapers, floating gardens, and on the glass-tower worlds a cable into space.
 - **Secrets:** more than before, and no list of them here.
 - **Compass at the top:** houses are towns, diamonds are fleets and patrols, question marks are secrets. Green ones are settled.
+- **Jobs:** towns that trade with you have a shelf of them. Follow a squadron on a raid, deliver a parcel in time, fly a course of rings, or hunt a wanted raider. One at a time, and failing costs nothing.
+- **Hover jets** (150, in great markets): slow down and keep holding Down until the plane stops in the air. S sets it down anywhere, W lifts it straight off, A and D turn, Left and Right slide, Up flies on.
+- **Reasons to travel:** some worlds pay double salvage or sell at half price for a few jumps, and now and then a dreadnought sits over one (250 for sinking it). The star map shows them and the radio tells you.
+- **Raider posts:** radar dishes, fuel depots and signal towers. They take a while to destroy, pay well, and make raids smaller and slower. They are rebuilt after four days.
+- **Railways** join some towns or circle them. Trains can be derailed.
+- **Walls, moats and force fields** guard some towns.
+- **Weapon kinds:** cannons, spinners, scatterguns, rails, pulses, the laser, darts that chase, shells that burst beside planes, and lightning that jumps from one enemy to the next.
 - **Cruise** also works from about 2.7 km up when no enemies are near: hold Up.
 - **Surprises:** a golden raider that runs from you, and others you can find yourself.
 

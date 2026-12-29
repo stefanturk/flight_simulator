@@ -122,3 +122,12 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - Galaxy.carried: three weapons fly with you, the rest wait on the shelf "Your weapons".
 - The laser (Gear.LASER, "beam") is Guns._shine, not rounds; anything that looks at rounds should use guns.touches().
 - Pictures: front=front|sneak side=0|1, fly=guns gun=laser.
+
+## Maps, railways, jobs (2026-12-28)
+- hud.places() is the one list behind the compass, the radar and the planet map. outposts.gd: raider posts. railway.gd is a Skyway with trains. wards.gd: walls, moats, force fields.
+- jobs.gd: one job at a time, not saved. Shop shelf 5; markers come from Jobs.mark().
+- powers.gd also holds deals and the roaming dreadnought (a visiting "capital" site, planned last, that settling the world does not need).
+- Gear.DEALT is what shops and victories pick from; old lances in a save still work.
+- Flight._step_hover: hovering needs the upgrade "hover".
+- Style.own(): your own paint, look.paint = -2.
+- Pictures: world=1, stars=1, shop=1 shelf=5 fly=parked, race=1, hover=1, post=N, train=N, ward=wall|moat|shield, flagship=1.

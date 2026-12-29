@@ -97,7 +97,7 @@ func _lay_course(o: Dictionary) -> void:
 		_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_mat.albedo_color = Color(0.35, 0.55, 0.6)
 		_mat_next = _mat.duplicate()
-		_mat_next.albedo_color = Color(0.5, 3.4, 2.6)
+		_mat_next.albedo_color = Color(0.25, 1.25, 0.95)
 	var high := NAN
 	for i in RINGS:
 		var want := maxf(h[i], 0.0) + rng.randf_range(90.0, 210.0)

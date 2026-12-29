@@ -701,6 +701,8 @@ func _site_won(s: Campaign.Site, friendly: bool, c: Campaign) -> void:
 	var joins := Galaxy.new_pilot() if friendly and Galaxy.wing.is_empty() else ""
 	c.say("%s  %s.   New weapon:  %s   %s%s" % [s.title, Campaign.ending(s, friendly), g.name, Galaxy.where_is_it(), "      %s joins you as wingman" % joins if joins != "" else ""], 11.0)
 	if s.visiting:
+		(Galaxy.taken[Galaxy.here] as Dictionary).erase(s.title) # another may come here one day
+		if Galaxy.taken[Galaxy.here].is_empty(): Galaxy.taken.erase(Galaxy.here)
 		Powers.flagship = -1
 		Powers.flag_until = Powers.day + 3
 		player.earn(Powers.FLAG_PAY, "Dreadnought sunk")
@@ -930,6 +932,29 @@ func _process(delta: float) -> void:
 	if placing:
 		return
 	n += 1
+	if hud and not hud.map_open and n >= 60 and opts.has("stars"): # for pictures: the star map, a shelf of the shop, the ring course, hovering
+		for i in 5: Powers.tick()
+		hud.map_open = true
+		if Powers.flagship >= 0: hud.map_pick = Powers.flagship
+	if n == 60 and opts.has("shelf"):
+		for i in player.shop.offers.size():
+			if player.shop.offers[i].shelf == int(opts.shelf):
+				player.shop.pick = i
+				break
+	if n == 20 and opts.has("race"): player.jobs.take({"kind": "race", "from": player.campaign.sites[int(opts.get("site", "0"))], "time": 75.0, "seed": 4, "name": "The course", "pay": 55})
+	if n == 60 and opts.has("race") and not player.jobs.rings.is_empty():
+		var q := player.jobs._ring(0)
+		var to := player.jobs._ring(1) - q
+		var way := to.slide(Vector3.UP).normalized()
+		frame.advance(q.x - way.x * 230.0, q.z - way.z * 230.0, 0.0)
+		player.flight.altitude = player.jobs._ring(0).y + 14.0
+		player.flight.basis = Basis.looking_at(way, Vector3.UP)
+		player.flight.vel = way * 100.0
+		player._look = player.flight.basis
+	if n == 20 and opts.has("hover"):
+		player.flight.hover = true
+		player.flight.hovering = true
+		player.flight.vel = Vector3.ZERO
 	if opts.has("world") and n == 60:
 		hud.map_open = true
 		_enter_world()
