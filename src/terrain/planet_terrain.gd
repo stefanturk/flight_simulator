@@ -99,6 +99,7 @@ var hold := false
 var _probe_in: RID
 var _probe_out: RID
 var _probe_busy := false
+var answers := 0 # how many times the ground has been measured
 var _probe_mutex := Mutex.new()
 var _probe_result := PackedFloat32Array()
 
@@ -1189,6 +1190,7 @@ func _rt_probe_done(data: PackedByteArray) -> void:
 	_probe_mutex.lock()
 	_probe_result = data.to_float32_array()
 	_probe_mutex.unlock()
+	answers += 1
 	_probe_busy = false
 
 

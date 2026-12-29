@@ -307,6 +307,46 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 				if p.war.lock >= 1.0 and fmod(p.time, 3.0) < 0.02: p.war.fire_missile()
 				var m := p.war.incoming()
 				if not m.is_empty() and m[0].pos.distance_to(p.war.me()) < 900.0: p.war.drop_flares()
+		"play": # plays by itself: from town to town, fighting, with every kind of gun, bombs, and dives
+			var fight := get_pilot("fight", pl)
+			var o := {"town": 0, "gun": -1.0, "bomb": 0.0, "since": 0.0}
+			return func(p: Player) -> void:
+				var fl := p.flight
+				if p.time > o.gun: # another gun every twelve seconds
+					o.gun = p.time + 12.0
+					var kinds := Gear.FAMILIES.keys() + ["laser"]
+					var k: String = kinds[int(p.time / 12.0) % kinds.size()]
+					var g: Dictionary = (Gear.LASER if k == "laser" else Gear.FAMILIES[k]).duplicate()
+					if k != "laser": g.family = k
+					if not g.has("color"): g.color = [1.0, 0.5, 0.2]
+					if not g.has("name"): g.name = k
+					p.guns.use(g)
+				var foe := p.war.nearest_foe(4500.0, false, true)
+				if foe and p.war.mark == null and p.time - float(o.since) > 25.0: foe = null # cannot find it: on to the next town
+				if foe:
+					fight.call(p)
+					if p.war.bombs.aim and p.time > float(o.bomb):
+						o.bomb = p.time + 4.0
+						p.war.bombs.drop()
+					if p.war.mark: o.since = p.time
+					return
+				o.since = p.time - 20.0 if p.time - float(o.since) > 25.0 else o.since
+				p.guns.firing = false
+				if p.campaign == null or p.campaign.sites.is_empty():
+					_hold(fl, maxf(fl.ground, fl.water) + 400.0)
+					return
+				var s: Campaign.Site = p.campaign.sites[int(o.town) % p.campaign.sites.size()]
+				var to := p.campaign.place(s) - p.war.me()
+				var flat := Vector2(to.x, to.z).length()
+				if flat < 1200.0:
+					o.town += 1
+					p.set_meta("towns", int(p.get_meta("towns", 0)) + 1)
+				var l := fl.basis.transposed() * to.normalized()
+				fl.turn = clampf(l.x * 3.0 if l.z < 0.0 else signf(l.x), -1.0, 1.0)
+				fl.throttle = 0.8
+				fl.faster = flat > 4000.0
+				_hold(fl, maxf(maxf(fl.ground, fl.water) + 260.0, s.height + (760.0 if s.city else 300.0)))
+				if fl.altitude - maxf(fl.ground, fl.water) < 140.0: fl.pitch = 0.9
 		"hurt", "dying": # badly hit, for pictures
 			return func(p: Player) -> void:
 				if p.time < 0.1:

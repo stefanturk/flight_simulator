@@ -753,7 +753,7 @@ func _ask_ground() -> void:
 				if not p.still and ask.size() < 26:
 					ask.append(_dir_at(p.node.position.x + p.vel.x * 0.04, p.node.position.z + p.vel.z * 0.04))
 					_probe_piece.append(p)
-	for r in guns.rounds + (guns.sense if guns.beaming else []):
+	for r in war.bombs.falling.slice(0, 3).map(func(b: Bombs.Bomb) -> Array: return b.ask) + guns.rounds + (guns.sense if guns.beaming else []):
 		if ask.size() < 32:
 			ask.append(_dir_at(r[0].x + r[1].x * 0.05, r[0].z + r[1].z * 0.05))
 			_probe_round.append(r)
@@ -771,13 +771,15 @@ func _ask_ground() -> void:
 
 
 var _last_answer := PackedFloat32Array()
+var _last_count := 0
 func _read_ground() -> void:
 	var p := terrain.get_probes()
 	if p.size() < 32 or terrain._probe_busy:
 		return
-	if p == _last_answer:
+	if p == _last_answer and terrain.answers == _last_count: # level ground gives the same heights again and again: that is an answer too
 		return
 	_last_answer = p
+	_last_count = terrain.answers
 	if flight.mode != Flight.Mode.WRECKED:
 		flight.ground = p[0]
 		_bare = p[0]

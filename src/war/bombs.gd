@@ -8,6 +8,7 @@ class Bomb:
 	var goal: Unit
 	var age := 0.0
 	var node: Node3D
+	var ask: Array = [Vector3.ZERO, Vector3.ZERO, 0.0, NAN] # as guns ask: where, how fast, -, height of the ground there
 
 const RELOAD := 8.0
 const CATCH := 750.0 # how far from its natural fall it can still reach
@@ -61,7 +62,7 @@ func look() -> void:
 	spot = Vector3(f.vel.x * secs, _floor(), f.vel.z * secs)
 	var best := CATCH
 	for u in war.units:
-		if not u.alive or u.falling >= 0.0 or u.safe or u.spec.move not in ["land", "still", "sea", "deep"] or not war.fair(u): continue
+		if not u.alive or u.falling >= 0.0 or u.safe or u.hidden or u.spec.move not in ["land", "still", "sea", "deep"] or not war.fair(u): continue
 		var t := fall_time(here.y - u.pos.y, f.vel.y)
 		var off := Vector2(u.pos.x + u.vel.x * t - f.vel.x * t, u.pos.z + u.vel.z * t - f.vel.z * t).length()
 		if off < minf(best, 60.0 + t * t * 22.0): # low down there is no time to steer
@@ -117,7 +118,10 @@ func step(dt: float, moved: Vector3) -> void:
 	for b in falling:
 		b.age += dt
 		if b.goal and (not is_instance_valid(b.goal) or not b.goal.alive or b.goal.falling >= 0.0): b.goal = null
-		var bottom := b.goal.pos.y + 1.0 if b.goal else _floor()
+		b.ask[0] = b.pos
+		b.ask[1] = b.vel
+		var land: float = b.ask[3] if not is_nan(b.ask[3]) else war.player.flight.ground # under the bomb, not under you
+		var bottom := b.goal.pos.y + 1.0 if b.goal else maxf(land, war.player.flight.water)
 		if b.goal:
 			var t := maxf(fall_time(b.pos.y - bottom, b.vel.y), 0.05)
 			var need := (b.goal.pos + b.goal.vel * t - b.pos) / t
@@ -132,6 +136,8 @@ func step(dt: float, moved: Vector3) -> void:
 		if war.player.campaign and war.player.campaign.struck(a, b.pos, HURT * 3.0, Unit.Team.YOU): hit = true
 		if war.player.skyway and war.player.skyway.struck(a, b.pos): hit = true
 		if war.player.rail and war.player.rail.struck(a, b.pos): hit = true
+		if b.goal and b.age > 0.5 and not is_nan(b.ask[3]) and b.pos.y < land - 2.0 and b.pos.distance_to(b.goal.pos) > 45.0: hit = true # a hill in between
+		if war.blocks.cut(a, b.pos): hit = true
 		if hit: _burst(b)
 		else: keep.append(b)
 	falling = keep
@@ -139,7 +145,7 @@ func step(dt: float, moved: Vector3) -> void:
 
 func _burst(b: Bomb) -> void:
 	b.node.queue_free()
-	var wet: bool = b.goal != null and b.goal.spec.move in ["sea", "deep"] or b.goal == null and war.player.flight.ground < war.player.flight.water - 1.0
+	var wet: bool = b.goal != null and b.goal.spec.move in ["sea", "deep"] or b.goal == null and (b.ask[3] if not is_nan(b.ask[3]) else war.player.flight.ground) < war.player.flight.water - 1.0
 	war.fx.boom("splash" if wet else "ground", b.pos, 2.4)
 	if not wet:
 		war.fx.rubble(b.pos, 1.6)

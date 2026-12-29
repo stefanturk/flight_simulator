@@ -189,3 +189,10 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - thieves.gd, smugglers.gd, goods.gd, trinkets.gd. SPOILERS: Stefan finds the goods himself.
 - Pictures: `smugglers=ship|market` begins beside them, `thief=1` brings a thief at once, `goods=gnome,moustache` puts goods on.
 - Installing the version of that evening: one hidden start crashed in the engine's drawing step and the next hung until its time limit, both with empty logs. Six starts afterwards were fine. Cause unknown.
+
+## Solid things and the robot player (2026-12-29, late)
+- `src/war/blocks.gd`: one question, `cut(a, b)`: is anything solid between two places that is neither ground, house nor enemy? Used by all rounds, the laser, missiles, bombs and `War._look_at`. `roof()` keeps planes above giant rocks.
+- `Campaign.hides()` now counts ordinary towns too, for buildings of 20 m and more.
+- `War._bump()`: flying into other machines. Bombs measure the ground below themselves (`Bomb.ask`).
+- Bug found by the robot: `_read_ground()` skipped an answer equal to the last one. On the city planet, which is level, no enemy ever got its ground height or could be locked. `terrain.answers` counts the answers now.
+- `fly=play` + `watch=war`: see README. Oddities noted in the second after a crash come from going back in time, before new heights arrive.

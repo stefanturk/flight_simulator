@@ -328,7 +328,7 @@ func _closest(from: Vector3, way: Vector3, reach: float, cone: float, but: Array
 	var best: Unit = null
 	var least := 1e9
 	for u in war.units:
-		if not u.alive or u.falling >= 0.0 or u in but or not war.fair(u) or u.spec.move == "deep": continue
+		if not u.alive or u.falling >= 0.0 or u in but or u.hidden or not war.fair(u) or u.spec.move == "deep": continue
 		var to := u.pos - from
 		var far := to.length()
 		if far > reach: continue

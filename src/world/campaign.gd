@@ -436,7 +436,7 @@ func roof(at: Vector3) -> float:
 func hides(a: Vector3, b: Vector3) -> bool:
 	if metro: return metro.hides(a, b)
 	for s in sites:
-		if s.node == null or not s.city and s.wonder == null or s.solids.is_empty(): continue
+		if s.node == null or s.solids.is_empty(): continue
 		var turn := s.node.basis.transposed()
 		var p := turn * (a - s.node.position)
 		var q := turn * (b - s.node.position)
@@ -456,11 +456,28 @@ func hides(a: Vector3, b: Vector3) -> bool:
 		var k1 := minf(mid + half, 1.0)
 		for i: int in _near(s, from + way * k0, from + way * k1):
 			var o: Array = s.solids[i]
-			if o[5] >= 0.0: continue # fallen
+			if o[5] >= 0.0 or float(o[3]) < 20.0: continue # fallen, or a cottage
 			var c := Vector2(o[0], o[1])
 			var k := clampf((c - from).dot(way) / len2, 0.0, 1.0)
 			var y := lerpf(p.y, q.y, k)
 			if y < float(o[3]) and c.distance_to(from + way * k) < float(o[2]) * 0.85 * (1.0 - float(o[9]) * clampf(y / float(o[3]), 0.0, 1.0)): return true
+	return false
+
+
+## Is this place inside a building?
+func inside(at: Vector3) -> bool:
+	if metro: return metro.hides(at, at + Vector3(0, 0.5, 0))
+	for s in sites:
+		if s.node == null or s.solids.is_empty(): continue
+		var l := s.node.basis.transposed() * (at - s.node.position)
+		if s.wonder:
+			if l.length() < 4000.0 and s.wonder.bump(l) != "": return true
+			continue
+		if l.y < 0.0 or Vector2(l.x, l.z).length() > s.pad * 1.3 or l.y > tallest(s): continue
+		var here := Vector2(l.x, l.z)
+		for i: int in _near(s, here, here):
+			var o: Array = s.solids[i]
+			if o[5] < 0.0 and l.y < float(o[3]) and here.distance_to(Vector2(o[0], o[1])) < float(o[2]) * 0.9 * (1.0 - float(o[9]) * clampf(l.y / float(o[3]), 0.0, 1.0)): return true
 	return false
 
 

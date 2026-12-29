@@ -111,6 +111,9 @@ static func sight() -> float:
 const MOST_ATTACKERS := 2
 
 
+var blocks := Blocks.new(self)
+
+
 func _ready() -> void:
 	frame = player.frame
 	add_child(fx)
@@ -334,6 +337,7 @@ var slid := Vector3.ZERO # how far the world moved under us this frame
 func step(dt: float, moved: Vector3) -> void:
 	slid = moved
 	clock += dt
+	blocks.gather()
 	jam = maxf(jam - dt, 0.0)
 	hit_mark = maxf(hit_mark - dt * 5.0, 0.0)
 	kill_mark = maxf(kill_mark - dt * 1.6, 0.0)
@@ -386,6 +390,7 @@ func step(dt: float, moved: Vector3) -> void:
 	_step_mark(dt)
 	_step_gunner(dt)
 	bombs.step(dt, moved)
+	_bump(dt)
 	fx.pyres(units.filter(func(u: Unit) -> bool: return u.alive and u.falling >= 0.0 and u.spec.move == "air" and u.pos.length() < 5000.0).map(func(u: Unit) -> Array: return [u.pos, u.vel.normalized(), 1.0 if u.kind == "fighter" else 1.8]))
 	fx.update(dt, moved, player.cam.position)
 	# forget the long dead
@@ -491,6 +496,8 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 	var way := u.vel.normalized()
 	var floor_y := maxf(u.ground if not is_nan(u.ground) else 0.0, 0.0)
 	if player.campaign: floor_y += maxf(player.campaign.roof(u.pos), player.campaign.roof(u.pos + u.vel * 1.6))
+	var rocks := maxf(blocks.roof(u.pos), blocks.roof(u.pos + u.vel * 2.0))
+	floor_y = maxf(floor_y, rocks)
 	var over := u.height - floor_y
 	var fast: float = u.spec.fast
 	var want := way
@@ -584,6 +591,9 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 		want = want.slide(up).normalized() + up * clampf((room - over) / room * 2.2, 0.15, 1.6)
 		hard = 1.25
 	u.fly_toward(want.normalized(), fast, up, dt, hard)
+	if not is_nan(u.ground) and u.ground > 0.0 and u.height < u.ground + 7.0: # a steep slope: it slides up over it
+		u.pos += up * minf(u.ground + 7.0 - u.height, 260.0 * dt)
+		if u.vel.dot(up) < 0.0: u.vel = u.vel.slide(up)
 	return attackers
 
 
@@ -831,6 +841,9 @@ func hits(a: Vector3, b: Vector3, team: int, much: float, wide := 0.0, yours := 
 	if big and big.stops(b) or beast and beast.stops(b) or warden and warden.stops(b) or giant and giant.stops(b):
 		fx.boom("hit", a, 1.2)
 		return true
+	if blocks.cut(a, b):
+		fx.boom("hit", b, 1.0)
+		return true
 	return false
 
 
@@ -873,6 +886,9 @@ func _step_rounds(dt: float, moved: Vector3) -> void:
 		by_wing = false
 		by_gun = false
 		if struck: continue
+		if player.flight.ground > sea and b.y < player.flight.ground - 1.5 and Vector2(b.x, b.z).length_squared() < 14400.0: # into the ground close to you
+			fx.boom("hit", b, 0.7)
+			continue
 		if b.y < sea and a.y >= sea and player.flight.ground < sea:
 			if b.length() < 900.0: fx.boom("splash", b, 0.22 * float(r[6]))
 			continue
@@ -1105,10 +1121,16 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 			bang = true
 			buried = true
 		if m.age > 0.6 and player.flight.ground > 0.0 and m.pos.length() < 2500.0 and m.pos.y < player.flight.ground - 60.0: bang = true
-		if m.age > 0.4 and (big and big.stops(m.pos) or beast and beast.stops(m.pos) or warden and warden.stops(m.pos)): bang = true
-		if m.age > 0.3 and player.campaign and player.campaign.struck(a, m.pos, m.hurt * 2.2, m.team): bang = true
+		if m.age > 0.4 and (big and big.stops(m.pos) or beast and beast.stops(m.pos) or warden and warden.stops(m.pos) or giant and giant.stops(m.pos)): bang = true
+		if m.age > 0.3 and player.campaign and player.campaign.struck(a, m.pos, m.hurt * 2.2, m.team):
+			bang = true
+			buried = true
+		if m.age > 0.3 and not bang and blocks.cut(a, m.pos):
+			bang = true
+			buried = true
+		if buried and m.at_you and not m.fooled and far < 1500.0 and player.flight.mode == Flight.Mode.FLY: player.stunts.did(player, "Shook it off", 8, 6.0)
 		if bang:
-			fx.boom("ground" if buried and m.land > 0.0 else ("splash" if m.wet or m.pos.y < 1.0 else "air"), m.pos, 0.8)
+			fx.boom("ground" if buried and (is_nan(m.land) or m.land > 0.0) else ("splash" if m.wet or m.pos.y < 1.0 else "air"), m.pos, 0.8)
 			m.trail.on = false
 			m.node.visible = false
 			_spare.append(m.node)
@@ -1117,6 +1139,34 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 	by_torpedo = false
 	cause = "guns"
 	missiles = keep
+
+
+## You flew into somebody. Another plane comes off worse than you do; anything on the ground or the sea does not give way.
+func _bump(dt: float) -> void:
+	if player.flight.mode != Flight.Mode.FLY or not you_can_be_seen() or clock - _bumped < 1.0 and clock >= _bumped: return
+	for u in units:
+		if not u.alive or u.falling >= 0.0 or u.team == Unit.Team.YOU or u.remote or u.spec.move == "fixed" or u.spec.has("inert"): continue
+		var rel := u.pos - me()
+		var r := float(u.spec.r) * 0.85
+		if rel.length_squared() > pow(r + float(u.spec.half) + 40.0, 2.0): continue
+		var past := rel - (u.vel - player.flight.vel) * dt # where it was a moment ago, as you see it
+		var h := u.rot.z * float(u.spec.half)
+		var x := Geometry3D.get_closest_points_between_segments(past, rel, h, -h)
+		if x[0].distance_to(x[1]) > r + 1.0: continue
+		_bumped = clock
+		var at := rel * 0.5 + me()
+		if u.spec.move != "air":
+			player.flight.wreck("Hit a %s" % String(u.spec.say).to_lower())
+			if hostile(Unit.Team.YOU, u.team): hurt_unit(u, 90.0, Unit.Team.YOU)
+			return
+		fx.boom("air", at, 0.8)
+		fx.shake = maxf(fx.shake, 0.8)
+		player.hurt(minf(34.0, maxf(player.hull - 8.0, 0.0)), at) # never the last blow
+		if hostile(Unit.Team.YOU, u.team):
+			hurt_unit(u, 110.0, Unit.Team.YOU)
+			if (not u.alive or u.falling >= 0.0) and player.flight.mode == Flight.Mode.FLY: player.stunts.did(player, "Rammed it", 10, 20.0)
+		return
+var _bumped := -9.0
 
 
 ## Missiles coming at you, nearest first.
@@ -1282,7 +1332,7 @@ func _look_at(u: Unit, out: PackedVector3Array) -> void:
 		var l := p.length()
 		high.append(l - frame.radius)
 		out.append(frame.dir_to_planet(p / l))
-	_lines.append([u, high, player.campaign != null and player.campaign.hides(a, b)])
+	_lines.append([u, high, player.campaign != null and player.campaign.hides(a, b) or u.spec.move != "fixed" and blocks.cut(a, b)])
 
 
 func got_sight(p: PackedFloat32Array, from: int) -> void:

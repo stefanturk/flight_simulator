@@ -698,9 +698,54 @@ func _battle_check() -> void:
 			print("  %.1f s: you: %s" % [player.time, player.flight.wreck_reason])
 			player.rewind()
 	_cost += (Time.get_ticks_usec() - t0) / 5000.0
+	if opts.has("watch"): _watch((Time.get_ticks_usec() - t0) / 5000.0)
 	if player.time > float(opts.battle) or n > 9000:
 		print("battle: %.0f s, enemies left %d, deaths %d, hull %.0f, one step %.2f ms, rounds %d missiles %d" % [player.time, w.alive().filter(func(u: Unit) -> bool: return w.hostile(0, u.team)).size(), _deaths, player.hull, _cost / n, w.rounds.size(), w.missiles.size()])
+		if opts.has("watch"):
+			for k: String in _seen: print("  odd: %s, %d times, first at %s" % [k, _seen[k][0], _seen[k][1]])
+			print("  watched: towns %d, shots that landed %d, credits %d, slowest step %.1f ms, over 12 ms %d of %d" % [player.get_meta("towns", 0), player.guns.hits, Galaxy.salvage, _slowest, _slow_steps, n])
+			print("  enemies near %d looks: one in sight %d%%, marked %d%%, firing %d%%" % [_near[0], 100 * _near[2] / maxi(_near[0], 1), 100 * _near[1] / maxi(_near[0], 1), 100 * _near[3] / maxi(_near[0], 1)])
+			print("PASS watch" if _seen.is_empty() else "LOOK watch")
 		get_tree().quit()
+var _seen := {}
+var _near := [0, 0, 0, 0]
+var _slowest := 0.0
+var _slow_steps := 0
+
+
+## watch=1 with battle=: writes down whatever should never happen.
+func _watch(ms: float) -> void:
+	if n == 60 and opts.watch == "war": player.war.locals_hostile = true
+	if n < 60: return
+	var w := player.war
+	var f := player.flight
+	_slowest = maxf(_slowest, ms)
+	if ms > 12.0: _slow_steps += 1
+	var odd := func(what: String, about := "") -> void:
+		if not _seen.has(what): _seen[what] = [0, "%.0f s %s" % [player.time, about]]
+		_seen[what][0] += 1
+	if not f.vel.is_finite() or not is_finite(f.altitude) or not is_finite(player.hull) or not f.basis.is_finite(): odd.call("your numbers are broken")
+	if Galaxy.salvage < 0: odd.call("less than no credits")
+	if f.mode == Flight.Mode.FLY and f.ground > 3.0 and f.altitude < f.ground - 8.0 and not player.on_road(): odd.call("you are under the ground", "%.0f of %.0f" % [f.altitude, f.ground])
+	if w.mark and w.mark.hidden and w.mark.unseen > 1.6: odd.call("locked on to something hidden", w.mark.kind)
+	var near := w.units.filter(func(u: Unit) -> bool: return u.alive and u.falling < 0.0 and w.fair(u) and u.pos.length() < 3000.0)
+	if not near.is_empty():
+		_near[0] += 1
+		_near[1] += int(w.mark != null)
+		_near[2] += int(near.any(func(u: Unit) -> bool: return not u.hidden))
+		_near[3] += int(player.guns.firing)
+	for u in w.units:
+		if not u.pos.is_finite() or not u.vel.is_finite() or not u.rot.is_finite():
+			odd.call("broken numbers: " + u.kind)
+			continue
+		if not u.alive or u.falling >= 0.0 or is_nan(u.ground) or u.pos.length() > 6000.0: continue
+		if u.spec.move == "air":
+			if u.height < u.ground - 4.0 and u.ground > 0.0: odd.call("%s under the ground" % u.kind, "%.0f of %.0f, %.0f m away" % [u.height, u.ground, u.pos.length()])
+			if w.blocks.cut(u.pos, u.pos + Vector3(0, 1, 0)): odd.call("%s inside a rock" % u.kind, "%.0f m away" % u.pos.length())
+			if player.campaign and player.campaign.inside(u.pos): odd.call("%s inside a building" % u.kind, "%.0f m away" % u.pos.length())
+		elif u.spec.move in ["land", "still"] and absf(u.height - u.ground) > 12.0 and not (u.site is Campaign.Site and ((u.site as Campaign.Site).floats() or (u.site as Campaign.Site).form != "")): odd.call("%s off the ground" % u.kind, "%.0f of %.0f" % [u.height, u.ground])
+
+
 var _deaths := 0
 var _cost := 0.0
 

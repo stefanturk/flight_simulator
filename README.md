@@ -68,6 +68,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **At war with a world**, the same mayhem also pays.
 - **Fires:** bombs and falling towers set buildings alight, and fire jumps from one to the next. Skim just above water for a couple of seconds to fill your tank, then Option over the flames. Putting fires out cools the police down and fills your missiles.
 - **Every world builds its own way:** nine kinds of towns, from mud hives to glass shards, each in its own colours.
+- **Solid things:** giant rocks and trees, old gates, bridges, towers and mountains stop every shot and missile and hide whatever is behind them, for you and for your enemies. Lead a missile into one and it pays a little. Flying into another plane hurts you and finishes it; boats and tanks do not give way.
 - **Towns in the clouds, on mountains and under the sea:** the first float with a runway on top. The second have huge siege guns and cable cars. The third have boats and submarines: dive, and stop over the great dome to dock.
 - **Strange plants:** every world but Home has two kinds of its own. The soft ones burst and fill your afterburner. The rest are solid, and so is coral.
 - **Capitals:** the biggest town of every world, with a palace and the longest runway. The map marks it.
@@ -107,6 +108,7 @@ macOS opens Spotlight on Command + Space. If that gets in the way while you fire
 - Tests without graphics: `tools/battles.sh`, and `TEST=test_campaign`, `test_heist`, `test_galaxy`, `test_flight`, `test_capital`, `test_wing`, `test_halo`, `test_hollow`, `test_leviathan`, `test_gates`, `test_warden`, `test_storm`, `test_extras` or `test_net` before it; `TEST=all` runs every one
 - Build the app: `godot --headless --path . --export-release Mac`
 - Checks in the real game: `godot --path . -- shot=x keys=1 at=sea alt=3000`, `crash=1`, `lap=8`, `switch=1`, `title=saved menu=1`, `trial=12`; `friend=1` adds a pretend friend
+- The game plays itself: `godot --path . -- star=5 at=coast alt=700 fly=play battle=75 watch=war kit=1` (start it with `run_one` from `tools/one_copy.sh`). It fights at five times the speed and prints whatever should never happen.
 - Pictures: `tools/shot.sh "shot=name at=coast fly=reef alt=-60"`; manoeuvres are in `src/pilot.gd`
 - What each part costs: `godot --path . -- shot=x profile=1 at=coast fly=level alt=350`
 - Rebuild the ship: `blender -b --factory-startup -P tools/build_ship.py`; sounds: `python3 tools/make_sounds.py`
