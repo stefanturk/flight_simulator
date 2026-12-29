@@ -35,6 +35,8 @@ uniform float backscatter = 0.035;
 uniform float subsurface = 1.0;
 uniform float water_roughness = 0.035;
 uniform float reflection_strength = 1.0;
+uniform float cloud_cover = 0.0; // the game's own clouds (local change), so the sea mirrors them
+uniform vec2 cloud_drift = vec2(0.0);
 uniform bool screen_space_reflections = true;
 group_uniforms;
 
@@ -446,6 +448,14 @@ void fragment() {
 		vec3 R = normalize(vec3(r_raw.x, r_up, r_raw.z));
 		float horizon_occ = smoothstep(-0.12, 0.08, r_raw.y);
 		vec3 sky_refl = horizon_occ > 0.0 ? tw_sky_reflection_radiance(R) : vec3(0.0);
+		if (cloud_cover > 0.01) {
+			vec2 cq = (lag * 0.35 + R.xz / max(R.y, 0.09) * 1500.0) / 9000.0 + cloud_drift;
+			float cn = textureLod(detail_noise, cq, 1.0).x * 0.6 + textureLod(detail_noise, cq * 2.7 + 0.31, 1.0).y * 0.4;
+			float cl = smoothstep(0.66 - cloud_cover * 0.42, 0.86 - cloud_cover * 0.42, cn);
+			cl = mix(cl, cloud_cover, smoothstep(0.16, 0.03, R.y)); // towards the horizon they run together
+			vec3 white = vec3(dot(tw_sky_irradiance, vec3(0.3, 0.5, 0.2))) * vec3(0.98, 1.0, 1.03) * 1.15 + tw_sun_color * 0.045;
+			sky_refl = mix(sky_refl, white, cl * 0.85);
+		}
 		vec3 refl_col = mix(tw_horizon_color * 0.35, sky_refl, horizon_occ);
 		if (screen_space_reflections && r_raw.y < 0.45 && fresnel > 0.05) {
 			vec3 rv = normalize((VIEW_MATRIX * vec4(to_w * r_raw, 0.0)).xyz);
@@ -494,6 +504,15 @@ void fragment() {
 		vec3 foam_amb = tw_sky_irradiance * 0.95 * 0.85 * foam_intensity;
 
 		vec3 water = mix(transmitted, refl_col, fresnel);
+		// surf (local change): rolling lines of foam where the water is thin, worked out from what is seen below it
+		if (has_floor) {
+			float thin = max(pos_alt - q0_y, 0.0);
+			float wob = textureLod(detail_noise, lag / 53.0, 0.0).x * 5.0 + textureLod(detail_noise, lag / 17.0, 0.0).y * 2.0;
+			float roll = 0.5 + 0.5 * sin(thin * 2.6 + tw_wind.w * 0.9 + wob);
+			float surf = smoothstep(3.4, 0.2, thin) * pow(roll, 3.0) + smoothstep(0.7, 0.05, thin) * 0.8;
+			surf *= smoothstep(1.02 - surf * 0.75, 1.12 - surf * 0.55, pattern + 0.25 + far * 0.2) * smoothstep(3500.0, 900.0, dist);
+			f = max(f, tw_sat(surf) * 0.92);
+		}
 		emission = mix(water, foam_amb, f);
 
 		// soft edge where the water thins out on the shore

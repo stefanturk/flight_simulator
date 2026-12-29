@@ -83,7 +83,9 @@ func _ready() -> void:
 	ocean.lod_levels = 14
 	# clear tropical water, so a dive stays blue instead of going black
 	ocean.appearance = TidewaterWaterAppearance.new()
-	ocean.appearance.absorption = star.sea
+	ocean.appearance.absorption = star.sea + Vector3(0.03, 0.006, 0.016) # a little green, or the deep is ink
+	ocean.appearance.scattering = Vector3(0.016, 0.034, 0.038) # turquoise shallows, and deep water that is not ink
+	ocean.appearance.backscatter = 0.10
 	add_child(ocean)
 	terrain = PlanetTerrain.new()
 	PlanetTerrain.skip = opts.get("skip", "")
@@ -951,6 +953,10 @@ func _process(delta: float) -> void:
 	sky.sun_override = sun
 	if player: player.sun_height = sun.y
 	var glow := _dull(sky.get_sky_irradiance())
+	var sea_look := ocean.get_water_material()
+	if sea_look:
+		sea_look.set_shader_parameter(&"cloud_cover", air.coverage)
+		sea_look.set_shader_parameter(&"cloud_drift", Vector2(clock * 0.0012, clock * 0.0007))
 	air.update(frame, cam.global_position, sun, sky.sun_illuminance, glow * (1.0 + (player.storm.flash * 1.3 if player and player.storm else 0.0)), clock)
 	if film and player:
 		for b: Array in player.war.fx.bangs: film.wave(b[0], b[1])
