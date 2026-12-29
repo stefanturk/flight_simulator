@@ -266,16 +266,19 @@ func _find_place(kind: String) -> void:
 		for s in c.sites: print("  %s %s %.1f km away, %.0f m up" % [s.kind, s.title, c.place(s).length() / 1000.0, s.height])
 		player.campaign = c
 		mark("volcano, gorge")
-		player.skyway = Skyway.new()
-		add_child(player.skyway)
-		await player.skyway.setup(c)
-		if opts.has("legs"):
+		var round_city := c.sites.any(func(s: Campaign.Site) -> bool: return s.form == "district")
+		if not round_city:
+			player.skyway = Skyway.new()
+			add_child(player.skyway)
+			await player.skyway.setup(c)
+		if opts.has("legs") and player.skyway:
 			for l in player.skyway.links: print("  road %.1f km: " % (l.long / 1000.0), range(0, l.high.size(), maxi(l.high.size() / 24, 1)).map(func(i: int) -> int: return int(l.high[i] - l.land[i])))
 		mark("skyways")
 		var rail := Railway.new()
-		add_child(rail)
-		await rail.start(player)
-		player.rail = rail
+		if not round_city:
+			add_child(rail)
+			await rail.start(player)
+			player.rail = rail
 		for x in c.sites: if x.kind == "base": print("  %s%s: %s, runway %d m, %s%s" % [x.title, " (capital)" if x.capital else "", " + ".join(x.lobes.map(func(l: Vector4) -> String: return "%d x %d m" % [l.z * 2.0, l.w * 2.0])), int(x.run), x.ward if x.ward else "open", ", ring railway" if x.circle else ""])
 		if opts.has("train") and int(opts.train) < rail.trains.size(): # beside a train, for pictures
 			for go in 3:
@@ -328,9 +331,10 @@ func _find_place(kind: String) -> void:
 			add_child(player.lift)
 			player.lift.setup(player, c.sites.filter(func(s: Campaign.Site) -> bool: return s.city)[0] if c.sites.any(func(s: Campaign.Site) -> bool: return s.city) else c.sites[0])
 		mark("people, cable cars, lift")
-		player.landmarks = Landmarks.new()
-		add_child(player.landmarks)
-		player.landmarks.setup(c, star)
+		if not round_city:
+			player.landmarks = Landmarks.new()
+			add_child(player.landmarks)
+			player.landmarks.setup(c, star)
 		if star.halo:
 			player.halo = Halo.new()
 			add_child(player.halo)
@@ -378,6 +382,13 @@ func _find_place(kind: String) -> void:
 				var q := player.outposts.place(player.outposts.posts[int(opts.post)])
 				frame.advance(q.x, q.z + float(opts.get("back", "200")), 0.0)
 			player.flight.altitude = player.outposts.posts[int(opts.post)].height + float(opts.get("rise", "60"))
+		if round_city:
+			var keep := []
+			for x in player.outposts.posts: keep.append([Vector3(x.dir[0], x.dir[1], x.dir[2]).normalized(), 60.0])
+			c.metro = Metro.new()
+			add_child(c.metro)
+			c.metro.fill(c, keep)
+			mark("a whole world of streets")
 		player.jobs = Jobs.new()
 		add_child(player.jobs)
 		player.jobs.setup(player)
@@ -1059,7 +1070,7 @@ func _step_world(dt: float) -> void:
 
 ## Tells the grass where your ship is and where it must not grow.
 func _mow() -> void:
-	if player == null or opts.has("nograss"):
+	if player == null or opts.has("nograss") or player.campaign and player.campaign.metro:
 		terrain.over_ground = 1e9
 		return
 	var f := player.flight

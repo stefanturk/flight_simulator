@@ -168,3 +168,15 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - `src/ship/world_sound.gd`: every sound that is not your own plane is placed in the world, with loops for sirens, trains, jets, tanks and boats, missiles, fires, towns and the sea. Entries in `fx.heard` may carry a fourth part, a function that gives the place of something moving.
 - The main screen mutes everything (`sound.hush`); the first step of a flight fades it back in.
 - S and W: `even` in `flight.gd` gives more when slow and less when fast. A tapped roll works out how far it is to upright (`_goal`).
+
+## Cities and civilizations (2026-12-29, night)
+- layout.gd: a town is one or two ovals (`lobes`). Use `Layout.far`, `half`, `reach` and `span`, never a round radius. `choose()` picks the capital. At most 24 level pads per world.
+- wonder.gd: towns with a shape of their own (cave.gd, turtle.gd). campaign.gd asks them bump, blocks, shot, top and step, all in the town's own space. They are built while loading. SPOILERS: Stefan finds these himself.
+- `Site.floats()`: the town stands on something above the ground or the sea (cloud, turtle).
+- metro.gd: star 7 is one city. One level pad covers the world, streets lie on a cube blown up to a ball, `lots` says which building stands on a block, and all buildings live in `metro.town`, so falling and fire work as in any town. The districts are ordinary sites with only a runway. No skyways, railways or landmarks there.
+- greens.gd: trees on level places of building meshes, on the worlds in Culture.GREEN. The climbing plants are `ivy` in the wall shaders.
+- "Up" for a building is `Campaign.up_of(o)`, not Vector3.UP.
+- Tests without graphics: a MultiMesh answers zero for every place. Check the data, or run that test once with graphics.
+- Pictures: fly=street x= z= up= turn= tilt= uses the town's own directions (the runway lies along z).
+- The town in the cave runs at about 23 ms a frame, more than other places (17 to 18). Lamps, rock, hanging towers and shadows each account for less than 1 ms of it.
+- At night the picture is exposed longer, so everything that glows needs about a sixth of its daylight brightness (city.gdshader, street.gdshader, culture.gdshader, City.ring, Cave).

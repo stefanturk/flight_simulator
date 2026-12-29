@@ -14,6 +14,9 @@ class Site:
 	var wonder: Wonder # a shape of its own: a hollow mountain, a living island
 	func floats() -> bool: # the town stands on something in the air or in the sea
 		return form in ["cloud", "turtle"]
+	var greens := {} # building -> [first, how many] of the trees on it
+	var green: MultiMesh
+	var green_at := []
 	var capital := false # the biggest town of its world
 	var cells := {} # in a town: which buildings touch each 60 m square
 	var run := 560.0 # how long the runway is
@@ -66,6 +69,7 @@ var downtown: City
 var culture: Culture
 var places: Places
 var forms: Array[String] = [] # special towns of this world
+var metro: Metro # this whole world is one city
 var on_deck: Site # the cloud city you are over
 var docked: Site # the sunken city you have stopped at
 var quiet: Site # you are robbing this town: no raid gets in the way
@@ -118,6 +122,7 @@ func find_sites() -> void:
 	var here := [frame.ey[0], frame.ey[1], frame.ey[2]]
 	# kind, nearest and farthest distance (km)
 	var plans := [["base", 4.5, 8.0], ["port", 5.0, 14.0], ["base", 13.0, 26.0], ["sky", 12.0, 24.0], ["base", 26.0, 46.0]]
+	if Galaxy.here == Metro.STAR and frame.radius < 5000.0: plans = [["district", 4.0, 7.0], ["district", 12.0, 22.0], ["district", 26.0, 40.0], ["district", 40.0, 58.0], ["sky", 12.0, 24.0]]
 	if warden: plans = [["warden", 14.0, 17.0]]
 	var left := cities
 	for plan: Array in plans:
@@ -132,7 +137,7 @@ func find_sites() -> void:
 		var best := -1e9
 		var pick: Site = null
 		var wide: float = {"city": 2.4, "peak": 2.8, "cave": 3.0}.get(plan[0], 1.0)
-		var town: bool = plan[0] in ["base", "city", "peak", "cloud", "sunken", "cave", "turtle"]
+		var town: bool = plan[0] in ["base", "city", "peak", "cloud", "sunken", "cave", "turtle", "district"]
 		for round_no in 6:
 			var ask := PackedVector3Array()
 			var spots := []
@@ -170,17 +175,18 @@ func find_sites() -> void:
 				if plan[0] == "sky": score = high * 0.3
 				if plan[0] == "warden": score = -maxf(high, 0.0) * 0.01
 				if plan[0] == "capital": score = -maxf(high, 0.0) * 0.02
+				if plan[0] == "district": score = 0.0 # all of it is level
 				for s in sites:
-					if _apart(s.dir, spots[i]) < 3800.0 * k: score -= 9000.0
+					if _apart(s.dir, spots[i]) < maxf(3800.0 * k, {"cave": 3600.0, "district": 2300.0}.get(plan[0], 0.0)): score -= 9000.0
 				if score > best:
 					best = score
 					pick = Site.new()
 					pick.kind = "base" if town else plan[0]
 					pick.city = plan[0] == "city"
 					if pick.city: pick.pad = City.PAD
-					if plan[0] in ["peak", "cloud", "sunken", "cave", "turtle"]: pick.form = plan[0]
+					if plan[0] in ["peak", "cloud", "sunken", "cave", "turtle", "district"]: pick.form = plan[0]
 					pick.dir = spots[i].duplicate()
-					pick.height = (sum if plan[0] == "sunken" else Turtle.UP if plan[0] == "turtle" else maxf(high, 0.0) + 1450.0 if plan[0] == "cloud" else lerpf(h[i * 6], sum, 0.2) if plan[0] == "peak" else maxf(sum, 6.0)) if town else (maxf(high, 0.0) + 1100.0 if plan[0] == "capital" else (maxf(high, 0.0) + 1700.0 if plan[0] == "warden" else 0.0))
+					pick.height = (sum if plan[0] == "sunken" else Metro.HIGH if plan[0] == "district" else Turtle.UP if plan[0] == "turtle" else maxf(high, 0.0) + 1450.0 if plan[0] == "cloud" else lerpf(h[i * 6], sum, 0.2) if plan[0] == "peak" else maxf(sum, 6.0)) if town else (maxf(high, 0.0) + 1100.0 if plan[0] == "capital" else (maxf(high, 0.0) + 1700.0 if plan[0] == "warden" else 0.0))
 			if pick.form == "sunken": pick.height = minf(pick.height, -50.0)
 			if plan[0] == "peak" and round_no < 5: continue # look everywhere for the best one
 			if best > (-90.0 if plan[0] in ["city", "cave"] else -30.0): break
@@ -200,6 +206,11 @@ func find_sites() -> void:
 			var q := Unit.spot(frame, s.dir, x[0].x, x[0].y, 0.0)
 			PlanetFrame._normalize(q)
 			pads.append([Vector3(q[0], q[1], q[2]), x[1], s.height])
+	for s in sites:
+		if s.form == "district": # and the ground of a world of streets is level everywhere
+			pads = [[Vector3(0, 1, 0), 1e6, Metro.HIGH]]
+			s.capital = true
+			break
 	terrain.set_pads(pads)
 
 
@@ -224,6 +235,9 @@ func _vary() -> void:
 				s.circle = false
 			s.pad = 0.0
 			for x: Array in Layout.pads(s, _margin(s)): s.pad = maxf(s.pad, (x[0] as Vector2).length() + float(x[1]))
+		elif s.form == "district":
+			s.run = 800.0
+			s.pad = 480.0
 		elif s.form == "cave":
 			s.lobes = [Vector4(0, 0, 400, 520)]
 			s.run = 1100.0
@@ -292,6 +306,15 @@ func _build(s: Site) -> void:
 		s.node.add_child(s.wonder)
 		s.wonder.setup(self, s)
 	if s.form == "turtle": places.deck(s)
+	if s.form == "district": # the city round it is one with all the rest, see metro.gd
+		var m := builder.mast()
+		var t := MeshInstance3D.new()
+		t.mesh = m[0]
+		t.position = Vector3(-46.0, 0.2, 30.0)
+		s.node.add_child(t)
+		s.tower = t.position + Vector3(0, float(m[2]), 0)
+		_runway(s)
+		return
 	if town == null: town = Town.new(builder, world_seed, frame.radius)
 	town.build(s, rng)
 	_runway(s)
@@ -329,6 +352,10 @@ const FALL_TIME := 4.2
 
 static func tough(o: Array) -> float:
 	return clampf(float(o[2]) * float(o[3]) * 0.10, 60.0, 650.0)
+
+
+static func up_of(o: Array) -> Vector3:
+	return (o[8] as Transform3D).basis.y.normalized()
 
 
 static func fall_time(o: Array) -> float:
@@ -386,6 +413,7 @@ func _near(s: Site, a: Vector2, b_: Vector2) -> Array:
 
 ## How high the roofs are around a place, so that planes fly over a city and not through it.
 func roof(at: Vector3) -> float:
+	if metro: return metro.roof(at)
 	for s in sites:
 		if s.node == null or not s.city and s.wonder == null: continue
 		var l := s.node.basis.transposed() * (at - s.node.position)
@@ -406,6 +434,7 @@ func roof(at: Vector3) -> float:
 
 ## Does a building stand between these two places?
 func hides(a: Vector3, b: Vector3) -> bool:
+	if metro: return metro.hides(a, b)
 	for s in sites:
 		if s.node == null or not s.city and s.wonder == null or s.solids.is_empty(): continue
 		var turn := s.node.basis.transposed()
@@ -438,6 +467,7 @@ func hides(a: Vector3, b: Vector3) -> bool:
 ## A shot flies from a to b. Did it hit a building? People do not shoot down their own homes.
 func struck(a: Vector3, b: Vector3, much: float, team: int) -> bool:
 	if team == Unit.Team.LOCALS: return false
+	if metro: return metro.struck(a, b, much, team)
 	for s in sites:
 		if s.node == null or s.solids.is_empty(): continue
 		if s.ward != "" and (b - s.node.position).length_squared() < pow(Wards.field(s) + 300.0, 2.0):
@@ -523,12 +553,14 @@ func fell(s: Site, i: int, team := Unit.Team.RAIDERS) -> void:
 	if _heap == null: _heap = builder.heap()
 	var h := MeshInstance3D.new()
 	h.mesh = _heap
-	h.transform = Transform3D(Basis(Vector3.UP, i * 1.7).scaled(Vector3(o[2] * 1.25, minf(float(o[3]) * 0.28, o[2] * 0.9), o[2] * 1.25)), (o[8] as Transform3D).origin - Vector3(0, 0.5, 0))
+	var up := up_of(o)
+	h.transform = Transform3D((o[8] as Transform3D).basis.orthonormalized() * Basis(Vector3.UP, i * 1.7).scaled(Vector3(o[2] * 1.25, minf(float(o[3]) * 0.28, o[2] * 0.9), o[2] * 1.25)), (o[8] as Transform3D).origin - up * 0.5)
 	h.visible = false
 	s.node.add_child(h)
 	var lean := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * (0.55 if o[3] > 60.0 else 0.12)
 	s.falling.append([o, m, lean, h, 0.0])
-	var at := s.node.transform * ((o[8] as Transform3D).origin + Vector3(0, float(o[3]) * 0.35, 0))
+	var at := s.node.transform * ((o[8] as Transform3D).origin + up * float(o[3]) * 0.35)
+	Greens.show(s, i, false)
 	war.fx.boom("ground", at, clampf(float(o[2]) / 11.0, 0.9, 2.2))
 	war.fx.rubble(at, clampf(float(o[2]) / 9.0, 0.8, 2.4))
 	war.fx.heard.append(["collapse", at, 2.0])
@@ -546,6 +578,7 @@ func _step_falling(s: Site, dt: float) -> void:
 			o[5] = -1.0
 			o[4] = tough(o)
 			(o[6] as MultiMesh).set_instance_transform(o[7], stand)
+			Greens.show(s, s.solids.find(o), true)
 			(x[1] as Node3D).queue_free()
 			(x[3] as Node3D).queue_free()
 			s.falling.erase(x)
@@ -558,14 +591,16 @@ func _step_falling(s: Site, dt: float) -> void:
 		var drop := k * k * (float(o[3]) * 1.1 + 6.0)
 		var lean: Vector3 = x[2]
 		var shake := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 0.35 * (1.0 - k)
-		m.transform = Transform3D(Basis(Vector3(lean.z, 0, -lean.x).normalized(), k * k * lean.length()) * stand.basis, stand.origin + Vector3(0, -drop, 0) + shake)
+		var turn := stand.basis.orthonormalized()
+		var up := turn.y
+		m.transform = Transform3D(Basis(turn * Vector3(lean.z, 0, -lean.x).normalized(), k * k * lean.length()) * stand.basis, stand.origin - up * drop + shake)
 		x[4] -= dt
 		if x[4] <= 0.0 and dt > 0.0: # dust rolls out along the ground, and floors burst on the way down
 			x[4] = 0.32
 			var r := float(o[2])
-			war.fx.fireball(s.node.transform * (stand.origin + Vector3(randf_range(-r, r) * 0.7, r * 0.3, randf_range(-r, r) * 0.7)), r * 1.25, 2, 1.5, 5.5, 2.5, RUBBLE_DUST)
-			if k < 0.6 and randf() < 0.4: war.fx.boom("pop", s.node.transform * (stand.origin + Vector3(0, (float(o[3]) - drop) * randf_range(0.3, 0.8), 0)), r / 9.0)
-			if k > 0.75: war.fx.blaze(s.node.transform * (stand.origin + Vector3(0, r * 0.3, 0)), 26.0, clampf(r / 9.0, 0.8, 2.2))
+			war.fx.fireball(s.node.transform * (stand.origin + turn * Vector3(randf_range(-r, r) * 0.7, r * 0.3, randf_range(-r, r) * 0.7)), r * 1.25, 2, 1.5, 5.5, 2.5, RUBBLE_DUST)
+			if k < 0.6 and randf() < 0.4: war.fx.boom("pop", s.node.transform * (stand.origin + up * (float(o[3]) - drop) * randf_range(0.3, 0.8)), r / 9.0)
+			if k > 0.75: war.fx.blaze(s.node.transform * (stand.origin + up * r * 0.3), 26.0, clampf(r / 9.0, 0.8, 2.2))
 
 
 ## Did the ship fly into a building?
@@ -926,6 +961,10 @@ func update(dt: float) -> void:
 	peace = 0.0 if trouble() != "" else peace + dt
 	_step_wing(dt)
 	var sun_up := player.sun_height
+	if metro:
+		metro.step(smoothstep(0.30, 0.0, sun_up))
+		if player.flight.mode != Flight.Mode.WRECKED: metro.bump(player.flight, war.me())
+		if not metro.town.falling.is_empty(): _step_falling(metro.town, dt)
 	builder.material.set_shader_parameter(&"night", smoothstep(0.16, -0.06, sun_up))
 	if downtown: downtown.update(dt, smoothstep(0.30, 0.0, sun_up))
 	culture.mat.set_shader_parameter(&"night", smoothstep(0.16, -0.06, sun_up))

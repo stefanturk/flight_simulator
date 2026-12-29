@@ -157,6 +157,7 @@ func build(s: Campaign.Site, rng: RandomNumberGenerator) -> void:
 			mm.set_instance_transform(i, list[i][8])
 			list[i][6] = mm
 			list[i][7] = i
+	if Galaxy.here in Culture.GREEN: Greens.plant(s, rng, 5.5)
 	var g := MeshInstance3D.new()
 	g.mesh = ground.done(b.material)
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -6,8 +6,9 @@ const STYLE := ["old", "domes", "hives", "pagodas", "saucers", "shards", "onions
 const CLOUD := [1, 5, 8, 12, 16, 18, 21, 24, 27]
 const SUNKEN := [2, 4, 6, 9, 10, 13, 17, 20, 26]
 const PEAK := [3, 5, 11, 14, 15, 16, 19, 20, 22, 23]
-const CAVE := [22, 10, 19] # a town inside a hollow mountain
+const CAVE := [22, 6, 11] # a town inside a hollow mountain
 const TURTLE := [26, 4] # a town on something that swims
+const GREEN := [3, 14, 16, 21] # trees on every roof
 const PODS := ["saucers", "domes", "shards", "onions"] # their cars hover
 
 var b: Builder
@@ -36,6 +37,8 @@ func _init(builder: Builder, star: Galaxy.Star) -> void:
 	if roof.h > 0.55 and roof.h < 0.76: roof.h = fposmod(roof.h + 0.36, 1.0) # strong blue looks like plastic
 	roof.s *= 0.72
 	mat.set_shader_parameter(&"wall", wall)
+	mat.set_shader_parameter(&"ivy", 1.0 if n in GREEN else 0.0)
+	mat.set_shader_parameter(&"flora", star.soft_flora())
 	mat.set_shader_parameter(&"roof", roof)
 	mat.set_shader_parameter(&"trim", b.trim)
 	mat.set_shader_parameter(&"gloss", {"shards": 0.9, "saucers": 0.55, "onions": 0.45, "drums": 0.4}.get(style, 0.1))

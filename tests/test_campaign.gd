@@ -7,9 +7,10 @@ func ok(c: bool, what: String) -> void:
 	print(("ok    " if c else "FAIL  ") + what)
 	fails += int(not c)
 
-func _world(seed_: int, level: float, great := false) -> Array:
+func _world(seed_: int, level: float, great := false, radius := 0.0) -> Array:
 	var p := Player.new()
 	p.frame = PlanetFrame.new()
+	if radius > 0.0: p.frame.radius = radius
 	var land := W.FlatGround.new()
 	land.level = level
 	land.mountain_height = 2600.0

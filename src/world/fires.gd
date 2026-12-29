@@ -57,7 +57,7 @@ func setup(p: Player) -> void:
 
 func _place(f: Fire) -> Vector3:
 	var o: Array = f.site.solids[f.n]
-	return f.site.node.transform * ((o[8] as Transform3D).origin + Vector3(0, float(o[3]) * 0.55, 0))
+	return f.site.node.transform * ((o[8] as Transform3D).origin + Campaign.up_of(o) * float(o[3]) * 0.55)
 
 
 func burning(s: Campaign.Site, n: int) -> bool:
@@ -93,6 +93,12 @@ func light(s: Campaign.Site, n: int) -> bool:
 
 ## A bomb or a falling building sets fire to what stands around it.
 func spark(at: Vector3, wide: float, most := 2) -> void:
+	var m := player.campaign.metro
+	if m:
+		var by := m.around(m.transform.affine_inverse() * at, wide)
+		by.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		for x: Array in by.slice(0, most): light(m.town, x[1])
+		return
 	for s in player.campaign.sites:
 		if s.node == null or s.solids.is_empty() or at.distance_to(s.node.position) > s.pad * 1.3: continue
 		var l := s.node.basis.transposed() * (at - s.node.position)
@@ -182,7 +188,7 @@ func update(dt: float, moved: Vector3) -> void:
 			_out(b)
 			continue
 		if o[5] >= 0.0: # it came down: embers fly to the next ones
-			var at := b.site.node.transform * Vector3(o[0], 5.0, o[1])
+			var at := b.site.node.transform * ((o[8] as Transform3D).origin + Campaign.up_of(o) * 5.0)
 			_out(b)
 			if randf() < 0.7: spark(at, float(o[2]) + JUMP, 1)
 			continue
@@ -195,10 +201,10 @@ func update(dt: float, moved: Vector3) -> void:
 		if b.puff <= 0.0 and dt > 0.0:
 			b.puff = randf_range(0.5, 1.1)
 			var r := float(o[2])
-			war.fx.fireball(b.site.node.transform * ((o[8] as Transform3D).origin + Vector3(randf_range(-r, r) * 0.8, float(o[3]) * randf_range(0.2, 0.9), randf_range(-r, r) * 0.8)), r * 0.55, 1, 1.3, 2.5, 7.0)
+			war.fx.fireball(b.site.node.transform * ((o[8] as Transform3D).origin + (o[8] as Transform3D).basis.orthonormalized() * Vector3(randf_range(-r, r) * 0.8, float(o[3]) * randf_range(0.2, 0.9), randf_range(-r, r) * 0.8)), r * 0.55, 1, 1.3, 2.5, 7.0)
 		if war.clock > b.leap:
 			b.leap = war.clock + randf_range(9.0, 16.0) * (1.0 + (player.weather.wet * 1.5 if player.weather else 0.0)) # rain holds it back
-			if randf() < 0.75: spark(b.site.node.transform * Vector3(o[0], 0.0, o[1]), float(o[2]) + JUMP, 3)
+			if randf() < 0.75: spark(b.site.node.transform * (o[8] as Transform3D).origin, float(o[2]) + JUMP, 3)
 
 
 func clear() -> void:

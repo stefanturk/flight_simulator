@@ -4,12 +4,15 @@ shader_type spatial;
 uniform vec3 trim : source_color = vec3(0.1, 0.7, 0.8);
 uniform vec3 trim2 : source_color = vec3(1.0, 0.3, 0.6);
 uniform float night = 0.0;
+uniform float ivy = 0.0; // how green it is
+uniform vec3 flora = vec3(1.0);
+varying float v_up;
 instance uniform float own_id = -1.0;
 varying float v_id;
 varying float v_h;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
-void vertex() { v_id = fract(MODEL_MATRIX[3].x * 0.0) + (own_id < 0.0 ? float(INSTANCE_ID) : own_id) * 7.31; v_h = VERTEX.y; }
+void vertex() { v_id = fract(MODEL_MATRIX[3].x * 0.0) + (own_id < 0.0 ? float(INSTANCE_ID) : own_id) * 7.31; v_h = VERTEX.y; v_up = NORMAL.y; }
 void fragment() {
 	float px = max(length(fwidth(UV)), 1e-3);
 	float kind = h21(vec2(v_id, 2.0));
@@ -35,12 +38,12 @@ void fragment() {
 	// people at home: whole floors and single rooms
 	float storey = h21(vec2(id.y, v_id));
 	float room = step(0.66, h21(vec2(floor(id.x / 2.0), id.y) + v_id)) * step(0.25, h21(id * 1.3 + v_id));
-	float lit = mix(0.26, max(room, step(0.93, storey)) * (0.45 + 0.8 * h21(id + 51.0)), fine);
+	float lit = mix(0.20, max(room, step(0.93, storey)) * (0.45 + 0.8 * h21(id + 51.0)), fine);
 	vec3 warm = mix(vec3(1.0, 0.66, 0.34), vec3(0.62, 0.82, 1.0), step(0.66, h21(vec2(floor(id.y / 9.0), v_id + 4.0))));
-	vec3 glow = warm * lit * glass * (1.0 - frame_) * (0.02 + night * 1.7);
+	vec3 glow = warm * lit * glass * (1.0 - frame_) * (0.02 + night * 0.20);
 	float edge = COLOR.g;
 	vec3 neon = kind < 0.55 ? trim : trim2;
-	glow += neon * edge * mix(1.1, 2.6, night);
+	glow += neon * edge * mix(1.1, 0.55, night);
 	if (COLOR.b > 0.5) { // signs: bars, blocks, and a slow wash of colour
 		vec2 q = UV / 3.0;
 		float t = TIME * 0.7 + v_id;
@@ -48,11 +51,22 @@ void fragment() {
 		float glyph = step(0.42, h21(floor(q * 2.4) + floor(t * 0.35) * 3.1)) * step(0.35, h21(b + 3.0));
 		float scan = 0.75 + 0.25 * sin(UV.y * 3.0 - TIME * 5.0);
 		vec3 wash = mix(trim, trim2, 0.5 + 0.5 * sin(UV.y * 0.05 + TIME * 0.8 + v_id));
-		glow = wash * (0.25 + glyph * 1.3) * scan * mix(1.3, 2.4, night);
+		glow = wash * (0.25 + glyph * 1.3) * scan * mix(1.3, 0.6, night);
 		ALBEDO = vec3(0.01);
 		METALLIC = 0.0;
 		ROUGHNESS = 0.3;
 	}
-	if (v_h > 60.0 && COLOR.g > 0.99 && COLOR.r > 0.5) glow = vec3(3.5, 0.12, 0.08) * smoothstep(0.75, 0.95, sin(TIME * 2.4 + v_id)); // warning lights
+	if (v_h > 60.0 && COLOR.g > 0.99 && COLOR.r > 0.5) glow = vec3(3.5, 0.12, 0.08) * mix(1.0, 0.4, night) * smoothstep(0.75, 0.95, sin(TIME * 2.4 + v_id)); // warning lights
 	EMISSION = glow;
+	// plants climb up from the streets and hang from the ledges
+	if (ivy > 0.0) {
+		float v1 = vn(vec2(UV.x * 0.16 + v_id, UV.y * 0.035)), v2 = vn(UV * 0.55 + v_id), v3 = vn(UV * 2.3);
+		float low = smoothstep(70.0, 4.0, v_h) * 0.22;
+		float leaf = smoothstep(0.60, 0.66, v1 * 0.62 + v2 * 0.28 + v3 * 0.10 + low);
+		leaf = max(leaf, smoothstep(0.7, 0.85, v_up) * step(3.0, v_h)) * ivy;
+		ALBEDO = mix(ALBEDO, vec3(0.075, 0.125, 0.035) * flora * (0.35 + 1.1 * v3) * (0.7 + 0.6 * v2), leaf);
+		METALLIC *= 1.0 - leaf;
+		ROUGHNESS = mix(ROUGHNESS, 0.85, leaf);
+		EMISSION *= 1.0 - leaf;
+	}
 }

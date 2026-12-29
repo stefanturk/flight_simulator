@@ -59,7 +59,7 @@ func _shapes() -> void:
 					var q := c.downtown.flyer(s, i)
 					if Layout.far(s, Vector2(q.x, q.z)) > 1.02 and s.lobes.size() < 2: out += 1
 				if out > 0: ok(false, "flying cars stay over it")
-			for side: float in [-1.0, 1.0]: if Layout.reach(s, side, 0.0) < 200.0: ok(false, "roads can leave %s" % s.title)
+			for side: float in [-1.0, 1.0]: if Layout.reach(s, side, 30.0) < 120.0 or Layout.wet(s, Vector2(side * (Layout.reach(s, side, 30.0) + 33.0), 30.0), 0.0): ok(false, "roads can leave %s" % s.title)
 		p.queue_free()
 		c.queue_free()
 		w[2].queue_free()

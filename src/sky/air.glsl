@@ -77,6 +77,9 @@ void main() {
 	float vis = 1.0;
 	if (shell(o, d, 0.0, a, b) && a > 0.0) {
 		vis = 0.0;
+		// a tiny world's own shadow would cut through its sky like a knife: let it fade in
+		float deep = (u.planet.x + h) * sqrt(max(1.0 - mu * mu, 0.0)) - u.planet.x; // how far below the ground the ray passes
+		if (u.planet.x < 12000.0 && mu < 0.0) vis = smoothstep(-0.22 * u.planet.x, 0.0, deep);
 	}
 	shell(o, d, u.planet.y, a, b);
 	float dt = b / 48.0;

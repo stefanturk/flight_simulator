@@ -152,6 +152,16 @@ static func make() -> void:
 		s.sea_bias = 0.12
 		s.peaks = 1.3
 		s.clue = s.clue.replace(", a small moon", "") + ", an asteroid barely bigger than its towns"
+	for x: Array in [[15, 8000.0], [19, 12000.0], [8, 18000.0], [24, 20000.0]]: # and a few more small ones
+		stars[x[0]].radius = x[1]
+		stars[x[0]].clue += ", a small planet"
+	var all := stars[Metro.STAR] # one of the smallest is a single city
+	all.sea_bias = 0.3
+	all.hour = 17.3
+	all.kind = "pale"
+	all.air = Vector3(0.75, 0.80, 1.0)
+	all.clouds = 0.0
+	all.clue = "One city, all the way round.  You can lap it in a minute" + (", armed and unfriendly" if all.hostile else "")
 	stars.append(_secret())
 	unveil()
 

@@ -13,6 +13,7 @@ var glass := ShaderMaterial.new()
 var street := ShaderMaterial.new()
 var cars := ShaderMaterial.new()
 var ring := StandardMaterial3D.new()
+var other: Color
 var rings: Array[Node3D] = []
 var high := HighCity.new(self)
 var clock := 0.0
@@ -34,9 +35,12 @@ func _init(builder: Builder, world_seed: int, radius: float) -> void:
 	cars.shader = load("res://src/world/traffic.gdshader")
 	for m: ShaderMaterial in [glass, street, cars]: m.set_shader_parameter(&"trim", b.trim)
 	glass.set_shader_parameter(&"trim2", other)
+	glass.set_shader_parameter(&"ivy", 1.0 if Galaxy.here in Culture.GREEN else 0.0)
+	glass.set_shader_parameter(&"flora", Galaxy.now().soft_flora())
 	street.set_shader_parameter(&"lot", LOT)
 	street.set_shader_parameter(&"flora", Galaxy.now().flora)
 	cars.set_shader_parameter(&"bend", radius)
+	self.other = other
 	ring.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ring.albedo_color = Color(other.r * 3.0 + 0.1, other.g * 3.0 + 0.1, other.b * 3.0 + 0.1)
 	var plan := [[640.0, "decks"], [560.0, "twist"], [500.0, "tiers"], [430.0, "round"], [370.0, "twin"], [320.0, "twist"], [270.0, "stack"], [220.0, "tiers"], [180.0, "round"], [140.0, "twin"], [105.0, "stack"], [72.0, "tiers"], [44.0, "low"], [30.0, "low"]]
@@ -192,6 +196,7 @@ func build(s: Campaign.Site, rng: RandomNumberGenerator, radius: float) -> void:
 	for l: Vector4 in s.lobes: _furnish(s, builder_, radius, l.x)
 	s.node.add_child(_traffic(rng, s))
 	high.build(s, rng)
+	if Galaxy.here in Culture.GREEN: Greens.plant(s, rng, 15.0)
 	for tallest: Array in needles.values():
 		for i in 3:
 			var t := TorusMesh.new()
@@ -382,6 +387,7 @@ func update(dt: float, night: float) -> void:
 	clock = fmod(clock + dt, 36000.0)
 	cars.set_shader_parameter(&"clock", clock)
 	for m: ShaderMaterial in [glass, street, cars]: m.set_shader_parameter(&"night", night)
+	ring.albedo_color = Color(other.r * 3.0 + 0.1, other.g * 3.0 + 0.1, other.b * 3.0 + 0.1) * lerpf(1.0, 0.16, night)
 	for i in rings.size():
 		if not is_instance_valid(rings[i]): continue
 		rings[i].rotate_object_local(Vector3.UP, dt * 0.1)

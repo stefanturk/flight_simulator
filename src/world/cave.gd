@@ -13,6 +13,7 @@ const HOLES := [Vector3(-230, -300, 135), Vector3(260, 60, 105), Vector3(-90, 47
 var _noise := FastNoiseLite.new()
 var hung: Array[Dictionary] = [] # {at, r, long, hp, fell, node}
 var _lamps: Array[OmniLight3D] = []
+var _glow: StandardMaterial3D
 
 
 ## How far out the inner and outer rock begin in this direction, with 1 = the plain oval.
@@ -189,6 +190,7 @@ func _crystals(rng: RandomNumberGenerator) -> void: # they light the place, alon
 			l.position = mid * 0.86 + Vector3(0, 90, 0)
 			add_child(l)
 			_lamps.append(l)
+	_glow = glow
 	var m := MeshInstance3D.new()
 	m.mesh = st.commit()
 	m.material_override = glow
@@ -264,6 +266,9 @@ func top(p: Vector3) -> float:
 
 
 func step(dt: float) -> void:
+	var night := smoothstep(0.16, -0.06, c.player.sun_height) # the picture is exposed longer at night
+	for l in _lamps: l.light_energy = lerpf(14.0, 2.6, night)
+	_glow.emission_energy_multiplier = lerpf(1.6, 0.45, night)
 	for o in hung:
 		if o.fell < 0.0: continue
 		var n: Node3D = o.node

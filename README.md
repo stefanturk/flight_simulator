@@ -65,6 +65,10 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Every world builds its own way:** nine kinds of towns, from mud hives to glass shards, each in its own colours.
 - **Towns in the clouds, on mountains and under the sea:** the first float with a runway on top. The second have huge siege guns and cable cars. The third have boats and submarines: dive, and stop over the great dome to dock.
 - **Strange plants:** every world but Home has two kinds of its own. The soft ones burst and fill your afterburner. The rest are solid, and so is coral.
+- **Capitals:** the biggest town of every world, with a palace and the longest runway. The map marks it.
+- **Twin cities:** two halves with water between them. Fly under the bridges, or bring them down.
+- **Small worlds:** a few planets you can lap in a minute or two. One of them, Narmois, is a single city all the way round.
+- **Green cities:** on some worlds trees grow on every roof. And a few towns are stranger than that: read the notes on the star map.
 - **Skyways:** raised roads join the towns. Follow one to find the next town, fly under it, or land on it.
 - **Cities:** bridges between skyscrapers, floating gardens, and on the glass-tower worlds a cable into space.
 - **Secrets:** more than before, and no list of them here.

@@ -555,7 +555,7 @@ func _step_town(dt: float) -> void:
 	var best := 3800.0
 	var s: Campaign.Site = null
 	for x in player.campaign.sites:
-		if x.kind != "base" or x.node == null or x.form == "sunken": continue
+		if x.kind != "base" or x.node == null or x.form in ["sunken", "district"]: continue
 		var d := x.node.position.length()
 		if d < best:
 			best = d

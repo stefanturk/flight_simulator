@@ -7,6 +7,7 @@ func _initialize() -> void:
 
 func _story() -> void:
 	Galaxy.make()
+	seed(3) # the rocks fly by chance
 	Galaxy.here = 0
 	Galaxy.taken = {}
 	var w: Array = await _world(7, 60.0)
