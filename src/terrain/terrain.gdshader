@@ -13,6 +13,9 @@ uniform sampler2DArray tex_arm : filter_linear_mipmap_anisotropic, repeat_enable
 uniform float snow_line = 1500.0;
 uniform vec3 flora = vec3(1.0); // each world has its own plants and stone
 uniform vec3 rock_tint = vec3(1.0);
+uniform vec3 peak_at; // the volcano, in the world around you
+uniform mat3 peak_axes;
+uniform float peak_high = 0.0;
 global uniform float weather_snow;
 global uniform float weather_wet;
 
@@ -207,6 +210,40 @@ void fragment() {
 			float beat = 0.6 + 0.4 * sin(TIME * 0.8 + a * 9.0 + patches(v_pp / 16.0) * 12.0);
 			vec3 gc = mix(vec3(0.05, 0.75, 0.65), vec3(0.45, 0.2, 1.0), smoothstep(0.35, 0.65, patches(v_pp / 64.0)));
 			EMISSION = gc * vein * zone * beat * near_k * smoothstep(-8.0, -30.0, v_h) * 3.0;
+		}
+	}
+	if (peak_high > 0.0) {
+		vec3 o = v_world - peak_at;
+		vec2 q = vec2(dot(o, peak_axes[0]), dot(o, peak_axes[2]));
+		float d = length(q), H = peak_high;
+		if (d < H * 2.9 && dot(o, peak_axes[1]) > -500.0) {
+			float t = d / (H * 3.0);
+			float ash = smoothstep(0.86, 0.42, t + (big - 0.5) * 0.7 - erosion * 0.08);
+			vec3 cinder = mix(vec3(0.020, 0.019, 0.020), vec3(0.058, 0.038, 0.032), smoothstep(0.45, 0.75, big + erosion * 0.3)) * (0.6 + 0.6 * m.arm.r);
+			m.alb = mix(m.alb, cinder, ash * (1.0 - snow_k * 0.6));
+			float ang = atan(q.y, q.x);
+			float hot = 0.0, crust = 0.0;
+			if (d < H * 0.17) { // the lake: dark plates drifting on fire
+				hot = smoothstep(H * 0.150, H * 0.128, d + (big - 0.5) * 40.0);
+				vec2 u = q / 95.0 + vec2(sin(TIME * 0.05 + q.y * 0.011), cos(TIME * 0.043 + q.x * 0.013)) * 0.35;
+				crust = patches(vec3(u * 4.0, TIME * 0.05)) * 0.6 + patches(vec3(u.yx * 11.0, TIME * 0.09)) * 0.28 + patches(vec3(u * 31.0, 3.0)) * 0.12;
+			} else if (t < 0.62) { // streams that wind down the slopes
+				for (int i = 0; i < 4; i++) {
+					float a = float(i) * 1.7 + 0.4 + sin(d / 330.0 + float(i) * 2.0) * 0.17 + sin(d / 118.0 + float(i)) * 0.05;
+					float gap = abs(mod(ang - a + PI, TAU) - PI) * d;
+					float w = mix(58.0, 24.0, t / 0.62) * (0.75 + 0.5 * big);
+					float k = smoothstep(w, w * 0.45, gap) * smoothstep(0.46 + 0.05 * float(i), 0.38 + 0.05 * float(i), t);
+					if (k > hot) {
+						hot = k;
+						crust = patches(vec3(gap / 13.0, (d - TIME * 9.0) / 34.0, float(i) * 5.0)) * 0.6 + patches(vec3(gap / 4.0, (d - TIME * 6.0) / 9.0, 9.0)) * 0.4 + gap / w * 0.22;
+					}
+				}
+			}
+			if (hot > 0.0) {
+				float fire = smoothstep(0.66, 0.30, crust) * hot;
+				m.alb = mix(m.alb, vec3(0.012), hot);
+				EMISSION += mix(vec3(1.1, 0.06, 0.004), vec3(13.0, 3.6, 0.42), fire * fire) * hot * (0.12 + fire);
+			}
 		}
 	}
 	ALBEDO = m.alb;

@@ -172,6 +172,11 @@ func _find_place(kind: String) -> void:
 			for x: Array in [["cloud", Culture.CLOUD], ["sunken", Culture.SUNKEN], ["peak", Culture.PEAK]]: if star.number in x[1]: c.forms.append(x[0])
 		if opts.has("ward"): Campaign.only_ward = opts.ward
 		await c.find_sites()
+		if Volcano.wanted(star) and not opts.has("novolcano"):
+			var v := Volcano.new()
+			add_child(v)
+			if await v.find(player, c, star): player.volcano = v
+			else: v.queue_free()
 		if opts.has("form"): # or beside a special town
 			for i in c.sites.size(): if c.sites[i].form == opts.form: opts["site"] = str(i)
 		if opts.has("site"): # begin beside a stronghold, for pictures and tests
@@ -355,6 +360,11 @@ func _find_place(kind: String) -> void:
 					var q := player.front.centre()
 					frame.advance(q.x, q.z + float(opts.get("back", "1500")), 0.0)
 				if opts.has("side"): player.front.side = int(opts.side)
+	if player and opts.has("volcano") and player.volcano: # volcano=<metres in front of it>, for pictures
+		for go in 3:
+			var q := frame.to_world(player.volcano.at[0], player.volcano.at[1], player.volcano.at[2])
+			frame.advance(q.x, q.z + float(opts.volcano), 0.0)
+		if opts.has("erupt"): player.volcano.fury = 60.0
 	terrain.hold = false
 	sun_planet = frame.dir_to_planet(TidewaterSky.sun_direction_from_time(sky.time_of_day))
 	# measure the ground here before flying: the last answers were about other places

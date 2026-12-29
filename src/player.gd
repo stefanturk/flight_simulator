@@ -73,6 +73,7 @@ var _save_in := 0.0
 var stunts := Stunts.new()
 var surprises: Surprises
 var rival: Rival
+var volcano: Volcano
 var skyway: Skyway
 var rail: Railway
 var folk: Folk
@@ -271,6 +272,7 @@ func step(delta: float) -> void:
 	stunts.update(delta, self)
 	if surprises: surprises.update(delta, self)
 	if rival: rival.update(delta)
+	if volcano: volcano.update(delta)
 	if secrets: secrets.update(delta, self)
 	if sky_life: sky_life.update(delta, self)
 	if halo: halo.update(delta, self)

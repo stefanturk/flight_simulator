@@ -811,8 +811,24 @@ func _push(t: Tile, extra := -1.0) -> PackedByteArray:
 	var dv: Vector3 = f[2] * (t.half * 2.0 / 128.0)
 	var a := PackedFloat32Array([o.x, o.y, o.z, frame.radius, du.x, du.y, du.z, t.layer, dv.x, dv.y, dv.z, seed_value])
 	a.append_array(PackedFloat32Array(_shape(t.size / 128.0 if extra < 0.0 else extra))) # listing trees: are there strange ones?
-	a.append_array(PackedFloat32Array([0, 0, 0, 0]))
+	a.append_array(PackedFloat32Array([0, 0, 0, 0, _peak.x, _peak.y, _peak.z, _peak.w]))
 	return a.to_byte_array()
+
+
+# ------------------------------------------------------------------ the volcano
+
+var _peak := Vector4.ZERO
+
+## Set before any ground is made.
+func set_volcano(d: Vector3, high: float) -> void:
+	_peak = Vector4(d.x, d.y, d.z, high)
+	if material: material.set_shader_parameter(&"peak_high", high)
+
+
+## Where it is now, in the world around you.
+func place_volcano(at: Vector3, axes: Basis) -> void:
+	if material: material.set_shader_parameter(&"peak_at", at)
+	if material: material.set_shader_parameter(&"peak_axes", axes)
 
 
 # ------------------------------------------------------------------ height probes (collision)
@@ -1011,7 +1027,7 @@ func _rt_probe(data: PackedByteArray) -> void:
 		return
 	_rd.buffer_update(_probe_in, 0, data.size(), data)
 	var pc := PackedFloat32Array([0, 0, 0, frame.radius, 0, 0, 0, 0, 0, 0, 0, seed_value])
-	pc.append_array(PackedFloat32Array(_shape(_finest_texel()) + [0, 0, 0, 0]))
+	pc.append_array(PackedFloat32Array(_shape(_finest_texel()) + [0, 0, 0, 0, _peak.x, _peak.y, _peak.z, _peak.w]))
 	var b := pc.to_byte_array()
 	var l := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(l, _pipe[&"probe"])

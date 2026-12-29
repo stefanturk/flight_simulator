@@ -278,6 +278,7 @@ func places(cam: Campaign) -> Array:
 	if player.surprises and not player.surprises.duck_at.is_empty() and not player.surprises.duck_met:
 		var d := player.surprises.duck_at
 		list.append([player.frame.to_world(d[0], d[1], d[2]), "?", "Something yellow", SECRET, 1.0])
+	if player.volcano: list.append([player.volcano.position, "?", "Volcano", Color(1.0, 0.5, 0.2), 0.8])
 	if player.outposts:
 		for x in player.outposts.posts: if not x.gone: list.append([player.outposts.place(x), x.kind, Outposts.NAMES[x.kind], FOE, 0.9])
 	return list

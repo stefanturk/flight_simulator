@@ -18,6 +18,7 @@ layout(push_constant, std430) uniform Push {
 	vec4 dv; // cube-space step per texel along v, w = seed
 	vec4 shape; // continent wavelength, mountain height, sea bias, texel size (m)
 	vec4 strip; // x = first row of this strip, for making a tile over several frames
+	vec4 peak; // the volcano: its direction, w = how high (0: none)
 } pc;
 
 #if defined(PASS_TREES)
@@ -157,6 +158,20 @@ float planet_height(vec3 dir, float texel, out float mask) {
 	// beaches: flatten the last metres above and below the waterline
 	float t = height / 14.0;
 	height = abs(t) < 1.0 ? height * mix(0.28, 1.0, t * t) : height;
+	if (pc.peak.w > 0.0) { // see src/world/volcano.gd
+		vec3 o = dir - pc.peak.xyz;
+		float d = length(o) * R, H = pc.peak.w;
+		if (d < H * 3.0) {
+			float t = d / (H * 3.0);
+			vec3 od = o / max(length(o), 1e-7);
+			float ribs = noised(od * 4.5 + 3.0).x * 0.6 + noised(od * 12.0 + d / 620.0).x * 0.4;
+			float cone = H * pow(1.0 - t, 2.1) * (1.0 + ribs * 0.16 * smoothstep(0.03, 0.2, t) * smoothstep(1.0, 0.6, t));
+			cone += noised(p / 46.0).x * 5.0 * smoothstep(0.05, 0.08, t);
+			cone = mix(H * 0.70, cone + H * 0.012, smoothstep(H * 0.125, H * 0.20, d)); // the crater, with its flat lake
+			height = mix(120.0, height, smoothstep(0.12, 0.7, t)) + cone;
+			mask += ribs * 0.9 * smoothstep(1.0, 0.5, t);
+		}
+	}
 	// level ground for bases, with sloping edges
 	for (int i = 0; i < PAD_COUNT; i++) {
 		float r = pads[i * 2].w;
@@ -274,6 +289,7 @@ void main() {
 		if (r2.x < stand * 0.075 + 0.0010) odd = true;
 		else if (stand > 0.55) grow *= 0.12; // few ordinary trees among them
 	}
+	if (pc.peak.w > 0.0 && length(dir - pc.peak.xyz) * pc.origin.w < pc.peak.w * 2.2) return; // nothing grows on the volcano
 	if (!odd && r2.x >= grow) {
 		if (sea || h < 3.0) return;
 		// boulders: a few everywhere, many below steep ground, and in loose fields

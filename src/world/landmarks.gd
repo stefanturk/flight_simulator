@@ -23,6 +23,7 @@ var _asked: Array = []
 var _n := 0
 var _looked := Vector3.ZERO
 var _seed := 0
+var _peak: Array = []
 var _card: ArrayMesh
 var _crown_mat: ShaderMaterial
 var _leaf := 0.0 # 1 while making leaves
@@ -31,6 +32,7 @@ var _leaf := 0.0 # 1 while making leaves
 func setup(c: Campaign, star: Galaxy.Star) -> void:
 	campaign = c
 	frame = c.frame
+	if c.player and c.player.volcano: _peak = [Vector3(c.player.volcano.at[0], c.player.volcano.at[1], c.player.volcano.at[2]) / frame.radius, c.player.volcano.high]
 	_seed = star.seed_
 	_card = PlanetTerrain._make_cards(1)
 	_crown_mat = PlanetTerrain.plant_material("#define CROWN", 1, star.soft_flora())
@@ -242,6 +244,9 @@ func _look_round() -> void:
 				var at := [d.x, d.y, d.z]
 				PlanetFrame._normalize(at)
 				if Vector3(at[0], at[1], at[2]).distance_to(up) * r > REACH: continue
+				if _peak and Vector3(at[0], at[1], at[2]).distance_to(_peak[0]) * r < _peak[1] * 2.6 + 900.0: # not on the volcano
+					_cells[key] = null
+					continue
 				var c := Cluster.new()
 				for q in 3: c.at[q] = at[q] * r
 				var y := Vector3(at[0], at[1], at[2])
