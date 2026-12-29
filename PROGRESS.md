@@ -137,3 +137,14 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - heist.gd: one job kind "heist" with loot plane|gold|train|crown. Its _log undoes each step when war.clock goes back. campaign.quiet keeps raids away from the town being robbed.
 - hangar.gd: stolen planes. Galaxy.planes is saved; Galaxy.look.plane is the one you fly.
 - Pictures: weather=storm|snow|fog|dust|stars|tornado, heist=plane|gold|crown site=N plane=hammer.
+
+## Smooth, volcanoes, the rival (2026-12-29, overnight; checklist and log in OVERNIGHT.md)
+- Ground tiles are made in four strips over several frames. Each also bakes a land cover map (thickets, dry patches, shrubs, stony).
+- The ground textures are imported ASTC with mipmaps; planet_terrain.gd stacks them unchanged and keeps them between worlds. A new one needs the same import settings.
+- Changing the hidden 3D resolution stops the picture for 80 ms: main.gd _ease does it at most once, and goes back during a jump.
+- Player.warm_up() draws every effect, vehicle and tracer once behind the cover. Add new ones there.
+- tools/hitch.sh lists slow frames and their cause; tools/ab.sh compares with and without a part inside one flight (needed when other apps use the graphics chip); switch=1 lists frozen moments on maps, pause and jumps.
+- volcano.gd: the cone is in terrain_gen.glsl ("peak"), lava and ash in terrain.gdshader; the crater floor sits at 0.70 of the height in all three. Volcano.wanted() says which worlds.
+- rival.gd: Rival.tale is saved; its _log undoes a fight when war.clock goes back.
+- Slow motion after a kill is Engine.time_scale, never with a friend; rewind() and leaving reset it.
+- Pictures: volcano=<metres in front> erupt=1, rival=N.

@@ -87,7 +87,7 @@ func _wars() -> void:
 						two += 1
 						p.war.hurt_unit(u, 9999.0, Unit.Team.YOU)
 				_fly(p, 1.0)
-			ok(f.over and f.won == 0 and met, "you win it, and their ace came")
+			ok(f.over and f.won == 0 and met, "you win it, and their ace came (over %s, won %d, met %s, left %.0f, counted %s)" % [f.over, f.won, met, f.strength(1), f._ace_counted])
 			ok(Galaxy.salvage > pay + 100 and Powers.regard[Powers.owner(5)] > 0.0 and Powers.war_at(5).is_empty(), "it pays %d, and they like you" % (Galaxy.salvage - pay))
 			_fly(p, 46.0)
 			ok(f._troops[0].is_empty() and f._troops[1].is_empty(), "then everybody goes home")

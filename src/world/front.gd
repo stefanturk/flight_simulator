@@ -134,7 +134,7 @@ func begin(w: Dictionary) -> void:
 	won = -1
 	ace = null
 	_ace_counted = false
-	_ace_wait = 0.0
+	_ace_wait = 2.0 # the first time they come at once
 	_log.clear()
 	_betrayed.clear()
 	_full = [65.0, 90.0] if w.kind == "sneak" else [100.0, 100.0]

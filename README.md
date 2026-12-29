@@ -77,6 +77,9 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Walls, moats and force fields** guard some towns.
 - **Weapon kinds:** cannons, spinners, scatterguns, rails, pulses, the laser, darts that chase, shells that burst beside planes, and lightning that jumps from one enemy to the next.
 - **Cruise** also works from about 2.7 km up when no enemies are near: hold Up.
+- **Nightjar:** one enemy pilot who keeps coming back. They remember what beat them, bring friends, and get better every time. Beat them often enough and see what happens.
+- **Streaks:** kills in quick succession pay more. White strokes round the sight mean a hit, red ones a kill.
+- **Volcanoes:** some worlds have one, Home too. Hot air lifts you, burning rocks fly when it erupts, a bomb in the crater wakes it, and diving into the crater and out again pays 80 the first time.
 - **Surprises:** a golden raider that runs from you, and others you can find yourself.
 
 ## With a friend
