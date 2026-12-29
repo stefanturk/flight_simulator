@@ -153,7 +153,8 @@ func _held(a: Key) -> float:
 
 
 func _read_keys(dt: float) -> void:
-	flight.pitch = (_held(KEY_W) - _held(KEY_S)) * (-1.0 if flip_pitch else 1.0)
+	flight.pitch = (_held(KEY_S) - _held(KEY_W)) * (-1.0 if flip_pitch else 1.0)
+	if flight.hovering: flight.pitch = _held(KEY_W) - _held(KEY_S) # there W rises
 	flight.turn = _held(KEY_D) - _held(KEY_A)
 	# a tap is one roll; keep holding and it keeps rolling
 	var r := _held(KEY_RIGHT) - _held(KEY_LEFT)

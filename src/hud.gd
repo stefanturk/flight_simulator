@@ -695,7 +695,7 @@ func _draw() -> void:
 	var a := 0.92 if paused else clampf(help / 2.0, 0.0, 1.0) * 0.92
 	if a > 0.01:
 		var lines := [
-			["W / S", "nose up / down"], ["A / D", "turn"], ["Up / Down", "faster / slower,  keep holding Up for afterburner"], ["Left / Right", "roll"], ["Space", "fire"], ["Shift", "missile:  point at an enemy, wait for LOCKED"], ["Option", "guided bomb,  or water after skimming the sea"], ["Command", "flares  (or /)"], ["Q", "next target"], ["E", "next weapon"], ["M", "planet map,  M again for the stars"], ["N", "fly with a friend on this wifi (paused: leave)"], ["Delete", "hold for a second to go back in time"]]
+			["W / S", "nose down / up"], ["A / D", "turn"], ["Up / Down", "faster / slower,  keep holding Up for afterburner"], ["Left / Right", "roll"], ["Space", "fire"], ["Shift", "missile:  point at an enemy, wait for LOCKED"], ["Option", "guided bomb,  or water after skimming the sea"], ["Command", "flares  (or /)"], ["Q", "next target"], ["E", "next weapon"], ["M", "planet map,  M again for the stars"], ["N", "fly with a friend on this wifi (paused: leave)"], ["Delete", "hold for a second to go back in time"]]
 		if paused:
 			lines.append_array([["T", "time of day"], ["I", "flip up and down"], ["H", "hide the display"], ["Esc", "back to flying"]])
 		var y := s.y * 0.17

@@ -575,8 +575,8 @@ func _keys_check() -> void:
 	player.process_mode = Node.PROCESS_MODE_PAUSABLE
 	var f := player.flight
 	var plan := [
-		[KEY_W, func() -> bool: return f.forward().y > 0.2, "W pulls the nose up"],
-		[KEY_S, func() -> bool: return f.forward().y < -0.15, "S pushes the nose down"],
+		[KEY_S, func() -> bool: return f.forward().y > 0.2, "S pulls the nose up"],
+		[KEY_W, func() -> bool: return f.forward().y < -0.15, "W pushes the nose down"],
 		[KEY_A, func() -> bool: return f.basis.x.y > 0.3, "A banks left"],
 		[KEY_D, func() -> bool: return f.basis.x.y < -0.3, "D banks right"],
 		[KEY_UP, func() -> bool: return f.throttle > 0.95 and f.vel.length() > 135.0, "up arrow goes faster"],
@@ -627,10 +627,10 @@ func _crash_check() -> void:
 	_crash_n += 1
 	match _crash_step:
 		0:
-			if _crash_n == 200: _key(KEY_S, true)
-			if _crash_n > 200 and f.forward().y < -0.7: _key(KEY_S, false) # held on, it would fly a whole loop
+			if _crash_n == 200: _key(KEY_W, true)
+			if _crash_n > 200 and f.forward().y < -0.7: _key(KEY_W, false) # held on, it would fly a whole loop
 			if f.mode == Flight.Mode.WRECKED and player.dead_for > 1.0:
-				_key(KEY_S, false)
+				_key(KEY_W, false)
 				print("ok    wrecked: %s, %d pieces, ship hidden %s" % [f.wreck_reason, player.wreck.pieces.size(), not player.ship.visible])
 				_key(KEY_BACKSPACE, true)
 				_crash_step = 1; _crash_n = 0
