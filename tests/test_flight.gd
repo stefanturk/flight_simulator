@@ -31,7 +31,8 @@ func _init() -> void:
 		saw[0] = saw[0] or x.stalled; saw[1] = maxf(saw[1], absf(x.bank())))
 	ok(saw[0] and saw[1] > 0.4, "pulling hard when slow stalls and drops a wing: %.0f degrees" % rad_to_deg(saw[1]))
 	f = Flight.new(); var h0 := heading(f); f.turn = 1.0; fly(f, 5.0)
-	ok(heading(f) - h0 > 35.0 and absf(f.altitude - 1500.0) < 90.0, "D turns right %.0f degrees in 5 s, height change %.0f" % [heading(f) - h0, f.altitude - 1500.0])
+	var went := fposmod(heading(f) - h0, 360.0)
+	ok(went > 90.0 and went < 300.0 and absf(f.altitude - 1500.0) < 90.0, "D turns right %.0f degrees in 5 s, height change %.0f" % [went, f.altitude - 1500.0])
 	var v0 := f.vel.length(); f.pitch = 1.0; fly(f, 1.5); ok(f.g_load > 3.0, "pulling in the turn: %.1f g, speed %.0f to %.0f" % [f.g_load, v0, f.vel.length()])
 	f.pitch = 0.0; f.turn = 0.0; fly(f, 4.0); ok(f.basis.y.y > 0.95, "levels after a turn")
 	f = Flight.new(); f.pitch = 1.0; fly(f, 1.0); ok(f.forward().y > 0.35, "S pulls the nose up: %.2f" % f.forward().y)
@@ -110,9 +111,20 @@ func _init() -> void:
 	# agility: pulling and turning at an ordinary speed, without stalling
 	f = Flight.new(); f.pitch = 1.0; var way0 := f.vel.normalized(); var most_a := [0.0, false, 0.0]
 	fly(f, 2.0, func(x: Flight) -> void: most_a[0] = maxf(most_a[0], x.g_load); most_a[1] = most_a[1] or x.stalled)
-	ok(rad_to_deg(way0.angle_to(f.vel)) > 50.0 and not most_a[1], "S bends the path %.0f degrees in 2 s, %.1f g, no stall" % [rad_to_deg(way0.angle_to(f.vel)), most_a[0]])
+	ok(rad_to_deg(way0.angle_to(f.vel)) > 80.0 and not most_a[1], "S bends the path %.0f degrees in 2 s, %.1f g, no stall" % [rad_to_deg(way0.angle_to(f.vel)), most_a[0]])
 	f = Flight.new(); h0 = heading(f); f.turn = 1.0; fly(f, 4.0)
-	ok(heading(f) - h0 > 62.0 and absf(f.altitude - 1500.0) < 120.0, "D turns %.0f degrees in 4 s, height change %.0f m" % [heading(f) - h0, f.altitude - 1500.0])
+	went = fposmod(heading(f) - h0, 360.0)
+	ok(went > 120.0 and went < 240.0 and absf(f.altitude - 1500.0) < 120.0, "D turns %.0f degrees in 4 s, height change %.0f m" % [went, f.altitude - 1500.0])
+	# at a run the turn must bite at once, not lie on its side waiting
+	f = Flight.new(); f.vel = Vector3(0, 0, -220); f.throttle = 0.8; h0 = heading(f); f.turn = 1.0; fly(f, 1.5)
+	ok(heading(f) - h0 > 18.0, "fast, D has turned %.0f degrees after 1.5 s" % (heading(f) - h0))
+	# steering vanes from the shop help climbs and turns, at speed too
+	for key: String in ["pitch", "turn"]:
+		var bent := []
+		for vanes: float in [1.0, 1.36]:
+			f = Flight.new(); f.vel = Vector3(0, 0, -200); f.nimble = vanes; f.set(key, 1.0); var from := f.vel.normalized(); fly(f, 1.2)
+			bent.append(rad_to_deg(from.angle_to(f.vel)))
+		ok(bent[1] > bent[0] * 1.12 and bent[1] < bent[0] * 1.8, "three sets of vanes, %s: %.0f degrees against %.0f" % [key, bent[1], bent[0]])
 	# a full loop, just by holding S
 	f = Flight.new(); f.pitch = 1.0; var seen := [false, false, 0.0]
 	for i in 60 * 14:

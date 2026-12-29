@@ -9,7 +9,7 @@ const UPGRADES := {
 	"loader": {"name": "Quick loader", "say": "Missiles, bombs and flares reload 20% faster", "cost": 80},
 	"gunner": {"name": "Turret", "say": "A gun on your back that shoots at close planes by itself", "cost": 110, "most": 3},
 	"shield": {"name": "Force field", "say": "Takes hits before your hull does, and recharges", "cost": 120, "most": 3},
-	"nimble": {"name": "Steering vanes", "say": "Pulls up and rolls 12% quicker", "cost": 80, "most": 3},
+	"nimble": {"name": "Steering vanes", "say": "Climbs, turns and rolls about 10% tighter", "cost": 80, "most": 3},
 }
 const MOST := 4 # of each upgrade, unless it says otherwise
 

@@ -11,7 +11,10 @@ const G := 9.81
 const REF_SPEED := 110.0 # at this speed the wing carries the ship at ALPHA_1G
 const ALPHA_1G := deg_to_rad(2.0)
 const STALL := deg_to_rad(20.0)
-const MOST_BANK := deg_to_rad(81.0)
+const MOST_BANK := deg_to_rad(82.8)
+const STEEP := 1.49 # steepest bank the turn is worked out for
+const BITE := 0.65 # how much more the wing carries with the stick hard over, once there is speed
+const BITE_UP := 1.0 # the same, pulling up
 const THRUST := 22.0
 const BURNER := 38.0
 var burn_time := 7.0
@@ -131,8 +134,8 @@ func step(dt: float, air_density := 1.0) -> void:
 	_cooldown = maxf(_cooldown - dt, 0.0)
 	if mode == Mode.WRECKED:
 		return
-	_p = move_toward(_p, pitch, dt * (7.0 if pitch != 0.0 else 8.0))
-	_t = move_toward(_t, turn, dt * (6.5 if turn != 0.0 else 7.0))
+	_p = move_toward(_p, pitch, dt * (12.0 if pitch != 0.0 else 11.0))
+	_t = move_toward(_t, turn, dt * (10.0 if turn != 0.0 else 9.0))
 	_r = move_toward(_r, roll, dt * 4.0)
 	_engine(dt)
 	if mode == Mode.LANDED:
@@ -205,12 +208,14 @@ func _step_air(dt: float, dens: float) -> void:
 	var bite := clampf(sqrt(q) * 1.15, 0.10, 1.0)
 	bite = lerpf(0.55, bite, air)
 	var hurt := smoothstep(0.15, 0.9, damage)
+	# flaps and nozzles help a hard pull or turn; slow, there is nothing for them to push on
+	var more := 1.0 + (maxf(BITE_UP * _p, BITE * maxf(-_p, absf(_t))) + (nimble - 1.0) * 1.5 * maxf(absf(_p), absf(_t))) * smoothstep(85.0, 115.0, speed) * air * (1.0 - 0.7 * hurt) * (0.0 if stalled else 1.0)
 	var hold := bite * (0.3 if stalled else 1.0) * (1.0 - 0.4 * hurt)
 	var fwd := forward()
 	var want := Vector3.ZERO
 	# holding the stick back asks for more g. With speed in hand the ship stops just short of a stall;
 	# slow, nothing protects you
-	want.x = _p * nimble * minf(2.2 * hold, 20.0 * G / maxf(speed, 30.0) if air > 0.5 else 1.6)
+	want.x = _p * nimble * minf(2.2 * hold * more, 21.0 * more * G / maxf(speed, 30.0) if air > 0.5 else 2.0)
 	if not stalled and signf(want.x) == signf(alpha):
 		var room := clampf((STALL * (0.98 - 0.42 * hurt) - absf(alpha)) / (STALL * 0.45), 0.0, 1.0)
 		want.x *= lerpf(1.0, room, smoothstep(68.0, 88.0, speed) * air)
@@ -231,23 +236,24 @@ func _step_air(dt: float, dens: float) -> void:
 		var to := 0.0
 		if absf(_t) > 0.05:
 			# as steep as the wing can carry at this speed, a little less while sinking
-			var most := acos(clampf(1.0 / maxf(0.62 * STALL / ALPHA_1G * q, 1.12), 0.0, 1.0))
-			most = clampf(minf(most, MOST_BANK) + clampf(vel.y * 0.014, -0.4, 0.08), 0.35, MOST_BANK + 0.05)
-			to = clampf(wrapf(_t * most - b, -PI, PI) * 3.6, -3.8, 3.8)
+			var most := acos(clampf(1.0 / maxf(0.62 * STALL / ALPHA_1G * q * more, 1.12), 0.0, 1.0))
+			most = clampf(minf(most, MOST_BANK) + clampf((vel.y + 5.0) * 0.014, -0.4, 0.04), 0.35, MOST_BANK + 0.05)
+			to = clampf(wrapf(_t * most - b, -PI, PI) * 4.4, -5.0, 5.0)
 			# upside down or pointing straight up or down, A and D simply roll that way
 			if absf(b) > 1.8: to = _t * 3.0
 			to = lerpf(_t * 3.0, to, flat)
 		elif not free: to = clampf(-b * 2.2, -3.0, 3.0) * flat
 		elif absf(b) > 1.9: to = clampf(wrapf(PI - b, -PI, PI) * 1.4, -1.6, 1.6) * flat # wings level, upside down
 		want.z = -to * hold * nimble
-	if not stalled and spin_dir == 0.0 and absf(_r) < 0.05 and basis.y.y > 0.15:
+	if not stalled and spin_dir == 0.0 and absf(_r) < 0.05 and basis.y.y > (-0.1 if absf(_t) > 0.05 else 0.15):
 		# fly-by-wire: a banked ship is pulled round level with the horizon
-		var rate := -G * tan(clampf(b, -1.42, 1.42)) / maxf(speed, 45.0) * flat
+		var rate := -G * tan(clampf(b, -STEEP, STEEP)) / maxf(speed, 45.0) * flat
 		want += basis.transposed() * Vector3(0, rate, 0) * hold
 		# and pulls at once as hard as that turn needs
 		if absf(_t) > 0.05 and _p >= 0.0:
-			var need := minf(ALPHA_1G / maxf(q * cos(clampf(b, -1.42, 1.42)), 0.05), STALL * 0.72)
-			want.x += clampf((need - alpha) * 4.0, 0.0, 0.7) * hold * flat * air * absf(_t) * (1.0 - _p)
+			var need := minf(ALPHA_1G / maxf(q * more * cos(clampf(b, -STEEP, STEEP)), 0.05), STALL * 0.72)
+			need *= 1.0 + clampf(-vel.y * 0.05, 0.0, 0.5) # sinking: pull harder before easing the bank
+			want.x += clampf((need - alpha) * 6.0, 0.0, 1.2) * hold * flat * air * absf(_t) * (1.0 - _p)
 	if not stalled and spin_dir == 0.0 and absf(_r) < 0.05 and absf(_p) < 0.05 and absf(fwd.y) < 0.3:
 		# hands off it holds its height, upside down too
 		var fall := 13.0 * smoothstep(0.68, 0.9, damage) # too torn to stay up
@@ -275,9 +281,9 @@ func _step_air(dt: float, dens: float) -> void:
 		want.z -= lost_wing * (0.4 + 1.05 * clampf(q, 0.0, 1.0)) # you can hold it level with A or D
 		want.x -= 0.08
 	var k := lerpf(0.5, 1.0, bite)
-	omega.x = lerpf(omega.x, want.x, 1.0 - exp(-8.0 * k * dt))
-	omega.y = lerpf(omega.y, want.y, 1.0 - exp(-3.0 * k * dt))
-	omega.z = lerpf(omega.z, want.z, 1.0 - exp(-6.0 * k * dt))
+	omega.x = lerpf(omega.x, want.x, 1.0 - exp(-11.0 * k * dt))
+	omega.y = lerpf(omega.y, want.y, 1.0 - exp(-4.5 * k * dt))
+	omega.z = lerpf(omega.z, want.z, 1.0 - exp(-7.5 * k * dt))
 	_rotate(dt)
 	fwd = forward()
 
@@ -288,7 +294,7 @@ func _step_air(dt: float, dens: float) -> void:
 	if speed > 1.0:
 		var way := vel / speed
 		var up := (basis.y - way * basis.y.dot(way)).normalized()
-		var lift := clampf(G * q * cl, -14.0 * G, 14.0 * G)
+		var lift := clampf(G * q * cl * more, -14.0 * more * G, 14.0 * more * G)
 		acc += up * lift
 		acc -= basis.x * clampf(beta, -0.6, 0.6) * q * G * 5.0
 		var s := sin(alpha)
