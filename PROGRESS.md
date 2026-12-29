@@ -114,4 +114,11 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - cableway.gd lives in its town's own space.
 - strange.gd: plants. They cost about 2 to 6 ms in the thickest stands.
 - Pictures: form=cloud|sunken|peak rise=120 back=600, cable=5, burn=1 site=0, wasted=1 fly=crash.
-- NEXT: a galaxy that wages its own wars (open fronts, sneak attacks on friends), with the player as a hired gun.
+
+## The galaxy at war (2026-12-28, night)
+- world/powers.gd: three powers, who owns what, wars, standing, aces (saved). A day passes with every jump and every 280 s of play. world/front.gd: one battle near you; teams HOLD and ATTACK. Shooting at one side joins the other.
+- Arrays indexed by team need an entry for all six teams.
+- Going back in time: Player._state holds hull, lost wing and pull; Shop._log refunds what was bought since; Law.forget clears stars once the police got you.
+- Galaxy.carried: three weapons fly with you, the rest wait on the shelf "Your weapons".
+- The laser (Gear.LASER, "beam") is Guns._shine, not rounds; anything that looks at rounds should use guns.touches().
+- Pictures: front=front|sneak side=0|1, fly=guns gun=laser.

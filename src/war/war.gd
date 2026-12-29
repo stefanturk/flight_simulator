@@ -151,6 +151,10 @@ func alive(team := -1) -> Array[Unit]:
 
 func hostile(a: int, b: int) -> bool:
 	if a == b: return false
+	if a >= Unit.Team.HOLD or b >= Unit.Team.HOLD: # a war between powers: only you can join in
+		if player.front == null or player.front.over: return false
+		if a >= Unit.Team.HOLD and b >= Unit.Team.HOLD: return true
+		return mini(a, b) == Unit.Team.YOU and player.front.against(maxi(a, b))
 	if a == Unit.Team.POLICE or b == Unit.Team.POLICE: # the police only want criminals
 		var o := a if b == Unit.Team.POLICE else b
 		return o == Unit.Team.RAIDERS or o == Unit.Team.YOU and player.law.wanted
@@ -192,6 +196,10 @@ func hurt_unit(u: Unit, much: float, by: int) -> void:
 			player.net.hit_unit(u, much)
 		return
 	if by == Unit.Team.YOU and not by_wing and u.team == Unit.Team.LOCALS: locals_hit.emit()
+	if u.team >= Unit.Team.HOLD and player.front:
+		if by == Unit.Team.YOU and not by_wing and not by_gun:
+			if not player.front.shot_at(u): return
+		elif by != Unit.Team.YOU or by_wing: much *= 0.5 if by_wing else 0.3 # the battle waits for you
 	# in a raid the town and your wingmen help, but the fight is yours to win
 	if u.wave > 0 and (by != Unit.Team.YOU or by_wing): much *= 0.5 if by_wing else 0.2
 	u.hp -= much
@@ -366,6 +374,10 @@ func _pick(u: Unit, dt: float) -> void:
 	if u.hunting and u.target != null and (not is_instance_valid(u.target) or not (u.target as Unit).alive or (u.target as Unit).falling >= 0.0):
 		u.hunting = false
 		u.target = null
+	if u.leaving:
+		u.hunting = false
+		u.target = null
+		return
 	if fmod(u.phase, 1.0) > dt: return
 	var best := SEE if u.team != Unit.Team.YOU else 2800.0 # wingmen stay near you
 	if u.team == Unit.Team.YOU and (u.pos.distance_to(me()) > 4200.0 or player.flight.mode == Flight.Mode.LANDED): best = 0.0
@@ -779,7 +791,7 @@ func _step_rounds(dt: float, moved: Vector3) -> void:
 		var r: Array = rounds[i]
 		var d: Vector3 = ((r[1] as Vector3) - player.flight.vel * (1.0 if can else 0.0)).normalized()
 		_mm.set_instance_transform(i, Transform3D(Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.98 else Vector3.RIGHT) * Basis.from_scale(Vector3(r[6], r[6], 1.0)), r[0]))
-		_mm.set_instance_color(i, [Color(1, 0.55, 0.2), Color(0.35, 1.0, 0.5), Color(1.0, 0.25, 0.2), Color(0.35, 0.6, 1.0)][r[3]])
+		_mm.set_instance_color(i, [Color(1, 0.55, 0.2), Color(0.35, 1.0, 0.5), Color(1.0, 0.25, 0.2), Color(0.35, 0.6, 1.0), Color(0.45, 1.0, 0.8), Color(1.0, 0.4, 0.75)][r[3]])
 
 
 ## The turret on your back shoots by itself at whatever flies close. Weak, but it never sleeps.

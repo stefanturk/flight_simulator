@@ -5,6 +5,7 @@ extends Node3D
 
 const KINDS := {
 	"fighter": {"hp": 34.0, "r": 6.0, "half": 3.0, "move": "air", "slow": 105.0, "fast": 205.0, "g": 6.5, "say": "Fighter"},
+	"ace": {"hp": 150.0, "r": 6.0, "half": 3.0, "move": "air", "slow": 110.0, "fast": 218.0, "g": 7.6, "say": "Ace", "model": "fighter"},
 	"gold": {"hp": 75.0, "r": 6.5, "half": 3.0, "move": "air", "slow": 105.0, "fast": 192.0, "g": 5.0, "say": "Golden raider", "model": "fighter"},
 	"police": {"hp": 48.0, "r": 6.0, "half": 3.0, "move": "air", "slow": 105.0, "fast": 208.0, "g": 6.8, "say": "Police", "model": "fighter"},
 	"police_heavy": {"hp": 130.0, "r": 6.0, "half": 6.0, "move": "air", "slow": 85.0, "fast": 150.0, "g": 3.0, "say": "Police heavy", "model": "heavy", "muzzle": 3.0},
@@ -27,7 +28,7 @@ const KINDS := {
 	"decklauncher": {"hp": 70.0, "r": 10.0, "half": 0.0, "move": "fixed", "say": "Launcher", "model": "launcher", "scale": 2.2, "muzzle": 2.6, "gun": 2.7},
 	"submarine": {"hp": 140.0, "r": 5.0, "half": 26.0, "move": "deep", "say": "Submarine"},
 }
-enum Team { YOU, LOCALS, RAIDERS, POLICE }
+enum Team { YOU, LOCALS, RAIDERS, POLICE, HOLD, ATTACK } # the last two: a war between powers, see front.gd
 
 var kind := ""
 var spec := {}
@@ -65,6 +66,7 @@ var copy_power := 0.5
 var gear: Dictionary = {}
 var title := "" # wingmen have names
 var chosen_at := -1.0 # when you last picked it with Tab
+var leaving := false # its war is over
 var safe := false # cannot be hurt or marked now
 
 # thinking

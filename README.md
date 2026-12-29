@@ -16,7 +16,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 | E | Next weapon (G too) |
 | M | Star map: arrows choose, Enter jumps |
 | N | Fly with a friend on the same wifi |
-| Delete, held for a second | Go back in time about 9 seconds |
+| Delete, held for a second | Go back in time about 9 seconds. Your damage goes back to what it was, and anything you bought since is refunded |
 | Enter | Start over after a crash |
 | Esc | Pause and show more keys: T time of day, I flip up and down, H hide the display |
 
@@ -48,6 +48,9 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Damage stays.** Light hits make the plane pull to one side and turn slower. Badly hit, the engines cough and lose power. Below about a fifth you are going down: glide to a landing.
 - **Salvage:** everything you shoot down pays salvage. Stop in a town that is not your enemy and four offers come up: a weapon, two upgrades, and a pilot or a rumour. A and D choose, Space buys, Up takes off. There are new offers after you settle another place.
 - **Shops:** A and D choose, W and S change shelf. Small towns have four offers and the paint of their world. **Great markets** are the towns that are harder to reach: in the clouds, under the sea, on mountains, between skyscrapers. They sell every upgrade, more weapons, engine colours, and one rare part that at most a few worlds have. The star map (M) shows in gold what each world sells, and the compass marks great markets with two roofs.
+- **Wars:** three powers fight over the galaxy whether you are there or not. The star map shows who owns what and where they fight. On such a world follow the crossed swords, and shoot at the side you want to fight: the other one hires you. Friends can be attacked without warning.
+- **Laser:** every town that trades sells one (120 salvage) until you own it. It is a solid beam that hits at once and burns while you hold Space, for about three seconds before it needs to cool.
+- **Three weapons fly with you.** The others wait in town: stop in any town that sells to you and open the shelf *Your weapons*. The one you choose takes the place of the one you are using.
 - **Your plane:** 28 paints, 7 engine colours and 12 rare parts. Changing between the ones you own is free in any town.
 - **Repairs:** land in any town that is not your enemy (the green cross shows the nearest one). A full repair takes up to 20 seconds, and includes a new wing. Landing on open ground only patches you up to 60%. Nothing repairs you in the air, except the Mender ability.
 - **Parked, you are left alone** unless you shoot.

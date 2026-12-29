@@ -56,6 +56,7 @@ func _battle(s: Vector2, k: float) -> void:
 		if far > 6500.0: continue
 		var c := _on_screen(u.pos, s)
 		var col := FOE if foe else PAL
+		if u.team >= Unit.Team.HOLD and player.front and player.front.side < 0 and not player.front.over: col = player.front.color(u.team - Unit.Team.HOLD)
 		if u == war.mark:
 			var r := lerpf(34.0, 19.0, war.lock) * k
 			if c.x >= 0.0 and Rect2(Vector2.ZERO, s).has_point(c):
@@ -65,7 +66,7 @@ func _battle(s: Vector2, k: float) -> void:
 				var ready := war.missiles_left >= 1.0
 				if war.lock >= 1.0: _text(c + Vector2(-150 * k, r * 1.6 + 20 * k), "LOCKED    Shift  missile" if ready else "LOCKED    reloading", int(20 * k), 0.95 if ready else 0.6, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 				else: _text(c + Vector2(-150 * k, r * 1.6 + 20 * k), "locking", int(17 * k), 0.7, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
-				_text(c + Vector2(r * 1.6, 2 * k), "%s  %.1f km" % [u.spec.say, far / 1000.0], int(16 * k), 0.85)
+				_text(c + Vector2(r * 1.6, 2 * k), "%s  %.1f km" % [u.title if u.title != "" else String(u.spec.say), far / 1000.0], int(16 * k), 0.85)
 				draw_rect(Rect2(c + Vector2(r * 1.6, 9 * k), Vector2(70 * k, 3 * k)), Color(0, 0, 0, 0.4))
 				draw_rect(Rect2(c + Vector2(r * 1.6, 9 * k), Vector2(70 * k * clampf(u.hp / float(u.spec.hp), 0, 1), 3 * k)), col)
 				var lead := war.lead_for(u)
@@ -78,7 +79,7 @@ func _battle(s: Vector2, k: float) -> void:
 		if c.x >= 0.0 and Rect2(Vector2.ZERO, s).has_point(c):
 			var q := 6.0 * k
 			draw_polyline(PackedVector2Array([c + Vector2(-q, -q * 2.4), c + Vector2(0, -q * 1.4), c + Vector2(q, -q * 2.4)]), Color(col, clampf(1.2 - far / 6500.0, 0.25, 0.9)), 2.0 * k, true)
-		if not foe and u.title != "" and c.x >= 0.0: _text(c + Vector2(-60 * k, -20 * k), u.title, int(14 * k), 0.6, HORIZONTAL_ALIGNMENT_CENTER, 120 * k)
+		if u.title != "" and c.x >= 0.0: _text(c + Vector2(-60 * k, -20 * k), u.title, int(14 * k), 0.9 if foe else 0.6, HORIZONTAL_ALIGNMENT_CENTER, 120 * k, FOE if foe else Color.WHITE)
 		elif foe and c.x < 0.0 and far < 2600.0 and u.hunting and u.target == null: # someone behind or beside you
 			_edge(u.pos, s, k, Color(col, 0.7), 9.0)
 	# which way to turn: the one you have marked, or else the nearest enemy
@@ -186,8 +187,9 @@ func _battle(s: Vector2, k: float) -> void:
 			if nc.x >= 0.0 and Rect2(Vector2.ZERO, s).grow(-40 * k).has_point(nc): draw_arc(nc, 26 * k, 0, TAU, 32, gold, 2.4 * k, true)
 			else: _edge(np, s, k, gold, 15.0, 0.30)
 			_text(Vector2(0, s.y * 0.19), "Gate %d of %d      %.1f" % [player.gates.passed + 1, Gates.COUNT, player.gates.left], int(24 * k), 0.9, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_front(s, k)
 		var raid := cam.raid()
-		if raid:
+		if raid and not (player.front and player.front.fighting()):
 			var left := cam._left(raid.raiders)
 			var line := "Raid on %s      wave %d of %d      " % [raid.title, raid.wave, Campaign.WAVES]
 			_text(Vector2(0, 92 * k), line + ("%d left" % left if left > 0 else "more on the way"), int(20 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)
@@ -215,6 +217,38 @@ func _battle(s: Vector2, k: float) -> void:
 		_edge(player.hit_from, s, k, Color(1, 0.3, 0.2, player.hit_flash), 13.0, 0.2)
 
 
+## The war here: how strong each side still is, and how to join.
+func _front(s: Vector2, k: float) -> void:
+	var f := player.front
+	if f == null or f.over: return
+	var at := f.centre() + Vector3(0, 500, 0)
+	var away := f.centre().distance_to(player.war.me())
+	if away > 3000.0:
+		var c := _on_screen(at, s)
+		if c.x >= 0.0 and Rect2(Vector2.ZERO, s).grow(-40 * k).has_point(c):
+			_swords(c, k * 1.5, FOE)
+			_text(c + Vector2(-150 * k, 32 * k), "battle  %.1f km" % (away / 1000.0), int(17 * k), 0.9, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
+		else: _edge(at, s, k, Color(FOE, 0.9), 13.0, 0.36)
+	if not f.fighting(): return
+	var y := 88.0 * k
+	var w := 300.0 * k
+	for i in 2:
+		var left := i == 0
+		var x := s.x * 0.5 - w - 14 * k if left else s.x * 0.5 + 14 * k
+		var full := w * f.strength(i) / 100.0
+		draw_rect(Rect2(x, y, w, 7 * k), Color(0, 0, 0, 0.4))
+		draw_rect(Rect2(x + (w - full if left else 0.0), y, full, 7 * k), f.color(i))
+		_text(Vector2(x, y - 8 * k), f.called(i) + ("   (you)" if f.side == i else ""), int(16 * k), 0.95 if f.side == i else 0.75, HORIZONTAL_ALIGNMENT_RIGHT if left else HORIZONTAL_ALIGNMENT_LEFT, w)
+	_swords(Vector2(s.x * 0.5, y + 2 * k), k, Color.WHITE)
+	if f.side < 0 and away < 6000.0: _text(Vector2(0, s.y * 0.24), "Shoot at the side you want to fight.  The other one hires you", int(24 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+
+
+func _swords(c: Vector2, k: float, tone: Color) -> void:
+	for q: float in [-1.0, 1.0]:
+		draw_line(c + Vector2(-7 * q, -7) * k, c + Vector2(6 * q, 6) * k, tone, 2.0 * k, true)
+		draw_line(c + Vector2(6.5 * q, 1.5) * k, c + Vector2(1.5 * q, 6.5) * k, tone, 1.6 * k, true)
+
+
 const SECRET := Color(0.82, 0.62, 1.0)
 
 ## Everything there is to find around you, along the top: towns, fleets, and question marks for secrets.
@@ -223,6 +257,7 @@ func _compass(cam: Campaign, s: Vector2, k: float) -> void:
 	for x in cam.sites:
 		var mine: bool = x.state in ["won", "friend"]
 		list.append([cam.place(x), "market" if Style.is_market(x) else ("town" if x.kind == "base" else "fleet"), x.title + ("  great market" if Style.is_market(x) else ""), PAL if mine else Color(1, 0.86, 0.5), 0.55 if mine else 1.0])
+	if player.front and not player.front.over: list.append([player.front.centre(), "war", "Battle", FOE, 1.0])
 	var old: Dictionary = Galaxy.taken.get(Galaxy.here, {})
 	if player.halo and not old.has("Halo"): list.append([player.halo.position, "?", "Something huge", SECRET, 1.0])
 	if player.hollow and not old.has("Hollow"): list.append([player.hollow.position, "?", "A strange moon", SECRET, 1.0])
@@ -252,6 +287,7 @@ func _compass(cam: Campaign, s: Vector2, k: float) -> void:
 			"town": draw_colored_polygon(PackedVector2Array([c + Vector2(-6, 6) * k, c + Vector2(-6, -2) * k, c + Vector2(0, -8) * k, c + Vector2(6, -2) * k, c + Vector2(6, 6) * k]), tone)
 			"market": # two roofs: there is more to buy
 				for q: float in [-6.0, 6.0]: draw_colored_polygon(PackedVector2Array([c + Vector2(q - 5, 6) * k, c + Vector2(q - 5, -3) * k, c + Vector2(q, -9) * k, c + Vector2(q + 5, -3) * k, c + Vector2(q + 5, 6) * k]), tone)
+			"war": _swords(c, k, tone)
 			"fleet": draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7) * k, c + Vector2(7, 0) * k, c + Vector2(0, 7) * k, c + Vector2(-7, 0) * k]), tone)
 			_: _sign(c, k, tone)
 		if absf(off) < closest:
@@ -281,7 +317,7 @@ func _edge(p: Vector3, s: Vector2, k: float, col: Color, size_px: float, ring :=
 	draw_colored_polygon(PackedVector2Array([c + d * q, c - d * q * 0.5 + n * q * 0.7, c - d * q * 0.5 - n * q * 0.7]), col)
 
 
-## Four cards while you stand in a town.
+## Cards while you stand in a town.
 func _shop(s: Vector2, k: float) -> void:
 	var shop := player.shop
 	var row := shop.shelf()
@@ -318,7 +354,7 @@ func _shop(s: Vector2, k: float) -> void:
 		if o.what == "paint": # what it looks like
 			for q in 3: draw_rect(Rect2(r.end.x - (104 - q * 29) * k, r.position.y + 112 * k, 26 * k, 14 * k), Color(String(Style.paint(Galaxy.here).colours[q])))
 		var poor := Galaxy.salvage < int(o.cost)
-		_text(r.position + Vector2(18, 154) * k, "Yours" if o.sold else ("Free" if int(o.cost) == 0 else "%d salvage" % int(o.cost)), int(20 * k), (0.5 if poor else 0.95) * a)
+		_text(r.position + Vector2(18, 154) * k, "Yours" if o.sold else String(o.tag) if o.has("tag") else ("Free" if int(o.cost) == 0 else "%d salvage" % int(o.cost)), int(20 * k), (0.5 if poor else 0.95) * a)
 	if shop.note != "": _text(Vector2(0, y + h + 40 * k), shop.note, int(22 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 
 
@@ -347,13 +383,31 @@ func _map(s: Vector2, k: float) -> void:
 			"green": tone = Color(0.55, 0.95, 0.5)
 		var r := (4.0 + st.radius / 16000.0) * k
 		draw_circle(c, r * 2.6, Color(tone, 0.10))
+		if Powers.owner(st.number) >= 0: draw_arc(c, r + 2.5 * k, 0, TAU, 28, Color(Powers.color(Powers.owner(st.number)), 0.9), 2.4 * k, true)
 		draw_circle(c, r, tone)
 		if Galaxy.done.has(st.number): draw_arc(c, r + 5 * k, 0, TAU, 28, PAL if Galaxy.done[st.number] == "friend" else Color(1, 0.86, 0.5), 2.0 * k, true)
 		if st.number == Galaxy.here: draw_arc(c, r + 10 * k, 0, TAU, 32, Color(1, 1, 1, 0.8), 1.5 * k, true)
 		if st.number == map_pick:
 			for q in 4: draw_arc(c, r + 16 * k, q * PI / 2 + 0.4, q * PI / 2 + 1.17, 8, Color.WHITE, 2.4 * k, true)
 		_text(c + Vector2(-90 * k, r + 24 * k), st.title, int(15 * k), 0.75 if st.number in Galaxy.now().links or st.number == Galaxy.here else 0.35, HORIZONTAL_ALIGNMENT_CENTER, 180 * k)
+	for w: Dictionary in Powers.wars: # who attacks whom, and from where
+		var to: Vector2 = put.call(Galaxy.stars[w.star].at)
+		var tone := Powers.color(w.by)
+		for n: int in Galaxy.stars[w.star].links:
+			if Powers.owner(n) != w.by: continue
+			var from: Vector2 = put.call(Galaxy.stars[n].at)
+			var way := (to - from).normalized()
+			draw_line(from + way * 16 * k, to - way * 20 * k, Color(tone, 0.55 + 0.35 * sin(Time.get_ticks_msec() / 260.0)), 3.0 * k, true)
+			var tip := to - way * 16 * k
+			draw_colored_polygon(PackedVector2Array([tip, tip - way * 12 * k + way.orthogonal() * 7 * k, tip - way * 12 * k - way.orthogonal() * 7 * k]), tone)
+			break
+		_swords(to + Vector2(0, -24 * k), k * 1.4, Color(1.0, 0.36, 0.26))
 	var p := Galaxy.stars[map_pick]
+	var fight := Powers.war_at(map_pick)
+	var line := Powers.title(Powers.owner(map_pick))
+	if not fight.is_empty(): line = "%s is %s  %s.   About %d jumps until it is decided without you" % [Powers.title(fight.by), "making a sneak attack on" if fight.kind == "sneak" else "at war here with", Powers.defenders(fight), maxi(int(fight.left), 1)]
+	_text(Vector2(0, s.y * 0.88 - 44 * k), line, int(19 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x, Color(1.0, 0.5, 0.4) if not fight.is_empty() else Powers.color(Powers.owner(map_pick)))
+	for i in 3: _text(Vector2(s.x - 464 * k, (104 + (Galaxy.wing.size() + i) * 28) * k), "%s  %s" % [Powers.title(i), Powers.standing(i)], int(17 * k), 0.9, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k, Powers.color(i))
 	_text(Vector2(0, s.y * 0.88), p.title, int(38 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	_text(Vector2(0, s.y * 0.88 + 32 * k), "%s.   %d km across" % [p.clue, int(p.radius / 500.0)], int(19 * k), 0.75, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	var how := "Enter  jump        Arrows  choose        M  close"

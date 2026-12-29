@@ -46,6 +46,8 @@ static var done := {} # star number -> "friend" or "won"
 static var taken := {} # star number -> {site title: "friend" or "won"}
 static var weapons: Array = [Gear.FIRST]
 static var using := 0
+const SLOTS := 3 # weapons you can fly with; the others wait in every town
+static var carried: Array = [0] # which of your weapons are with you
 static var abilities: Array = []
 static var wing: Array = [] # [{name, kills}], pilots who fly with you
 const MOST_WING := 3
@@ -273,6 +275,12 @@ static func start() -> void:
 	weapons = d.get("weapons", [])
 	if weapons.is_empty(): weapons = [Gear.FIRST]
 	using = clampi(int(d.get("using", 0)), 0, weapons.size() - 1)
+	if d.has("carried"): carried = (d.carried as Array).map(func(x: Variant) -> int: return int(x))
+	else: # an older save: the one in your hands and the two newest
+		carried = [using]
+		for i in range(weapons.size() - 1, -1, -1):
+			if carried.size() < SLOTS and not i in carried: carried.append(i)
+	hands()
 	abilities = d.get("abilities", [])
 	wing = d.get("wing", [])
 	salvage = int(d.get("salvage", 0))
@@ -282,6 +290,7 @@ static func start() -> void:
 	paints = (d.get("paints", []) as Array).map(func(x: Variant) -> int: return int(x))
 	glows = (d.get("glows", []) as Array).map(func(x: Variant) -> int: return int(x))
 	look = d.get("look", {"paint": -1, "glow": -1})
+	Powers.load_from(d.get("powers", {}))
 	unveil()
 
 
@@ -296,7 +305,7 @@ static func save() -> void:
 	# write beside it first, so a crash can never leave half a save
 	var f := FileAccess.open(FILE + ".new", FileAccess.WRITE)
 	if f == null: return
-	f.store_string(JSON.stringify({"here": home_star if home_star >= 0 else here, "done": done, "taken": taken, "weapons": weapons, "using": using, "abilities": abilities, "wing": wing, "salvage": salvage, "upgrades": upgrades, "bought": bought, "parts": parts, "paints": paints, "glows": glows, "look": look}))
+	f.store_string(JSON.stringify({"here": home_star if home_star >= 0 else here, "done": done, "taken": taken, "weapons": weapons, "using": using, "carried": hands(), "abilities": abilities, "wing": wing, "salvage": salvage, "upgrades": upgrades, "bought": bought, "parts": parts, "paints": paints, "glows": glows, "look": look, "powers": Powers.save()}))
 	f.close()
 	DirAccess.rename_absolute(FILE + ".new", FILE)
 
@@ -309,15 +318,67 @@ static func now() -> Star:
 static func won_site(title: String, friendly: bool, rank: int) -> Dictionary:
 	taken.get_or_add(here, {})[title] = "friend" if friendly else "won"
 	var g := Gear.weapon(hash(title) + (0 if friendly else 5000), rank + done.size())
-	weapons.append(g)
+	gain(g)
 	save()
 	return g
+
+
+## The weapons you fly with, always with the one you are using among them.
+static func hands() -> Array:
+	using = clampi(using, 0, weapons.size() - 1)
+	carried = carried.filter(func(i: int) -> bool: return i >= 0 and i < weapons.size())
+	if not using in carried:
+		if carried.size() < SLOTS: carried.append(using)
+		else: carried[0] = using
+	return carried
+
+
+## A weapon is yours. It comes along if there is room; otherwise it waits in town.
+static func gain(g: Dictionary) -> void:
+	hands()
+	weapons.append(g)
+	if carried.size() < SLOTS: carried.append(weapons.size() - 1)
+
+
+## What to say about the weapon you got last.
+static func where_is_it() -> String:
+	return "(E to switch)" if weapons.size() - 1 in hands() else "(it waits for you in any town)"
+
+
+## Take weapon i in hand. With no room it takes the place of the one you are using, whose name comes back.
+static func fit(i: int) -> String:
+	var out := ""
+	if not i in hands():
+		if carried.size() < SLOTS: carried.append(i)
+		else:
+			out = String(weapons[using].name)
+			carried[carried.find(using)] = i
+	using = i
+	return out
+
+
+## Gives a weapon back, and puts the one it replaced in its place.
+static func lose(g: Dictionary, before: Dictionary) -> void:
+	var at := -1
+	for i in weapons.size():
+		if is_same(weapons[i], g): at = i
+	if at < 0 or weapons.size() < 2: return
+	hands()
+	var held := using == at
+	weapons.remove_at(at)
+	carried = carried.map(func(i: int) -> int: return -1 if i == at else (i - 1 if i > at else i))
+	if using > at: using -= 1
+	for i in weapons.size():
+		if is_same(weapons[i], before):
+			if -1 in carried and not i in carried: carried[carried.find(-1)] = i
+			if held: using = i
+	hands()
 
 
 static func found_odd(what: String) -> Dictionary:
 	taken.get_or_add(here, {})["Odd"] = "friend"
 	var g: Dictionary = Gear.FOUND[what].duplicate()
-	weapons.append(g)
+	gain(g)
 	save()
 	return g
 

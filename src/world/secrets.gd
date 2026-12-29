@@ -299,7 +299,7 @@ func _step_whale(dt: float, p: Player) -> void:
 	if Vector3(l.x / 17.0, l.y / 17.0, l.z / 71.0).length() < 1.0 and f.mode == Flight.Mode.FLY: # it is soft, and very patient
 		f.vel = f.vel.length() * 0.8 * (p.war.me() - _whale_at).slide(_whale_way).normalized().slerp(_whale_way, 0.4)
 		p.hurt(4.0, _whale_at)
-	for r: Array in p.guns.rounds:
+	for r: Array in p.guns.touches():
 		if (r[0] as Vector3).distance_to(_whale_at) < 35.0:
 			p.campaign.say("The song stops", 6.0)
 			_whale_for = 1e6

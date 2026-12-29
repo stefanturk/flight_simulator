@@ -288,6 +288,7 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 					g.family = fam if Gear.FAMILIES.has(fam) else "cannon"
 					g.name = "Quiet Cannons" if fam == "quiet" else "Plain Guns"
 					g.color = [[1.0, 0.45, 0.12], [0.2, 1.0, 0.45], [0.3, 0.6, 1.0], [1.0, 0.25, 0.8]][absi(hash(fam)) % 4]
+					if fam == "laser": g = Gear.LASER
 					p.guns.use(g)
 				p.guns.firing = p.time > 1.0
 		"topple": # shells rain on the first town, for pictures

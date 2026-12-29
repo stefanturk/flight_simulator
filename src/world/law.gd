@@ -161,6 +161,15 @@ func _lamps(u: Unit, at: Vector3) -> void:
 		u.add_child(l)
 
 
+## The police got you: that settles it. No stars, and none of them left, also not the ones going back in time would bring back.
+func forget(p: Player) -> void:
+	_call_off(p)
+	heat = 0.0
+	hit_at = -99.0
+	for u: Unit in p.war.units.duplicate():
+		if u.team == Unit.Team.POLICE: p.war.drop(u)
+
+
 func _call_off(p: Player) -> void:
 	wanted = false
 	heat = minf(heat, 0.3)

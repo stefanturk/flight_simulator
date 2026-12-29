@@ -66,6 +66,9 @@ const ABILITIES := {
 	"spite": {"name": "Spite", "say": "Shots hit harder the more hurt you are"},
 }
 
+## A solid beam. Every town sells it until you have one. Speed is what a friend's game sees.
+const LASER := {"name": "Laser", "family": "lance", "note": "a solid beam that never misses what you point at. Let it cool", "every": 0.05, "speed": 5000.0, "hurt": 3.7, "count": 1, "spread": 0.0, "drop": 0.0, "heat": 0.036, "spin": 0.0, "kick": 0.0, "size": 1.3, "color": [0.1, 1.0, 0.45], "beam": 1.0}
+
 ## Not made from numbers: these are only found.
 const FOUND := {
 	"banana": {"name": "Banana Split", "family": "scatter", "note": "two bunches at once, very slippery", "every": 0.5, "speed": 760.0, "hurt": 6.5, "count": 14, "spread": 0.03, "drop": 1.6, "heat": 0.0, "spin": 0.0, "kick": -2.0, "size": 2.2, "color": [1.0, 0.85, 0.1]},

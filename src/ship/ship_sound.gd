@@ -4,6 +4,7 @@ extends Node
 
 var flight: Flight
 var air := 1.0
+var beam := false # your laser is on
 var _loops := {}
 var _splash := AudioStreamPlayer.new()
 var _splashes: Array[AudioStream] = []
@@ -26,7 +27,7 @@ func _ready() -> void:
 		AudioServer.set_bus_name(AudioServer.bus_count - 1, &"Outside")
 		AudioServer.add_bus_effect(AudioServer.bus_count - 1, AudioEffectLowPassFilter.new())
 	_muffle = AudioServer.get_bus_effect(AudioServer.get_bus_index(&"Outside"), 0)
-	for k: String in ["engine", "boost", "wind", "underwater", "roll"]:
+	for k: String in ["engine", "boost", "wind", "underwater", "roll", "laser"]:
 		var path := "res://assets/sounds/%s.ogg" % k
 		if not ResourceLoader.exists(path):
 			path = "res://assets/sounds/%s.wav" % k
@@ -179,6 +180,7 @@ func update(dt: float) -> void:
 	var rolling := flight.mode == Flight.Mode.LANDED
 	_set_level("roll", clampf(speed / 60.0, 0.0, 0.6) if rolling else 0.0, dt, 12.0)
 	(_loops.roll as AudioStreamPlayer).pitch_scale = 0.6 + clampf(speed / 90.0, 0.0, 1.0) * 0.7
+	_set_level("laser", 0.42 if beam else 0.0, dt, 30.0)
 	if war: _battle(dead)
 	for e in flight.events:
 		if e == &"wreck": _play("explosion", 1.0)

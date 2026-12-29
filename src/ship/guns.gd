@@ -26,6 +26,16 @@ var _paint := ShaderMaterial.new()
 var look: Dictionary = Gear.look(Gear.FIRST)
 var _flashes: Array[MeshInstance3D] = []
 var _flash := [0.0, 0.0]
+const REACH := 1800.0 # of a laser (m)
+const SENSE := [90.0, 220.0, 420.0, 700.0, 1100.0, 1700.0] # where the ground under the beam is measured
+var beaming := false
+var sense: Array = [] # like rounds, only to ask for the ground: [position, velocity, age, ground height or NAN]
+var _beams: Array[MeshInstance3D] = []
+var _hot := ShaderMaterial.new()
+var _burn: OmniLight3D # where the beam lands
+var _beam_long := REACH
+var _beam_puff := 0.0
+var _marks: Array = [] # points along the beam, for anything that looks at your rounds
 
 
 func _ready() -> void:
@@ -47,6 +57,29 @@ func _ready() -> void:
 		fl.visible = false
 		add_child(fl)
 		_flashes.append(fl)
+	var rod := CylinderMesh.new()
+	rod.top_radius = 1.0
+	rod.bottom_radius = 1.0
+	rod.height = 1.0
+	rod.radial_segments = 12
+	rod.rings = 24
+	rod.cap_top = false
+	rod.cap_bottom = false
+	_hot.shader = load("res://src/ship/laser.gdshader")
+	rod.material = _hot
+	for i in 2:
+		var b := MeshInstance3D.new()
+		b.mesh = rod
+		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b.extra_cull_margin = 60.0
+		b.visible = false
+		add_child(b)
+		_beams.append(b)
+	_burn = OmniLight3D.new()
+	_burn.omni_range = 45.0
+	_burn.visible = false
+	add_child(_burn)
+	for i in SENSE.size(): sense.append([Vector3.ZERO, Vector3.ZERO, 0.0, NAN])
 	_mm.instance_count = 160
 	_mm.visible_instance_count = 0
 	var mi := MultiMeshInstance3D.new()
@@ -68,7 +101,10 @@ func _ready() -> void:
 
 func use(g: Dictionary) -> void:
 	gear = g
-	speed = g.speed
+	speed = 1e5 if g.has("beam") else float(g.speed)
+	cease()
+	_hot.set_shader_parameter(&"tone", Vector3(g.color[0], g.color[1], g.color[2]))
+	_burn.light_color = Color(g.color[0], g.color[1], g.color[2])
 	heat = 0.0
 	jammed = false
 	spin = 0.0
@@ -99,7 +135,9 @@ func update(dt: float, ship: Transform3D, aim: Vector3, ship_vel: Vector3, water
 	spin = move_toward(spin, 1.0 if firing else 0.0, dt / maxf(float(gear.spin), 0.01) * (1.0 if firing else 0.7))
 	var shots := 0
 	var tone := Color.WHITE
-	while firing and not jammed and _wait <= 0.0 and rounds.size() < 150 and shots < 3:
+	var beam := gear.has("beam")
+	if beam: _shine(dt, ship, aim, water, ground_near)
+	while not beam and firing and not jammed and _wait <= 0.0 and rounds.size() < 150 and shots < 3:
 		shots += 1
 		_wait += float(gear.every) / (0.25 + 0.75 * spin if float(gear.spin) > 0.0 else 1.0)
 		_side = -_side
@@ -177,6 +215,86 @@ func update(dt: float, ship: Transform3D, aim: Vector3, ship_vel: Vector3, water
 		_mm.set_instance_transform(i, Transform3D(Basis.looking_at(d, up) * Basis.from_scale(Vector3(fat, fat, maxf(minf(look.long, gone * 1.9), fat))), rounds[i][0]))
 		_mm.set_instance_color(i, rounds[i][5])
 	return fired
+
+
+## Switches the laser off.
+func cease() -> void:
+	beaming = false
+	_marks.clear()
+	_burn.visible = false
+	for b in _beams: b.visible = false
+
+
+## Everything of yours that is in the air: rounds, or points along the laser.
+func touches() -> Array:
+	return rounds + _marks
+
+
+## The laser: a straight line that burns the first thing it meets, twenty times a second.
+func _shine(dt: float, ship: Transform3D, aim: Vector3, water: float, ground_near: float) -> void:
+	if not firing or jammed:
+		if beaming: cease()
+		return
+	if not beaming: _beam_long = REACH
+	beaming = true
+	var from := ship.origin
+	for i in SENSE.size(): sense[i][0] = from + aim * float(SENSE[i])
+	_beam_puff -= dt
+	var ticks := 0
+	while _wait <= 0.0 and ticks < 3:
+		ticks += 1
+		_wait += float(gear.every)
+		heat += float(gear.heat)
+		_beam_long = REACH
+		_marks.clear()
+		var a := from + aim * 6.0
+		var wet := from.y < water
+		var gone := 6.0
+		var k := 0
+		var low := ground_near # the ground between two measured places
+		var low_at := 0.0
+		while gone < REACH:
+			gone += 24.0
+			var b := from + aim * gone
+			_marks.append([b])
+			if war and war.hits(a, b, Unit.Team.YOU, float(gear.hurt) * power, 0.6, true):
+				hits += 1
+				_beam_long = gone - 10.0
+				break
+			while k < SENSE.size() and gone > float(SENSE[k]):
+				if not is_nan(sense[k][3]): low = sense[k][3]
+				low_at = SENSE[k]
+				k += 1
+			var g := low
+			if k < SENSE.size() and not is_nan(sense[k][3]): g = lerpf(low, sense[k][3], (gone - low_at) / (float(SENSE[k]) - low_at))
+			var floor_y := g if wet else maxf(g, water)
+			if b.y <= floor_y:
+				_beam_long = gone - 24.0 * clampf((floor_y - b.y) / maxf(a.y - b.y, 0.01), 0.0, 1.0)
+				hits += 1
+				if _beam_puff <= 0.0:
+					_beam_puff = 0.09
+					var p := _puffs[_next]
+					_next = (_next + 1) % _puffs.size()
+					p.position = from + aim * _beam_long
+					p.scale = Vector3.ONE * 0.9
+					p.restart()
+				break
+			a = b
+		if heat >= 1.0: jammed = true
+	var end := from + aim * _beam_long
+	_hot.set_shader_parameter(&"heat", clampf(heat, 0.0, 1.0))
+	for i in 2:
+		var at := ship * Vector3(-1.98 if i == 0 else 1.98, -0.16, -2.6)
+		var way := end - at
+		var y := way.normalized()
+		var x := y.cross(Vector3.UP if absf(y.y) < 0.98 else Vector3.RIGHT).normalized()
+		_beams[i].transform = Transform3D(Basis(x, way, x.cross(y)), at + way * 0.5)
+		_beams[i].visible = true
+	_light.position = from + aim * 5.0
+	_light.light_energy = 6.0
+	_burn.visible = _beam_long < REACH - 1.0
+	_burn.position = end - aim * 2.0
+	_burn.light_energy = randf_range(9.0, 14.0)
 
 
 ## What the round does where it lands, beside its sparks or dust.

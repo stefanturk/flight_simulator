@@ -5,8 +5,8 @@ OUT=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),"as
 def low(x,hz):
     f=np.fft.rfft(x); q=np.fft.rfftfreq(len(x),1/R); return np.fft.irfft(f/(1+(q/hz)**4),len(x))
 def band(x,a,b): return low(x,b)-low(x,a)
-def save(n,x):
-    x=np.tanh(x/np.max(np.abs(x))*1.4)/np.tanh(1.4)*.92; x[-300:]*=np.linspace(1,0,300)
+def save(n,x,loop=False):
+    x=np.tanh(x/np.max(np.abs(x))*1.4)/np.tanh(1.4)*.92; x[-300:]*=1 if loop else np.linspace(1,0,300)
     w=wave.open(os.path.join(OUT,n+".wav"),"wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(R); w.writeframes((x*32767).astype("<i2").tobytes()); w.close()
 t=lambda s: np.arange(int(R*s))/R
 a=t(4.5); n=rng.standard_normal(len(a))
@@ -93,3 +93,5 @@ save("radio",(band(x,500+0,1900)*syl*2+band(n,900,3000)*.28)*((a>.02)&(a<1.62))+
 # ---- things you fly into
 a=t(1.1); n=rng.standard_normal(len(a)); save("coral",band(crackle(a,60),700,9000)*np.exp(-a*5)*3+band(n,400,5000)*np.exp(-a*26)*3+low(n,260)*np.exp(-a*9)*9)
 a=t(1.3); n=rng.standard_normal(len(a)); save("spores",low(n,900)*np.exp(-a*12)*5+band(n,1500,9000)*np.minimum(a*12,1)*np.exp(-a*4)*1.1+thump(a,210,70,14,7)*1.3)
+# ---- the laser: whole numbers of waves, so it loops without a click
+a=t(1.0); save("laser",np.sin(2*np.pi*110*a+1.8*np.sin(2*np.pi*220*a))+.6*np.sin(2*np.pi*880*a+2.5*np.sin(2*np.pi*55*a))+.3*np.sin(2*np.pi*1760*a+1.5*np.sin(2*np.pi*13*a))+.22*np.sin(2*np.pi*3520*a)*(1+.6*np.sin(2*np.pi*27*a)),True)

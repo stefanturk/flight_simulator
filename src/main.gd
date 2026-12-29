@@ -159,7 +159,7 @@ func _find_place(kind: String) -> void:
 		var c := Campaign.new()
 		add_child(c)
 		c.setup(player, int(terrain.seed_value))
-		player.war.locals_hostile = star.hostile
+		player.war.locals_hostile = Powers.hostile(star) if Galaxy.keep else star.hostile
 		c.site_won.connect(_site_won.bind(c))
 		c.great = star.boss
 		c.serpent = star.serpent
@@ -244,7 +244,7 @@ func _find_place(kind: String) -> void:
 			player.halo.reached.connect(func() -> void:
 				var g := Galaxy.won_site("Halo", true, 6)
 				player.earn(100, "The halo")
-				c.say("The halo gives you something old:  %s   (E to switch)" % g.name, 11.0))
+				c.say("The halo gives you something old:  %s   %s" % [g.name, Galaxy.where_is_it()], 11.0))
 		if star.hollow:
 			player.hollow = Hollow.new()
 			add_child(player.hollow)
@@ -252,7 +252,7 @@ func _find_place(kind: String) -> void:
 			player.hollow.reached.connect(func() -> void:
 				var g := Galaxy.won_site("Hollow", true, 7)
 				player.earn(100, "The hollow moon")
-				c.say("The crystal turns into a weapon:  %s   (E to switch)" % g.name, 11.0))
+				c.say("The crystal turns into a weapon:  %s   %s" % [g.name, Galaxy.where_is_it()], 11.0))
 		if star.gates:
 			player.gates = Gates.new()
 			add_child(player.gates)
@@ -261,8 +261,8 @@ func _find_place(kind: String) -> void:
 				var g := Galaxy.won_site("Gates", true, 6)
 				var k := Galaxy.keys()
 				if Galaxy.unveil(): c.say("The last key turns.  A world that was on no map is now one jump from Home", 14.0)
-				elif k < Galaxy.KEYS: c.say("The gates wake.  Key %d of %d, and a weapon:  %s   (E to switch)" % [k, Galaxy.KEYS, g.name], 11.0)
-				else: c.say("The gates wake, and give you a weapon:  %s   (E to switch)" % g.name, 11.0))
+				elif k < Galaxy.KEYS: c.say("The gates wake.  Key %d of %d, and a weapon:  %s   %s" % [k, Galaxy.KEYS, g.name, Galaxy.where_is_it()], 11.0)
+				else: c.say("The gates wake, and give you a weapon:  %s   %s" % [g.name, Galaxy.where_is_it()], 11.0))
 		if star.storm:
 			player.storm = Storm.new()
 			add_child(player.storm)
@@ -274,7 +274,7 @@ func _find_place(kind: String) -> void:
 			player.oddity.found.connect(func() -> void:
 				var g := Galaxy.found_odd(star.odd)
 				player.earn(100, "What on earth")
-				c.say("You found it.  It gives you the  %s   (E to switch)" % g.name, 11.0))
+				c.say("You found it.  It gives you the  %s   %s" % [g.name, Galaxy.where_is_it()], 11.0))
 		player.surprises = Surprises.new()
 		add_child(player.surprises)
 		await player.surprises.setup(player, star)
@@ -305,6 +305,18 @@ func _find_place(kind: String) -> void:
 			print("  landmark %s %s" % [opts.mark, "found" if lm else "NOT FOUND, this world has " + str(player.landmarks.shapes.map(func(x: Array) -> String: return x[2]))])
 		var old: Dictionary = Galaxy.taken.get(Galaxy.here, {})
 		for s in c.sites: s.state = old.get(s.title, s.state)
+		if (Galaxy.keep or opts.has("front")) and not star.warden:
+			if opts.has("front"): Powers.wars = [{"star": Galaxy.here, "by": (Powers.owner(Galaxy.here) + 1) % 3, "kind": opts.front, "left": 5}]
+			elif Powers.day == 0: Powers.tick()
+			player.front = Front.new()
+			add_child(player.front)
+			player.front.setup(c)
+			if opts.has("front"): # beside the battle, for pictures
+				await player.front.begin(Powers.wars[0])
+				for go in 3:
+					var q := player.front.centre()
+					frame.advance(q.x, q.z + float(opts.get("back", "1500")), 0.0)
+				if opts.has("side"): player.front.side = int(opts.side)
 	terrain.hold = false
 	sun_planet = frame.dir_to_planet(TidewaterSky.sun_direction_from_time(sky.time_of_day))
 	# measure the ground here before flying: the last answers were about other places
@@ -373,6 +385,7 @@ func _add_player() -> void:
 		hud.visible = opts.has("hud")
 	else:
 		process_mode = Node.PROCESS_MODE_ALWAYS
+		player.process_mode = Node.PROCESS_MODE_PAUSABLE # sounds and smoke stop with the game
 		# a Retina screen has several times the pixels of the 1080p this was tuned for:
 		# draw 1920 wide and let the screen enlarge it
 		var win := get_window()
@@ -653,7 +666,7 @@ func _site_won(s: Campaign.Site, friendly: bool, c: Campaign) -> void:
 	var g := Galaxy.won_site(s.title, friendly, c.sites.find(s))
 	player.earn(150 if s.boss else 60, "%s settled" % s.title)
 	var joins := Galaxy.new_pilot() if friendly and Galaxy.wing.is_empty() else ""
-	c.say("%s  %s.   New weapon:  %s   (E to switch)%s" % [s.title, Campaign.ending(s, friendly), g.name, "      %s joins you as wingman" % joins if joins != "" else ""], 11.0)
+	c.say("%s  %s.   New weapon:  %s   %s%s" % [s.title, Campaign.ending(s, friendly), g.name, Galaxy.where_is_it(), "      %s joins you as wingman" % joins if joins != "" else ""], 11.0)
 	if c.sites.all(func(x: Campaign.Site) -> bool: return x.state in ["won", "friend"]):
 		var a := Galaxy.won_world(friendly)
 		if friendly and joins == "": joins = Galaxy.new_pilot()
@@ -665,6 +678,7 @@ func _site_won(s: Campaign.Site, friendly: bool, c: Campaign) -> void:
 func _jump_to(where: int) -> void:
 	if Jump.now or where < 0 or where >= Galaxy.stars.size(): return
 	Galaxy.here = where
+	Powers.tick()
 	Galaxy.save()
 	Jump.go(get_tree(), Galaxy.now())
 

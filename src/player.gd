@@ -60,6 +60,7 @@ var guarded := false # the Guardian part has been used since you last landed
 const REWIND_HOLD := 1.0
 var rewind_hold := 0.0 # 0 to 1 while Delete is held; -1 once used, until it is let go
 var shop := Shop.new()
+var front: Front # a war between powers, when there is one
 var earned := 0 # salvage just picked up, for the display
 var earned_for := 0.0
 var earned_why := ""
@@ -232,6 +233,7 @@ func step(delta: float) -> void:
 	aim = (flight.basis if absf(look_yaw) + absf(look_pitch) < 0.02 else look) * Vector3.FORWARD
 	war.step(delta, moved)
 	if campaign: campaign.update(delta)
+	if front: front.update(delta)
 	if skyway: skyway.update()
 	if folk: folk.update(delta, self)
 	if lift: lift.update(delta, self)
@@ -265,6 +267,8 @@ func step(delta: float) -> void:
 		_shot_at = time
 		flight.vel -= flight.forward() * guns.kick
 		if guns.kick > 3.0: _shake = maxf(_shake, 0.5)
+	sound.beam = guns.beaming
+	if guns.beaming: _shot_at = time
 	sound.air = exp(-maxf(flight.altitude, 0.0) / air_scale)
 	sound.update(delta)
 	_move_camera(delta)
@@ -275,7 +279,8 @@ func step(delta: float) -> void:
 # ------------------------------------------------------------------ crashing and going back in time
 
 func next_weapon() -> void:
-	Galaxy.using = (Galaxy.using + 1) % Galaxy.weapons.size()
+	var with := Galaxy.hands()
+	Galaxy.using = with[(with.find(Galaxy.using) + 1) % with.size()]
 	take_gear()
 	Galaxy.save()
 
@@ -475,13 +480,16 @@ func _clear_wreck() -> void:
 	_torn = null
 	dead_for = 0.0
 	guns.rounds.clear()
+	guns.cease()
+	sound.beam = false
 	ship.whole()
+	flight.lost_wing = 0.0
 	ship.visible = true
 
 
 func _state() -> Array:
 	return [frame.ex.duplicate(), frame.ey.duplicate(), frame.ez.duplicate(), frame.travel_x, frame.travel_z,
-		flight.basis, flight.vel, flight.altitude, flight.throttle, flight.fuel, flight.sweep, flight.mode, lap, _look, flight.ground, flight.ground_normal, war.snapshot(), hull, time]
+		flight.basis, flight.vel, flight.altitude, flight.throttle, flight.fuel, flight.sweep, flight.mode, lap, _look, flight.ground, flight.ground_normal, war.snapshot(), hull, time, flight.lost_wing, flight.pull]
 
 
 func _set_state(s: Array) -> void:
@@ -490,23 +498,26 @@ func _set_state(s: Array) -> void:
 	flight.basis = s[5]; flight.vel = s[6]; flight.altitude = s[7]; flight.throttle = s[8]; flight.fuel = maxf(s[9], 0.5)
 	flight.sweep = s[10]; flight.mode = s[11]; lap = s[12]; _look = s[13]; flight.ground = s[14]; flight.ground_normal = s[15]
 	if not (net and net.linked()): war.restore(s[16]) # with a friend, only you go back
-	hull = maxf(s[17], 76.0)
+	hull = s[17] # hurt then, hurt now
 	flight.damage = clampf(1.0 - hull / 100.0, 0.0, 1.0)
-	flight.pull *= 0.5
+	flight.pull = s[20]
+	if flight.lost_wing != s[19]:
+		ship.whole()
+		if s[19] != 0.0: ship.lose_wing(s[19])
+		flight.lost_wing = s[19]
 	flight.omega = Vector3.ZERO
 	flight.stalled = false
 	flight.stall_warning = false
 	flight.spin_dir = 0.0
 	flight.free = flight.basis.y.y < -0.1
 	flight.warp = 0.0
-	flight.lost_wing = 0.0
 	flight.backing = false
 	flight.wreck_reason = ""
 
 
 func _remember(dt: float) -> void:
 	_save_in -= dt
-	if _save_in > 0.0 or flight.lost_wing != 0.0:
+	if _save_in > 0.0:
 		return
 	_save_in = 0.05
 	_history.append(_state())
@@ -521,6 +532,8 @@ func rewind() -> void:
 	# never wake up in a dive you cannot leave: look a little further back for calm flight
 	while from > 0 and (_history[from][7] - maxf(_history[from][14], 0.0) < 40.0 and _history[from][6].y < -12.0):
 		from -= 1
+	if law.wasted(self): law.forget(self)
+	shop.take_back(self, float(_history[from][18]))
 	_replay = _history.slice(from)
 	_history = _history.slice(0, from + 1)
 	guarded = false
@@ -546,6 +559,7 @@ func _step_rewind(dt: float) -> void:
 
 func start_over() -> void:
 	if _start.is_empty(): return
+	law.forget(self) # a new start, and nobody looking for you
 	_clear_wreck()
 	war.clear_shots()
 	_start[16] = war.snapshot() # what you have beaten stays beaten
@@ -619,7 +633,7 @@ func _ask_ground() -> void:
 				if not p.still and ask.size() < 26:
 					ask.append(_dir_at(p.node.position.x + p.vel.x * 0.04, p.node.position.z + p.vel.z * 0.04))
 					_probe_piece.append(p)
-	for r in guns.rounds:
+	for r in guns.rounds + (guns.sense if guns.beaming else []):
 		if ask.size() < 32:
 			ask.append(_dir_at(r[0].x + r[1].x * 0.05, r[0].z + r[1].z * 0.05))
 			_probe_round.append(r)

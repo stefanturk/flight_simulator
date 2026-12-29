@@ -178,7 +178,7 @@ func _step_saucer(dt: float, p: Player) -> void:
 	saucer.position = _at
 	var tilt := f.basis.orthonormalized() if f.spin_dir != 0.0 or absf(f.omega.z) > 2.0 else flat * Basis(Vector3.FORWARD, 0.12 * sin(_spin))
 	saucer.basis = saucer.basis.orthonormalized().slerp(tilt.orthonormalized(), 1.0 - exp(-6.0 * dt)).orthonormalized()
-	for r: Array in p.guns.rounds:
+	for r: Array in p.guns.touches():
 		if (r[0] as Vector3).distance_to(_at) < 14.0:
 			p.campaign.say("It did not like that", 4.0)
 			leave()
@@ -214,8 +214,8 @@ func leave() -> void:
 func gift(p: Player) -> void:
 	var g: Dictionary = Gear.FOUND.probe
 	if not Galaxy.weapons.any(func(w: Dictionary) -> bool: return w.name == g.name):
-		Galaxy.weapons.append(g.duplicate())
-		p.campaign.say("It likes you.  It leaves you its  %s   (E to switch)" % g.name, 10.0)
+		Galaxy.gain(g.duplicate())
+		p.campaign.say("It likes you.  It leaves you its  %s   %s" % [g.name, Galaxy.where_is_it()], 10.0)
 		p.earn(50, "A new friend")
 	else:
 		p.campaign.say("It is happy to see you again", 6.0)
@@ -235,7 +235,7 @@ func _step_duck(dt: float, p: Player) -> void:
 	var bob := Basis(Vector3.RIGHT, sin(_spin * 0.8) * 0.05) * Basis(Vector3.BACK, sin(_spin * 0.63) * 0.07)
 	duck.transform = Transform3D(p.frame.basis() * _duck_axes * Basis(Vector3.UP, _spin * 0.03) * bob, at + Vector3(0, sin(_spin * 0.7) * 0.8 - 2.0, 0))
 	var hit := false
-	for r: Array in p.guns.rounds:
+	for r: Array in p.guns.touches():
 		if far < 1500.0 and (r[0] as Vector3).distance_to(duck.position + duck.basis.y * 14.0) < 20.0: hit = true
 	if (hit or far < 130.0) and _quack == 0.0:
 		_quack = 1.4
