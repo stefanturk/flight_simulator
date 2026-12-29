@@ -200,6 +200,19 @@ func _find_place(kind: String) -> void:
 		player.fires = Fires.new()
 		add_child(player.fires)
 		player.fires.setup(player)
+		if opts.has("cable") and player.cable: # beside the cable cars, for pictures
+			player.cable.update(0.0)
+			for go in 3: # closer each time
+				var q: Vector3 = player.cable.transform * player.cable.point(int(opts.cable), 0.4, 0.0)
+				frame.advance(q.x + float(opts.get("side", "40")), q.z + float(opts.get("back", "120")), 0.0)
+				player.cable.update(0.0)
+			player.flight.altitude = (player.cable.transform * player.cable.point(int(opts.cable), 0.4, 0.0)).y + 6.0
+			print("  cable %.0f m long, %d cabins" % [player.cable.long, player.cable._mm.instance_count])
+		if opts.has("wasted"): player.law.hit_at = 0.0
+		if opts.has("burn"): # a few buildings alight, for pictures
+			var s: Campaign.Site = c.sites[int(opts.site)]
+			c.update(0.0)
+			for i in range(0, 5): player.fires.light(s, (i * 7 + 3) % s.solids.size())
 		if opts.has("nolife"): # leaves civil life out, to measure what it costs
 			for n: Node3D in [player.folk, player.skyway]: n.queue_free()
 			player.folk = null

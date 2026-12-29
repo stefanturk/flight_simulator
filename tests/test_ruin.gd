@@ -49,7 +49,7 @@ func _ruin() -> void:
 	c.update(0.0)
 	ok(s.falling.is_empty() and o[5] < 0.0 and o[4] > 0.0, "going back in time puts it up again")
 	for i in 4: c.fell(s, i + 1, Unit.Team.YOU)
-	ok(p.war.locals_hostile, "a town turns on whoever flattens it")
+	ok(not p.war.locals_hostile and p.law.stars() >= 2, "flattening a town is worth %d stars, and nothing worse" % p.law.stars())
 	await _city()
 	print("FAIL" if fails else "PASS")
 	quit()

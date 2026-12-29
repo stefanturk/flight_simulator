@@ -11,13 +11,13 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 | Control | Slower. Keep holding at zero power for the brakes |
 | Arrows | Look around and aim. The view drifts back when you let go |
 | Space | Fire |
-| F | Homing missile. Point the white circle near an enemy, wait for LOCKED (about a second), then press F |
+| F | Homing missile. Point the white circle near an enemy, wait for LOCKED (about a second), then press F. Under water it is a torpedo |
 | Tab | Next target |
 | C | Flares, against missiles |
 | G | Next weapon |
 | M | Star map: arrows choose, Enter jumps |
 | N | Fly with a friend on the same wifi |
-| B | Guided bomb: it steers itself onto the marked tank, gun or boat below you |
+| B | Guided bomb: it steers itself onto the marked tank, gun or boat below you. With water aboard and a fire near, it drops the water |
 | Esc, then R | Go back in time about 9 seconds (after a crash, R alone) |
 | Enter | Start over after a crash |
 | Esc | Pause and show more keys: T time of day, I flip up and down, H hide the display |
@@ -45,7 +45,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Abilities** need no buttons. Graze: rounds that just miss you reload missiles and flares. Skim: fly very low and the afterburner refills. Sling: dive to charge the yellow bar, pull level to be thrown forward.
 - **Birds, and the manta rays in the sea,** are harmless, but a ray is solid and will bump you.
 - **Great cities:** six worlds have a downtown with skyscrapers. Quikan and Vesthekaek have three each; Udrath, Logaek, Zeran and Orliek have one.
-- **Buildings fall** if you shoot them enough. Bring down three in a peaceful town and it turns on you.
+- **Buildings fall** if you shoot them enough. Bombs bring down even the biggest towers in one to three hits.
 - **Weapons** look and sound different by kind, and Quiet ones really are quiet.
 - **Damage stays.** Light hits make the plane pull to one side and turn slower. Badly hit, the engines cough and lose power. Below about a fifth you are going down: glide to a landing.
 - **Salvage:** everything you shoot down pays salvage. Stop in a town that is not your enemy and four offers come up: a weapon, two upgrades, and a pilot or a rumour. A and D choose, Space buys, Shift takes off. There are new offers after you settle another place.
@@ -54,7 +54,11 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Lost wing:** the plane leans that way. Steer against it and land.
 - **Upgrades you can see:** a turret that shoots close planes by itself, a force field, steering vanes, armour plates.
 - **More salvage:** beating raid waves (20, 30, 40), settling a place (60, bosses 150), secrets (100), all nine gates (150), and stunts: through arches, bones and between towers, under giant trees, very low, low and upside down. Stunts in a row multiply up to 5 times.
-- **Civilians:** cars, trucks, balloons, cargo airships and flying cars. In peace, hitting them costs salvage and brings the police. Get away for a while, or land in a town and pay the fine. Far too much means war. If you are already at war with them, it pays instead.
+- **Mayhem is free:** hurt anybody, people on the pavement too, and you get at least one star. No fines, ever. The more you do, the more police come: planes, then tanks on land and boats at sea. Outrun them, or stop in a town to hide. If they bring you down you are WASTED. At war with a world, the same mayhem also pays.
+- **Fires:** bombs and falling towers set buildings alight, and fire jumps from one to the next. Skim just above water for a couple of seconds to fill your tank, then B over the flames. Putting fires out cools the police down and fills your missiles.
+- **Every world builds its own way:** nine kinds of towns, from mud hives to glass shards, each in its own colours.
+- **Towns in the clouds, on mountains and under the sea:** the first float with a runway on top. The second have huge siege guns and cable cars. The third have boats and submarines: dive, and stop over the great dome to dock.
+- **Strange plants:** every world but Home has two kinds of its own. The soft ones burst and fill your afterburner. The rest are solid, and so is coral.
 - **Skyways:** raised roads join the towns. Follow one to find the next town, fly under it, or land on it.
 - **Cities:** bridges between skyscrapers, floating gardens, and on the glass-tower worlds a cable into space.
 - **Secrets:** more than before, and no list of them here.

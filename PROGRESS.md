@@ -105,3 +105,13 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - Flying cars move in traffic.gdshader; City.flyer() is the same sum for hits. Change both together.
 - Without graphics a MultiMesh forgets what is put in it: keep your own copy (Site.sky_paths).
 - Pictures: road=0.3, fly=road|airship|balloon|police|bridge|lift and those in pilot.gd. nolife=1 leaves civil life out, to measure it (about 0.1 ms).
+
+## Free mayhem and new kinds of towns (2026-12-28, late)
+- law.gd: no fines. did() = a kill, harm() = any scratch (at least one star). PLANES and GROUND say how many police by stars. campaign.docked, law.sunken: under water they send boats and submarines.
+- fires.gd: a fire eats its building in 34 s and jumps; clocks are war.clock, so rewinding undoes it. B tries water first.
+- culture.gd: STYLE per world, and which worlds have CLOUD, SUNKEN and PEAK towns. places.gd builds the platform and the sunken city. Site.form says which. These sites are planned LAST, so older sites and saves stay as they were.
+- A cloud town is ground through Campaign.hold(), the way Skyway.hold() works.
+- cableway.gd lives in its town's own space.
+- strange.gd: plants. They cost about 2 to 6 ms in the thickest stands.
+- Pictures: form=cloud|sunken|peak rise=120 back=600, cable=5, burn=1 site=0, wasted=1 fly=crash.
+- NEXT: a galaxy that wages its own wars (open fronts, sneak attacks on friends), with the player as a hired gun.

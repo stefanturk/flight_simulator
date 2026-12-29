@@ -64,6 +64,27 @@ func _places() -> void:
 	p.flight.vel = Vector3.ZERO
 	p.shop.update(p)
 	ok(p.shop.site == s, "you can land and shop there")
+	# cable cars
+	var way := Cableway.new()
+	root.add_child(way)
+	way.player = p
+	way.site = s
+	for i in 8:
+		way.tops.append(Vector3(350.0 + i * 200.0, 20.0 - i * 60.0, 0))
+		if i > 0: way.runs.append(way.runs[-1] + way.tops[i].distance_to(way.tops[i - 1]))
+	way.long = way.runs[-1]
+	way._build([40.0, 40.0, 40.0, 40.0, 40.0, 40.0, 40.0, 40.0])
+	way.update(0.0)
+	p.law = Law.new()
+	p.flight.mode = Flight.Mode.FLY
+	var ok_all := true
+	for k in way._mm.instance_count: if not way.cabin(k).is_finite(): ok_all = false
+	var cab := way.transform * (way.cabin(2) - Vector3(0, Cableway.HANG + 1.0, 0))
+	way.struck(cab + Vector3(0, 30, 0), cab - Vector3(0, 1, 0), 50.0)
+	ok(ok_all and way.dead.has(2) and p.law.stars() == 1, "%d cable cars; shooting one down is worth a star" % way._mm.instance_count)
+	p.war.clock -= 1.0
+	p.law.update(0.0, p)
+	ok(not way.dead.has(2), "going back in time hangs it up again")
 	# under the sea
 	var w2: Array = await _world(500, -90.0)
 	p = w2[0]
