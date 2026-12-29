@@ -69,6 +69,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Cities:** bridges between skyscrapers, floating gardens, and on the glass-tower worlds a cable into space.
 - **Secrets:** more than before, and no list of them here.
 - **Compass at the top:** houses are towns, diamonds are fleets and patrols, question marks are secrets. Green ones are settled.
+- **The story:** eight chapters. When someone calls you over the radio, follow the marker, or ignore it and do your own thing: it waits. Who you help in the middle changes how it ends. It saves by itself, and crashing only takes you back a little.
 - **Heists:** the biggest jobs. Steal a secret plane, a town's gold, a train's safe or a crown. Fly in below 130 m so nobody sees you (higher is fine at night or in bad weather), grab it, shake off the police and land where it was ordered. Four secret planes to collect: Wasp, Hammer, Ghost and Comet; change planes in any shop. Failing costs nothing.
 - **Jobs:** towns that trade with you have a shelf of them. Follow a squadron on a raid, deliver a parcel in time, fly a course of rings, or hunt a wanted raider. One at a time, and failing costs nothing.
 - **Hover jets** (150, in great markets): slow down and keep holding Down until the plane stops in the air. S sets it down anywhere, W lifts it straight off, A and D turn, Left and Right slide, Up flies on.

@@ -148,3 +148,10 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - rival.gd: Rival.tale is saved; its _log undoes a fight when war.clock goes back.
 - Slow motion after a kill is Engine.time_scale, never with a friend; rewind() and leaving reset it.
 - Pictures: volcano=<metres in front> erupt=1, rival=N.
+
+## Story, set pieces, close-up detail (2026-12-29)
+- src/story: story.gd runs the acts, act.gd is what they share, lines.gd holds all the text (spoilers). Saved as "story" in the galaxy file. Acts undo themselves with note() and rewound() when war.clock goes back.
+- gorge.gd: a canyon cut into the ground of one world. tools/build_giants.py makes the big models.
+- Grass: grass.gdshader and planet_terrain.gd _show_grass(): patches on the finest tiles within 56 m, made while loading (making them in flight froze the picture for 145 ms). nograss=1 leaves it out.
+- builder.gd: Shape.shell() joins rings into smooth shapes (cars); furniture() and edge_light() are placed as MultiMesh with a visibility range.
+- Pictures: act=0..7 ally=sunny|brakk, fly=look near= side= over= aim=, fly=canyon, fly=street x= z= up= turn=.
