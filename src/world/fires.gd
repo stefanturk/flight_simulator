@@ -139,7 +139,7 @@ func douse(at: Vector3) -> int:
 	if n > 0:
 		saved += n
 		player.law.heat = maxf(player.law.heat - 0.5 * n, 0.0)
-		player.war.missiles_left = War.carry()
+		player.war.refill()
 		player.flight.fuel = 1.0
 		player.sound.chime(7)
 		player.campaign.say("%d %s put out.  %s" % [n, "fire" if n == 1 else "fires", "The city is safe" if fires.is_empty() else "%d still burning" % fires.size()], 5.0)

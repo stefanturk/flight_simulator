@@ -27,6 +27,17 @@ func _initialize() -> void:
 	ok(fams.size() == Gear.FAMILIES.size() and low > 35.0 and high < 260.0, "weapons: %s, damage a second %.0f to %.0f" % [fams, low, high])
 	ok(Gear.weapon(123) == Gear.weapon(123), "the same number gives the same weapon")
 	Galaxy.start()
+	var known := Galaxy.stars.filter(func(x: Galaxy.Star) -> bool: return not x.links.is_empty())
+	var ways: Dictionary = load("res://src/hud.gd").map_ways(known)
+	var seen := [0]
+	var straight := true
+	for n: int in seen:
+		for i in 4:
+			var to: int = ways[n][i]
+			if to < 0: continue
+			if ways[to][[1, 0, 3, 2][i]] != n: straight = false
+			if not to in seen: seen.append(to)
+	ok(seen.size() == known.size() and straight, "the arrow keys reach %d of %d worlds, and the opposite key goes back" % [seen.size(), known.size()])
 	ok(Galaxy.keep and Galaxy.weapons.size() == 1, "a new game starts with one weapon")
 	Galaxy.won_site("Oruk", true, 1)
 	var a := Galaxy.won_world(true)

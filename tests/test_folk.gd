@@ -166,7 +166,7 @@ func _folk() -> void:
 	folk.steal()
 	Galaxy.salvage = 0
 	folk._crash(folk.stolen)
-	ok(Galaxy.salvage == 0 and p.law.stars() == 0 and p.war.missiles_left == War.carry(), "stopping a stolen car fills you up")
+	ok(Galaxy.salvage == 0 and p.law.stars() == 0 and p.war.missiles_left == War.carry("missile"), "stopping a stolen car fills you up")
 	print("FAIL" if fails else "PASS")
 	quit(fails)
 

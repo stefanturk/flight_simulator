@@ -4,7 +4,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 
 | Key | Does |
 |---|---|
-| W / S | Nose down / nose up |
+| W / S | Nose up / nose down |
 | A / D | Turn left / right |
 | Up / Down | Faster / slower. Hold Up at full power for the afterburner, Down at zero power for the brakes |
 | Left / Right | Roll: tap for one roll, hold to keep rolling |

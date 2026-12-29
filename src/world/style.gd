@@ -15,9 +15,9 @@ const GLOWS := [["Blood red", "ff1505"], ["Toxic green", "18ff28"], ["Violet", "
 const PARTS := {
 	"cluster": {"name": "Cluster bombs", "say": "Every bomb bursts into five", "cost": 200},
 	"cloak": {"name": "Ghost coating", "say": "Enemies need twice as long to lock on to you", "cost": 220},
-	"magnet": {"name": "Salvage magnet", "say": "Half as much salvage again for everything you shoot down", "cost": 240},
+	"piercer": {"name": "Heavy torpedoes", "say": "Torpedoes hit 60% harder", "cost": 170},
 	"eye": {"name": "Hawk eye", "say": "Locks on twice as fast, and from much farther away", "cost": 180},
-	"warhead": {"name": "Heavy warheads", "say": "Missiles and torpedoes hit 60% harder", "cost": 200},
+	"warhead": {"name": "Heavy warheads", "say": "Missiles hit 60% harder", "cost": 200},
 	"fins": {"name": "Shark fins", "say": "Much faster under water", "cost": 160},
 	"star": {"name": "Star drive", "say": "Cruise starts lower and goes 50% faster", "cost": 190},
 	"scoop": {"name": "Scavenger", "say": "Every kill gives you back a missile, a bomb and a flare", "cost": 230},

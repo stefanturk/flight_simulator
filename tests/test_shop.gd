@@ -211,7 +211,7 @@ func _market(p: Player, s: Campaign.Site) -> void:
 		p.shop.pick = next
 		Galaxy.salvage = 5000
 		if p.shop.buy(p): bought += 1
-	ok(bought >= 30 and War.carry() == 5, "bought everything: %d things, room for %d missiles" % [bought, War.carry()])
+	ok(bought >= 40 and War.carry("missile") == 5 and War.carry("torpedo") == 5 and Galaxy.jump_range() == 3, "bought everything: %d things, room for %d missiles" % [bought, War.carry("missile")])
 	ok(Style.has(Style.part_of(18)) and int(Galaxy.look.paint) == 18 and int(Galaxy.look.glow) == Style.glow_of(18), "the part, the paint and the engines are on the plane")
 	p.shop.turn(1); p.shop.turn(1); p.shop.turn(1)
 	for i in p.shop.offers.size():
@@ -227,12 +227,13 @@ func _market(p: Player, s: Campaign.Site) -> void:
 	p.hurt(900.0, Vector3.ZERO)
 	ok(p.hull > 0.0 and p.flight.mode == Flight.Mode.FLY, "the Guardian saves you once")
 	p.flight.mode = Flight.Mode.LANDED
-	Galaxy.parts = ["magnet"]
+	Galaxy.upgrades = {"magnet": 3}
 	var pay := Galaxy.salvage
 	var u := p.war.add("fighter", Unit.Team.RAIDERS, p.campaign._spot(s, 0, 900, 500.0), Vector3.FORWARD, Color.BLACK, Color.RED)
 	p.war.killed.emit(u, true)
-	ok(Galaxy.salvage - pay == int(Shop.worth(float(u.spec.hp)) * 1.5), "the magnet pays half as much again")
+	ok(Galaxy.salvage - pay == int(Shop.worth(float(u.spec.hp)) * 1.3), "three magnets pay 30% more")
 	p.war.drop(u)
+	Galaxy.upgrades = {}
 	Galaxy.parts = []
 	Galaxy.here = was
 	s.form = ""

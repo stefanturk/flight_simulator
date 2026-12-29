@@ -183,7 +183,6 @@ func _reach_for_you(dt: float) -> void:
 	charge = -1.0
 	strike(player.war.me(), player.war.me() + Vector3(randf_range(-200, 200), 700, randf_range(-200, 200)))
 	player.hurt(minf(HURT, player.hull - 5.0), player.war.me() + Vector3.UP * 50.0) # never the last blow
-	player.war.missiles_left = War.carry()
-	player.war.flares_left = War.carry()
+	player.war.refill()
 	f.fuel = 1.0
 	if player.campaign: player.campaign.say("Struck by lightning.  Everything is charged", 4.0)

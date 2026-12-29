@@ -147,7 +147,7 @@ func _held(a: Key) -> float:
 
 
 func _read_keys(dt: float) -> void:
-	flight.pitch = (_held(KEY_S) - _held(KEY_W)) * (-1.0 if flip_pitch else 1.0)
+	flight.pitch = (_held(KEY_W) - _held(KEY_S)) * (-1.0 if flip_pitch else 1.0)
 	flight.turn = _held(KEY_D) - _held(KEY_A)
 	# a tap is one roll; keep holding and it keeps rolling
 	var r := _held(KEY_RIGHT) - _held(KEY_LEFT)
@@ -341,11 +341,9 @@ func _salvage(u: Unit, by_you: bool) -> void:
 	if not by_you or u.team == Unit.Team.POLICE or u.has_meta(&"paid") or not war.hostile(0, u.team): return
 	u.set_meta(&"paid", true)
 	var much := Shop.worth(float(u.spec.hp)) if u.kind != "gold" else Surprises.GOLD_PAY
-	if Style.has("magnet"): much = int(much * 1.5)
+	much = int(roundf(much * (1.0 + 0.1 * int(Galaxy.upgrades.get("magnet", 0)))))
 	if Style.has("scoop"):
-		war.missiles_left = minf(war.missiles_left + 1.0, War.carry())
-		war.bombs.left = minf(war.bombs.left + 1.0, War.carry())
-		war.flares_left = minf(war.flares_left + 1.0, War.carry())
+		war.refill(1.0)
 	if Style.has("welder"): repair(8.0)
 	earn(much)
 

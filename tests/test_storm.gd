@@ -38,7 +38,7 @@ func _initialize() -> void:
 		if s.charge > 0.0: warned += 1.0 / 60.0
 		if was > 0.0 and s.charge < 0.0:
 			hit += 1
-			ok(p.hull < 80.0 and p.war.missiles_left == War.carry() and p.flight.fuel > 0.95, "struck: hull %.0f, missiles %.0f, afterburner %.2f" % [p.hull, p.war.missiles_left, p.flight.fuel])
+			ok(p.hull < 80.0 and p.war.missiles_left == War.carry("missile") and p.flight.fuel > 0.95, "struck: hull %.0f, missiles %.0f, afterburner %.2f" % [p.hull, p.war.missiles_left, p.flight.fuel])
 	ok(hit >= 2 and hit < 14 and warned / hit > 1.3, "near the clouds it hits %d times in 90 s, always with a warning" % hit)
 	p.hull = 10.0
 	s.charge = 0.001

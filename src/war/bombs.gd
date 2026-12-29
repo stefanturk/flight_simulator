@@ -15,7 +15,7 @@ const HURT := 150.0
 const WIDE := 48.0
 
 var war: War
-var left := float(War.carry())
+var left := float(War.carry("bomb"))
 var falling: Array[Bomb] = []
 var aim: Unit # what the next one would go for
 var spot := Vector3.INF # where the next one would come down
@@ -107,11 +107,11 @@ func _toy() -> ArrayMesh:
 func clear() -> void:
 	for b in falling: b.node.queue_free()
 	falling.clear()
-	left = War.carry()
+	left = War.carry("bomb")
 
 
 func step(dt: float, moved: Vector3) -> void:
-	left = minf(left + dt / RELOAD * (1.0 + 0.2 * int(Galaxy.upgrades.get("loader", 0))), War.carry())
+	left = minf(left + dt / RELOAD * War.quick("bomb"), War.carry("bomb"))
 	look()
 	var keep: Array[Bomb] = []
 	for b in falling:

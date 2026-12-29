@@ -87,7 +87,7 @@ func key(code: Key) -> void:
 	_typed.clear()
 	var b := player.war.bombs
 	b.ducks = not b.ducks
-	b.left = War.carry()
+	b.left = War.carry("bomb")
 	player.campaign.say("Quack." if b.ducks else "Bombs again.  Less fun, more bang", 6.0)
 	player.war.fx.heard.append(["quack", player.war.me(), 1.5])
 

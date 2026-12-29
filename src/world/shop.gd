@@ -7,8 +7,16 @@ extends RefCounted
 const UPGRADES := {
 	"armour": {"name": "Armour plates", "say": "Hits hurt 12% less", "cost": 90},
 	"engine": {"name": "Engine tuning", "say": "8% more thrust", "cost": 80},
-	"loader": {"name": "Quick loader", "say": "Missiles, bombs and flares reload 20% faster", "cost": 80},
-	"racks": {"name": "Bigger racks", "say": "Carry one more missile, bomb and flare", "cost": 70, "most": 3},
+	"rack_missile": {"name": "Missile rack", "say": "Carry one more missile", "cost": 60, "most": 3},
+	"load_missile": {"name": "Missile loader", "say": "Missiles come back 25% faster", "cost": 50},
+	"rack_torpedo": {"name": "Torpedo rack", "say": "Carry one more torpedo", "cost": 50, "most": 3},
+	"load_torpedo": {"name": "Torpedo loader", "say": "Torpedoes come back 25% faster", "cost": 45},
+	"rack_bomb": {"name": "Bomb rack", "say": "Carry one more bomb", "cost": 50, "most": 3},
+	"load_bomb": {"name": "Bomb loader", "say": "Bombs come back 25% faster", "cost": 45},
+	"rack_flare": {"name": "Flare rack", "say": "Carry one more set of flares", "cost": 40, "most": 3},
+	"load_flare": {"name": "Flare loader", "say": "Flares come back 25% faster", "cost": 40},
+	"jump": {"name": "Long jump drive", "say": "Jump one world farther on the star map", "cost": 300, "most": 2, "market": true},
+	"magnet": {"name": "Salvage magnet", "say": "10% more salvage for everything you shoot down", "cost": 160, "most": 5, "market": true},
 	"gunner": {"name": "Turret", "say": "A gun on your back that shoots at close planes by itself", "cost": 110, "most": 3},
 	"shield": {"name": "Force field", "say": "Takes hits before your hull does, and recharges", "cost": 120, "most": 3},
 	"nimble": {"name": "Steering vanes", "say": "Climbs, turns and rolls about 10% tighter", "cost": 80, "most": 3},
@@ -38,7 +46,7 @@ static func make(title: String) -> Array:
 	var out := []
 	var g := Gear.weapon(rng.randi() % 1000000, 1 + Galaxy.done.size())
 	out.append({"what": "weapon", "gear": g, "name": g.name, "say": String(g.note), "cost": 70 + 12 * mini(Galaxy.done.size(), 10) + rng.randi_range(0, 4) * 10})
-	var ups := UPGRADES.keys().filter(func(u: String) -> bool: return int(Galaxy.upgrades.get(u, 0)) < int(UPGRADES[u].get("most", MOST)))
+	var ups := UPGRADES.keys().filter(func(u: String) -> bool: return not UPGRADES[u].has("market") and int(Galaxy.upgrades.get(u, 0)) < int(UPGRADES[u].get("most", MOST)))
 	if not ups.is_empty():
 		var u: String = ups[rng.randi() % ups.size()]
 		var has := int(Galaxy.upgrades.get(u, 0))
@@ -48,10 +56,10 @@ static func make(title: String) -> Array:
 	elif tip != "": out.append({"what": "rumour", "name": "A rumour", "say": "Somebody saw something strange, and will say where", "tip": tip, "cost": 25})
 	else: out.append({"what": "pilot", "name": "A pilot for hire", "say": "Flies with you, and gets better with every kill", "cost": 160 + 80 * Galaxy.wing.size()} if Galaxy.wing.size() < Galaxy.MOST_WING else {"what": "weapon", "gear": Gear.weapon(rng.randi() % 1000000, 2 + Galaxy.done.size()), "cost": 130})
 	# a second upgrade, always one you do not have yet while there is one
-	var fresh := UPGRADES.keys().filter(func(u: String) -> bool: return int(Galaxy.upgrades.get(u, 0)) < int(UPGRADES[u].get("most", MOST)) and (out.size() < 2 or out[1].what != u))
+	var fresh := UPGRADES.keys().filter(func(u: String) -> bool: return not UPGRADES[u].has("market") and int(Galaxy.upgrades.get(u, 0)) < int(UPGRADES[u].get("most", MOST)) and (out.size() < 2 or out[1].what != u))
 	var unseen := fresh.filter(func(u: String) -> bool: return not Galaxy.upgrades.has(u))
 	if not unseen.is_empty(): fresh = unseen
-	var new_parts := unseen.filter(func(u: String) -> bool: return u in ["racks", "gunner", "shield", "nimble"])
+	var new_parts := unseen.filter(func(u: String) -> bool: return u in ["rack_missile", "gunner", "shield", "nimble"])
 	if not new_parts.is_empty(): fresh = new_parts
 	if not fresh.is_empty():
 		var u: String = fresh[rng.randi() % fresh.size()]

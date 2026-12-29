@@ -63,7 +63,7 @@ func _battle(s: Vector2, k: float) -> void:
 				for q in 4: # brackets close in as the lock builds
 					var a := q * PI / 2.0 + PI / 4.0 + (1.0 - war.lock) * 1.2
 					draw_arc(c, r * 1.3, a - 0.42, a + 0.42, 8, Color(col, 0.95), (2.4 if war.lock >= 1.0 else 1.5) * k, true)
-				var ready := war.missiles_left >= 1.0
+				var ready := (war.torpedoes_left if war.wants_torpedo() else war.missiles_left) >= 1.0
 				if war.lock >= 1.0: _text(c + Vector2(-150 * k, r * 1.6 + 20 * k), "LOCKED    Shift  missile" if ready else "LOCKED    reloading", int(20 * k), 0.95 if ready else 0.6, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 				else: _text(c + Vector2(-150 * k, r * 1.6 + 20 * k), "locking", int(17 * k), 0.7, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 				_text(c + Vector2(r * 1.6, 2 * k), "%s  %.1f km" % [u.title if u.title != "" else String(u.spec.say), far / 1000.0], int(16 * k), 0.85)
@@ -105,17 +105,18 @@ func _battle(s: Vector2, k: float) -> void:
 	# right side: missiles, flares, hull
 	var x := s.x - 64.0 * k
 	var y := s.y - 70.0 * k
-	for i in War.carry():
-		var full := clampf(war.missiles_left - i, 0.0, 1.0)
+	var torps := war.wants_torpedo()
+	for i in War.carry("torpedo" if torps else "missile"):
+		var full := clampf((war.torpedoes_left if torps else war.missiles_left) - i, 0.0, 1.0)
 		var r := Rect2(x - (i + 1) * 20 * k, y - 30 * k, 8 * k, 34 * k)
 		draw_rect(r, Color(0, 0, 0, 0.35))
 		draw_rect(Rect2(r.position + Vector2(0, r.size.y * (1.0 - full)), Vector2(r.size.x, r.size.y * full)), Color(1, 1, 1, 0.95 if full >= 1.0 else 0.35))
-	_text(Vector2(x - 330 * k, y + 26 * k), "torpedoes" if player.flight.mode == Flight.Mode.WATER else "missiles", int(17 * k), 0.6, HORIZONTAL_ALIGNMENT_RIGHT, 330 * k)
+	_text(Vector2(x - 330 * k, y + 26 * k), "torpedoes" if torps else "missiles", int(17 * k), 0.6, HORIZONTAL_ALIGNMENT_RIGHT, 330 * k)
 	var some := war.flares_left >= 1.0 # the ring is the next one coming, the number is how many you have
-	draw_arc(Vector2(x - 130 * k, y - 13 * k), 15 * k, -PI / 2, -PI / 2 + TAU * (1.0 if war.flares_left >= War.carry() else fmod(war.flares_left, 1.0)), 24, Color(1, 0.85, 0.5, 0.95 if some else 0.4), 4 * k, true)
+	draw_arc(Vector2(x - 130 * k, y - 13 * k), 15 * k, -PI / 2, -PI / 2 + TAU * (1.0 if war.flares_left >= War.carry("flare") else fmod(war.flares_left, 1.0)), 24, Color(1, 0.85, 0.5, 0.95 if some else 0.4), 4 * k, true)
 	_text(Vector2(x - 150 * k, y - 6 * k), str(int(war.flares_left)), int(18 * k), 0.95 if some else 0.5, HORIZONTAL_ALIGNMENT_CENTER, 40 * k)
 	_text(Vector2(x - 160 * k, y + 26 * k), "flares", int(17 * k), 0.6)
-	for i in War.carry():
+	for i in War.carry("bomb"):
 		var full := clampf(war.bombs.left - i, 0.0, 1.0)
 		var at := Vector2(x - (188 + i * 20) * k, y - 13 * k)
 		draw_circle(at, 7 * k, Color(0, 0, 0, 0.35))
@@ -389,7 +390,7 @@ func _map(s: Vector2, k: float) -> void:
 		if st.number == Galaxy.here: draw_arc(c, r + 10 * k, 0, TAU, 32, Color(1, 1, 1, 0.8), 1.5 * k, true)
 		if st.number == map_pick:
 			for q in 4: draw_arc(c, r + 16 * k, q * PI / 2 + 0.4, q * PI / 2 + 1.17, 8, Color.WHITE, 2.4 * k, true)
-		_text(c + Vector2(-90 * k, r + 24 * k), st.title, int(15 * k), 0.75 if st.number in Galaxy.now().links or st.number == Galaxy.here else 0.35, HORIZONTAL_ALIGNMENT_CENTER, 180 * k)
+		_text(c + Vector2(-90 * k, r + 24 * k), st.title, int(15 * k), 0.75 if Galaxy.hops(st.number) <= Galaxy.jump_range() else 0.35, HORIZONTAL_ALIGNMENT_CENTER, 180 * k)
 	for w: Dictionary in Powers.wars: # who attacks whom, and from where
 		var to: Vector2 = put.call(Galaxy.stars[w.star].at)
 		var tone := Powers.color(w.by)
@@ -412,7 +413,7 @@ func _map(s: Vector2, k: float) -> void:
 	_text(Vector2(0, s.y * 0.88 + 32 * k), "%s.   %d km across" % [p.clue, int(p.radius / 500.0)], int(19 * k), 0.75, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	var how := "Enter  jump        Arrows  choose        M  close"
 	if map_pick == Galaxy.here: how = "You are here        Arrows  choose        M  close"
-	elif not map_pick in Galaxy.now().links: how = "Too far for one jump        Arrows  choose        M  close"
+	elif Galaxy.hops(map_pick) > Galaxy.jump_range(): how = "%d jumps away, your drive reaches %d        Arrows  choose        M  close" % [Galaxy.hops(map_pick), Galaxy.jump_range()]
 	_text(Vector2(0, s.y * 0.88 + 60 * k), Style.known_for(map_pick), int(18 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x, Color(1.0, 0.82, 0.35))
 	_text(Vector2(0, s.y * 0.88 + 92 * k), how, int(17 * k), 0.6, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	_text(Vector2(64 * k, 64 * k), "%d of %d worlds settled" % [Galaxy.done.size(), Galaxy.COUNT + int(Galaxy.unveiled())] + ("" if Galaxy.keys() == 0 else "        Keys  %d of %d" % [mini(Galaxy.keys(), Galaxy.KEYS), Galaxy.KEYS]), int(20 * k), 0.8)
@@ -427,19 +428,45 @@ func _map(s: Vector2, k: float) -> void:
 	_text(Vector2(s.x - 464 * k, (64 + Galaxy.wing.size() * 28) * k), "%d salvage" % Galaxy.salvage, int(17 * k), 0.75, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k)
 
 
-## Moves the choice to the nearest star that way.
+## One press, one step that way. Every world can be reached, and the opposite key always brings you back.
+var _ways := {} # star -> [left, right, up, down]
+var _ways_of := -1
+const WAYS := [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
+
 func map_move(d: Vector2) -> void:
-	var from := Galaxy.stars[map_pick].at
-	var best := 1e9
-	var pick := map_pick
-	for st in Galaxy.stars:
-		var v := st.at - from
-		if st.links.is_empty() or v.length() < 0.001 or v.normalized().dot(d) < 0.5: continue
-		var score := v.length() * (2.0 - v.normalized().dot(d))
-		if score < best:
-			best = score
-			pick = st.number
-	map_pick = pick
+	var known := Galaxy.stars.filter(func(x: Galaxy.Star) -> bool: return not x.links.is_empty())
+	if _ways_of != known.size():
+		_ways = map_ways(known)
+		_ways_of = known.size()
+	var to: int = _ways[map_pick][WAYS.find(d)]
+	if to >= 0: map_pick = to
+
+
+## Pairs the worlds up, closest and straightest first, so that right and then left is always back where you were.
+static func map_ways(known: Array) -> Dictionary:
+	var out := {}
+	var pairs := []
+	for a: Galaxy.Star in known:
+		out[a.number] = [-1, -1, -1, -1]
+		for b: Galaxy.Star in known:
+			var v := (b.at - a.at) * Vector2(1.2, 1.0) # as it looks on the screen
+			for i: int in [1, 3]:
+				var along: float = v.dot(WAYS[i])
+				var beside: float = absf(v.dot((WAYS[i] as Vector2).orthogonal()))
+				if a != b and along > beside: pairs.append([along + beside * 1.6, a.number, b.number, i])
+	pairs.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	# first a tree that reaches everyone, then every free side
+	var group := {}
+	for n: int in out: group[n] = n
+	for tree: bool in [true, false]:
+		for p: Array in pairs:
+			var i: int = p[3]
+			if out[p[1]][i] >= 0 or out[p[2]][i - 1] >= 0 or tree and group[p[1]] == group[p[2]]: continue
+			out[p[1]][i] = p[2]
+			out[p[2]][i - 1] = p[1]
+			var old: int = group[p[2]]
+			for n: int in group: if group[n] == old: group[n] = group[p[1]]
+	return out
 
 
 func _draw() -> void:
@@ -490,7 +517,7 @@ func _draw() -> void:
 	elif f.lost_wing != 0.0:
 		_text(Vector2(0, s.y * 0.30), "Wing lost.  Steer against it, and land in a town for a new one", int(26 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	elif f.stalled:
-		_text(Vector2(0, s.y * 0.30), "STALL.  Let go of S, add power", int(30 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_text(Vector2(0, s.y * 0.30), "STALL.  Let go of W, add power", int(30 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	elif f.stall_warning:
 		_text(Vector2(0, s.y * 0.30), "Too slow" if f.vel.length() < 85.0 else "Pulling too hard", int(26 * k), 0.8, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	# where the guns point
@@ -513,7 +540,7 @@ func _draw() -> void:
 	var a := 0.92 if paused else clampf(help / 2.0, 0.0, 1.0) * 0.92
 	if a > 0.01:
 		var lines := [
-			["W / S", "nose down / up"], ["A / D", "turn"], ["Up / Down", "faster / slower,  keep holding Up for afterburner"], ["Left / Right", "roll"], ["Space", "fire"], ["Shift", "missile:  point at an enemy, wait for LOCKED"], ["Option", "guided bomb,  or water after skimming the sea"], ["Command", "flares  (or /)"], ["Q", "next target"], ["E", "next weapon"], ["M", "star map"], ["N", "fly with a friend on this wifi (paused: leave)"], ["Delete", "hold for a second to go back in time"]]
+			["W / S", "nose up / down"], ["A / D", "turn"], ["Up / Down", "faster / slower,  keep holding Up for afterburner"], ["Left / Right", "roll"], ["Space", "fire"], ["Shift", "missile:  point at an enemy, wait for LOCKED"], ["Option", "guided bomb,  or water after skimming the sea"], ["Command", "flares  (or /)"], ["Q", "next target"], ["E", "next weapon"], ["M", "star map"], ["N", "fly with a friend on this wifi (paused: leave)"], ["Delete", "hold for a second to go back in time"]]
 		if paused:
 			lines.append_array([["T", "time of day"], ["I", "flip up and down"], ["H", "hide the display"], ["Esc", "back to flying"]])
 		var y := s.y * 0.17

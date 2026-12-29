@@ -14,6 +14,7 @@ class Site:
 	var guards: Array[Unit] = []
 	var raiders: Array[Unit] = []
 	var wave := 0 # waves of raiders that have come so far
+	var calm := 0.0 # how long you have been near without a raid
 	var next_wave := 0.0 # seconds until the next one
 	var node: Node3D
 	var solids: Array = [] # [x, z, radius, height, hp, when it fell or -1, its MultiMesh, number in it, turn and size] in site space
@@ -524,7 +525,9 @@ func _tag(s: Site) -> void:
 
 
 const WAVES := 3
-const BREATH := 7.0 # seconds between waves
+const BREATH := 18.0 # seconds between waves
+static var CALM := 40.0 # seconds near a town before anyone attacks it
+static var ARRIVE := 75.0 # and nobody comes this soon after you reach a world
 
 ## Beating a wave pays, once: going back in time does not pay twice.
 func _pay_wave(s: Site, n: int) -> void:
@@ -541,7 +544,7 @@ func _raid(s: Site) -> void:
 	s.wave += 1
 	s.next_wave = BREATH
 	if s.wave > 1: _pay_wave(s, s.wave - 1)
-	var many := mini(2 + s.wave + rank / 2, 5)
+	var many := mini(1 + s.wave + rank / 2, 5)
 	var from := Vector3(0, 0, -3000).rotated(Vector3.UP, (s.wave - 1) * 2.1)
 	var across := from.cross(Vector3.UP).normalized()
 	for i in many:
@@ -595,6 +598,7 @@ func _stand_down(s: Site) -> void:
 		if is_instance_valid(u) and u in war.units: war.drop(u)
 	s.guards.clear()
 	s.raiders.clear()
+	s.calm = 0.0
 	s.wave = 0
 	_no_boss(s)
 	s.state = "new"
@@ -775,7 +779,9 @@ func update(dt: float) -> void:
 		var raiders := _left(s.raiders)
 		if not war.locals_hostile and s.boss == null and s.wave < WAVES:
 			if s.wave == 0:
-				if far < minf(3500.0, reach * 0.6): _raid(s)
+				if far < minf(3500.0, reach * 0.6):
+					s.calm += dt
+					if s.calm > CALM and player.time > ARRIVE: _raid(s)
 			elif raiders == 0:
 				s.next_wave -= dt
 				if s.next_wave <= 0.0: _raid(s)

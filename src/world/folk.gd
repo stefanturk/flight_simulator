@@ -505,8 +505,7 @@ func _crash(c: Car) -> void:
 		fx.boom("pop", c.pos + Vector3.UP, 1.5 if c.truck else 1.1)
 		fx.blaze(c.pos, 9.0, 0.5)
 	if c.stolen:
-		player.war.missiles_left = War.carry()
-		player.war.bombs.left = War.carry()
+		player.war.refill()
 		player.flight.fuel = 1.0
 		player.campaign.say("Got it.  The police filled up your missiles, bombs and afterburner", 6.0)
 		return

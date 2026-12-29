@@ -210,6 +210,27 @@ static func reach(from: int) -> Array[int]:
 	return seen
 
 
+## How many lanes away a world is from where you are.
+static func hops(to: int) -> int:
+	var ring: Array = [here]
+	var seen := {here: true}
+	for n in 40:
+		if to in ring: return n
+		var next := []
+		for a: int in ring:
+			for b: int in stars[a].links:
+				if not seen.has(b):
+					seen[b] = true
+					next.append(b)
+		ring = next
+	return 99
+
+
+## How many lanes one jump can cross.
+static func jump_range() -> int:
+	return 1 + mini(int(upgrades.get("jump", 0)), 2)
+
+
 static func _look(s: Star, rng: RandomNumberGenerator) -> void:
 	if s.number == 0:
 		s.clue = "Green hills and warm seas"

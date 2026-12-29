@@ -21,6 +21,8 @@ func _world(seed_: int, level: float, great := false) -> Array:
 	root.add_child(p.cam)
 	root.add_child(p)
 	p.autopilot = func(x: Player) -> void: Pilot._hold(x.flight, level + 600.0)
+	Campaign.CALM = -1.0
+	Campaign.ARRIVE = -1.0
 	var c := Campaign.new()
 	root.add_child(c)
 	c.great = great
@@ -59,7 +61,7 @@ func _initialize() -> void:
 	var s := c.sites[0]
 	_go(p, c, s, 2500.0)
 	_fly(p, 0.5)
-	ok(s.guards.size() >= 5 and s.raiders.size() >= 3, "%s wakes with %d defenders and %d raiders" % [s.title, s.guards.size(), s.raiders.size()])
+	ok(s.guards.size() >= 5 and s.raiders.size() >= 2, "%s wakes with %d defenders and %d raiders" % [s.title, s.guards.size(), s.raiders.size()])
 	_land(p, c, s)
 	ok(s.state == "busy", "landing during the raid does not count")
 	p.flight.mode = Flight.Mode.FLY
@@ -81,7 +83,7 @@ func _initialize() -> void:
 		if wave < Campaign.WAVES - 1:
 			ok(s.state == "busy", "wave %d beaten, the raid goes on" % (wave + 1))
 			c.update(Campaign.BREATH + 0.1)
-	ok(sizes[0] >= 3 and sizes[2] > sizes[0], "waves of %s" % str(sizes))
+	ok(sizes[0] >= 2 and sizes[2] > sizes[0], "waves of %s" % str(sizes))
 	ok(s.state == "clear", "raid beaten: %s" % c.said)
 	_land(p, c, s)
 	p.hull = 15.0

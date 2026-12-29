@@ -35,7 +35,7 @@ func _init() -> void:
 	ok(went > 90.0 and went < 300.0 and absf(f.altitude - 1500.0) < 90.0, "D turns right %.0f degrees in 5 s, height change %.0f" % [went, f.altitude - 1500.0])
 	var v0 := f.vel.length(); f.pitch = 1.0; fly(f, 1.5); ok(f.g_load > 3.0, "pulling in the turn: %.1f g, speed %.0f to %.0f" % [f.g_load, v0, f.vel.length()])
 	f.pitch = 0.0; f.turn = 0.0; fly(f, 4.0); ok(f.basis.y.y > 0.95, "levels after a turn")
-	f = Flight.new(); f.pitch = 1.0; fly(f, 1.0); ok(f.forward().y > 0.35, "S pulls the nose up: %.2f" % f.forward().y)
+	f = Flight.new(); f.pitch = 1.0; fly(f, 1.0); ok(f.forward().y > 0.35, "W pulls the nose up: %.2f" % f.forward().y)
 	f = Flight.new(); f.barrel_roll(1.0); var most := [0.0]; fly(f, 4.0, func(x: Flight) -> void: most[0] = maxf(most[0], x._rolled))
 	ok(f.basis.y.y > 0.93 and most[0] > 5.0, "one-tap roll goes round and comes back: height change %.0f m, off course %.1f degrees" % [f.altitude - 1500.0, heading(f)])
 	f = Flight.new(); f.altitude = 6.0; f.vel = Vector3(0, -12, -140); f.basis = Basis.looking_at(f.vel); fly(f, 0.8)
@@ -114,10 +114,10 @@ func _init() -> void:
 	ok(rad_to_deg(way0.angle_to(f.vel)) > 80.0 and not most_a[1], "S bends the path %.0f degrees in 2 s, %.1f g, no stall" % [rad_to_deg(way0.angle_to(f.vel)), most_a[0]])
 	f = Flight.new(); h0 = heading(f); f.turn = 1.0; fly(f, 4.0)
 	went = fposmod(heading(f) - h0, 360.0)
-	ok(went > 120.0 and went < 240.0 and absf(f.altitude - 1500.0) < 120.0, "D turns %.0f degrees in 4 s, height change %.0f m" % [went, f.altitude - 1500.0])
+	ok(went > 75.0 and went < 150.0 and absf(f.altitude - 1500.0) < 120.0, "D turns %.0f degrees in 4 s, height change %.0f m" % [went, f.altitude - 1500.0])
 	# at a run the turn must bite at once, not lie on its side waiting
 	f = Flight.new(); f.vel = Vector3(0, 0, -220); f.throttle = 0.8; h0 = heading(f); f.turn = 1.0; fly(f, 1.5)
-	ok(heading(f) - h0 > 18.0, "fast, D has turned %.0f degrees after 1.5 s" % (heading(f) - h0))
+	ok(heading(f) - h0 > 9.0, "fast, D has turned %.0f degrees after 1.5 s" % (heading(f) - h0))
 	# steering vanes from the shop help climbs and turns, at speed too
 	for key: String in ["pitch", "turn"]:
 		var bent := []
@@ -140,7 +140,7 @@ func _init() -> void:
 		if f.basis.y.y < -0.97: break
 	f.pitch = 0.0; fly(f, 1.5); var high0 := f.altitude; fly(f, 8.0)
 	ok(f.basis.y.y < -0.9 and absf(f.altitude - high0) < 90.0, "upside down it stays upside down: %.2f, height change %.0f m in 8 s" % [f.basis.y.y, f.altitude - high0])
-	f.turn = 1.0; var b0 := f.bank(); fly(f, 0.5); ok(absf(wrapf(f.bank() - b0, -PI, PI)) > 0.5, "D rolls it from there"); fly(f, 2.5); f.turn = 0.0; fly(f, 3.0); ok(f.basis.y.y > 0.95, "and it comes back upright")
+	f.turn = 1.0; var b0 := f.bank(); fly(f, 0.6); ok(absf(wrapf(f.bank() - b0, -PI, PI)) > 0.4, "D rolls it from there"); fly(f, 2.5); f.turn = 0.0; fly(f, 3.0); ok(f.basis.y.y > 0.95, "and it comes back upright")
 	f = Flight.new(); f.roll = 1.0; fly(f, 0.45); f.roll = 0.0; fly(f, 0.5); var kept := f.bank(); fly(f, 1.0)
 	ok(absf(kept) > 0.5 and absf(wrapf(f.bank() - kept, -PI, PI)) < 0.35, "let go in the middle of a roll and it stays: %.0f, then %.0f degrees" % [rad_to_deg(kept), rad_to_deg(f.bank())])
 	var worst := 0.0

@@ -89,13 +89,23 @@ func _fire() -> void:
 	p.war.mark = sub
 	p.war.lock = 1.0
 	p.aim = Vector3.FORWARD
-	p.war.missiles_left = 4.0
+	p.war.hurt_unit(sub, 500.0, Unit.Team.YOU)
+	ok(sub.hp == 140.0, "guns and bombs do nothing to a submarine")
+	p.war.missiles_left = 2.0
+	p.war.torpedoes_left = 2.0
 	p.war.fire_missile()
+	ok(p.war.missiles_left == 2.0 and p.war.torpedoes_left == 1.0, "Shift under water uses a torpedo, not a missile")
+	var plane := p.war.add("fighter", Unit.Team.LOCALS, [float(d.x), float(d.y), float(d.z)], Vector3.FORWARD, Color.GRAY, Color.RED)
+	plane.pos = Vector3(0, 300, -500)
+	p.war.mark = plane
+	p.war._step_mark(0.1)
+	ok(p.war.mark != plane, "planes cannot be locked from under water")
+	p.war.drop(plane)
 	var secs := 0.0
-	while sub.hp >= 140.0 and secs < 12.0:
+	while sub.alive and sub.hp >= 140.0 and secs < 12.0:
 		secs += 1.0 / 60.0
 		p.war.clock += 1.0 / 60.0
 		p.war._step_missiles(1.0 / 60.0, Vector3.ZERO)
-	ok(sub.hp <= 30.0, "a torpedo reaches a submarine 700 m away in %.1f s and leaves it %.0f of 140" % [secs, sub.hp])
+	ok(not sub.alive or sub.hp <= 0.0, "a torpedo reaches a submarine 700 m away in %.1f s and leaves it %.0f of 140" % [secs, sub.hp])
 	print("FAIL" if fails else "PASS")
 	quit(fails)

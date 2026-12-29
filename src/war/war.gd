@@ -22,6 +22,7 @@ class Missile:
 	var trail: Fx.Trail
 	var wing := false # fired by a wingman
 	var copy := false # fired in the other player's game
+	var torpedo := false # yours, and made for water
 
 signal locals_hit
 signal unmade(u: Unit) # going back in time to before it came
@@ -51,12 +52,33 @@ var warden: Warden # and the old machine
 var mark: Unit
 var lock := 0.0
 var _chosen := false
-var missiles_left := float(carry())
-var flares_left := float(carry())
+var missiles_left := float(carry("missile"))
+var torpedoes_left := float(carry("torpedo"))
+var flares_left := float(carry("flare"))
+var by_torpedo := false # what hits now is a torpedo of yours
+var _told_sub := -99.0
 
-## How many missiles, how many bombs and how many flares you can hold: 2 of each, up to 5 with racks.
-static func carry() -> int:
-	return 2 + mini(int(Galaxy.upgrades.get("racks", 0)), 3)
+## How many you can hold of a missile, torpedo, bomb or flare: 2, up to 5 with that kind of rack.
+static func carry(what: String) -> int:
+	return 2 + mini(int(Galaxy.upgrades.get("rack_" + what, 0)), 3)
+
+
+## How fast that kind comes back.
+static func quick(what: String) -> float:
+	return 1.0 + 0.25 * int(Galaxy.upgrades.get("load_" + what, 0))
+
+
+## Adds this many of everything.
+func refill(n := 99.0) -> void:
+	missiles_left = minf(missiles_left + n, carry("missile"))
+	torpedoes_left = minf(torpedoes_left + n, carry("torpedo"))
+	flares_left = minf(flares_left + n, carry("flare"))
+	bombs.left = minf(bombs.left + n, carry("bomb"))
+
+
+## Would Shift fire a torpedo now? Under water always; from the air when you have marked a submarine.
+func wants_torpedo() -> bool:
+	return player.flight.mode == Flight.Mode.WATER or mark != null and mark.spec.move == "deep"
 var locking := 0.0 # an enemy is locking on to you, 0..1
 var jam := 0.0
 var _side := 1.0
@@ -187,6 +209,13 @@ func tagged(tag: int) -> Unit:
 
 func hurt_unit(u: Unit, much: float, by: int) -> void:
 	if not u.alive or u.falling >= 0.0 or u.safe: return
+	if u.spec.move == "deep" and by == Unit.Team.YOU and not by_wing and not by_torpedo: # its hull shrugs off everything else
+		u.flash = 1.0
+		if u.team >= Unit.Team.HOLD and player.front and not by_gun: player.front.shot_at(u)
+		if clock - _told_sub > 12.0 or clock < _told_sub:
+			_told_sub = clock
+			if player.campaign: player.campaign.say("Only torpedoes sink a submarine.   Shift, under water or with it marked", 5.0)
+		return
 	if u.remote: # their own game decides, except for your rounds in a duel
 		if by == Unit.Team.YOU and not by_wing and much > 0.0: player.net.hit_friend(much)
 		return
@@ -264,9 +293,9 @@ func step(dt: float, moved: Vector3) -> void:
 	slid = moved
 	clock += dt
 	jam = maxf(jam - dt, 0.0)
-	var quick := 1.0 + 0.2 * int(Galaxy.upgrades.get("loader", 0))
-	missiles_left = minf(missiles_left + dt / 7.0 * quick, carry())
-	flares_left = minf(flares_left + dt / 6.0 * quick, carry())
+	missiles_left = minf(missiles_left + dt / 7.0 * quick("missile"), carry("missile"))
+	torpedoes_left = minf(torpedoes_left + dt / 7.0 * quick("torpedo"), carry("torpedo"))
+	flares_left = minf(flares_left + dt / 6.0 * quick("flare"), carry("flare"))
 	var b := frame.basis()
 	var back := b.transposed()
 	var attackers := 0
@@ -772,8 +801,8 @@ func _step_rounds(dt: float, moved: Vector3) -> void:
 				continue
 			if r.size() == 7 and c.distance_to(mine) < 17.0 and Galaxy.has("graze"): # a near miss, counted once
 				r.append(true)
-				missiles_left = minf(missiles_left + 0.12, carry())
-				flares_left = minf(flares_left + 0.1, carry())
+				missiles_left = minf(missiles_left + 0.12, carry("missile"))
+				flares_left = minf(flares_left + 0.1, carry("flare"))
 		by_gun = r[3] == Unit.Team.YOU and r.size() == 8
 		by_wing = r[3] == Unit.Team.YOU and not by_gun
 		var struck := hits(a - moved, b, r[3], r[4])
@@ -885,8 +914,13 @@ func launch(from: Vector3, own: Vector3, way: Vector3, team: int, target: Object
 
 ## Your missile: goes for the marked target, or straight ahead without one.
 func fire_missile() -> void:
-	if missiles_left < 1.0 or not you_can_be_seen(): return
-	missiles_left -= 1.0
+	if not you_can_be_seen(): return
+	if wants_torpedo():
+		if torpedoes_left < 1.0: return
+		torpedoes_left -= 1.0
+	else:
+		if missiles_left < 1.0: return
+		missiles_left -= 1.0
 	_shoot_missile()
 	if Galaxy.has("salvo"): _shoot_missile()
 
@@ -898,12 +932,13 @@ func _shoot_missile() -> void:
 	if m.target == null:
 		m.fooled = true
 		m.bait = me() + player.aim * 6000.0
+	m.torpedo = wants_torpedo()
 	if f.mode == Flight.Mode.WATER:
 		m.wet = true
 		m.top = maxf(150.0, f.vel.length() + 80.0)
 		m.agile = 3.0
-		m.hurt = 115.0
-	if Style.has("warhead"): m.hurt *= 1.6
+	if m.torpedo: m.hurt = 150.0
+	if Style.has("piercer" if m.torpedo else "warhead"): m.hurt *= 1.6
 	if player.net: player.net.missile(m)
 
 
@@ -975,6 +1010,7 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 		if axis.length() > 1e-5: way = way.rotated(axis.normalized(), minf(way.angle_to(want), m.agile * dt * clampf(m.age * 2.0, 0.1, 1.0)))
 		m.vel = way * speed
 		by_wing = m.wing
+		by_torpedo = m.torpedo
 		var a := m.pos - moved
 		m.pos += m.vel * dt - moved
 		m.node.transform = Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT), m.pos)
@@ -991,7 +1027,7 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 				elif not (m.target as Unit).remote and m.hurt > 0.0: hurt_unit(m.target, m.hurt, m.team)
 		if m.team == Unit.Team.YOU and m.fooled and not m.copy and hits(a, m.pos, m.team, m.hurt, 0.0, not m.wing): bang = true
 		if not m.wet and m.pos.y < player.flight.water - 1.0 and player.flight.ground < 0.0:
-			if m.team == Unit.Team.YOU and not m.fooled and m.target and (m.target as Unit).spec.move in ["sea", "deep"]: # dives in and goes on as a torpedo
+			if m.team == Unit.Team.YOU and (m.torpedo or m.wing or m.copy) and not m.fooled and m.target and (m.target as Unit).spec.move in ["sea", "deep"]: # a torpedo goes on under water
 				m.wet = true
 				m.top = 150.0
 				m.hurt = maxf(m.hurt, 115.0) if m.hurt > 0.0 else 0.0
@@ -1008,6 +1044,7 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 			_spare.append(m.node)
 		else: keep.append(m)
 	by_wing = false
+	by_torpedo = false
 	missiles = keep
 
 
@@ -1028,6 +1065,7 @@ func _step_mark(dt: float) -> void:
 	for u in units:
 		if not u.alive or u.falling >= 0.0 or u.safe or not hostile(Unit.Team.YOU, u.team): continue
 		if big and big.you_inside and u.kind != "core": continue # not through the walls
+		if player.flight.mode == Flight.Mode.WATER and u.spec.move in ["air", "friend"]: continue # nothing you have flies out of the water
 		var rel := u.pos - me()
 		var far := rel.length()
 		if far > sight(): continue
@@ -1057,6 +1095,7 @@ func next_mark() -> void:
 	for u in units:
 		if not u.alive or u.falling >= 0.0 or u.safe or not hostile(Unit.Team.YOU, u.team): continue
 		if big and big.you_inside and u.kind != "core": continue
+		if player.flight.mode == Flight.Mode.WATER and u.spec.move in ["air", "friend"]: continue
 		var rel := u.pos - me()
 		if rel.length() < sight() and player.aim.angle_to(rel) < 0.55: list.append([player.aim.angle_to(rel), u])
 	if list.size() < 2: return
@@ -1161,8 +1200,9 @@ func clear_shots() -> void:
 		u.wait_missile = maxf(u.wait_missile, 4.0)
 	_mm.visible_instance_count = 0
 	for f in _flare_nodes: f.visible = false
-	missiles_left = carry()
-	flares_left = carry()
+	missiles_left = carry("missile")
+	torpedoes_left = carry("torpedo")
+	flares_left = carry("flare")
 	lock = 0.0
 
 

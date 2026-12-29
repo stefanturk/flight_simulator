@@ -543,8 +543,8 @@ func _keys_check() -> void:
 	player.process_mode = Node.PROCESS_MODE_PAUSABLE
 	var f := player.flight
 	var plan := [
-		[KEY_S, func() -> bool: return f.forward().y > 0.2, "S pulls the nose up"],
-		[KEY_W, func() -> bool: return f.forward().y < -0.15, "W pushes the nose down"],
+		[KEY_W, func() -> bool: return f.forward().y > 0.2, "W pulls the nose up"],
+		[KEY_S, func() -> bool: return f.forward().y < -0.15, "S pushes the nose down"],
 		[KEY_A, func() -> bool: return f.basis.x.y > 0.3, "A banks left"],
 		[KEY_D, func() -> bool: return f.basis.x.y < -0.3, "D banks right"],
 		[KEY_UP, func() -> bool: return f.throttle > 0.95 and f.vel.length() > 135.0, "up arrow goes faster"],
@@ -552,8 +552,8 @@ func _keys_check() -> void:
 		[KEY_RIGHT, func() -> bool: return _spun, "right arrow rolls"],
 		[KEY_LEFT, func() -> bool: return _spun, "left arrow rolls"],
 		[KEY_SPACE, func() -> bool: return player.guns.rounds.size() > 5, "Space fires"],
-		[KEY_SHIFT, func() -> bool: return player.war.missiles_left < War.carry(), "Shift fires a missile"],
-		[KEY_META, func() -> bool: return player.war.flares_left < War.carry(), "Command drops flares"],
+		[KEY_SHIFT, func() -> bool: return player.war.missiles_left < War.carry("missile"), "Shift fires a missile"],
+		[KEY_META, func() -> bool: return player.war.flares_left < War.carry("flare"), "Command drops flares"],
 		[KEY_ALT, func() -> bool: return player.war.bombs.falling.size() == 1, "Option drops a bomb"],
 		[KEY_R, func() -> bool: return player.rewinding == 0.0, "R does not go back in time"],
 		[KEY_BACKSPACE, func() -> bool: return player.rewinding > 0.0, "holding Delete does"]]
@@ -595,9 +595,9 @@ func _crash_check() -> void:
 	_crash_n += 1
 	match _crash_step:
 		0:
-			if _crash_n == 200: _key(KEY_W, true)
+			if _crash_n == 200: _key(KEY_S, true)
 			if f.mode == Flight.Mode.WRECKED and player.dead_for > 1.0:
-				_key(KEY_W, false)
+				_key(KEY_S, false)
 				print("ok    wrecked: %s, %d pieces, ship hidden %s" % [f.wreck_reason, player.wreck.pieces.size(), not player.ship.visible])
 				_key(KEY_BACKSPACE, true)
 				_crash_step = 1; _crash_n = 0
@@ -712,7 +712,7 @@ func _map_key(code: Key) -> void:
 		KEY_UP: hud.map_move(Vector2.UP)
 		KEY_DOWN: hud.map_move(Vector2.DOWN)
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
-			if hud.map_pick in star.links and Jump.now == null:
+			if hud.map_pick != Galaxy.here and Galaxy.hops(hud.map_pick) <= Galaxy.jump_range() and Jump.now == null:
 				if Net.now: Net.now.jump(hud.map_pick)
 				_jump_to(hud.map_pick)
 
