@@ -10,7 +10,7 @@ Baseline (median / slowest 1%, ms): star 0 town with display 28.6/64, star 0 sea
 - [x] 4. Plane: too dark and flat. Sky reflections, bright edge, glowing engines, vapour in hard turns
 - [x] 5. Rival ace: one enemy pilot who keeps coming back, remembers you, and gets better each time
 - [x] 6. Fights feel better: hits, kills and near misses you can see and hear
-- [ ] 7. Seamless travel: no freeze or hard cut when jumping between worlds, landing or opening maps
+- [x] 7. Seamless travel: no freeze or hard cut when jumping between worlds, landing or opening maps
 - [x] 8. Volcanoes with lava on a few worlds
 - [ ] 9. Full tests, build the app, check it, morning report, delete the cron job
 
@@ -21,3 +21,5 @@ Baseline (median / slowest 1%, ms): star 0 town with display 28.6/64, star 0 sea
 - Rival: src/world/rival.gd, picture option rival=N.
 - Jumps froze 2 s because the ground textures were unpacked again each time: now kept (0.27 s left).
 - Volcanoes: src/world/volcano.gd, on Home, ember worlds and every fourth world. Picture options volcano=<metres> erupt=1.
+- Ground textures compressed at import (ASTC): jump freeze 2 s -> 0.2 s, inside the tunnel. Maps and pause: no freeze (switch=1 lists every frozen moment).
+- The 85 ms freeze near the first town was main.gd _ease resizing the 3D picture on a busy Mac: now at most once.

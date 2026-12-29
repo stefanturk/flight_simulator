@@ -920,7 +920,12 @@ func _dull(c: Vector3) -> Vector3:
 	return c.lerp(Vector3(0.96, 1.0, 1.05) * (c.x * 0.3 + c.y * 0.55 + c.z * 0.15) * 1.1, 0.88 * player.weather.grey)
 
 
+var _seen_at := 0
 func _process(delta: float) -> void:
+	if opts.has("switch"): # frozen moments, maps and pause included
+		var ms := Time.get_ticks_msec()
+		if _seen_at > 0 and ms - _seen_at > 50: print("  frozen %d ms, %s" % [ms - _seen_at, "star map" if hud and hud.map_open else ("world map" if hud and hud.map_world else ("paused" if get_tree().paused else ("arriving" if placing or Jump.now else "flying")))])
+		_seen_at = ms
 	if n == 5: RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	if n > 60 and terrain and not opts.has("profile"): terrain.tune_trees(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), delta)
 	if n > 60 and terrain and not opts.has("profile"): _ease(delta)
