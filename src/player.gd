@@ -174,6 +174,7 @@ func step(delta: float) -> void:
 		autopilot.call(self)
 	else:
 		_read_keys(delta)
+		if rewinding > 0.0: return # Delete was held long enough: the rest of this frame belongs to the wreck
 	_read_ground()
 	if campaign: campaign.hold(self)
 	if skyway: # the road is your ground while you are over it

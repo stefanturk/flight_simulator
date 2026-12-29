@@ -585,7 +585,7 @@ func _crash_check() -> void:
 			if _crash_n == 75: _key(KEY_BACKSPACE, false)
 			if _crash_n == 210:
 				var good := f.mode == Flight.Mode.FLY and player.ship.visible and player.wreck == null and f.altitude > f.water + 30.0
-				print(("ok    " if good else "FAIL  ") + "rewound to %.0f m, %.0f m/s" % [f.altitude, f.vel.length()])
+				print(("ok    " if good else "FAIL  ") + "rewound to %.0f m, %.0f m/s, hull %.0f%s%s" % [f.altitude, f.vel.length(), player.hull, "" if player.wreck == null else ", but wrecked again: " + f.wreck_reason, ", still going back" if player.rewinding > 0.0 else ""])
 				_keys_fail += 0 if good else 1
 				f.wreck("Test")
 			if _crash_n == 290:
