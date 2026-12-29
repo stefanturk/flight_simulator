@@ -143,6 +143,7 @@ func _battle(s: Vector2, k: float) -> void:
 	if player.law.stars() > 0: # how badly the police want you
 		var n := player.law.stars()
 		for i in 5: _star(Vector2(s.x * 0.5 + (i - 2) * 34 * k, s.y * 0.165 + 34 * k), 12 * k, Color(1.0, 0.85, 0.3, (0.95 if not player.law.wanted or fmod(player.time, 0.6) < 0.42 else 0.4) if i < n else 0.16))
+		if player.law.escaping: _text(Vector2(0, s.y * 0.165 + 76 * k), "Losing them.  Stay away and hold your fire", int(18 * k), 0.9, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	var hb := Rect2(x - 340 * k, y - 88 * k + 70 * k - 70 * k, 340 * k, 7 * k)
 	draw_rect(hb, Color(0, 0, 0, 0.35))
 	var hurt := player.hull / 100.0
@@ -252,9 +253,10 @@ func _swords(c: Vector2, k: float, tone: Color) -> void:
 
 const SECRET := Color(0.82, 0.62, 1.0)
 
-## Everything there is to find around you, along the top: towns, fleets, and question marks for secrets.
-func _compass(cam: Campaign, s: Vector2, k: float) -> void:
-	var list := [] # [place, sign, name, colour]
+## Everything there is to find: [place, sign, name, colour, how bright].
+func places(cam: Campaign) -> Array:
+	var list := []
+	if cam == null: return list
 	for x in cam.sites:
 		var mine: bool = x.state in ["won", "friend"]
 		list.append([cam.place(x), "market" if Style.is_market(x) else ("town" if x.kind == "base" else "fleet"), x.title + ("  great market" if Style.is_market(x) else ""), PAL if mine else Color(1, 0.86, 0.5), 0.55 if mine else 1.0])
@@ -262,12 +264,38 @@ func _compass(cam: Campaign, s: Vector2, k: float) -> void:
 	var old: Dictionary = Galaxy.taken.get(Galaxy.here, {})
 	if player.halo and not old.has("Halo"): list.append([player.halo.position, "?", "Something huge", SECRET, 1.0])
 	if player.hollow and not old.has("Hollow"): list.append([player.hollow.position, "?", "A strange moon", SECRET, 1.0])
-	if player.gates and not player.gates.open: list.append([player.gates._rings[0].position, "?", "Old stones", SECRET, 1.0])
+	if player.gates and not player.gates.open and not player.gates._rings.is_empty(): list.append([player.gates._rings[0].position, "?", "Old stones", SECRET, 1.0])
 	if player.lift and not player.lift.reached: list.append([player.lift.position, "?", "A cable into the sky", SECRET, 1.0])
 	if player.oddity and not player.oddity.got: list.append([player.frame.to_world(player.oddity.at[0], player.oddity.at[1], player.oddity.at[2]), "?", "Something that should not be here", SECRET, 1.0])
 	if player.surprises and not player.surprises.duck_at.is_empty() and not player.surprises.duck_met:
 		var d := player.surprises.duck_at
 		list.append([player.frame.to_world(d[0], d[1], d[2]), "?", "Something yellow", SECRET, 1.0])
+	if player.outposts:
+		for x in player.outposts.posts: if not x.gone: list.append([player.outposts.place(x), x.kind, Outposts.NAMES[x.kind], FOE, 0.9])
+	return list
+
+
+## One of those signs.
+func _mark(sign_: String, c: Vector2, k: float, tone: Color) -> void:
+	match sign_:
+		"town": draw_colored_polygon(PackedVector2Array([c + Vector2(-6, 6) * k, c + Vector2(-6, -2) * k, c + Vector2(0, -8) * k, c + Vector2(6, -2) * k, c + Vector2(6, 6) * k]), tone)
+		"market": # two roofs: there is more to buy
+			for q: float in [-6.0, 6.0]: draw_colored_polygon(PackedVector2Array([c + Vector2(q - 5, 6) * k, c + Vector2(q - 5, -3) * k, c + Vector2(q, -9) * k, c + Vector2(q + 5, -3) * k, c + Vector2(q + 5, 6) * k]), tone)
+		"war": _swords(c, k, tone)
+		"fleet": draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7) * k, c + Vector2(7, 0) * k, c + Vector2(0, 7) * k, c + Vector2(-7, 0) * k]), tone)
+		"dish":
+			draw_arc(c + Vector2(0, -3) * k, 6 * k, 0.1, PI - 0.1, 12, tone, 2.4 * k, true)
+			draw_line(c + Vector2(0, 3) * k, c + Vector2(0, 8) * k, tone, 2.0 * k, true)
+		"depot": for q: float in [-4.0, 4.0]: draw_rect(Rect2(c + Vector2(q - 3, -5) * k, Vector2(6, 11) * k), tone)
+		"relay":
+			draw_line(c + Vector2(0, -8) * k, c + Vector2(-4, 7) * k, tone, 1.8 * k, true)
+			draw_line(c + Vector2(0, -8) * k, c + Vector2(4, 7) * k, tone, 1.8 * k, true)
+		_: _sign(c, k, tone)
+
+
+## Everything around you, along the top: towns, fleets, and question marks for secrets.
+func _compass(cam: Campaign, s: Vector2, k: float) -> void:
+	var list := places(cam)
 	var y := 30.0 * k
 	var half := 430.0 * k
 	draw_line(Vector2(s.x * 0.5 - half, y + 13 * k), Vector2(s.x * 0.5 + half, y + 13 * k), Color(1, 1, 1, 0.22), 1.2 * k)
@@ -284,13 +312,7 @@ func _compass(cam: Campaign, s: Vector2, k: float) -> void:
 		var edge := absf(off) > PI * 0.5
 		var c := Vector2(s.x * 0.5 + clampf(off / (PI * 0.5), -1.0, 1.0) * half, y)
 		var tone := Color(e[3], float(e[4]) * (0.35 if edge else 1.0))
-		match e[1]:
-			"town": draw_colored_polygon(PackedVector2Array([c + Vector2(-6, 6) * k, c + Vector2(-6, -2) * k, c + Vector2(0, -8) * k, c + Vector2(6, -2) * k, c + Vector2(6, 6) * k]), tone)
-			"market": # two roofs: there is more to buy
-				for q: float in [-6.0, 6.0]: draw_colored_polygon(PackedVector2Array([c + Vector2(q - 5, 6) * k, c + Vector2(q - 5, -3) * k, c + Vector2(q, -9) * k, c + Vector2(q + 5, -3) * k, c + Vector2(q + 5, 6) * k]), tone)
-			"war": _swords(c, k, tone)
-			"fleet": draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7) * k, c + Vector2(7, 0) * k, c + Vector2(0, 7) * k, c + Vector2(-7, 0) * k]), tone)
-			_: _sign(c, k, tone)
+		_mark(e[1], c, k, tone)
 		if absf(off) < closest:
 			closest = absf(off)
 			name_of = "%s   %.1f km" % [e[2], p.length() / 1000.0]
@@ -469,6 +491,108 @@ static func map_ways(known: Array) -> Dictionary:
 	return out
 
 
+# ------------------------------------------------------------------ this planet, and the radar
+
+var map_world := false # the map shows the planet you are on; M again shows the stars
+var world_marks: Array = [] # [{dir, height, name, sign, tone}]
+var world_pick := {} # the one in the middle
+var world_high := 0.0
+
+## Everything you know about on this planet, by its place on the globe.
+func places_on_world() -> Array:
+	var out := []
+	var f := player.frame
+	for e: Array in places(player.campaign):
+		var p: Vector3 = e[0] + Vector3(0, f.radius, 0)
+		var d := f.dir_to_planet(p.normalized())
+		out.append({"dir": [float(d.x), float(d.y), float(d.z)], "height": p.length() - f.radius, "name": e[2], "sign": e[1], "tone": Color(e[3], e[4])})
+	var u := f.up_dir()
+	var way := f.dir_to_planet((player._look * Vector3.FORWARD).slide(Vector3.UP).normalized())
+	out.append({"dir": [float(u.x), float(u.y), float(u.z)], "height": 0.0, "name": "", "sign": "you", "tone": Color.WHITE, "way": way})
+	return out
+
+
+func _world(s: Vector2, k: float) -> void:
+	var f := player.frame
+	var edge := f.radius / (f.radius + world_high) # farther round than this is behind the planet
+	var best := 210.0 * k
+	world_pick = {}
+	var view := func(d: Array, h: float) -> Vector2:
+		var r := f.radius + maxf(h, 0.0)
+		return _on_screen(f.to_world(d[0] * r, d[1] * r, d[2] * r), s)
+	if player.skyway:
+		for l in player.skyway.links: # roads
+			var pts := PackedVector2Array()
+			for i in range(0, l.dirs.size(), maxi(l.dirs.size() / 24, 1)):
+				if l.dirs[i].dot(f.up_dir()) > edge: pts.append(view.call([l.dirs[i].x, l.dirs[i].y, l.dirs[i].z], 0.0))
+			if pts.size() > 1: draw_polyline(pts, Color(1, 1, 1, 0.35), 1.4 * k, true)
+	for m: Dictionary in world_marks:
+		if Vector3(m.dir[0], m.dir[1], m.dir[2]).dot(f.up_dir()) < edge: continue
+		var c: Vector2 = view.call(m.dir, m.height)
+		if m.sign == "you":
+			var w := f.dir_to_world(m.way)
+			var d := Vector2(w.x, w.z).normalized()
+			var n := d.orthogonal()
+			draw_colored_polygon(PackedVector2Array([c + d * 17 * k, c - d * 11 * k + n * 11 * k, c - d * 5 * k, c - d * 11 * k - n * 11 * k]), Color.WHITE)
+			_text(c + Vector2(-60 * k, 34 * k), "you", int(16 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, 120 * k)
+			continue
+		draw_circle(c, 13 * k, Color(0, 0, 0, 0.45))
+		_mark(m.sign, c, k, m.tone)
+		var off := c.distance_to(s * 0.5)
+		if off < best:
+			best = off
+			world_pick = m
+	_text(Vector2(0, 74 * k), world_name, int(38 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	draw_arc(s * 0.5, 24 * k, 0, TAU, 40, Color(1, 1, 1, 0.35), 1.4 * k, true)
+	if not world_pick.is_empty():
+		var c: Vector2 = view.call(world_pick.dir, world_pick.height)
+		for q in 4: draw_arc(c, 21 * k, q * PI / 2 + 0.4, q * PI / 2 + 1.17, 8, Color.WHITE, 2.4 * k, true)
+		var here := Vector3.ZERO
+		for m: Dictionary in world_marks: if m.sign == "you": here = Vector3(m.dir[0], m.dir[1], m.dir[2])
+		var far := here.angle_to(Vector3(world_pick.dir[0], world_pick.dir[1], world_pick.dir[2])) * f.radius / 1000.0
+		_text(Vector2(0, s.y * 0.88), "%s     %.0f km from you" % [world_pick.name, far], int(30 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	_text(Vector2(0, s.y * 0.88 + 44 * k), "Arrows  turn the planet        Enter  set course        M  the stars        Esc  back", int(18 * k), 0.75, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+
+
+const RADAR_FAR := [2500.0, 5000.0, 10000.0, 20000.0]
+
+## What is around you, seen from above, with your nose up. Upgrades see farther.
+func _radar(k: float, base: float) -> void:
+	var level := mini(int(Galaxy.upgrades.get("radar", 0)), 3)
+	var reach: float = RADAR_FAR[level]
+	var c := Vector2(164.0 * k, base - 218.0 * k)
+	var r := 96.0 * k
+	draw_circle(c, r, Color(0.01, 0.03, 0.04, 0.45))
+	for i in 2: draw_arc(c, r * (i + 1) * 0.5, 0, TAU, 48, Color(0.6, 0.95, 0.85, 0.35 if i else 0.16), 1.3 * k, true)
+	var sweep := fmod(player.time * 2.0, TAU)
+	draw_line(c, c + Vector2.from_angle(sweep) * r, Color(0.5, 1.0, 0.8, 0.25), 1.5 * k, true)
+	var fwd := player._look * Vector3.FORWARD
+	var turn := Vector2(fwd.x, fwd.z).angle() + PI / 2.0
+	var me := player.war.me()
+	var put := func(p: Vector3) -> Vector2: return Vector2(p.x - me.x, p.z - me.z).rotated(-turn) / reach * r
+	for e: Array in places(player.campaign):
+		var q: Vector2 = put.call(e[0])
+		if q.length() < r - 5 * k: _mark(e[1], c + q, k * 0.75, Color(e[3], e[4]))
+	if player.folk:
+		for x in player.folk.ships:
+			var q: Vector2 = put.call(x.pos)
+			if x.dead < 0.0 and x.pos.y > -1e5 and q.length() < r: draw_rect(Rect2(c + q - Vector2(3, 1.5) * k, Vector2(6, 3) * k), Color(0.8, 0.85, 0.9, 0.8))
+	for u in player.war.units:
+		if not u.alive or u.falling >= 0.0 or u.spec.has("inert") or u.spec.move == "deep" and level < 2 and player.flight.mode != Flight.Mode.WATER: continue
+		var q: Vector2 = put.call(u.pos)
+		if q.length() > r - 2 * k: continue
+		var tone := FOE if player.war.hostile(0, u.team) else (PAL if u.team == Unit.Team.YOU else Color(0.9, 0.9, 0.7))
+		if u.spec.move == "air":
+			var d := Vector2(u.vel.x, u.vel.z).rotated(-turn).normalized() * 5 * k
+			draw_colored_polygon(PackedVector2Array([c + q + d, c + q - d * 0.8 + d.orthogonal() * 0.7, c + q - d * 0.8 - d.orthogonal() * 0.7]), tone)
+		else: draw_circle(c + q, 2.6 * k, tone)
+	for m in player.war.incoming():
+		var q: Vector2 = put.call(m.pos)
+		if q.length() < r: draw_circle(c + q, 3.4 * k, Color(1, 1, 1) if fmod(player.time, 0.24) < 0.12 else Color(1, 0.2, 0.1))
+	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7) * k, c + Vector2(5, 6) * k, c + Vector2(0, 3) * k, c + Vector2(-5, 6) * k]), Color.WHITE)
+	_text(c + Vector2(-60 * k, r + 17 * k), "%.1f km" % (reach / 1000.0), int(13 * k), 0.6, HORIZONTAL_ALIGNMENT_CENTER, 120 * k)
+
+
 func _draw() -> void:
 	if player == null:
 		return
@@ -480,7 +604,8 @@ func _draw() -> void:
 	var left := 64.0 * k
 	var base := s.y - 70.0 * k
 	if map_open:
-		_map(s, k)
+		if map_world: _world(s, k)
+		else: _map(s, k)
 		return
 	if f.mode == Flight.Mode.WRECKED:
 		_wreck_text(s, k)
@@ -530,6 +655,15 @@ func _draw() -> void:
 			draw_circle(c0, 1.6 * k, Color(1, 1, 1, 0.8))
 	if player.rewinding <= 0.0: _battle(s, k)
 	if player.shop.site: _shop(s, k)
+	if help <= 0.0 and not paused and player.campaign: _radar(k, base)
+	if not player.course.is_empty():
+		var to := player.course_at() + player.war.me() + Vector3(0, 120, 0)
+		var cc := _on_screen(to, s)
+		var teal := Color(0.35, 1.0, 0.85, 0.95)
+		if cc.x >= 0.0 and Rect2(Vector2.ZERO, s).grow(-40 * k).has_point(cc):
+			draw_arc(cc, 12 * k, 0, TAU, 4, teal, 2.4 * k, true)
+			_text(cc + Vector2(-200 * k, -20 * k), "%s   %.1f km" % [player.course.name, player.course_at().length() / 1000.0], int(18 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, 400 * k, teal)
+		else: _edge(to, s, k, teal, 15.0, 0.33)
 	if say != "":
 		_text(Vector2(0, s.y - 44 * k), say, int(24 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if player.rewind_hold > 0.08 and player.rewinding <= 0.0: # fills while Delete is held
@@ -540,7 +674,7 @@ func _draw() -> void:
 	var a := 0.92 if paused else clampf(help / 2.0, 0.0, 1.0) * 0.92
 	if a > 0.01:
 		var lines := [
-			["W / S", "nose up / down"], ["A / D", "turn"], ["Up / Down", "faster / slower,  keep holding Up for afterburner"], ["Left / Right", "roll"], ["Space", "fire"], ["Shift", "missile:  point at an enemy, wait for LOCKED"], ["Option", "guided bomb,  or water after skimming the sea"], ["Command", "flares  (or /)"], ["Q", "next target"], ["E", "next weapon"], ["M", "star map"], ["N", "fly with a friend on this wifi (paused: leave)"], ["Delete", "hold for a second to go back in time"]]
+			["W / S", "nose up / down"], ["A / D", "turn"], ["Up / Down", "faster / slower,  keep holding Up for afterburner"], ["Left / Right", "roll"], ["Space", "fire"], ["Shift", "missile:  point at an enemy, wait for LOCKED"], ["Option", "guided bomb,  or water after skimming the sea"], ["Command", "flares  (or /)"], ["Q", "next target"], ["E", "next weapon"], ["M", "planet map,  M again for the stars"], ["N", "fly with a friend on this wifi (paused: leave)"], ["Delete", "hold for a second to go back in time"]]
 		if paused:
 			lines.append_array([["T", "time of day"], ["I", "flip up and down"], ["H", "hide the display"], ["Esc", "back to flying"]])
 		var y := s.y * 0.17

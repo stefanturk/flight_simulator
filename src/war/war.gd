@@ -79,6 +79,8 @@ func refill(n := 99.0) -> void:
 ## Would Shift fire a torpedo now? Under water always; from the air when you have marked a submarine.
 func wants_torpedo() -> bool:
 	return player.flight.mode == Flight.Mode.WATER or mark != null and mark.spec.move == "deep"
+
+
 var locking := 0.0 # an enemy is locking on to you, 0..1
 var jam := 0.0
 var _side := 1.0
@@ -400,6 +402,7 @@ func _fall(u: Unit, dt: float) -> void:
 func _pick(u: Unit, dt: float) -> void:
 	u.mood_for -= dt
 	u.phase += dt
+	if u.spec.has("inert"): return
 	if u.hunting and u.target != null and (not is_instance_valid(u.target) or not (u.target as Unit).alive or (u.target as Unit).falling >= 0.0):
 		u.hunting = false
 		u.target = null
@@ -622,7 +625,7 @@ func _try_missile(u: Unit, rel: Vector3, far: float, dt: float, every: float) ->
 
 
 func _think_land(u: Unit, dt: float) -> void:
-	if is_nan(u.ground): return
+	if is_nan(u.ground) or u.spec.has("inert"): return
 	var up := u.up(frame)
 	var y := u.ground
 	if u.spec.move == "land":
@@ -1116,7 +1119,7 @@ func next_mark() -> void:
 func nearest_foe(most := 9000.0) -> Unit:
 	var pick: Unit = null
 	for u in units:
-		if not u.alive or u.falling >= 0.0 or u.safe or not hostile(Unit.Team.YOU, u.team): continue
+		if not u.alive or u.spec.has("inert") or u.falling >= 0.0 or u.safe or not hostile(Unit.Team.YOU, u.team): continue
 		var far := u.pos.distance_to(me())
 		if far < most:
 			most = far

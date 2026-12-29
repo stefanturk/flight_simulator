@@ -60,6 +60,8 @@ var guarded := false # the Guardian part has been used since you last landed
 const REWIND_HOLD := 1.0
 var rewind_hold := 0.0 # 0 to 1 while Delete is held; -1 once used, until it is let go
 var shop := Shop.new()
+var outposts: Outposts
+var course := {} # where you want to go, picked on the planet map: {dir, height, name}
 var front: Front # a war between powers, when there is one
 var earned := 0 # salvage just picked up, for the display
 var earned_for := 0.0
@@ -234,6 +236,8 @@ func step(delta: float) -> void:
 	war.step(delta, moved)
 	if campaign: campaign.update(delta)
 	if front: front.update(delta)
+	if outposts: outposts.update(delta)
+	if not course.is_empty() and course_at().length() < 1500.0: course = {}
 	if skyway: skyway.update()
 	if folk: folk.update(delta, self)
 	if lift: lift.update(delta, self)
@@ -340,7 +344,7 @@ func _salvage(u: Unit, by_you: bool) -> void:
 		return
 	if not by_you or u.team == Unit.Team.POLICE or u.has_meta(&"paid") or not war.hostile(0, u.team): return
 	u.set_meta(&"paid", true)
-	var much := Shop.worth(float(u.spec.hp)) if u.kind != "gold" else Surprises.GOLD_PAY
+	var much := int(u.spec.pay) if u.spec.has("pay") else Shop.worth(float(u.spec.hp)) if u.kind != "gold" else Surprises.GOLD_PAY
 	much = int(roundf(much * (1.0 + 0.1 * int(Galaxy.upgrades.get("magnet", 0)))))
 	if Style.has("scoop"):
 		war.refill(1.0)
@@ -361,6 +365,12 @@ func earn(much: int, why := "") -> void:
 	earned_for = 3.0
 	if why != "" or earned == much: earned_why = why
 	Galaxy.save()
+
+
+## Where your course leads, in the world around you.
+func course_at() -> Vector3:
+	var r := frame.radius + float(course.height)
+	return frame.to_world(course.dir[0] * r, course.dir[1] * r, course.dir[2] * r) - war.me()
 
 
 ## Something hit you.

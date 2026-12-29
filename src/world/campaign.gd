@@ -538,17 +538,21 @@ func _pay_wave(s: Site, n: int) -> void:
 
 var _copying := false
 
+func _crippled(kind: String) -> bool: # have you destroyed all the raiders' outposts of this kind?
+	return player.outposts != null and player.outposts.lost(kind)
+
+
 ## The next wave of a raid. Each comes from another side, and the later ones bring heavies.
 func _raid(s: Site) -> void:
 	var rank := sites.find(s)
 	s.wave += 1
-	s.next_wave = BREATH
+	s.next_wave = BREATH * (1.6 if _crippled("dish") else 1.0)
 	if s.wave > 1: _pay_wave(s, s.wave - 1)
-	var many := mini(1 + s.wave + rank / 2, 5)
+	var many := maxi(mini(1 + s.wave + rank / 2, 5) - int(_crippled("depot")), 1)
 	var from := Vector3(0, 0, -3000).rotated(Vector3.UP, (s.wave - 1) * 2.1)
 	var across := from.cross(Vector3.UP).normalized()
 	for i in many:
-		var heavy := i >= many - (s.wave - 1 if rank > 0 else int(s.wave == WAVES))
+		var heavy := not _crippled("relay") and i >= many - (s.wave - 1 if rank > 0 else int(s.wave == WAVES))
 		var p := from + across * (i - (many - 1) * 0.5) * 350.0
 		var kind := "heavy" if heavy else "fighter"
 		var up := 750.0 + i * 70.0
@@ -781,7 +785,7 @@ func update(dt: float) -> void:
 			if s.wave == 0:
 				if far < minf(3500.0, reach * 0.6):
 					s.calm += dt
-					if s.calm > CALM and player.time > ARRIVE: _raid(s)
+					if s.calm > CALM * (2.0 if _crippled("dish") else 1.0) and player.time > ARRIVE: _raid(s)
 			elif raiders == 0:
 				s.next_wave -= dt
 				if s.next_wave <= 0.0: _raid(s)

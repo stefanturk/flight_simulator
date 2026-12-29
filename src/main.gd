@@ -275,6 +275,14 @@ func _find_place(kind: String) -> void:
 				var g := Galaxy.found_odd(star.odd)
 				player.earn(100, "What on earth")
 				c.say("You found it.  It gives you the  %s   %s" % [g.name, Galaxy.where_is_it()], 11.0))
+		player.outposts = Outposts.new()
+		add_child(player.outposts)
+		await player.outposts.setup(player)
+		if opts.has("post") and int(opts.post) < player.outposts.posts.size(): # beside a radar dish or depot, for pictures
+			for go in 3:
+				var q := player.outposts.place(player.outposts.posts[int(opts.post)])
+				frame.advance(q.x, q.z + float(opts.get("back", "200")), 0.0)
+			player.flight.altitude = player.outposts.posts[int(opts.post)].height + float(opts.get("rise", "60"))
 		player.surprises = Surprises.new()
 		add_child(player.surprises)
 		await player.surprises.setup(player, star)
@@ -481,6 +489,7 @@ func _switch_check() -> void:
 		_hops += 1
 		_left = Galaxy.here
 		_key(KEY_M, true); _key(KEY_M, false)
+		_key(KEY_M, true); _key(KEY_M, false) # the planet first, then the stars
 		get_tree().create_timer(0.5, true).timeout.connect(func() -> void:
 			print("ok    map open" if hud.map_open else "FAIL  map")
 			hud.map_pick = star.links[_hops % star.links.size()]
@@ -704,9 +713,19 @@ func _net_key() -> void:
 
 func _map_key(code: Key) -> void:
 	match code:
+		KEY_M when hud.map_world: # farther out: the stars
+			_leave_world()
 		KEY_M, KEY_ESCAPE:
+			_leave_world()
 			hud.map_open = false
 			get_tree().paused = false
+		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE when hud.map_world:
+			if not hud.world_pick.is_empty():
+				player.course = {"dir": hud.world_pick.dir, "height": hud.world_pick.height, "name": hud.world_pick.name}
+				_leave_world()
+				hud.map_open = false
+				get_tree().paused = false
+		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN when hud.map_world: pass # held keys, see _step_world
 		KEY_LEFT: hud.map_move(Vector2.LEFT)
 		KEY_RIGHT: hud.map_move(Vector2.RIGHT)
 		KEY_UP: hud.map_move(Vector2.UP)
@@ -715,6 +734,61 @@ func _map_key(code: Key) -> void:
 			if hud.map_pick != Galaxy.here and Galaxy.hops(hud.map_pick) <= Galaxy.jump_range() and Jump.now == null:
 				if Net.now: Net.now.jump(hud.map_pick)
 				_jump_to(hud.map_pick)
+
+
+# ------------------------------------------------------------------ the planet from far above
+
+var _world_was := [] # the frame and camera to go back to
+var _world_high := 0.0
+
+## The camera rises until you see the whole planet. The planet turns under it with the arrow keys; you stay where you were.
+func _enter_world() -> void:
+	_world_was = [frame.ex.duplicate(), frame.ey.duplicate(), frame.ez.duplicate(), frame.travel_x, frame.travel_z, cam.transform, cam.fov, player.ship.visible, air.coverage, air.haze]
+	_world_high = maxf(cam.position.y, 300.0)
+	hud.world_marks = hud.places_on_world()
+	hud.world_pick = {}
+	hud.map_world = true
+	_under = false
+	air.enabled = true
+	air.coverage = minf(air.coverage, 0.2) # thin clouds, so you see the land
+	air.haze *= 0.45
+
+
+func _leave_world() -> void:
+	if not hud.map_world: return
+	hud.map_world = false
+	frame.ex = _world_was[0]; frame.ey = _world_was[1]; frame.ez = _world_was[2]
+	frame.travel_x = _world_was[3]; frame.travel_z = _world_was[4]
+	cam.transform = _world_was[5]
+	cam.fov = _world_was[6]
+	player.ship.visible = _world_was[7]
+	air.coverage = _world_was[8]
+	air.haze = _world_was[9]
+	_draw_world()
+
+
+func _step_world(dt: float) -> void:
+	var top := frame.radius * 1.75
+	_world_high = lerpf(_world_high, top, 1.0 - exp(-2.6 * dt))
+	var go := Vector2(Input.get_axis(&"ui_left", &"ui_right"), Input.get_axis(&"ui_up", &"ui_down"))
+	if opts.has("shot") and opts.has("pan"): go = Vector2(float(opts.pan), 0)
+	if go != Vector2.ZERO:
+		go = go.normalized() * frame.radius * 0.75 * dt
+		frame.advance(go.x, go.y, 0.0)
+	player.ship.visible = false
+	cam.position = Vector3(0, _world_high, 0)
+	cam.basis = Basis(Vector3.RIGHT, -PI / 2.0)
+	cam.fov = lerpf(cam.fov, 46.0, 1.0 - exp(-4.0 * dt))
+	hud.world_high = _world_high
+	_draw_world()
+
+
+func _draw_world() -> void:
+	terrain.update(cam)
+	var sun := frame.dir_to_world(sun_planet)
+	sky.sun_override = sun
+	air.update(frame, cam.global_position, sun, sky.sun_illuminance, sky.get_sky_irradiance(), clock)
+	if sky._sky_material: sky._sky_material.set_shader_parameter(&"star_basis", frame.basis().transposed())
 
 
 ## Command drops flares and Q picks a target, so Command + Q in the air is almost never meant to quit.
@@ -741,6 +815,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			hud.map_open = true
 			hud.map_pick = Galaxy.here
 			get_tree().paused = true
+			_enter_world()
 		KEY_ESCAPE:
 			get_tree().paused = not get_tree().paused
 			hud.paused = get_tree().paused
@@ -770,7 +845,16 @@ func _process(delta: float) -> void:
 	if n == 5: RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	if n > 60 and terrain and not opts.has("profile"): terrain.tune_trees(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), delta)
 	if n > 60 and terrain and not opts.has("profile"): _ease(delta)
+	if hud and hud.map_world and opts.has("world"): # for pictures
+		_step_world(delta)
+		n += 1
+		if n == int(opts.get("frames", "240")) + 60:
+			get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % opts.shot)
+			print("%s median 0, tiles %d" % [opts.shot, terrain.visible_tiles])
+			get_tree().quit()
+		return
 	if get_tree().paused:
+		if hud and hud.map_world: _step_world(delta)
 		return
 	var sp := float(opts.get("speed", "0"))
 	var fwd := -cam.global_basis.z
@@ -818,6 +902,10 @@ func _process(delta: float) -> void:
 	if placing:
 		return
 	n += 1
+	if opts.has("world") and n == 60:
+		hud.map_open = true
+		_enter_world()
+		return
 	if opts.has("log") and player and n % 60 == 0:
 		var lf := player.flight
 		print("log %4d height %.1f ground %.1f water %.1f speed %.1f climb %.1f nose %.2f mode %d normal %.2f ahead %d" % [n, lf.altitude, lf.ground, lf.water, lf.vel.length(), lf.vel.y, lf.forward().y, lf.mode, lf.ground_normal.y, terrain.pending])

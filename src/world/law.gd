@@ -20,6 +20,7 @@ var _quiet := 0.0 # seconds since the last one
 var _more := 0.0
 var _more_low := 0.0
 var _blink := 0.0
+var escaping := false # they are losing you
 
 
 ## Are you at war with whoever lives here?
@@ -88,6 +89,7 @@ func update(dt: float, p: Player) -> void:
 			low += 1
 			var me := p.frame.dir_to_planet(Vector3(0, p.frame.radius, 0))
 			u.home = [float(me.x), float(me.y), float(me.z)] # they drive to where you are
+	escaping = wanted and _quiet > 12.0 and not close
 	if _quiet > 12.0: heat = maxf(heat - dt / (70.0 if close else 9.0), 0.0)
 	if not wanted: return
 	_blink += dt

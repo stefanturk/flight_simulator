@@ -15,6 +15,7 @@ const UPGRADES := {
 	"load_bomb": {"name": "Bomb loader", "say": "Bombs come back 25% faster", "cost": 45},
 	"rack_flare": {"name": "Flare rack", "say": "Carry one more set of flares", "cost": 40, "most": 3},
 	"load_flare": {"name": "Flare loader", "say": "Flares come back 25% faster", "cost": 40},
+	"radar": {"name": "Radar", "say": "Sees twice as far.  Level 2 shows submarines", "cost": 80, "most": 3},
 	"jump": {"name": "Long jump drive", "say": "Jump one world farther on the star map", "cost": 300, "most": 2, "market": true},
 	"magnet": {"name": "Salvage magnet", "say": "10% more salvage for everything you shoot down", "cost": 160, "most": 5, "market": true},
 	"gunner": {"name": "Turret", "say": "A gun on your back that shoots at close planes by itself", "cost": 110, "most": 3},
@@ -59,7 +60,7 @@ static func make(title: String) -> Array:
 	var fresh := UPGRADES.keys().filter(func(u: String) -> bool: return not UPGRADES[u].has("market") and int(Galaxy.upgrades.get(u, 0)) < int(UPGRADES[u].get("most", MOST)) and (out.size() < 2 or out[1].what != u))
 	var unseen := fresh.filter(func(u: String) -> bool: return not Galaxy.upgrades.has(u))
 	if not unseen.is_empty(): fresh = unseen
-	var new_parts := unseen.filter(func(u: String) -> bool: return u in ["rack_missile", "gunner", "shield", "nimble"])
+	var new_parts := unseen.filter(func(u: String) -> bool: return u in ["rack_missile", "gunner", "shield", "nimble", "radar"])
 	if not new_parts.is_empty(): fresh = new_parts
 	if not fresh.is_empty():
 		var u: String = fresh[rng.randi() % fresh.size()]
