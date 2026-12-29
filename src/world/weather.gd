@@ -8,10 +8,10 @@ const KINDS := {
 	"fair": {},
 	"clear": {"cover": -0.16, "haze": 0.7},
 	"rain": {"cover": 0.62, "haze": 6.0, "grey": 0.8, "sun": 0.74, "wet": 0.6, "gale": 0.25, "murk": 0.3, "say": "Rain is coming in"},
-	"storm": {"cover": 0.74, "haze": 7.0, "grey": 1.0, "sun": 0.70, "wet": 1.0, "gale": 0.8, "bolts": 1.0, "murk": 0.5, "say": "A thunderstorm is rolling in.   Up near the clouds, lightning hurts, but it charges everything"},
-	"fog": {"cover": 0.45, "haze": 150.0, "grey": 0.9, "sun": 0.85, "murk": 1.0, "say": "Fog.   They lose sight of you sooner"},
+	"storm": {"cover": 0.74, "haze": 7.0, "grey": 1.0, "sun": 0.70, "wet": 1.0, "gale": 0.8, "bolts": 1.0, "murk": 0.5, "say": "A thunderstorm is rolling in"},
+	"fog": {"cover": 0.45, "haze": 45.0, "grey": 0.9, "sun": 0.85, "murk": 1.0, "say": "Fog.   They lose sight of you sooner"},
 	"snow": {"cover": 0.66, "haze": 14.0, "grey": 0.95, "sun": 0.95, "wet": 0.9, "gale": 0.2, "murk": 0.5, "falls": "snow", "say": "It is starting to snow"},
-	"dust": {"cover": 0.2, "haze": 95.0, "grey": 0.6, "brown": 1.0, "sun": 0.8, "wet": 0.8, "gale": 1.0, "murk": 0.9, "falls": "dust", "say": "A dust storm.   Hold on to the stick"},
+	"dust": {"cover": 0.2, "haze": 45.0, "grey": 0.6, "brown": 1.0, "sun": 0.8, "wet": 0.8, "gale": 1.0, "murk": 0.9, "falls": "dust", "say": "A dust storm.   Hold on to the stick"},
 	"stars": {"cover": -0.12, "haze": 0.7, "say": "Stars are falling.   Fly over the glowing ones to pick them up"},
 }
 const SLOT := 210.0 # seconds each kind lasts
@@ -71,6 +71,7 @@ static var _beam: CylinderMesh
 
 
 func setup(p: Player, s: Galaxy.Star) -> void:
+	process_mode = Node.PROCESS_MODE_PAUSABLE # its sounds stop with the game
 	player = p
 	star = s
 	p.storm = storm
@@ -307,7 +308,6 @@ func _step_twister(dt: float) -> void:
 		f.push += (inward * 17.0 + round_ * 24.0) * k * k
 		f.gale = maxf(f.gale, k * 1.6)
 		if far < r + (220.0 if _rode > 0.0 and not f.boosting else 120.0): # close round it the air rises too, and it holds on to you
-			storm.charge = -1.0 # one thing at a time
 			if not f.boosting: # it carries you round; the afterburner breaks you out
 				var flow := round_ * 95.0 + inward * clampf((far - r - 25.0) * 0.9, -40.0, 90.0)
 				var ease_ := 1.0 - exp(-4.0 * dt)

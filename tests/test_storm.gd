@@ -27,23 +27,12 @@ func _initialize() -> void:
 	ok(hurt == 0, "low down, none of them hits you")
 	p.flight.altitude = s.base * 1.3
 	p.autopilot = func(x: Player) -> void: Pilot._hold(x.flight, s.base * 1.3)
-	var hit := 0
-	var warned := 0.0
-	for i in 60 * 90:
+	hurt = 0
+	for i in 60 * 40:
 		p.hull = 100.0
-		p.war.missiles_left = 1.0
-		p.flight.fuel = 0.1
-		var was := s.charge
 		p.step(1.0 / 60.0)
-		if s.charge > 0.0: warned += 1.0 / 60.0
-		if was > 0.0 and s.charge < 0.0:
-			hit += 1
-			ok(p.hull < 80.0 and p.war.missiles_left == War.carry("missile") and p.flight.fuel > 0.95, "struck: hull %.0f, missiles %.0f, afterburner %.2f" % [p.hull, p.war.missiles_left, p.flight.fuel])
-	ok(hit >= 2 and hit < 14 and warned / hit > 1.3, "near the clouds it hits %d times in 90 s, always with a warning" % hit)
-	p.hull = 10.0
-	s.charge = 0.001
-	p.step(1.0 / 60.0)
-	ok(p.hull > 0.0 and p.flight.mode == Flight.Mode.FLY, "lightning never kills")
+		hurt += int(p.hull < 100.0)
+	ok(hurt == 0, "nor up near the clouds")
 	p.storm = null
 	s.free()
 	# an asteroid

@@ -98,8 +98,6 @@ func _battle(s: Vector2, k: float) -> void:
 	if not war.incoming().is_empty():
 		var near := war.incoming()[0].pos.distance_to(war.me())
 		_text(Vector2(0, s.y * 0.24), "MISSILE  %d m      Command  flares" % int(near) if war.flares_left >= 1.0 else "MISSILE  %d m      turn hard" % int(near), int(28 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
-	elif player.storm and player.storm.charge > 0.0:
-		_text(Vector2(0, s.y * 0.24), "Static building.  Dive, or take the charge", int(24 * k), 0.9, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	elif war.locking > 0.25:
 		_text(Vector2(0, s.y * 0.24), "Being locked", int(22 * k), 0.8, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	# right side: missiles, flares, hull

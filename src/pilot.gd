@@ -174,7 +174,7 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 		"seacrash":
 			return func(p: Player) -> void:
 				p.flight.pitch = -0.4 if p.flight.forward().y > -0.2 else 0.0
-				if p.flight.altitude < p.flight.water + 3.0: p.flight.wreck("Hit the water badly")
+				if p.flight.altitude < p.flight.water + 3.0: p.flight.wreck("Too fast for the water")
 		"odd0", "odd1", "odd0_near", "odd1_near": # beside the thickest stand of this world's strange plants
 			var spot := {"n": 0}
 			return func(p: Player) -> void:

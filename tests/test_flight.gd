@@ -45,7 +45,7 @@ func _init() -> void:
 	fly(f, 4.0, func(x: Flight) -> void: x.pitch = 1.0 if x.forward().y < 0.8 else 0.0)
 	f.pitch = 0.0; f.faster = true; f.throttle = 1.0; f.fuel = 1.0; var top := [-1e9]; fly(f, 6.0, func(x: Flight) -> void: top[0] = maxf(top[0], x.altitude))
 	ok(top[0] > 15.0 and f.mode != Flight.Mode.WRECKED, "powering up breaches: %.0f m above the sea" % top[0])
-	f = Flight.new(); f.altitude = 8.0; f.vel = Vector3(0, -90, -60); fly(f, 1.0); ok(f.mode == Flight.Mode.WRECKED, "belly first into the sea at speed wrecks it")
+	f = Flight.new(); f.altitude = 8.0; f.vel = Vector3(0, -90, -60); fly(f, 1.0); ok(&"slap" in f.events and f.mode != Flight.Mode.WRECKED, "belly first into the sea hurts, and no more")
 	f = Flight.new(); f.ground = 100.0; f.altitude = 103.0; f.vel = Vector3(0, -4, -75); f.throttle = 0.1; f.slower = true; fly(f, 8.0)
 	ok(f.mode == Flight.Mode.LANDED and f.vel.length() < 3.0, "gentle touchdown rolls to a stop")
 	ok(f.events.count(&"land") == 1 and f.gear_down and not f.backing, "wheels down, and braking does not roll on backward")
@@ -149,4 +149,16 @@ func _init() -> void:
 			if randf() < 0.05: x.pitch = randi_range(-1, 1); x.turn = randi_range(-1, 1); x.roll = randi_range(-1, 1); x.faster = randf() < 0.5; x.slower = randf() < 0.3)
 		worst = maxf(worst, f.vel.length() if f.vel.is_finite() and f.basis.is_finite() else 1e9)
 	ok(worst < 5200.0, "six minutes of random keys stay sane")
+	var dips := {"shallow with W held": [Vector3(0, -16, -140), Vector3(0, -16, -140), -0.6], "a fast dive": [Vector3(0, -200, -300), Vector3(0, -200, -300), 0.0], "nose 40 degrees off": [Vector3(0, -90, -90), Vector3(0, -8, -90), 0.0], "upside down": [Vector3(0, -40, -110), Vector3(0, -40, -110), 0.0]}
+	for k: String in dips:
+		f = Flight.new(); f.ground = -400.0; f.water = 0.0; f.altitude = 25.0
+		f.vel = dips[k][0]; f.pitch = dips[k][2]; f._p = f.pitch
+		f.basis = Basis.looking_at(dips[k][1], Vector3.DOWN if k == "upside down" else Vector3.UP)
+		var under := false
+		for i in 120:
+			f.step(1.0 / 60.0)
+			under = under or f.mode == Flight.Mode.WATER
+		ok(under and f.mode != Flight.Mode.WRECKED, "into the water, %s %s" % [k, f.wreck_reason])
+	f = Flight.new(); f.ground = -400.0; f.water = 0.0; f.altitude = 5.0; f.vel = Vector3(0, -190, 0); f.basis = Basis.IDENTITY; fly(f, 0.5)
+	ok(f.mode == Flight.Mode.WRECKED, "flat on its belly from high up still breaks it")
 	print("PASS" if fails == 0 else "%d FAILED" % fails); quit(fails)

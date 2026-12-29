@@ -1,12 +1,9 @@
 class_name Storm
 extends Node3D
-## What falls from the clouds (rain, snow, dust), thunder, and lightning. High up near the clouds it may strike you.
+## What falls from the clouds (rain, snow, dust), thunder, and lightning. Lightning is only for show: it never hits you.
 ## weather.gd turns it up and down; on a few worlds it never ends.
-## A strike hurts, but it fills your missiles, flares and afterburner.
 
 const BOLTS := 3
-const WARN := 1.5
-const HURT := 26.0
 
 var player: Player
 var frame: PlanetFrame
@@ -17,7 +14,6 @@ var strikes := 0
 var much := 1.0 # how hard it rains, 0 to 1
 var bolts := 1.0 # how much lightning
 var falls := "rain"
-var charge := -1.0 # seconds until it hits you
 var _wait := 3.0
 var _bolts: Array[MeshInstance3D] = []
 var _ages: Array[float] = []
@@ -162,9 +158,7 @@ func update(dt: float, moved: Vector3) -> void:
 	_mat.set_shader_parameter(&"much", wet)
 	_mat.set_shader_parameter(&"tone", {"snow": Color(1.7, 1.75, 1.85), "dust": Color(0.62, 0.45, 0.28)}.get(falls, Color(0.88, 0.95, 1.08)) * ((daylight.x + daylight.y + daylight.z) / 3.0 + 0.05) * (4.2 + flash * 4.0))
 	_patter.volume_linear = lerpf(_patter.volume_linear, 0.14 * wet if falls == "rain" else 0.0, 1.0 - exp(-3.0 * dt))
-	if bolts < 0.3:
-		charge = -1.0
-		return
+	if bolts < 0.3: return
 	_wait -= dt
 	if _wait <= 0.0:
 		_wait = randf_range(1.2, 6.0)
@@ -174,24 +168,3 @@ func update(dt: float, moved: Vector3) -> void:
 		var p := Vector3(sin(a) * d, 0, cos(a) * d)
 		p.y = -(p.x * p.x + p.z * p.z) / (2.0 * frame.radius)
 		strike(p)
-	_reach_for_you(dt)
-
-
-## Near the clouds a charge builds. Dive away in time, or take the hit and the power with it.
-func _reach_for_you(dt: float) -> void:
-	var f := player.flight
-	var able := f.mode != Flight.Mode.WRECKED and player.rewinding <= 0.0 and f.altitude > base * 0.72 and f.altitude < base * 3.2
-	if not able:
-		charge = -1.0
-		return
-	if charge < 0.0:
-		if randf() < dt / 14.0: charge = WARN
-		return
-	charge -= dt
-	if charge > 0.0: return
-	charge = -1.0
-	strike(player.war.me(), player.war.me() + Vector3(randf_range(-200, 200), 700, randf_range(-200, 200)))
-	player.hurt(minf(HURT, player.hull - 5.0), player.war.me() + Vector3.UP * 50.0) # never the last blow
-	player.war.refill()
-	f.fuel = 1.0
-	if player.campaign: player.campaign.say("Struck by lightning.  Everything is charged", 4.0)

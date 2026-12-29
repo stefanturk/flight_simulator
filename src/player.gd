@@ -220,6 +220,9 @@ func step(delta: float) -> void:
 		add_child(_torn)
 		ship.lose_wing(flight.lost_wing)
 		hull = minf(hull, 65.0) # a town has to build you a new one
+	if &"slap" in flight.events and flight.mode != Flight.Mode.WRECKED and hull > 12.0:
+		hurt(minf(14.0, hull - 10.0), war.me() + Vector3.DOWN * 10.0) # never the last blow
+		if campaign: campaign.say("Belly-flop!   Point the nose where you are going", 3.0)
 	if flight.mode == Flight.Mode.WRECKED:
 		if wreck == null:
 			_break_up()

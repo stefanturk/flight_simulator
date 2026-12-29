@@ -491,15 +491,26 @@ var _cost := 0.0
 
 
 ## switch=1: pauses, moves the sun, then opens the star map and jumps twice, all with real key presses.
+## Sounds that would go on although the game is paused.
+func _still_heard() -> Array:
+	var out := []
+	for kind in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
+		for a in find_children("*", kind, true, false): if a.can_process(): out.append(str(get_path_to(a)))
+	return out
+
+
 static var _hops := 0
 static var _left := -1
 func _switch_check() -> void:
+	if player == null: return
+	process_mode = Node.PROCESS_MODE_ALWAYS # as when a person plays
+	player.process_mode = Node.PROCESS_MODE_PAUSABLE
 	if n == 20:
 		_key(KEY_T, true); _key(KEY_T, false)
 	elif n == 40:
 		_key(KEY_ESCAPE, true); _key(KEY_ESCAPE, false)
 		get_tree().create_timer(0.4, true).timeout.connect(func() -> void:
-			print("ok    paused" if get_tree().paused and hud.paused else "FAIL  pause")
+			print("ok    paused, all sounds stop" if get_tree().paused and hud.paused and _still_heard().is_empty() else "FAIL  pause %s" % [_still_heard()])
 			_key(KEY_ESCAPE, true); _key(KEY_ESCAPE, false))
 	elif n == 80:
 		if _hops > 0:
@@ -515,6 +526,7 @@ func _switch_check() -> void:
 		_key(KEY_M, true); _key(KEY_M, false) # the planet first, then the stars
 		get_tree().create_timer(0.5, true).timeout.connect(func() -> void:
 			print("ok    map open" if hud.map_open else "FAIL  map")
+			print("ok    no weather or its sounds on the map" if player.weather and not player.weather.visible and _still_heard().is_empty() else "FAIL  heard on the map: %s" % [_still_heard()])
 			hud.map_pick = star.links[_hops % star.links.size()]
 			_key(KEY_ENTER, true); _key(KEY_ENTER, false))
 
@@ -781,7 +793,11 @@ func _enter_world() -> void:
 	_under = false
 	air.enabled = true
 	air.coverage = minf(air.coverage, 0.2) # thin clouds, so you see the land
-	air.haze *= 0.45
+	air.haze = minf(air.haze, 1.0) * 0.45
+	air.dust = 0.0
+	air.tint = star.air
+	sky.sun_illuminance = _sunny
+	if player.weather: player.weather.visible = false # no rain on the map; the next frame of flying brings the weather back
 
 
 func _leave_world() -> void:
@@ -833,7 +849,7 @@ func _notification(what: int) -> void:
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
-	if player == null or opts.has("shot") and not opts.has("keys") or not k.pressed or k.echo:
+	if player == null or opts.has("shot") and not opts.has("keys") and not opts.has("switch") or not k.pressed or k.echo:
 		return
 	if hud.map_open:
 		_map_key(k.physical_keycode)
@@ -914,6 +930,7 @@ func _process(delta: float) -> void:
 	var sun := frame.dir_to_world(sun_planet)
 	if player and player.storm: player.storm.daylight = sky.get_sky_irradiance()
 	if player and player.weather and not placing:
+		player.weather.visible = true
 		if not opts.has("clouds"): air.coverage = player.weather.cover
 		air.clouds_on = air.coverage > 0.0
 		air.haze = player.weather.haze
@@ -974,7 +991,7 @@ func _process(delta: float) -> void:
 		player.flight.hover = true
 		player.flight.hovering = true
 		player.flight.vel = Vector3.ZERO
-	if opts.has("world") and n == 60:
+	if opts.has("world") and n == 60 and hud:
 		hud.map_open = true
 		_enter_world()
 		return

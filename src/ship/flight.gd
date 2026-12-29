@@ -408,11 +408,12 @@ func _touch(was_in_water: bool) -> void:
 		if not was_in_water and altitude < water - 0.6:
 			var angle := rad_to_deg(asin(clampf(-vel.y / maxf(speed, 1.0), -1.0, 1.0)))
 			var crooked := rad_to_deg(forward().angle_to(vel)) if speed > 1.0 else 0.0
-			# water is as hard as concrete unless the nose cuts it
-			if (speed > 75.0 and (crooked > 38.0 or basis.y.y < -0.2 and angle < 35.0)) or speed > 330.0:
-				wreck("Hit the water badly")
+			# only the very worst hits break the plane; a clumsy one hurts, and you still go in
+			if speed > 415.0 or speed > 150.0 and crooked > 70.0:
+				wreck("Too fast for the water" if speed > 415.0 else "Belly-flopped.  Point the nose where you are going")
 				return
-			if angle < 13.0 and speed > 85.0:
+			if speed > 95.0 and crooked > 48.0: events.append(&"slap")
+			if angle < 8.0 and speed > 85.0 and _p > -0.15: # W takes you straight in
 				if _cooldown <= 0.0:
 					vel.y = absf(vel.y) * 0.55 + 6.0
 					vel *= 0.93

@@ -33,12 +33,13 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **M** opens the star map: 28 worlds, each with its own sky, plants, and landmarks. Progress saves by itself.
 - **Wingmen:** making friends can bring pilots along, up to three. They get better with every enemy they shoot down.
 - **The great ship:** the world farthest from home has one. Shoot out its four generators, fly in through the bow, destroy the core, and get out before it blows.
+- **Diving:** point the nose where you are going, or hold W near the surface, and you go in. Shallow and level you skip like a stone. A belly-flop hurts; only a huge one, or more than 1,500 km/h, breaks the plane.
 - **Leviathans:** three worlds have a serpent half a kilometre long that leaps out of the sea. Burst the six glowing sacs on its back, in the air or under water. Keep moving when it spits.
 - **Halos:** five worlds have a ring 12 km across. Fly through the light at its heart for a gift.
 - **Hollow moons:** six worlds have one in the sky. In one end, out of the other, and touch the crystal on the way.
 - **Old gates:** seven worlds, Home included, have nine stone rings in the sky. Start at a pillar of light and fly through all nine, never more than 9 seconds apart. Each course gives a key. Five keys show you something.
 - **Weather:** it changes every few minutes: rain, storms, fog, snow, dust and falling stars, depending on the world. Bad weather hides you a little. A tornado carries you up and pays if you ride it; the afterburner breaks you out. Fly over a fallen star stone to collect it.
-- **Storms:** three worlds never see the sun. Near the clouds lightning can hit you: it hurts, but fills missiles, flares and afterburner.
+- **Storms:** three worlds never see the sun. The lightning is only for show.
 - **Asteroids:** two worlds are so small you can lap them in a couple of minutes.
 - **Two worlds hide something that should not be there.**
 - **Abilities** need no buttons. Graze: rounds that just miss you reload missiles and flares. Skim: fly very low and the afterburner refills. Sling: dive to charge the yellow bar, pull level to be thrown forward.
