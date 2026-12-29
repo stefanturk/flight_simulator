@@ -84,7 +84,7 @@ func _ready() -> void:
 	# clear tropical water, so a dive stays blue instead of going black
 	ocean.appearance = TidewaterWaterAppearance.new()
 	ocean.appearance.absorption = star.sea + Vector3(0.03, 0.006, 0.016) # a little green, or the deep is ink
-	ocean.appearance.scattering = Vector3(0.016, 0.034, 0.038) # turquoise shallows, and deep water that is not ink
+	ocean.appearance.scattering = SEA_MILK # turquoise shallows, and deep water that is not ink
 	ocean.appearance.backscatter = 0.10
 	add_child(ocean)
 	terrain = PlanetTerrain.new()
@@ -874,6 +874,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			sun_planet = frame.dir_to_planet(frame.dir_to_world(sun_planet).rotated(Vector3(0.35, 0, 1).normalized(), TAU / 16.0))
 
 
+const SEA_MILK := Vector3(0.016, 0.034, 0.038)
 var _late := 0.0
 var _ab := [[], []]
 func _set_ab(what: String, off: bool) -> void:
@@ -938,6 +939,8 @@ func _process(delta: float) -> void:
 	if under != _under:
 		_under = under
 		air.enabled = not under
+		ocean.appearance.scattering = Vector3(0.012, 0.018, 0.024) if under else SEA_MILK # clearer once you are in it
+		ocean.appearance.backscatter = 0.035 if under else 0.10
 		sky._get_light().directional_shadow_max_distance = 260.0 if under else float(opts.get("shadow", "7000"))
 	clock += delta
 	var sun := frame.dir_to_world(sun_planet)

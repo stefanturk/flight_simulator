@@ -1,5 +1,7 @@
 shader_type spatial;
 // Painted metal worked out from the position on the ship: panels, rivets, worn edges, soot.
+global uniform vec3 tw_sky_irradiance;
+uniform float sheen = 1.0; // how much sky it mirrors
 uniform vec3 paint : source_color = vec3(0.50, 0.53, 0.56);
 uniform vec3 paint2 : source_color = vec3(0.24, 0.27, 0.31);
 uniform float two_tone = 1.0;
@@ -140,4 +142,11 @@ void fragment() {
 	// a slight dent per panel makes the reflections break up like real sheet metal
 	vec3 t = vec3((f.x - 0.5) * 0.028 * (tone - 0.3), 0.0, (f.y - 0.5) * 0.028);
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(t.z, 0.0, t.x, 0.0)).xyz);
+	// the sky, a bright horizon and the dark land below, mirrored in the skin: strongest at a flat angle
+	vec3 back = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+	float edge_on = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+	float blur = mix(0.10, 0.55, rough);
+	vec3 dome = tw_sky_irradiance * (mix(0.16, 1.0, smoothstep(-blur, blur, back.y)) + 0.55 * exp(-back.y * back.y / (blur * blur * 0.35)));
+	vec3 mirror = mix(vec3(0.05), col, metal);
+	EMISSION += dome * (mirror + (1.0 - mirror) * edge_on * (1.0 - rough * 0.55)) * sheen * (1.0 - soot * 0.8) * (1.0 - line * 0.6) * 1.35;
 }
