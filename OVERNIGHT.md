@@ -15,7 +15,7 @@ Baseline (median / slowest 1%, ms): star 0 town with display 28.6/64, star 0 sea
 - [x] 10. Second round: picture tour of other worlds, fix the weakest looking things
 - [x] 11. Second round: old slow spots (star 1 jungle, towns on 13, 12, 8)
 - [x] 12. Vapour off the wings in hard turns
-- [ ] 9. LAST: full tests, build the app, check it, morning report, delete the cron job
+- [x] 9. LAST: full tests, build the app, check it, morning report, delete the cron job
 
 ## Log
 - Chrome was using 60-90% of the graphics chip all night, so plain frame times are inflated. Compare with tools/ab.sh only. Closing it would make the game smoother.
@@ -29,3 +29,4 @@ Baseline (median / slowest 1%, ms): star 0 town with display 28.6/64, star 0 sea
 - 00:11: first round done, every test passes, app built and checked (keys, crash). Second round added.
 - Second round: alien plants with gills, dunes, turquoise teal seas, city parks, shaped flying cars, wing vapour and trails that show against the sky. Old slow spots with another app using 70-90% of the graphics chip: star 1 17.7 ms, star 12 19.7, star 13 19.0, star 8 16.0 (median).
 - Third tour (worlds 2, 4, 7, 10, 17, 24): deserts lost their glaring snow, snow keeps its shape in the sun, dusk is bright enough to fly in. Then full tests and the final build.
+- 00:28: all 33 tests pass, final app built and checked (keys, crash, pause, maps, jumps). Cron job and keep-awake stopped.
