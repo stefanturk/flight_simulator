@@ -72,6 +72,7 @@ var _history: Array = []
 var _save_in := 0.0
 var stunts := Stunts.new()
 var surprises: Surprises
+var rival: Rival
 var skyway: Skyway
 var rail: Railway
 var folk: Folk
@@ -268,6 +269,7 @@ func step(delta: float) -> void:
 		s.mat.set_shader_parameter(&"night", smoothstep(0.12, -0.05, sun_height))
 	stunts.update(delta, self)
 	if surprises: surprises.update(delta, self)
+	if rival: rival.update(delta)
 	if secrets: secrets.update(delta, self)
 	if sky_life: sky_life.update(delta, self)
 	if halo: halo.update(delta, self)
@@ -357,6 +359,7 @@ func _trail_smoke(dt: float) -> void:
 
 ## Pay for what you shoot down. The same one never pays twice, even after going back in time.
 func _salvage(u: Unit, by_you: bool) -> void:
+	if rival: rival.fell(u, by_you, war.cause)
 	if by_you and u.team == Unit.Team.POLICE and not war.by_wing and not war.by_gun:
 		law.did(self, "police")
 		return

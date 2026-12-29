@@ -55,6 +55,7 @@ var _chosen := false
 var missiles_left := float(carry("missile"))
 var torpedoes_left := float(carry("torpedo"))
 var flares_left := float(carry("flare"))
+var cause := "guns" # what hits now: guns or missile
 var by_torpedo := false # what hits now is a torpedo of yours
 var _told_sub := -99.0
 
@@ -217,6 +218,7 @@ func _veil(u: Unit) -> float:
 
 func hurt_unit(u: Unit, much: float, by: int) -> void:
 	if not u.alive or u.falling >= 0.0 or u.safe: return
+	if u.kind == "rival" and player.rival: much *= player.rival.takes(cause)
 	if u.spec.move == "deep" and by == Unit.Team.YOU and not by_wing and not by_torpedo: # its hull shrugs off everything else
 		u.flash = 1.0
 		if u.team >= Unit.Team.HOLD and player.front and not by_gun: player.front.shot_at(u)
@@ -483,15 +485,18 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 					want = aim
 					u.stale += dt
 					# two equal planes would circle for ever: your wingmen pull harder until they get a shot
-					hard = 1.0 + (minf(u.stale * 0.12, 1.4) if u.team == Unit.Team.YOU else 0.0)
+					hard = 1.0 + minf(u.stale * 0.12, 1.4 if u.team == Unit.Team.YOU else (0.9 if u.kind == "rival" else 0.45))
 					fast = clampf(tv.length() + (far - 250.0) * 0.14, float(u.spec.slow), float(u.spec.fast))
-					if chased and u.target == null and u.level > 0:
+					var off := way.angle_to(aim)
+					if off > 0.7 and far > 260.0: fast = float(u.spec.slow) * 1.12 # brakes to turn tightly, then comes back in
+					elif off < 0.35 and far > 900.0: fast = float(u.spec.fast) * 1.12
+					if chased and u.target == null and u.level > 0 and off > 1.2: # you are behind it; nose to nose it holds on and shoots
 						u.mood = "dodge"
 						u.mood_for = randf_range(2.5, 4.0)
 						u.side = -u.side
 					if far < 170.0 + maxf(-rel.normalized().dot(tv - u.vel), 0.0) * 0.35:
 						u.mood = "extend"
-						u.mood_for = randf_range(3.0, 5.5)
+						u.mood_for = randf_range(1.2, 2.2) if u.kind == "rival" else randf_range(2.2, 4.2)
 						u.side = -1.0 if randf() < 0.5 else 1.0
 					elif way.angle_to(aim) < 0.075 and far < 1000.0:
 						u.stale = maxf(u.stale - dt * 6.0, 0.0)
@@ -1024,6 +1029,7 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 		m.vel = way * speed
 		by_wing = m.wing
 		by_torpedo = m.torpedo
+		cause = "missile"
 		var a := m.pos - moved
 		m.pos += m.vel * dt - moved
 		m.node.transform = Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT), m.pos)
@@ -1058,6 +1064,7 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 		else: keep.append(m)
 	by_wing = false
 	by_torpedo = false
+	cause = "guns"
 	missiles = keep
 
 

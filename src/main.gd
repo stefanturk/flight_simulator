@@ -310,6 +310,12 @@ func _find_place(kind: String) -> void:
 		player.surprises = Surprises.new()
 		add_child(player.surprises)
 		await player.surprises.setup(player, star)
+		player.rival = Rival.new()
+		add_child(player.rival)
+		player.rival.setup(player)
+		if opts.has("rival"): # rival=N: they come at once, beaten N times before; for pictures
+			Rival.tale = {"won": int(opts.rival), "lost": 1, "met": int(opts.rival) + 1, "last": "missile"}
+			player.rival.come.call_deferred()
 		player.secrets = Secrets.new()
 		add_child(player.secrets)
 		player.secrets.fling.connect(func(to: int) -> void:

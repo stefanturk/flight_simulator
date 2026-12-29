@@ -316,6 +316,7 @@ static func start() -> void:
 	look = d.get("look", {"paint": -1, "glow": -1})
 	jobs_done = int(d.get("jobs_done", 0))
 	planes = d.get("planes", [])
+	Rival.tale = d.get("rival", {})
 	if not Hangar.now() in planes: look.plane = "" # it was never delivered
 	for k in d.get("razed", {}): razed[int(k)] = _numbers(d.razed[k])
 	Powers.load_from(d.get("powers", {}))
@@ -333,7 +334,7 @@ static func save() -> void:
 	# write beside it first, so a crash can never leave half a save
 	var f := FileAccess.open(FILE + ".new", FileAccess.WRITE)
 	if f == null: return
-	f.store_string(JSON.stringify({"here": home_star if home_star >= 0 else here, "done": done, "taken": taken, "weapons": weapons, "using": using, "carried": hands(), "abilities": abilities, "wing": wing, "salvage": salvage, "upgrades": upgrades, "bought": bought, "parts": parts, "paints": paints, "glows": glows, "look": look, "razed": razed, "jobs_done": jobs_done, "planes": planes, "powers": Powers.save()}))
+	f.store_string(JSON.stringify({"here": home_star if home_star >= 0 else here, "done": done, "taken": taken, "weapons": weapons, "using": using, "carried": hands(), "abilities": abilities, "wing": wing, "salvage": salvage, "upgrades": upgrades, "bought": bought, "parts": parts, "paints": paints, "glows": glows, "look": look, "razed": razed, "jobs_done": jobs_done, "planes": planes, "rival": Rival.tale, "powers": Powers.save()}))
 	f.close()
 	DirAccess.rename_absolute(FILE + ".new", FILE)
 

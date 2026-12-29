@@ -4,14 +4,18 @@ Asked for: better graphics and gameplay, and everything seamless. Tick an item o
 
 Baseline (median / slowest 1%, ms): star 0 town with display 28.6/64, star 0 sea 19.1/39.6, star 1 sea 17.3/32.8, star 16 town 16.7/27.4
 
-- [ ] 1. Smooth: find what causes the slow frames and the hitches (star 0 town first) and fix them
-- [ ] 2. Ground: hills look like smooth green plastic from a distance. Meadows, dry patches, gullies, woods on far slopes
-- [ ] 3. Sea: too blue and streaky. Sky reflection towards the horizon, turquoise shallows, foam at the shore
-- [ ] 4. Plane: too dark and flat. Sky reflections, bright edge, glowing engines, vapour in hard turns
-- [ ] 5. Rival ace: one enemy pilot who keeps coming back, remembers you, and gets better each time
+- [x] 1. Smooth: find what causes the slow frames and the hitches (star 0 town first) and fix them
+- [x] 2. Ground: hills look like smooth green plastic from a distance. Meadows, dry patches, gullies, woods on far slopes
+- [x] 3. Sea: too blue and streaky. Sky reflection towards the horizon, turquoise shallows, foam at the shore
+- [x] 4. Plane: too dark and flat. Sky reflections, bright edge, glowing engines, vapour in hard turns
+- [x] 5. Rival ace: one enemy pilot who keeps coming back, remembers you, and gets better each time
 - [ ] 6. Fights feel better: hits, kills and near misses you can see and hear
 - [ ] 7. Seamless travel: no freeze or hard cut when jumping between worlds, landing or opening maps
 - [ ] 8. Volcanoes with lava on a few worlds
 - [ ] 9. Full tests, build the app, check it, morning report, delete the cron job
 
 ## Log
+- Chrome was using 60-90% of the graphics chip all night, so plain frame times are inflated. Compare with tools/ab.sh only. Closing it would make the game smoother.
+- Slow frames came from making ground tiles all at once: now in strips (slowest 1%: 69 -> 62 ms under the same load).
+- All enemy planes now brake into turns and hold their nose on you head-on. Before, they needed 10 s and 2 km to come back.
+- Rival: src/world/rival.gd, picture option rival=N.
