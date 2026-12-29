@@ -155,3 +155,9 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - Grass: grass.gdshader and planet_terrain.gd _show_grass(): patches on the finest tiles within 56 m, made while loading (making them in flight froze the picture for 145 ms). nograss=1 leaves it out.
 - builder.gd: Shape.shell() joins rings into smooth shapes (cars); furniture() and edge_light() are placed as MultiMesh with a visibility range.
 - Pictures: act=0..7 ally=sunny|brakk, fly=look near= side= over= aim=, fly=canyon, fly=street x= z= up= turn=.
+
+## Installing and loading time (2026-12-29)
+- `tools/install.sh [planet|sunset|emblem|fire]` builds, installs in /Applications, and fills macOS's store of compiled graphics programs with hidden starts. Always use it: a plain export leaves that wait to the player.
+- That store (`$(getconf DARWIN_USER_CACHE_DIR)local.flight.simulator/com.apple.metal`) stopped taking new entries just under 64 MB, full of old builds, and every start took 50 seconds. One build needs about 27 MB, 36 MB after some jumps. The limit is a guess from what was seen, not documented.
+- The log of every start has "load ... ms" lines per step. `title=saved window=1 timing=1` quits once loaded; `slowload=1` turns the quicker loading off.
+- Godot's Shader Baker needs Apple's metal tools (full Xcode), which are not on this Mac.

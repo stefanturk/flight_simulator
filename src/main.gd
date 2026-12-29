@@ -30,8 +30,27 @@ var _sunny := 11.0 # sunlight on a fine day
 var star: Galaxy.Star
 
 
+static var _marked := 0
+
+## Notes in the log how long each part of loading took.
+static func mark(what: String) -> void:
+	var ms := Time.get_ticks_msec()
+	print("  load %6d ms  +%5d  %s" % [ms, ms - _marked, what])
+	_marked = ms
+
+
+## Behind the loading screen nothing of the world is seen, so it is not drawn, and frames follow each other as fast as they can:
+## finding the towns takes hundreds of questions to the graphics chip, and each answer takes a few frames to come back.
+func _hurry(on: bool) -> void:
+	if opts.has("slowload"): return
+	Engine.max_fps = 0 if on else 60
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED if on else DisplayServer.VSYNC_ENABLED)
+	get_viewport().disable_3d = on
+
+
 func _ready() -> void:
 	process_priority = 10
+	mark("engine started")
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=")
 		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
@@ -69,6 +88,7 @@ func _ready() -> void:
 	if scale < 1.0:
 		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_TEMPORAL
 		get_viewport().scaling_3d_scale = scale
+	mark("galaxy")
 	sky = TidewaterSky.new()
 	sky.time_of_day = float(opts.get("time", str(star.hour)))
 	sky.camera = cam
@@ -108,6 +128,7 @@ func _ready() -> void:
 	ocean.appearance.scattering = SEA_MILK # turquoise shallows, and deep water that is not ink
 	ocean.appearance.backscatter = 0.10
 	add_child(ocean)
+	mark("sky and sea")
 	terrain = PlanetTerrain.new()
 	PlanetTerrain.skip = opts.get("skip", "")
 	add_child(terrain)
@@ -120,6 +141,7 @@ func _ready() -> void:
 	terrain.dry = star.number > 0 and star.kind in ["amber", "ember"]
 	terrain.number = star.number
 	terrain.setup(frame)
+	mark("ground pictures and plants")
 	terrain.hold = opts.has("at") or not opts.has("shot")
 	# start somewhere else on the planet: degrees travelled along x and z
 	frame.advance(deg_to_rad(float(opts.get("east", "0"))) * frame.radius, 0.0, 0.0)
@@ -127,7 +149,9 @@ func _ready() -> void:
 	sun_planet = frame.dir_to_planet(sun_planet)
 	if not opts.has("shot") or opts.has("title") or opts.has("fly") or opts.has("keys") or opts.has("crash"):
 		_add_player()
+	mark("plane, sounds, weapons")
 	if titled: _add_title()
+	if player and _cover.visible and Jump.now == null: _hurry(true)
 	if opts.has("at") or not opts.has("shot"):
 		placing = true
 		_find_place(opts.get("at", "coast"))
@@ -178,6 +202,7 @@ func _find_place(kind: String) -> void:
 			if score > best:
 				best = score
 				pick = spots[i]
+	mark("where to begin")
 	frame.ex = pick[0]; frame.ey = pick[1]; frame.ez = pick[2]
 	if player and not opts.has("war") and not opts.has("empty"):
 		var c := Campaign.new()
@@ -194,6 +219,7 @@ func _find_place(kind: String) -> void:
 			for x: Array in [["cloud", Culture.CLOUD], ["sunken", Culture.SUNKEN], ["peak", Culture.PEAK]]: if star.number in x[1]: c.forms.append(x[0])
 		if opts.has("ward"): Campaign.only_ward = opts.ward
 		await c.find_sites()
+		mark("towns")
 		if Volcano.wanted(star) and not opts.has("novolcano"):
 			var v := Volcano.new()
 			add_child(v)
@@ -233,11 +259,13 @@ func _find_place(kind: String) -> void:
 			player.take_gear()
 		for s in c.sites: print("  %s %s %.1f km away, %.0f m up" % [s.kind, s.title, c.place(s).length() / 1000.0, s.height])
 		player.campaign = c
+		mark("volcano, gorge")
 		player.skyway = Skyway.new()
 		add_child(player.skyway)
 		await player.skyway.setup(c)
 		if opts.has("legs"):
 			for l in player.skyway.links: print("  road %.1f km: " % (l.long / 1000.0), range(0, l.high.size(), maxi(l.high.size() / 24, 1)).map(func(i: int) -> int: return int(l.high[i] - l.land[i])))
+		mark("skyways")
 		var rail := Railway.new()
 		add_child(rail)
 		await rail.start(player)
@@ -252,6 +280,7 @@ func _find_place(kind: String) -> void:
 				frame.advance(q.x, q.z, 0.0)
 				player.flight.altitude = (a[0] as Vector3).y + float(opts.get("rise", "25"))
 			for l in rail.links: print("  railway %.1f km, highest %.0f m over the land, %d%% in tunnels" % [l.long / 1000.0, range(l.high.size()).map(func(i: int) -> float: return l.high[i] - maxf(l.land[i], 0.0)).max(), 100 * range(l.high.size()).filter(func(i: int) -> bool: return l.land[i] > l.high[i] + 3.0).size() / l.high.size()])
+		mark("railways")
 		player.folk = Folk.new()
 		add_child(player.folk)
 		player.folk.setup(player)
@@ -292,6 +321,7 @@ func _find_place(kind: String) -> void:
 			player.lift = SpaceLift.new()
 			add_child(player.lift)
 			player.lift.setup(player, c.sites.filter(func(s: Campaign.Site) -> bool: return s.city)[0] if c.sites.any(func(s: Campaign.Site) -> bool: return s.city) else c.sites[0])
+		mark("people, cable cars, lift")
 		player.landmarks = Landmarks.new()
 		add_child(player.landmarks)
 		player.landmarks.setup(c, star)
@@ -333,6 +363,7 @@ func _find_place(kind: String) -> void:
 				var g := Galaxy.found_odd(star.odd)
 				player.earn(100, "What on earth")
 				c.say("You found it.  It gives you the  %s   %s" % [g.name, Galaxy.where_is_it()], 11.0))
+		mark("landmarks, halo, gates")
 		player.outposts = Outposts.new()
 		add_child(player.outposts)
 		await player.outposts.setup(player)
@@ -344,6 +375,7 @@ func _find_place(kind: String) -> void:
 		player.jobs = Jobs.new()
 		add_child(player.jobs)
 		player.jobs.setup(player)
+		mark("outposts, jobs")
 		player.surprises = Surprises.new()
 		add_child(player.surprises)
 		await player.surprises.setup(player, star)
@@ -373,6 +405,7 @@ func _find_place(kind: String) -> void:
 					if not su.duck_at.is_empty():
 						var dp := frame.to_world(su.duck_at[0], su.duck_at[1], su.duck_at[2])
 						frame.advance(dp.x, dp.z + 260.0, 0.0)
+		mark("surprises, story, secrets")
 		player.sky_life = SkyLife.new()
 		add_child(player.sky_life)
 		player.sky_life.setup(frame, star)
@@ -402,6 +435,7 @@ func _find_place(kind: String) -> void:
 			var q := frame.to_world(player.volcano.at[0], player.volcano.at[1], player.volcano.at[2])
 			frame.advance(q.x, q.z + float(opts.volcano), 0.0)
 		if opts.has("erupt"): player.volcano.fury = 60.0
+	mark("sky life, wars")
 	if title: title.park(player.campaign)
 	terrain.hold = false
 	sun_planet = frame.dir_to_planet(TidewaterSky.sun_direction_from_time(sky.time_of_day))
@@ -429,14 +463,20 @@ func _find_place(kind: String) -> void:
 			Net.now.attach(player, player.campaign)
 			if opts.has("friend") and not get_tree().root.has_node("StandIn"):
 				get_tree().root.add_child(load("res://tests/stand_in.gd").new())
+	mark("ground height")
 	for w in 60:
 		await get_tree().process_frame
 		if terrain.pending == 0 and w > 12:
 			break
+	mark("ground around you")
+	if get_viewport().disable_3d: get_viewport().disable_3d = false
 	if player and (_cover.visible or opts.has("warm")):
 		await player.warm_up()
+		if Jump.now == null and _cover.visible: _hurry(false)
+	mark("first pictures of everything")
 	placing = false
 	n = 0
+	if opts.has("timing"): get_tree().quit.call_deferred()
 	if title:
 		title.loading = false
 		if Title.straight: # a new game: no menu, straight down the runway
