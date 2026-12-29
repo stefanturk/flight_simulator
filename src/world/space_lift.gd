@@ -24,7 +24,8 @@ func setup(p: Player, s: Campaign.Site) -> void:
 	player = p
 	site = s
 	var ax := p.campaign._axes(s)
-	at = Unit.spot(p.frame, s.dir, City.PAD + 190.0, -420.0, s.height)
+	var flank := -signf(s.lobes[1].x) if s.lobes.size() > 1 else 1.0
+	at = Unit.spot(p.frame, s.dir, flank * (Layout.reach(s, flank, -420.0) + 280.0), -420.0, s.height)
 	var up := Vector3(at[0], at[1], at[2]).normalized()
 	axes = Basis(ax.z.cross(up).normalized() * -1.0, up, ax.z)
 	axes = Basis(up.cross(ax.z).normalized(), up, up.cross(ax.z).normalized().cross(up))

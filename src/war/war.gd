@@ -1204,7 +1204,7 @@ func got_probes(p: PackedFloat32Array, from: int) -> void:
 		if is_instance_valid(_asked[i]) and from + i < p.size():
 			var u: Unit = _asked[i]
 			var first := is_nan(u.ground)
-			u.ground = p[from + i] if not (u.site is Campaign.Site and (u.site as Campaign.Site).form == "cloud") else (u.site as Campaign.Site).height
+			u.ground = p[from + i] if not (u.site is Campaign.Site and (u.site as Campaign.Site).floats()) else (u.site as Campaign.Site).height
 			if first and u.spec.move in ["land", "still"]: u.set_height(frame, u.ground)
 
 

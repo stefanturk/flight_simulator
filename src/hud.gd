@@ -288,7 +288,7 @@ func places(cam: Campaign) -> Array:
 	if cam == null: return list
 	for x in cam.sites:
 		var mine: bool = x.state in ["won", "friend"]
-		list.append([cam.place(x), "market" if Style.is_market(x) else ("town" if x.kind == "base" else "fleet"), x.title + ("  great market" if Style.is_market(x) else ""), PAL if mine else Color(1, 0.86, 0.5), 0.55 if mine else 1.0])
+		list.append([cam.place(x), "market" if Style.is_market(x) else ("town" if x.kind == "base" else "fleet"), x.title + ("  capital" if x.capital else "") + ("  great market" if Style.is_market(x) else ""), PAL if mine else Color(1, 0.86, 0.5), 0.55 if mine else 1.0])
 	if player.front and not player.front.over: list.append([player.front.centre(), "war", "Battle", FOE, 1.0])
 	var old: Dictionary = Galaxy.taken.get(Galaxy.here, {})
 	if player.halo and not old.has("Halo"): list.append([player.halo.position, "?", "Something huge", SECRET, 1.0])
@@ -384,7 +384,7 @@ func _shop(s: Vector2, k: float) -> void:
 	var y := s.y * 0.17
 	var all := shop.shelves()
 	draw_rect(Rect2(0, y - 98 * k, s.x, h + 168 * k), Color(0.01, 0.015, 0.03, 0.42))
-	_text(Vector2(0, y - 60 * k), "%s%s        %d salvage" % [shop.site.title, "  great market" if Style.is_market(shop.site) else "", Galaxy.salvage], int(27 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	_text(Vector2(0, y - 60 * k), "%s%s        %d salvage" % [shop.site.title, ("  capital" if shop.site.capital else "") + ("  great market" if Style.is_market(shop.site) else ""), Galaxy.salvage], int(27 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	for i in all.size(): # the shelves, W and S go between them
 		var here: bool = all[i] == shop.offers[shop.pick].shelf
 		_text(Vector2(s.x * 0.5 + (i - all.size() * 0.5) * 230 * k, y - 20 * k), Shop.SHELVES[all[i]], int(20 * k), 0.95 if here else 0.4, HORIZONTAL_ALIGNMENT_CENTER, 230 * k)

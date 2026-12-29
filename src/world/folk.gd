@@ -196,7 +196,7 @@ func _make_balloons() -> void:
 		for i in _rng.randi_range(4, 6):
 			var x := Balloon.new()
 			var a := _rng.randf() * TAU
-			var d := _rng.randf_range(520.0, 1500.0) + (700.0 if s.city else 0.0)
+			var d := _rng.randf_range(520.0, 1500.0) + maxf(s.pad - 300.0, 0.0)
 			if absf(sin(a)) > 0.86: a += 0.8 # not in the way of the runway
 			x.home = Unit.spot(player.frame, s.dir, cos(a) * d, sin(a) * d, s.height + _rng.randf_range(130.0, 430.0))
 			x.r = _rng.randf_range(60.0, 160.0)
@@ -532,10 +532,12 @@ func _corners(s: Campaign.Site) -> void:
 	_grid.clear()
 	var ok := func(v: Vector2i) -> bool:
 		var p := _corner(s, v)
-		if s.city: return absi(v.x) >= 2 and p.length() < City.PAD - 90.0
-		return v.x != 0 and absi(v.x) <= 5 and p.length() < Town.EDGE + 26.0
-	for i in range(-10, 11):
-		for j in range(-10, 11):
+		if Layout.wet(s, p, 8.0): return false
+		if s.city: return absi(v.x) >= 2 and (s.lobes.size() < 2 or absf(p.x - s.lobes[1].x) > City.AVENUE) and Layout.far(s, p) < 0.91
+		return v.x != 0 and Layout.far(s, p) < 1.09
+	var n := int(Layout.bound(s) / (City.LOT if s.city else Town.PITCH)) + 1
+	for i in range(-n, n + 1):
+		for j in range(-n, n + 1):
 			var v := Vector2i(i, j)
 			if not ok.call(v): continue
 			var next := []

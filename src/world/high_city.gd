@@ -154,7 +154,7 @@ func _make_isle() -> void:
 		return d
 	for j in rows:
 		for i in n:
-			for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]: st.add_vertex(at.call(i + q.x, j + q.y))
+			for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]: st.add_vertex(at.call(i + q.x, j + q.y))
 	st.index()
 	st.generate_normals()
 	_isle = st.commit()
@@ -216,6 +216,7 @@ func _garden(s: Campaign.Site, at: Vector3, rng: RandomNumberGenerator) -> void:
 	ti.material_override = _trees
 	ti.custom_aabb = AABB(Vector3(-60, -20, -60), Vector3(120, 50, 120))
 	n.add_child(ti)
+	Puffs.under(n, 40.0, -14.0, 42.0, 30, 15.0, int(at.x * 7.0 + at.z))
 	s.isles.append([at, 44.0 * size, 46.0 * size])
 
 
@@ -226,7 +227,7 @@ static func on_bridge(s: Campaign.Site, a: Vector3, b: Vector3, room: float) -> 
 		if x.fell >= 0.0: continue
 		var q := Geometry3D.get_closest_points_between_segments(a, b, x.a, x.b)
 		var d := q[0] - q[1] - Vector3(0, 2.8, 0)
-		if absf(d.y) < TALL * 0.5 + 1.2 + room * 0.5 and Vector2(d.x, d.z).length() < WIDE + room: return x
+		if absf(d.y) < TALL * 0.5 + 1.2 + room * 0.5 and Vector2(d.x, d.z).length() < float(x.get("wide", WIDE)) + room: return x
 	return {}
 
 

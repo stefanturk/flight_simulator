@@ -152,7 +152,7 @@ func _folk() -> void:
 	var good := true
 	for car in folk.town_cars:
 		var q: Vector3 = towns[0].node.transform.affine_inverse() * car.pos
-		if absf(q.x) < 50.0 or Vector2(q.x, q.z).length() > 310.0: good = false
+		if absf(q.x) < 50.0 or Layout.far(towns[0], Vector2(q.x, q.z)) > 1.2: good = false
 	ok(good, "%d cars drive in %s and none is on the runway" % [folk.town_cars.size(), towns[0].title])
 	# too much
 	for i in 12: p.law.did(p, "building")

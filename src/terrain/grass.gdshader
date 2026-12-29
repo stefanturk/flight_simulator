@@ -19,6 +19,8 @@ uniform vec3 jet_way; // where its exhaust blows
 uniform float jet = 0.0;
 uniform vec3 town_at; // the nearest town: nothing grows on its runway or its streets
 uniform mat3 town_axes;
+uniform vec4 town_one; // its outline, see layout.gd
+uniform vec4 town_two;
 uniform vec3 town; // radius, half the runway, 1 in a great city
 global uniform float weather_snow;
 
@@ -76,7 +78,7 @@ void vertex() {
 		float x = abs(q.x);
 		bool strip = x < 22.0 && abs(q.y) < town.y + 8.0;
 		bool field = x > 24.0 && x < (town.z > 0.5 ? 30.0 : 54.0) && !(q.x < -29.0 && q.y > -72.0 && q.y < 92.0) && abs(q.y) > 7.0;
-		if (strip || (length(q) < town.x && !field && x > 22.0)) grow = 0.0;
+		if (strip || (min(length((q - town_one.xy) / town_one.zw), length((q - town_two.xy) / town_two.zw)) < 1.0 && !field && x > 22.0)) grow = 0.0;
 	}
 	float cut = 1.0;
 	if (town.x > 0.0) { // mown beside the runway

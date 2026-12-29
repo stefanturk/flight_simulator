@@ -96,6 +96,7 @@ func _initialize() -> void:
 	ok(t.dead < 0.0, "going back in time puts it on the rails again")
 	# walls stop shots and planes, except at the gaps; a field stops shots only from one side to the other
 	var s := c.sites[0]
+	Layout.plain(s)
 	s.ward = "wall"
 	var r := Wards.edge(s)
 	var out := Vector3(r + 40.0, 10.0, 0).rotated(Vector3.UP, 0.8)

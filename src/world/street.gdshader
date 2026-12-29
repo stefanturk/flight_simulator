@@ -5,21 +5,23 @@ uniform vec3 trim : source_color = vec3(0.1, 0.7, 0.8);
 uniform float night = 0.0;
 uniform vec3 flora = vec3(1.0);
 uniform float lot = 96.0;
-uniform float edge = 1000.0;
+instance uniform vec4 one = vec4(0.0, 0.0, 1000.0, 1000.0); // its outline: middle, half as wide and as long
+instance uniform vec4 two = vec4(0.0, 0.0, 1000.0, 1000.0); // the other half of a twin city
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 void fragment() {
 	vec2 p = UV;
 	float px = max(length(fwidth(p)), 1e-3);
-	float r = length(p);
+	float r = min(length((p - one.xy) / one.zw), length((p - two.xy) / two.zw)) * 1.02;
+	float mid_x = min(abs(p.x - one.x), abs(p.x - two.x)); // from the nearest avenue
 	vec2 g = abs(fract(p / lot + 0.5) - 0.5) * lot; // metres from the nearest street's middle line
-	bool avenue = abs(p.x) < 108.0;
+	bool avenue = mid_x < 108.0;
 	float s = min(g.x, g.y);
 	if (avenue) s = g.y;
 	float street = 1.0 - smoothstep(9.0, 9.0 + px, s);
 	// toward the edge whole blocks are still open land, and only the streets reach out
-	float out_ = smoothstep(edge * 0.66, edge, r);
-	if (r > edge || (s > 13.0 && h21(floor(p / lot) + 31.0) < out_ * 1.5) || (r > edge * 0.93 && s > 9.6)) discard;
+	float out_ = smoothstep(0.66, 1.0, r);
+	if (r > 1.0 || (s > 13.0 && h21(floor(p / lot) + 31.0) < out_ * 1.5) || (r > 0.93 && s > 9.6)) discard;
 	float grain = vn(p * 0.7) * 0.5 + vn(p * 3.1) * 0.3 + vn(p * 0.05) * 0.4;
 	vec3 tar = vec3(0.035, 0.036, 0.040) * (0.7 + grain * 0.6);
 	vec2 slab = abs(fract(p / 4.0) - 0.5) * 4.0;
@@ -27,7 +29,7 @@ void fragment() {
 	vec3 stone = vec3(0.115, 0.112, 0.108) * (0.65 + grain * 0.45) * (0.9 + 0.2 * h21(floor(p / 4.0))) * (1.0 - gap * 0.4);
 	// some blocks are gardens, and the avenue has long lawns beside the runway
 	vec2 block = floor(p / lot);
-	float park = avenue ? smoothstep(32.0, 34.0, abs(p.x)) * (1.0 - smoothstep(92.0, 94.0, abs(p.x))) : step(0.86, h21(block + 7.0));
+	float park = avenue ? smoothstep(32.0, 34.0, mid_x) * (1.0 - smoothstep(92.0, 94.0, mid_x)) : step(0.86, h21(block + 7.0));
 	park *= smoothstep(15.0, 17.0, s);
 	float pool = 0.0;
 	if (park > 0.0) { // lawns, winding paths, flower beds, ponds, and hedges along the edge

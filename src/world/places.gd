@@ -39,6 +39,32 @@ func platform(s: Campaign.Site) -> void:
 	rings.append([-DEEP, 0.05, 0, 0])
 	# the lathe turns each stretch the right way out from its middle; the deck itself faces up
 	var st := culture._turn(rings.slice(8), 72)
+	var floor_ := _floor()
+	for m: ArrayMesh in [_both(culture._end(st)), _both(floor_)]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = m
+		s.node.add_child(mi)
+	Puffs.under(s.node, DECK * 1.02, -6.0, DEEP * 1.05, 190, 62.0, hash(s.title))
+	if _sheet == null: _make_sheet()
+	for i in 7: # the rain it catches runs off the edge
+		var a := i * TAU / 7.0 + 0.45
+		var w := MeshInstance3D.new()
+		w.mesh = _sheet
+		w.material_override = _falls
+		w.rotation.y = a
+		w.position = Basis(Vector3.UP, a) * Vector3(0, edge, -DECK - 1.0)
+		w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		s.node.add_child(w)
+
+
+## Only the round floor, for a town that stands on something else.
+func deck(s: Campaign.Site) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _both(_floor())
+	s.node.add_child(mi)
+
+
+func _floor() -> ArrayMesh:
 	var deck := SurfaceTool.new()
 	deck.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 72:
@@ -60,20 +86,24 @@ func platform(s: Campaign.Site) -> void:
 	stone.set_shader_parameter(&"grain", load("res://assets/walls/04_color.png"))
 	stone.set_shader_parameter(&"flat_", 1.0)
 	floor_.surface_set_material(0, stone)
-	for m: ArrayMesh in [culture._end(st), floor_]:
-		var mi := MeshInstance3D.new()
-		mi.mesh = m
-		s.node.add_child(mi)
-	if _sheet == null: _make_sheet()
-	for i in 7: # the rain it catches runs off the edge
-		var a := i * TAU / 7.0 + 0.45
-		var w := MeshInstance3D.new()
-		w.mesh = _sheet
-		w.material_override = _falls
-		w.rotation.y = a
-		w.position = Basis(Vector3.UP, a) * Vector3(0, edge, -DECK - 1.0)
-		w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		s.node.add_child(w)
+	return floor_
+
+
+## The same shape, seen from both sides: nobody should look through a city from below.
+static func _both(m: ArrayMesh) -> ArrayMesh:
+	var a := m.surface_get_arrays(0)
+	var n := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	for k: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV]:
+		var d: Variant = a[k].duplicate()
+		for i in range(0, n, 3):
+			for q: int in [0, 2, 1]: d.append(-a[k][i + q] if k == Mesh.ARRAY_NORMAL else a[k][i + q])
+		out[k] = d
+	var o := ArrayMesh.new()
+	o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	o.surface_set_material(0, m.surface_get_material(0))
+	return o
 
 
 func _make_sheet() -> void:

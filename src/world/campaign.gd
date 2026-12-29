@@ -9,7 +9,13 @@ class Site:
 	var title := ""
 	var dir := [0.0, 1.0, 0.0]
 	var height := 0.0
-	var pad := 320.0
+	var pad := 320.0 # everything of the town is within this far of its middle
+	var lobes: Array[Vector4] = [Vector4(0, 0, 262, 262)] # its outline: [middle x, middle z, half as wide, half as long], see layout.gd
+	var wonder: Wonder # a shape of its own: a hollow mountain, a living island
+	func floats() -> bool: # the town stands on something in the air or in the sea
+		return form in ["cloud", "turtle"]
+	var capital := false # the biggest town of its world
+	var cells := {} # in a town: which buildings touch each 60 m square
 	var run := 560.0 # how long the runway is
 	var ward := "" # what guards the town: a wall, a moat or a shield, see wards.gd
 	var circle := false # a railway runs round it
@@ -35,6 +41,7 @@ class Site:
 	var flyers := {} # which flying cars use which street
 	var sky_cars: MultiMesh
 	var sky_ways: Array[bool] = [] # true when it flies across
+	var sky_spans: Array[Vector2] = [] # middle and half the length of its street
 	var sky_paths: Array[Color] = [] # street, height, start, speed of each flying car
 	var tower := Vector3.ZERO # top of the control tower, beside the runway
 	var lost := {} # flying cars that were shot: number -> when
@@ -124,8 +131,8 @@ func find_sites() -> void:
 	for plan: Array in plans:
 		var best := -1e9
 		var pick: Site = null
-		var wide: float = {"city": 2.4, "peak": 2.8}.get(plan[0], 1.0)
-		var town: bool = plan[0] in ["base", "city", "peak", "cloud", "sunken"]
+		var wide: float = {"city": 2.4, "peak": 2.8, "cave": 3.0}.get(plan[0], 1.0)
+		var town: bool = plan[0] in ["base", "city", "peak", "cloud", "sunken", "cave", "turtle"]
 		for round_no in 6:
 			var ask := PackedVector3Array()
 			var spots := []
@@ -154,6 +161,8 @@ func find_sites() -> void:
 				if plan[0] in ["base", "city"] and (low < 12.0 or high > terrain.mountain_height * 0.45): score -= 5000.0
 				if plan[0] == "peak": score = minf(h[i * 6], terrain.mountain_height * 0.8) * 0.35 + (h[i * 6] - sum) * 0.8 - (5000.0 if h[i * 6] < 120.0 else 0.0) # a top, with the land falling away from it
 				if plan[0] == "cloud": score = -maxf(high, 0.0) * 0.05
+				if plan[0] == "cave": score = -absf(high - low) - (5000.0 if low < 10.0 else 0.0)
+				if plan[0] == "turtle": score = -maxf(high + 60.0, 0.0) * 3.0 # deep water
 				if plan[0] == "sunken": score = -absf(high + 82.0) - (high - low) * 0.4 - (5000.0 if high > -45.0 or low < -260.0 else 0.0)
 				if plan[0] == "port" and high > -30.0: score -= 5000.0 + high
 				if plan[0] == "beast": # wide, deep water
@@ -169,20 +178,28 @@ func find_sites() -> void:
 					pick.kind = "base" if town else plan[0]
 					pick.city = plan[0] == "city"
 					if pick.city: pick.pad = City.PAD
-					if plan[0] in ["peak", "cloud", "sunken"]: pick.form = plan[0]
+					if plan[0] in ["peak", "cloud", "sunken", "cave", "turtle"]: pick.form = plan[0]
 					pick.dir = spots[i].duplicate()
-					pick.height = (sum if plan[0] == "sunken" else maxf(high, 0.0) + 1450.0 if plan[0] == "cloud" else lerpf(h[i * 6], sum, 0.2) if plan[0] == "peak" else maxf(sum, 6.0)) if town else (maxf(high, 0.0) + 1100.0 if plan[0] == "capital" else (maxf(high, 0.0) + 1700.0 if plan[0] == "warden" else 0.0))
+					pick.height = (sum if plan[0] == "sunken" else Turtle.UP if plan[0] == "turtle" else maxf(high, 0.0) + 1450.0 if plan[0] == "cloud" else lerpf(h[i * 6], sum, 0.2) if plan[0] == "peak" else maxf(sum, 6.0)) if town else (maxf(high, 0.0) + 1100.0 if plan[0] == "capital" else (maxf(high, 0.0) + 1700.0 if plan[0] == "warden" else 0.0))
 			if pick.form == "sunken": pick.height = minf(pick.height, -50.0)
 			if plan[0] == "peak" and round_no < 5: continue # look everywhere for the best one
-			if best > (-90.0 if plan[0] == "city" else -30.0): break
+			if best > (-90.0 if plan[0] in ["city", "cave"] else -30.0): break
 		if pick and best > -4000.0:
 			pick.title = "The Warden" if pick.kind == "warden" else ("Dreadnought " if pick.kind == "capital" else ("Leviathan " if pick.kind == "beast" else "")) + make_name(rng)
 			pick.visiting = visited and plan == plans[-1]
 			sites.append(pick)
+	await Layout.choose(self)
 	_vary()
 	var pads := []
 	for s in sites:
-		if s.kind == "base" and s.form != "cloud": pads.append([Vector3(s.dir[0], s.dir[1], s.dir[2]), s.pad, s.height])
+		if s.kind != "base" or s.floats(): continue
+		if s.form == "cave":
+			pads.append([Vector3(s.dir[0], s.dir[1], s.dir[2]), 1180.0, s.height])
+			continue
+		for x: Array in Layout.pads(s, _margin(s)):
+			var q := Unit.spot(frame, s.dir, x[0].x, x[0].y, 0.0)
+			PlanetFrame._normalize(q)
+			pads.append([Vector3(q[0], q[1], q[2]), x[1], s.height])
 	terrain.set_pads(pads)
 
 
@@ -198,13 +215,25 @@ func _vary() -> void:
 		var ring := rng.randf()
 		if s.form == "":
 			s.run = ([900.0, 1200.0, 1500.0, 1800.0] if s.city else [560.0, 700.0, 850.0, 1000.0])[int(a * 4.0)]
-			s.pad = maxf(s.pad, s.run * 0.5 + 30.0)
+			if s.capital: s.run = minf([2000.0, 2300.0, 2600.0, 3000.0][int(a * 4.0)] if s.city else [1200.0, 1350.0, 1500.0, 1650.0][int(a * 4.0)], maxf(s.lobes[0].w * 2.0 - 60.0, s.run))
 			if n > 0 or Galaxy.here != 0: s.ward = "wall" if w < 0.22 else "moat" if w < 0.42 else "shield" if w < 0.66 else ""
 			s.circle = ring < 0.4
 			if only_ward: s.ward = only_ward
-			if s.ward == "moat": s.pad = maxf(s.pad, Wards.edge(s) + Wards.WET + 10.0)
-			elif s.ward == "wall": s.pad = maxf(s.pad, Wards.edge(s) + 10.0)
+			if s.lobes.size() > 1: # twins have water between them instead
+				s.ward = ""
+				s.circle = false
+			s.pad = 0.0
+			for x: Array in Layout.pads(s, _margin(s)): s.pad = maxf(s.pad, (x[0] as Vector2).length() + float(x[1]))
+		elif s.form == "cave":
+			s.lobes = [Vector4(0, 0, 400, 520)]
+			s.run = 1100.0
+			s.pad = 1180.0
 		n += 1
+
+
+## How much wider than its streets the level ground of a town is.
+func _margin(s: Site) -> float:
+	return maxf(0.0 if s.city else 58.0, {"moat": Wards.WET + 10.0, "wall": 10.0}.get(s.ward, 0.0) + (Wards.MORE_CITY if s.city else Wards.MORE) if s.ward in ["moat", "wall"] else 0.0)
 
 
 func _probe(dirs: PackedVector3Array) -> PackedFloat32Array:
@@ -252,14 +281,21 @@ func _build(s: Site) -> void:
 		if downtown == null: downtown = City.new(builder, world_seed, frame.radius)
 		downtown.build(s, rng, frame.radius)
 		_runway(s)
+		Layout.build(s, builder, frame.radius)
 		return
 	if s.form == "sunken":
 		places.sunken(s, rng)
 		return
 	if s.form == "cloud": places.platform(s)
+	if s.form in ["cave", "turtle"]:
+		s.wonder = Cave.new() if s.form == "cave" else Turtle.new()
+		s.node.add_child(s.wonder)
+		s.wonder.setup(self, s)
+	if s.form == "turtle": places.deck(s)
 	if town == null: town = Town.new(builder, world_seed, frame.radius)
 	town.build(s, rng)
 	_runway(s)
+	Layout.build(s, builder, frame.radius)
 
 
 var _edge: ArrayMesh # a light beside the runway
@@ -305,17 +341,17 @@ func hold(p: Player) -> void:
 	if on_deck and f.mode != Flight.Mode.WRECKED: f.ground = p._bare
 	on_deck = null
 	for s in sites:
-		if s.form != "cloud": continue
+		if not s.floats(): continue
 		var l := (frame.basis() * _axes(s)).transposed() * (war.me() - place(s))
 		var d := Vector2(l.x, l.z).length()
-		if d > Places.DECK + 40.0 or l.y > 3000.0 or l.y < -Places.DEEP - 60.0: continue
+		if d > (Turtle.RIM if s.form == "turtle" else Places.DECK) + 40.0 or l.y > 3000.0 or l.y < -Places.DEEP - 60.0: continue
 		var over := f.altitude - s.height
 		if d < Places.DECK and over > -4.0:
 			on_deck = s
 			f.ground = s.height
 			f.ground_normal = Vector3.UP
 			p._cam_ground = s.height
-		elif f.mode != Flight.Mode.WRECKED and over <= -4.0 and over > -Places.DEEP and d < Places.hull(over) + 2.0: f.wreck("Hit a city from below")
+		elif s.form == "cloud" and f.mode != Flight.Mode.WRECKED and over <= -4.0 and over > -Places.DEEP and d < Places.hull(over) + 2.0: f.wreck("Hit a city from below")
 
 
 ## Stop over the great dome of a sunken city and you are docked, as good as landed.
@@ -331,7 +367,14 @@ func _dock(s: Site, p: Vector3, dt: float) -> void:
 
 ## The buildings that a line on the ground could touch.
 func _near(s: Site, a: Vector2, b_: Vector2) -> Array:
-	if s.lots.is_empty(): return range(s.solids.size())
+	if s.lots.is_empty() and s.cells.is_empty(): return range(s.solids.size())
+	if s.lots.is_empty():
+		var got := {}
+		var n := int(a.distance_to(b_) / 30.0) + 1
+		for i in n + 1:
+			var p := a.lerp(b_, i / float(n)) / Town.PITCH
+			for k: int in s.cells.get(Vector2i(floori(p.x), floori(p.y)), []): got[k] = true
+		return got.keys()
 	var out := []
 	var steps := int(a.distance_to(b_) / 45.0) + 1
 	for i in steps + 1:
@@ -344,8 +387,12 @@ func _near(s: Site, a: Vector2, b_: Vector2) -> Array:
 ## How high the roofs are around a place, so that planes fly over a city and not through it.
 func roof(at: Vector3) -> float:
 	for s in sites:
-		if s.node == null or not s.city: continue
+		if s.node == null or not s.city and s.wonder == null: continue
 		var l := s.node.basis.transposed() * (at - s.node.position)
+		if s.wonder:
+			var up := s.wonder.top(l)
+			if up > 0.0: return up
+			continue
 		if Vector2(l.x, l.z).length_squared() > s.pad * s.pad * 1.4: continue
 		var most := 0.0
 		var c := Vector2i(floori(l.x / City.LOT), floori(l.z / City.LOT))
@@ -360,10 +407,13 @@ func roof(at: Vector3) -> float:
 ## Does a building stand between these two places?
 func hides(a: Vector3, b: Vector3) -> bool:
 	for s in sites:
-		if s.node == null or not s.city or s.solids.is_empty(): continue
+		if s.node == null or not s.city and s.wonder == null or s.solids.is_empty(): continue
 		var turn := s.node.basis.transposed()
 		var p := turn * (a - s.node.position)
 		var q := turn * (b - s.node.position)
+		if s.wonder:
+			if s.wonder.blocks(p, q): return true
+			continue
 		if minf(p.y, q.y) > tallest(s): continue
 		var from := Vector2(p.x, p.z)
 		var way := Vector2(q.x, q.z) - from
@@ -404,6 +454,7 @@ func struck(a: Vector3, b: Vector3, much: float, team: int) -> bool:
 		var turn := s.node.basis.transposed()
 		var p := turn * (a - s.node.position)
 		var q := turn * (b - s.node.position)
+		if s.wonder and s.wonder.shot(p, q, much, team): return true
 		if s.city:
 			var x := HighCity.on_bridge(s, p, q, 0.5)
 			if not x.is_empty():
@@ -530,7 +581,7 @@ func _check_solids(s: Site) -> void:
 			f.wreck("Hit a floating garden")
 			return
 		if downtown and _lose_flyer(s, downtown.flyer_hit(s, l, l + Vector3(0, 0.01, 0), 6.0)): player.hurt(18.0, war.me() + f.vel.normalized() * 5.0)
-	var bump := Wards.bumps(s, l, frame.radius)
+	var bump := s.wonder.bump(l) if s.wonder else Wards.bumps(s, l, frame.radius)
 	if bump != "":
 		f.wreck(bump)
 		return
@@ -567,17 +618,18 @@ func _wake(s: Site) -> void:
 				if war.locals_hostile: say("%s  is hostile.  It lies under the water" % s.title)
 				if player.net: player.net.site_event("wake", rank)
 				return
-			if s.form == "cloud":
+			if s.floats():
 				for i in 2: put.call("launcher", -300.0 + i * 600.0, 110.0, 0.0, 1)
 				put.call("artillery", -300.0, -90.0, 0.0, 1)
 				for i in 3: put.call("fighter", 500.0 * (i - 1), 420.0, 160.0 + i * 60.0, 1)
 			if s.form == "peak":
 				for i in 2: put.call("siege", -302.0 + i * 604.0, 60.0 - i * 150.0, 0.0, 1)
-			if s.form != "cloud": for i in 2 + rank / 2: put.call("tank", -90.0 + i * 180.0, 380.0, 0.0, 1)
-			if s.form != "cloud": put.call("launcher", 75.0, -285.0, 0.0, 1)
-			if s.form == "" and rank >= 2: put.call("launcher", -75.0, 290.0, 0.0, 1)
-			if s.form == "": put.call("artillery", -80.0, -270.0, 0.0, 1)
-			if s.form != "cloud": for i in 1 + mini(rank, 4) / 2: put.call("fighter", 400.0 * i, 300.0, 520.0 + i * 60.0, 1)
+			var out := 0.0 if s.city else maxf(s.lobes[0].w - Town.EDGE, 0.0) # at the ends of the streets
+			if not s.floats(): for i in 2 + rank / 2: put.call("tank", -90.0 + i * 180.0, 380.0 + out, 0.0, 1)
+			if not s.floats(): put.call("launcher", 75.0, -285.0 - out, 0.0, 1)
+			if s.form == "" and rank >= 2: put.call("launcher", -75.0, 290.0 + out, 0.0, 1)
+			if s.form == "": put.call("artillery", -80.0, -270.0 - out, 0.0, 1)
+			if not s.floats(): for i in 1 + mini(rank, 4) / 2: put.call("fighter", 400.0 * i, 300.0, (900.0 if s.form == "cave" else 520.0) + i * 60.0, 1)
 		"port":
 			for i in 2: put.call("gunboat", -350.0 + i * 700.0, 0.0, 0.0, 1)
 			put.call("submarine", 0.0, 350.0, -20.0, 1)
@@ -685,7 +737,8 @@ func _raid(s: Site) -> void:
 			kind = "gunboat" if i % 2 else "submarine"
 			p *= 0.45
 			up = -s.height - (0.0 if i % 2 else 25.0)
-		elif s.form == "cloud": up = 60.0 + i * 70.0
+		elif s.floats(): up = 60.0 + i * 70.0
+		elif s.form == "cave": up += 200.0
 		var u := war.add(kind, Unit.Team.RAIDERS, _spot(s, p.x, p.z, up), Vector3(0, 0, 1), RAIDER, RAIDER_GLOW)
 		u.site = s
 		u.wave = s.wave
@@ -887,8 +940,9 @@ func update(dt: float) -> void:
 		if s.node:
 			s.node.visible = far < 30000.0
 			s.node.transform = Transform3D(b * _axes(s), p)
-		if far < s.pad + 600.0: _check_solids(s)
+		if far < s.pad + (900.0 if s.wonder else 600.0): _check_solids(s)
 		if not s.falling.is_empty(): _step_falling(s, dt)
+		if s.wonder and far < 9000.0: s.wonder.step(dt)
 		if s.dome: Wards.update(s, self, dt)
 		if s.city and s.node: HighCity.update(s, war, dt)
 		for i: int in s.lost.keys(): if war.clock - float(s.lost[i]) > 45.0: _find_flyer(s, i)

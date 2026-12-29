@@ -6,6 +6,8 @@ const STYLE := ["old", "domes", "hives", "pagodas", "saucers", "shards", "onions
 const CLOUD := [1, 5, 8, 12, 16, 18, 21, 24, 27]
 const SUNKEN := [2, 4, 6, 9, 10, 13, 17, 20, 26]
 const PEAK := [3, 5, 11, 14, 15, 16, 19, 20, 22, 23]
+const CAVE := [22, 10, 19] # a town inside a hollow mountain
+const TURTLE := [26, 4] # a town on something that swims
 const PODS := ["saucers", "domes", "shards", "onions"] # their cars hover
 
 var b: Builder
@@ -66,6 +68,27 @@ func _dome(r: float, tall: float, at := Vector3.ZERO, st: SurfaceTool = null, n 
 		var a := (i + 1) / 8.0 * PI * 0.5
 		rings.append([tall * sin(a), maxf(r * cos(a), 0.05), 1 if i < 5 else 0, 0, 0 if i < 5 else 1])
 	return _turn(rings, n, at, st)
+
+
+## The seat of a world's government: steps, a ring of tall windows, a great dome, and four thin towers.
+func palace(r: float, h: float) -> Array:
+	var rings := [[-14.0, r, 0, 0], [h * 0.03, r, 0, 0], [h * 0.03, r * 0.95, 0, 0], [h * 0.06, r * 0.95, 0, 0], [h * 0.06, r * 0.86, 0, 1], [h * 0.07, r * 0.84, 1, 0],
+		[h * 0.24, r * 0.84, 1, 0], [h * 0.245, r * 0.92, 0, 1], [h * 0.27, r * 0.92, 0, 0], [h * 0.28, r * 0.66, 0, 0], [h * 0.29, r * 0.62, 1, 0], [h * 0.40, r * 0.62, 1, 0], [h * 0.405, r * 0.68, 0, 1], [h * 0.42, r * 0.68, 0, 0]]
+	for i in 9:
+		var a := i / 8.0 * PI * 0.5
+		rings.append([h * (0.42 + 0.26 * sin(a)), r * maxf(0.64 * cos(a), 0.10), 0, 0, 1])
+	rings.append_array([[h * 0.69, r * 0.10, 1, 1], [h * 0.76, r * 0.10, 1, 1], [h * 0.77, r * 0.13, 0, 0, 1], [h * 0.82, r * 0.04, 0, 1], [h, 0.15, 0, 0]])
+	var st := _turn(rings, 32)
+	for i in 4:
+		var p := Vector3(1, 0, 0).rotated(Vector3.UP, PI * (0.25 + 0.5 * i)) * r * 0.9
+		st = _turn([[-10.0, r * 0.10, 0, 0], [h * 0.36, r * 0.08, 0, 0], [h * 0.36, r * 0.13, 0, 1], [h * 0.40, r * 0.13, 1, 0], [h * 0.41, r * 0.14, 0, 0, 1], [h * 0.50, 0.2, 0, 0, 1]], 12, p, st)
+	var m := st.commit()
+	var gold := mat.duplicate() as ShaderMaterial # always pale stone under gold, so you know it when you see it
+	gold.set_shader_parameter(&"wall", (mat.get_shader_parameter(&"wall") as Color).lerp(Color(0.80, 0.77, 0.70), 0.72))
+	gold.set_shader_parameter(&"roof", Color(0.86, 0.56, 0.16))
+	gold.set_shader_parameter(&"gloss", 0.35)
+	m.surface_set_material(0, gold)
+	return [m, r * 0.92, h, 0.7]
 
 
 ## [mesh, radius, height, how much it narrows], the way Town and City want it.

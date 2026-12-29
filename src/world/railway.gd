@@ -80,7 +80,7 @@ func start(p: Player) -> void:
 func _end(c: Campaign, s: Campaign.Site, to: Campaign.Site) -> Array:
 	var ax := c._axes(s)
 	var side := signf((Vector3(to.dir[0], to.dir[1], to.dir[2]) - Vector3(s.dir[0], s.dir[1], s.dir[2])).dot(ax.x) + 1e-6)
-	var p := Unit.spot(c.frame, s.dir, side * (1000.0 if s.city else 300.0), Wards.RAIL_CITY if s.city else Wards.RAIL, 0.0)
+	var p := Unit.spot(c.frame, s.dir, side * (Layout.reach(s, side, Wards.RAIL_CITY) + 19.0 if s.city else Layout.reach(s, side, Wards.RAIL) + 54.0), Wards.RAIL_CITY if s.city else Wards.RAIL, 0.0)
 	PlanetFrame._normalize(p)
 	return [Vector3(p[0], p[1], p[2]), ax.x * side]
 
@@ -90,7 +90,7 @@ func _ring(c: Campaign, s: Campaign.Site) -> void:
 	var l := Link.new()
 	l.a = s
 	l.b = s
-	var r := maxf(s.pad, Wards.CITY if s.city else Wards.TOWN) + 250.0
+	var r := maxf(s.pad, Wards.edge(s)) + 250.0
 	var n := int(TAU * r / 40.0)
 	n += n % 2
 	l.step = TAU * r / n

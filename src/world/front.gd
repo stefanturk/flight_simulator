@@ -90,7 +90,7 @@ func begin(w: Dictionary) -> void:
 	if w.kind == "sneak":
 		var best := 1e12
 		for s in campaign.sites:
-			if s.kind != "base" or s.form in ["cloud", "sunken"] or not s.state in ["friend", "won"]: continue
+			if s.kind != "base" or (s.floats() or s.form in ["sunken", "cave"]) or not s.state in ["friend", "won"]: continue
 			var d := (campaign.place(s) - player.war.me()).length()
 			if d < best:
 				best = d

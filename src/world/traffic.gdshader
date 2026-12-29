@@ -1,9 +1,8 @@
 shader_type spatial;
 render_mode shadows_disabled;
 // Flying cars. They run along the streets at several heights, all moved here so they cost almost nothing.
-// INSTANCE_CUSTOM = across, height, start, speed (negative: the other way). COLOR.r > 0.5: along x instead of z.
+// INSTANCE_CUSTOM = across, height, start, speed (negative: the other way). COLOR = along x instead of z, half the length and the middle of its street (km).
 // UV.x says what a part is: 0 paint, 1 glass, 2 head lamps, 3 tail lamps, 4 the glow underneath.
-uniform float span = 1000.0;
 uniform float bend = 100000.0;
 uniform vec3 trim : source_color = vec3(0.1, 0.7, 0.8);
 uniform float night = 0.0;
@@ -13,12 +12,12 @@ varying flat float v_part;
 void vertex() {
 	v_part = UV.x;
 	float way = sign(INSTANCE_CUSTOM.w);
-	float reach = sqrt(max(span * span - INSTANCE_CUSTOM.x * INSTANCE_CUSTOM.x, 1.0));
+	float reach = COLOR.g * 1000.0;
 	float s = fract(INSTANCE_CUSTOM.z + clock * INSTANCE_CUSTOM.w / (2.0 * reach)) * 2.0 - 1.0;
 	float small = smoothstep(1.0, 0.94, abs(s));
 	vec3 v = VERTEX * small, n = NORMAL;
 	if (way < 0.0) { v.xz = -v.xz; n.xz = -n.xz; }
-	vec3 at = vec3(INSTANCE_CUSTOM.x, INSTANCE_CUSTOM.y + sin(clock * 1.3 + INSTANCE_CUSTOM.z * 90.0) * 0.25, s * reach);
+	vec3 at = vec3(INSTANCE_CUSTOM.x, INSTANCE_CUSTOM.y + sin(clock * 1.3 + INSTANCE_CUSTOM.z * 90.0) * 0.25, s * reach + COLOR.b * 1000.0);
 	v += at;
 	if (COLOR.r > 0.5) { v = vec3(v.z, v.y, -v.x); n = vec3(n.z, n.y, -n.x); }
 	v.y -= dot(v.xz, v.xz) / (2.0 * bend);

@@ -216,9 +216,10 @@ func _find_place(kind: String) -> void:
 		c.warden = star.warden
 		c.cities = star.city
 		if star.number > 0 and not star.warden and star.radius > 5000.0:
-			for x: Array in [["cloud", Culture.CLOUD], ["sunken", Culture.SUNKEN], ["peak", Culture.PEAK]]: if star.number in x[1]: c.forms.append(x[0])
+			for x: Array in [["cloud", Culture.CLOUD], ["sunken", Culture.SUNKEN], ["peak", Culture.PEAK], ["cave", Culture.CAVE], ["turtle", Culture.TURTLE]]: if star.number in x[1]: c.forms.append(x[0])
 		if opts.has("ward"): Campaign.only_ward = opts.ward
 		await c.find_sites()
+		for s in c.sites: if s.form in ["cave", "turtle"]: c._build(s) # these take a moment, so not while you fly
 		mark("towns")
 		if Volcano.wanted(star) and not opts.has("novolcano"):
 			var v := Volcano.new()
@@ -242,7 +243,12 @@ func _find_place(kind: String) -> void:
 			var at := c.place(s)
 			frame.advance(at.x, at.z + float(opts.get("back", "1500")), 0.0)
 			at = c.place(s) # once more from close by, where the round ground no longer matters
-			frame.advance(at.x, at.z + float(opts.get("back", "1500")), 0.0)
+			frame.advance(at.x + float(opts.get("off", "0")), at.z + float(opts.get("back", "1500")), 0.0)
+			if opts.has("isle"): # under a floating garden
+				c._build(s)
+				at = c.place(s) + frame.basis() * c._axes(s) * (s.isles[int(opts.isle)][0] as Vector3)
+				frame.advance(at.x, at.z + float(opts.get("back", "150")), 0.0)
+				player.flight.altitude = at.y - float(opts.get("below", "110"))
 			if opts.has("rise"): player.flight.altitude = s.height + float(opts.rise) # metres above the town itself
 			print("  site %s %s, height %.0f" % [s.kind, s.title, s.height])
 		if opts.has("kit"): Galaxy.upgrades = {"gunner": 2, "nimble": 2, "armour": 3, "shield": 2} # for pictures
@@ -270,7 +276,7 @@ func _find_place(kind: String) -> void:
 		add_child(rail)
 		await rail.start(player)
 		player.rail = rail
-		for x in c.sites: if x.kind == "base": print("  %s: runway %d m, %s%s" % [x.title, int(x.run), x.ward if x.ward else "open", ", ring railway" if x.circle else ""])
+		for x in c.sites: if x.kind == "base": print("  %s%s: %s, runway %d m, %s%s" % [x.title, " (capital)" if x.capital else "", " + ".join(x.lobes.map(func(l: Vector4) -> String: return "%d x %d m" % [l.z * 2.0, l.w * 2.0])), int(x.run), x.ward if x.ward else "open", ", ring railway" if x.circle else ""])
 		if opts.has("train") and int(opts.train) < rail.trains.size(): # beside a train, for pictures
 			for go in 3:
 				rail.links.map(func(l: Skyway.Link) -> void: l.world.clear())
@@ -1063,11 +1069,11 @@ func _mow() -> void:
 	if player.campaign:
 		var best := 4000.0
 		for s in player.campaign.sites:
-			if s.kind != "base" or s.form in ["cloud", "sunken"]: continue
+			if s.kind != "base" or (s.floats() or s.form == "sunken"): continue
 			var p := player.campaign.place(s)
 			if p.length() - s.pad > best: continue
 			best = p.length() - s.pad
-			town = [p, frame.basis() * player.campaign._axes(s), s.pad + 60.0, s.run * 0.5, s.city]
+			town = [p, frame.basis() * player.campaign._axes(s), s.pad + 60.0, s.run * 0.5, s.city, s.lobes]
 	var hard := clampf(f.throttle + (0.6 if f.boosting else 0.0), 0.15, 1.5) if f.mode != Flight.Mode.WRECKED else 0.0
 	terrain.blow(player.war.me() if player.war else Vector3(0, f.altitude, 0), f.basis * (Vector3.DOWN if f.hovering else Vector3.BACK), hard, town)
 

@@ -69,17 +69,24 @@ func build(s: Campaign.Site, rng: RandomNumberGenerator) -> void:
 
 	# blocks, from the middle outward
 	var dome_done := false
+	var many := int(Layout.bound(s) / PITCH) + 1
+	var main: Vector4 = s.lobes[0]
 	for side: float in [-1.0, 1.0]:
-		for i in 4:
-			for j in range(-4, 5):
+		for i in many:
+			for j in range(-many, many + 1):
 				var x := side * (FIRST + PITCH * (i + 0.5))
 				var z := j * PITCH
-				var far := Vector2(x, z).length()
-				if far > EDGE: continue
+				var here := Vector2(x, z)
+				if Layout.far(s, here) > 1.0 or Layout.wet(s, here, 36.0): continue
+				var l: Vector4 = s.lobes[Layout.half(s, here)]
 				var room := (PITCH - ROAD) * 0.5
 				var q := PI * 0.5 * (rng.randi() % 4)
-				var middle := Vector2(absf(x) - 90.0, z * 0.8).length()
-				if absf(z) > 190.0 and i == 0: # works at the ends of the runway
+				var middle := Vector2((absf(x) - 90.0 if l == main else x - l.x) * EDGE / l.z, z * 0.8 * EDGE / l.w).length()
+				if s.capital and i == 0 and j == 0 and side > 0.0: # the seat of its government
+					paved.call(x, z, room, room, Builder.PAVING)
+					if not kits.has("palace"): kits["palace"] = [Culture.new(b, Galaxy.now()).palace(24.0, 88.0)]
+					put.call("palace", x, z, 0.0)
+				elif absf(z) > main.w - 72.0 and i == 0: # works at the ends of the runway
 					paved.call(x, z, room, room, Builder.GRAVEL)
 					if rng.randf() < 0.65: put.call("hangar", x, z, PI * 0.5)
 					else: put.call("tanks", x, z, q)
@@ -115,26 +122,34 @@ func build(s: Campaign.Site, rng: RandomNumberGenerator) -> void:
 	# streets
 	var street := Builder.ink(Builder.STREET)
 	for side: float in [-1.0, 1.0]:
-		for i in 5:
+		for i in many + 1:
 			var x := side * (FIRST + PITCH * i)
-			var long := sqrt(maxf(pow(EDGE + 34.0, 2.0) - x * x, 0.0))
-			if long < 40.0: continue
-			b.strip(ground, Vector2(x, -long), Vector2(x, long), ROAD, 0.16, street, radius)
-			var n := int(long * 2.0 / 26.0)
-			for k in n: # the lamps stand where the shader draws their light
-				var z := -long + (k + 0.5) * 26.0
-				lamps.append([x + ROAD * 0.5 + 0.9, z, -PI * 0.5])
-				if rng.randf() < 0.55: cars.append([x - ROAD * 0.5 + 1.1, z + rng.randf_range(4.0, 9.0), 0.0])
-		for j in range(-5, 5):
+			for h in s.lobes.size():
+				var o := Layout.span(s, x, true, 34.0, h)
+				if o.y - o.x < 80.0 or Layout.half(s, Vector2(x, 0)) != h: continue
+				b.strip(ground, Vector2(x, o.x), Vector2(x, o.y), ROAD, 0.16, street, radius)
+				var n := int((o.y - o.x) / 26.0)
+				for k in n: # the lamps stand where the shader draws their light
+					var z := o.x + (k + 0.5) * 26.0
+					lamps.append([x + ROAD * 0.5 + 0.9, z, -PI * 0.5])
+					if rng.randf() < 0.55: cars.append([x - ROAD * 0.5 + 1.1, z + rng.randf_range(4.0, 9.0), 0.0])
+		for j in range(-many - 1, many + 1):
 			var z := (j + 0.5) * PITCH
-			var long := sqrt(maxf(pow(EDGE + 34.0, 2.0) - z * z, 0.0))
-			if long < FIRST + 20.0: continue
-			b.strip(ground, Vector2(side * FIRST, z), Vector2(side * long, z), ROAD, 0.18, street, radius)
+			var o := Layout.span(s, z, false, 34.0, 0)
+			if side * (o.y if side > 0.0 else o.x) > FIRST + 20.0: b.strip(ground, Vector2(side * FIRST, z), Vector2(o.y if side > 0.0 else o.x, z), ROAD, 0.18, street, radius)
+			if s.lobes.size() > 1 and side > 0.0:
+				o = Layout.span(s, z, false, 34.0, 1)
+				if o.y - o.x > 60.0: b.strip(ground, Vector2(o.x, z), Vector2(o.y, z), ROAD, 0.18, street, radius)
 	# the apron between the runway and the first street
 	b.strip(ground, Vector2(-44.0, -70.0), Vector2(-44.0, 90.0), 26.0, 0.17, Builder.ink(Builder.GRAVEL), radius)
 	b.strip(ground, Vector2(-58.0, 0.0), Vector2(-16.0, 0.0), 12.0, 0.19, Builder.ink(Builder.ASPHALT), radius)
 	b.strip(ground, Vector2(16.0, 0.0), Vector2(58.0, 0.0), 12.0, 0.19, Builder.ink(Builder.ASPHALT), radius)
 
+	for i in s.solids.size(): # so that a shot only asks the houses it passes
+		var o: Array = s.solids[i]
+		var r := float(o[2]) + 3.0
+		for u in range(floori((o[0] - r) / PITCH), floori((o[0] + r) / PITCH) + 1):
+			for v in range(floori((o[1] - r) / PITCH), floori((o[1] + r) / PITCH) + 1): s.cells.get_or_add(Vector2i(u, v), []).append(i)
 	for key: Array in spots:
 		var list: Array = spots[key]
 		var mm := _many(s, kits[key[0]][key[1]][0], list.size())
@@ -170,7 +185,7 @@ func build(s: Campaign.Site, rng: RandomNumberGenerator) -> void:
 	var ti := MultiMeshInstance3D.new()
 	ti.multimesh = tm
 	ti.material_override = tree_mat
-	ti.custom_aabb = AABB(Vector3(-320, -40, -320), Vector3(640, 80, 640))
+	ti.custom_aabb = AABB(Vector3(-many * PITCH - 80.0, -60, -many * PITCH - 80.0), Vector3(many * PITCH * 2.0 + 160.0, 110, many * PITCH * 2.0 + 160.0))
 	s.node.add_child(ti)
 
 

@@ -35,9 +35,7 @@ func _init(builder: Builder, world_seed: int, radius: float) -> void:
 	for m: ShaderMaterial in [glass, street, cars]: m.set_shader_parameter(&"trim", b.trim)
 	glass.set_shader_parameter(&"trim2", other)
 	street.set_shader_parameter(&"lot", LOT)
-	street.set_shader_parameter(&"edge", PAD - 20.0)
 	street.set_shader_parameter(&"flora", Galaxy.now().flora)
-	cars.set_shader_parameter(&"span", PAD - 40.0)
 	cars.set_shader_parameter(&"bend", radius)
 	ring.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ring.albedo_color = Color(other.r * 3.0 + 0.1, other.g * 3.0 + 0.1, other.b * 3.0 + 0.1)
@@ -141,21 +139,35 @@ func _tower(kind: String, h: float, rng: RandomNumberGenerator) -> Array:
 ## Fills a site. Returns nothing: buildings go into s.solids and s.lots, meshes under s.node.
 func build(s: Campaign.Site, rng: RandomNumberGenerator, radius: float) -> void:
 	var sets := {}
-	var n := int(PAD / LOT)
-	var tallest := []
+	var n := int(Layout.bound(s) / LOT) + 1
+	var needles := {}
+	var hall := false
 	for i in range(-n, n):
 		for j in range(-n, n):
 			var x := (i + 0.5) * LOT
 			var z := (j + 0.5) * LOT
-			var far := Vector2(x, z).length()
-			if absf(x) < AVENUE + 20.0 or far > PAD - 70.0: continue
-			if rng.randf() < 0.10 + 0.35 * smoothstep(600.0, 950.0, far): continue # gardens and squares
-			var near := exp(-(pow(absf(x) - 250.0, 2.0) + z * z) / (2.0 * 300.0 * 300.0))
+			var here := Vector2(x, z)
+			var out := Layout.far(s, here)
+			var h := Layout.half(s, here)
+			var l: Vector4 = s.lobes[h]
+			var far := here.length()
+			if absf(x - l.x) < AVENUE + 20.0 or out > 0.93 or Layout.wet(s, here, 52.0): continue
+			if s.capital and i == -2 and j == 0: # the seat of its government
+				var pal: Array = _palace()
+				var at_ := Transform3D(Basis.IDENTITY, Vector3(x, -far * far / (2.0 * radius), z))
+				s.solids.append([x, z, float(pal[1]), float(pal[2]), 650.0, -1.0, null, 0, at_, pal[3]])
+				s.lots[Vector2i(i, j)] = s.solids.size() - 1
+				sets.get_or_add(-1, []).append(s.solids[-1])
+				continue
+			if rng.randf() < 0.10 + 0.35 * smoothstep(0.6, 0.95, out): continue # gardens and squares
+			var kx := l.z / PAD
+			var kz := l.w / PAD
+			var near := exp(-(pow((absf(x - l.x) - 170.0) / kx - 80.0, 2.0) + z * z / (kz * kz)) / (2.0 * 300.0 * 300.0)) * (1.0 if h == 0 else 0.86)
 			var want := lerpf(34.0, 640.0, pow(near, 1.5)) * rng.randf_range(0.55, 1.12)
 			var k := 0
 			for q in kits.size(): if absf(kits[q][2] - want) < absf(kits[k][2] - want): k = q
 			if k + 1 < kits.size() and rng.randf() < 0.3: k += 1
-			if k == 0 and not tallest.is_empty(): k = 1 + rng.randi() % 3 # only one needle
+			if k == 0 and needles.has(h): k = 1 + rng.randi() % 3 # only one needle
 			var size := rng.randf_range(0.90, 1.05)
 			var made: Array = kits[k]
 			var stand := Transform3D(Basis(Vector3.UP, PI * 0.25 + PI * 0.5 * (rng.randi() % 4)).scaled(Vector3.ONE * size), Vector3(x, -far * far / (2.0 * radius), z))
@@ -163,11 +175,11 @@ func build(s: Campaign.Site, rng: RandomNumberGenerator, radius: float) -> void:
 			s.solids[-1][4] = Campaign.tough(s.solids[-1])
 			s.lots[Vector2i(i, j)] = s.solids.size() - 1
 			sets.get_or_add(k, []).append(s.solids[-1])
-			if k == 0: tallest = s.solids[-1]
+			if k == 0: needles[h] = s.solids[-1]
 	for k: int in sets:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = kits[k][0]
+		mm.mesh = kits[k][0] if k >= 0 else _palace()[0]
 		mm.instance_count = sets[k].size()
 		for i in sets[k].size():
 			mm.set_instance_transform(i, sets[k][i][8])
@@ -176,11 +188,11 @@ func build(s: Campaign.Site, rng: RandomNumberGenerator, radius: float) -> void:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		s.node.add_child(mi)
-	s.node.add_child(_ground(radius))
-	_furnish(s, builder_, radius)
+	s.node.add_child(_ground(s, radius))
+	for l: Vector4 in s.lobes: _furnish(s, builder_, radius, l.x)
 	s.node.add_child(_traffic(rng, s))
 	high.build(s, rng)
-	if not tallest.is_empty():
+	for tallest: Array in needles.values():
 		for i in 3:
 			var t := TorusMesh.new()
 			t.inner_radius = 62.0 + i * 24.0
@@ -199,7 +211,7 @@ func build(s: Campaign.Site, rng: RandomNumberGenerator, radius: float) -> void:
 
 
 ## Lamps, benches, planters and shelters along the inner streets, in pieces so that far ones cost nothing.
-func _furnish(s: Campaign.Site, b: Builder, radius: float) -> void:
+func _furnish(s: Campaign.Site, b: Builder, radius: float, mid: float) -> void:
 	if _stuff.is_empty(): _stuff = [b.lamp(), b.furniture(0), b.furniture(1), b.furniture(2)]
 	var lists := {}
 	var n := int(620.0 / LOT)
@@ -213,6 +225,8 @@ func _furnish(s: Campaign.Site, b: Builder, radius: float) -> void:
 					var x := c if across else a
 					var z := a if across else c
 					if absf(x) < AVENUE + 4.0 or Vector2(x, z).length() > 640.0: continue
+					x += mid
+					if Layout.far(s, Vector2(x, z)) > 0.92 or Layout.wet(s, Vector2(x, z), 8.0): continue
 					var turn := (0.0 if side > 0.0 else PI) if not across else (-PI * 0.5 if side > 0.0 else PI * 0.5)
 					var kind := 0 if (j + i) % 2 == 0 else 1 + absi(i * 5 + j * 3 + across) % 3
 					lists.get_or_add([kind, floori(x / 320.0), floori(z / 320.0)], []).append(Transform3D(Basis(Vector3.UP, turn - (PI * 0.5 if kind == 0 else 0.0)), Vector3(x, 0.2 - (x * x + z * z) / (2.0 * radius), z)))
@@ -228,22 +242,37 @@ func _furnish(s: Campaign.Site, b: Builder, radius: float) -> void:
 		s.node.add_child(mi)
 
 
-func _ground(radius: float) -> MeshInstance3D:
+var _hall := []
+
+func _palace() -> Array:
+	if _hall.is_empty(): _hall = Culture.new(b, Galaxy.now()).palace(43.0, 190.0)
+	return _hall
+
+
+func _ground(s: Campaign.Site, radius: float) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 40
+	var from := Vector2(1e9, 1e9)
+	var to := -from
+	for l: Vector4 in s.lobes:
+		from = from.min(Vector2(l.x - l.z, l.y - l.w))
+		to = to.max(Vector2(l.x + l.z, l.y + l.w))
+	var n := int((to.x - from.x) / 50.0) + 1
+	var m := int((to.y - from.y) / 50.0) + 1
 	var at := func(i: int, j: int) -> void:
-		var x := (i / float(n) * 2.0 - 1.0) * PAD
-		var z := (j / float(n) * 2.0 - 1.0) * PAD
+		var x := lerpf(from.x, to.x, i / float(n))
+		var z := lerpf(from.y, to.y, j / float(m))
 		st.set_normal(Vector3(x / radius, 1.0, z / radius).normalized())
 		st.set_uv(Vector2(x, z))
 		st.add_vertex(Vector3(x, 0.18 - (x * x + z * z) / (2.0 * radius), z))
 	for i in n:
-		for j in n:
+		for j in m:
 			for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]: at.call(i + q.x, j + q.y)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = street
+	mi.set_instance_shader_parameter(&"one", s.lobes[0])
+	mi.set_instance_shader_parameter(&"two", s.lobes[-1])
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
@@ -294,15 +323,26 @@ func _traffic(rng: RandomNumberGenerator, s: Campaign.Site) -> MultiMeshInstance
 	mm.use_colors = true
 	mm.use_custom_data = true
 	mm.mesh = body
-	mm.instance_count = 520
-	var n := int(PAD / LOT)
+	mm.instance_count = int(clampf(520.0 * Layout.size(s) / (PI * PAD * PAD), 300.0, 1000.0))
+	var n := int(Layout.bound(s) / LOT)
 	for i in mm.instance_count:
 		var way := 1.0 if rng.randf() < 0.5 else -1.0
 		var across_x := rng.randf() < 0.5
-		var line := rng.randi_range(-n + 1, n - 1) * LOT
-		if not across_x and absf(line) < AVENUE: line = signf(line + 0.1) * LOT * 2.0
+		var line := 0.0
+		var way_ := Vector2(1e9, -1e9)
+		for go in 30: # a street of this city
+			line = rng.randi_range(-n + 1, n - 1) * LOT
+			if not across_x:
+				if absf(line) < AVENUE: line = signf(line + 0.1) * LOT * 2.0
+				if s.lobes.size() > 1 and absf(line - s.lobes[1].x) < AVENUE: line += LOT * 2.0
+			way_ = Layout.span(s, -line if across_x else line, not across_x, -40.0)
+			if way_.y - way_.x > 300.0: break
+		if way_.y <= way_.x: way_ = Vector2(-400, 400)
+		var mid := (way_.x + way_.y) * 0.5
+		var reach := (way_.y - way_.x) * 0.5
+		s.sky_spans.append(Vector2(mid, reach))
 		mm.set_instance_transform(i, Transform3D.IDENTITY)
-		mm.set_instance_color(i, Color(1.0 if across_x else 0.0, 0, 0))
+		mm.set_instance_color(i, Color(1.0 if across_x else 0.0, reach / 1000.0, mid / 1000.0))
 		s.sky_paths.append(Color(line + way * 6.0, 26.0 + 34.0 * (rng.randi() % 6) + way * 6.0, rng.randf(), way * rng.randf_range(32.0, 58.0)))
 		mm.set_instance_custom_data(i, s.sky_paths[i])
 		s.sky_ways.append(across_x)
@@ -310,7 +350,7 @@ func _traffic(rng: RandomNumberGenerator, s: Campaign.Site) -> MultiMeshInstance
 	s.sky_cars = mm
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	mi.custom_aabb = AABB(Vector3(-PAD, -30, -PAD), Vector3(PAD * 2.0, 320, PAD * 2.0))
+	mi.custom_aabb = AABB(Vector3(-n * LOT - 200.0, -60, -n * LOT - 200.0), Vector3(n * LOT * 2.0 + 400.0, 350, n * LOT * 2.0 + 400.0))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
@@ -318,8 +358,8 @@ func _traffic(rng: RandomNumberGenerator, s: Campaign.Site) -> MultiMeshInstance
 ## Where a flying car is now, in site space. The same sum as in traffic.gdshader.
 func flyer(s: Campaign.Site, i: int) -> Vector3:
 	var c := s.sky_paths[i]
-	var reach := sqrt(maxf(pow(PAD - 40.0, 2.0) - c.r * c.r, 1.0))
-	var z := (fposmod(c.b + clock * c.a / (2.0 * reach), 1.0) * 2.0 - 1.0) * reach
+	var reach := s.sky_spans[i].y
+	var z := (fposmod(c.b + clock * c.a / (2.0 * reach), 1.0) * 2.0 - 1.0) * reach + s.sky_spans[i].x
 	var v := Vector3(c.r, c.g, z)
 	if s.sky_ways[i]: v = Vector3(v.z, v.y, -v.x)
 	v.y -= (v.x * v.x + v.z * v.z) / (2.0 * bend)

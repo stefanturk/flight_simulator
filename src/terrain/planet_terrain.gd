@@ -830,6 +830,9 @@ func blow(at: Vector3, way: Vector3, hard: float, town: Array) -> void:
 	if town.is_empty(): return
 	_grass_mat.set_shader_parameter(&"town_at", town[0])
 	_grass_mat.set_shader_parameter(&"town_axes", town[1])
+	var more := Vector4(0, 0, 58, 58)
+	_grass_mat.set_shader_parameter(&"town_one", town[5][0] + more)
+	_grass_mat.set_shader_parameter(&"town_two", town[5][-1] + more)
 
 
 func _show_grass(b: Basis) -> void:

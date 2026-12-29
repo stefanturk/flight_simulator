@@ -3,8 +3,8 @@ extends RefCounted
 ## What keeps a town safe: a wall with towers, a moat, or a force field that shots cannot pass but you can.
 ## Gaps are left for the runway, the skyway and the railway.
 
-const TOWN := 326.0
-const CITY := 1052.0
+const MORE := 64.0 # this far outside the streets
+const MORE_CITY := 52.0
 const HIGH := 24.0
 const THICK := 5.0
 const WET := 40.0
@@ -15,8 +15,21 @@ const SAY := {"wall": "a walled town", "moat": "a town behind a moat", "shield":
 static var _water: ShaderMaterial
 
 
+## The ring is an oval round the streets: half as wide, half as long.
+static func oval(s: Campaign.Site) -> Vector2:
+	return Vector2(s.lobes[0].z, s.lobes[0].w) + Vector2.ONE * (MORE_CITY if s.city else MORE)
+
+
 static func edge(s: Campaign.Site) -> float:
-	return CITY if s.city else TOWN
+	var o := oval(s)
+	return maxf(o.x, o.y)
+
+
+## Metres outside the ring, or inside it when less than 0.
+static func out(s: Campaign.Site, p: Vector2) -> float:
+	var o := oval(s)
+	var k := (p / o).length()
+	return p.length() * (1.0 - 1.0 / k) if k > 0.05 else -minf(o.x, o.y)
 
 
 static func field(s: Campaign.Site) -> float:
@@ -41,7 +54,8 @@ static func build(s: Campaign.Site, b: Builder, radius: float) -> void:
 	var n := int(TAU * r / 13.0)
 	var sh := Builder.Shape.new()
 	var drop := func(p: Vector2) -> float: return -p.length_squared() / (2.0 * radius)
-	var ring := func(i: float, far: float) -> Vector2: return Vector2.from_angle(TAU * i / n) * far
+	var o := oval(s)
+	var ring := func(i: float, far: float) -> Vector2: return Vector2.from_angle(TAU * i / n) * (o + Vector2.ONE * (far - r))
 	if s.ward == "shield":
 		var m := MeshInstance3D.new()
 		var ball := SphereMesh.new()
@@ -55,11 +69,12 @@ static func build(s: Campaign.Site, b: Builder, radius: float) -> void:
 		mat.shader = load("res://src/world/field.gdshader")
 		mat.set_shader_parameter(&"r", ball.radius)
 		m.material_override = mat
+		m.scale = _field_scale(s)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		s.node.add_child(m)
 		s.dome = m
 		for i in 8: # the masts that hold it
-			var p: Vector2 = Vector2.from_angle(TAU * (i + 0.5) / 8.0) * r
+			var p: Vector2 = Vector2.from_angle(TAU * (i + 0.5) / 8.0) * o
 			sh.move = Transform3D(Basis.IDENTITY, Vector3(p.x, drop.call(p), p.y))
 			b.walls(sh, b.ngon(8, 5.0), -8.0, 5.0, Builder.ink(Builder.CONCRETE, 0, 0.0, 0.5))
 			b.lid(sh, b.ngon(8, 5.0), 5.0, Builder.ink(Builder.CONCRETE, 0, 0.0, 0.5))
@@ -130,20 +145,26 @@ static func _block(sh: Builder.Shape, b: Builder, c: Array, y: float, top: float
 	sh.move = Transform3D.IDENTITY
 
 
+static func _field_scale(s: Campaign.Site) -> Vector3:
+	var o := (oval(s) + Vector2.ONE * 90.0) / field(s)
+	return Vector3(o.x, 1.0, o.y)
+
+
 ## A shot from a to b, in the town's own space. Does the wall or the force field stop it?
 static func stops(s: Campaign.Site, c: Campaign, a: Vector3, b: Vector3) -> bool:
 	if s.ward == "shield":
 		if s.dome == null or not on(s, c): return false
 		var r := field(s)
+		a /= _field_scale(s)
+		b /= _field_scale(s)
 		if (a.length() > r) == (b.length() > r): return false
 		var hit := b.normalized() * r
 		(s.dome.material_override as ShaderMaterial).set_shader_parameter(&"hit", hit)
 		s.dome_hit = 1.0
 		return true
 	if s.ward != "wall": return false
-	var r := edge(s)
-	var da := Vector2(a.x, a.z).length() - r
-	var db := Vector2(b.x, b.z).length() - r
+	var da := out(s, Vector2(a.x, a.z))
+	var db := out(s, Vector2(b.x, b.z))
 	if da * db > 0.0 and minf(absf(da), absf(db)) > THICK * 0.5: return false
 	var p := a.lerp(b, clampf(da / (da - db), 0.0, 1.0) if absf(da - db) > 0.01 else 0.0)
 	return p.y + Vector2(p.x, p.z).length_squared() / (2.0 * c.frame.radius) < HIGH and not gap(s, p.x, p.z)
@@ -153,9 +174,9 @@ static func stops(s: Campaign.Site, c: Campaign, a: Vector3, b: Vector3) -> bool
 static func bumps(s: Campaign.Site, l: Vector3, radius: float) -> String:
 	if s.ward == "": return ""
 	var y := l.y + Vector2(l.x, l.z).length_squared() / (2.0 * radius)
-	var far := Vector2(l.x, l.z).length()
-	if s.ward == "wall" and y < HIGH + 1.0 and y > -5.0 and absf(far - edge(s)) < THICK * 0.5 + 2.5 and not gap(s, l.x, l.z): return "Hit the city wall"
-	if absf(far - edge(s)) < 12.0 and y < 34.0:
+	var far := absf(out(s, Vector2(l.x, l.z)))
+	if s.ward == "wall" and y < HIGH + 1.0 and y > -5.0 and far < THICK * 0.5 + 2.5 and not gap(s, l.x, l.z): return "Hit the city wall"
+	if far < 12.0 and y < 34.0:
 		for p: Vector2 in s.posts: if p.distance_to(Vector2(l.x, l.z)) < (8.5 if s.ward == "wall" else 4.0): return "Hit a tower of the wall" if s.ward == "wall" else "Hit a field mast"
 	return ""
 

@@ -38,7 +38,7 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 				p.flight.basis = Basis.looking_at(way, Vector3.UP)
 				p.flight.vel = way * 150.0
 				p.flight.mode = Flight.Mode.FLY
-		"street": # stand beside the first street of the nearest town, to look at people and cars: x=, z=, up=
+		"street": # stand beside the first street of the nearest town, to look at people and cars: x=, z=, up=, turn=, tilt=
 			var o := {}
 			for x in OS.get_cmdline_user_args(): if "=" in x: o[x.get_slice("=", 0)] = x.get_slice("=", 1)
 			return func(p: Player) -> void:
@@ -48,7 +48,7 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 				var to := p.campaign.place(s) + axes * Vector3(float(o.get("x", "57")), 0, float(o.get("z", "60")))
 				p.frame.advance(to.x, to.z, 0.0)
 				p.flight.altitude = s.height + float(o.get("up", "3"))
-				p.flight.basis = Basis(Vector3.UP, atan2(axes.z.x, axes.z.z) + float(o.get("turn", "0")) * PI / 180.0)
+				p.flight.basis = Basis(Vector3.UP, atan2(axes.z.x, axes.z.z) + float(o.get("turn", "0")) * PI / 180.0) * Basis(Vector3.RIGHT, float(o.get("tilt", "0")) * PI / 180.0)
 				p.flight.vel = Vector3.ZERO
 				p.flight.mode = Flight.Mode.FLY
 				p.hull = 100.0
