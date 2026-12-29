@@ -9,6 +9,7 @@ const DIV := 3
 var clouds_on := true
 var coverage := 0.47
 var haze := 1.0
+var dust := 0.0 # how brown the haze is
 var tint := Vector3.ONE
 var _state := PackedFloat32Array()
 var _mutex := Mutex.new()
@@ -105,7 +106,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	TidewaterUnderwaterEffect._append_projection(f, sd.get_view_projection(0).inverse())
 	TidewaterUnderwaterEffect._append_transform(f, sd.get_cam_transform())
 	f.append_array(s)
-	f.append_array([size.x, size.y, half.x, half.y, _n % 4096, haze, 1.0 if clouds_on else 0.0, 0.0])
+	f.append_array([size.x, size.y, half.x, half.y, _n % 4096, haze, 1.0 if clouds_on else 0.0, dust])
 	f.resize(80)
 	var bytes := f.to_byte_array()
 	_rd.buffer_update(_ubo, 0, bytes.size(), bytes)

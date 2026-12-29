@@ -197,7 +197,7 @@ func update(dt: float, moved: Vector3) -> void:
 			var r := float(o[2])
 			war.fx.fireball(b.site.node.transform * ((o[8] as Transform3D).origin + Vector3(randf_range(-r, r) * 0.8, float(o[3]) * randf_range(0.2, 0.9), randf_range(-r, r) * 0.8)), r * 0.55, 1, 1.3, 2.5, 7.0)
 		if war.clock > b.leap:
-			b.leap = war.clock + randf_range(9.0, 16.0)
+			b.leap = war.clock + randf_range(9.0, 16.0) * (1.0 + (player.weather.wet * 1.5 if player.weather else 0.0)) # rain holds it back
 			if randf() < 0.75: spark(b.site.node.transform * Vector3(o[0], 0.0, o[1]), float(o[2]) + JUMP, 3)
 
 

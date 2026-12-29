@@ -675,6 +675,7 @@ func _draw() -> void:
 	if not player.course.is_empty(): goals.append([player.course_at() + player.war.me() + Vector3(0, 120, 0), player.course.name, Color(0.35, 1.0, 0.85, 0.95)])
 	var task := player.jobs.mark() if player.jobs else {}
 	if not task.is_empty(): goals.append([task.at, task.name, Color(1.0, 0.82, 0.3, 0.95)])
+	if player.weather: for m: Array in player.weather.marks(): goals.append([m[0], m[1], Color(0.45, 0.85, 1.0, 0.95)])
 	for g: Array in goals:
 		var to: Vector3 = g[0]
 		var cc := _on_screen(to, s)

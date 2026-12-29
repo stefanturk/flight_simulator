@@ -58,6 +58,7 @@ static var paints: Array = [] # worlds whose paint you own
 static var glows: Array = [] # engine colours you own
 static var look := {"paint": -1, "glow": -1} # what you wear; -1 is as built
 static var jobs_done := 0
+static var planes: Array = [] # prototypes you have stolen, see hangar.gd
 static var razed := {} # star -> {outpost: the day you destroyed it}
 static var bought := {} # which offers a town has already sold you
 
@@ -314,6 +315,8 @@ static func start() -> void:
 	glows = (d.get("glows", []) as Array).map(func(x: Variant) -> int: return int(x))
 	look = d.get("look", {"paint": -1, "glow": -1})
 	jobs_done = int(d.get("jobs_done", 0))
+	planes = d.get("planes", [])
+	if not Hangar.now() in planes: look.plane = "" # it was never delivered
 	for k in d.get("razed", {}): razed[int(k)] = _numbers(d.razed[k])
 	Powers.load_from(d.get("powers", {}))
 	unveil()
@@ -330,7 +333,7 @@ static func save() -> void:
 	# write beside it first, so a crash can never leave half a save
 	var f := FileAccess.open(FILE + ".new", FileAccess.WRITE)
 	if f == null: return
-	f.store_string(JSON.stringify({"here": home_star if home_star >= 0 else here, "done": done, "taken": taken, "weapons": weapons, "using": using, "carried": hands(), "abilities": abilities, "wing": wing, "salvage": salvage, "upgrades": upgrades, "bought": bought, "parts": parts, "paints": paints, "glows": glows, "look": look, "razed": razed, "jobs_done": jobs_done, "powers": Powers.save()}))
+	f.store_string(JSON.stringify({"here": home_star if home_star >= 0 else here, "done": done, "taken": taken, "weapons": weapons, "using": using, "carried": hands(), "abilities": abilities, "wing": wing, "salvage": salvage, "upgrades": upgrades, "bought": bought, "parts": parts, "paints": paints, "glows": glows, "look": look, "razed": razed, "jobs_done": jobs_done, "planes": planes, "powers": Powers.save()}))
 	f.close()
 	DirAccess.rename_absolute(FILE + ".new", FILE)
 

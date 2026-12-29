@@ -45,6 +45,12 @@ func harm(p: Player) -> void:
 	_heat_up(p, 0.0, 0, Callable())
 
 
+## Somebody rang the police: this many stars at once.
+func alarm(p: Player, many: int) -> void:
+	_heat_up(p, maxf(many + 0.1 - heat, 0.0), 0, Callable())
+	_more = 4.0
+
+
 func did(p: Player, what: String, undo := Callable(), s: Campaign.Site = null) -> void:
 	var before := Galaxy.salvage
 	if at_war(p, s): p.earn(int(LOOT[what]), "Enemy " + String(SAY[what]))
@@ -89,8 +95,9 @@ func update(dt: float, p: Player) -> void:
 			low += 1
 			var me := p.frame.dir_to_planet(Vector3(0, p.frame.radius, 0))
 			u.home = [float(me.x), float(me.y), float(me.z)] # they drive to where you are
+	if p.weather and p.weather.murk > 0.4 and close: close = police.any(func(u: Unit) -> bool: return u.alive and u.pos.distance_to(p.war.me()) < 1300.0) # they cannot see far in this
 	escaping = wanted and _quiet > 12.0 and not close
-	if _quiet > 12.0: heat = maxf(heat - dt / (70.0 if close else 9.0), 0.0)
+	if _quiet > 12.0: heat = maxf(heat - dt / (70.0 if close else 9.0) * Hangar.get_of("hide", 1.0), 0.0)
 	if not wanted: return
 	_blink += dt
 	for u in police:

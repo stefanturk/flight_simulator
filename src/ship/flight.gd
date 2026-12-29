@@ -48,6 +48,8 @@ var star_drive := false
 var fins := false
 var hover := false # hover jets bought in a town
 var hovering := false
+var gale := 0.0 # how rough the weather is
+var push := Vector3.ZERO # what the wind does to you (m/s2)
 var slide := 0.0 # sideways, only while hovering: + right
 var sweep := 0.0 # 0 open, 1 folded: the wings fold by themselves with speed
 var fuel := 1.0
@@ -290,6 +292,7 @@ func _step_air(dt: float, dens: float) -> void:
 	# rough air near the ground
 	var low := clampf(1.0 - (altitude - maxf(ground, water)) / 900.0, 0.0, 1.0) * air
 	want += Vector3(sin(_clock * 1.7) * sin(_clock * 0.61), 0.0, sin(_clock * 1.3 + 2.0) * sin(_clock * 0.83)) * 0.05 * low
+	want += Vector3(sin(_clock * 5.3) * sin(_clock * 2.1), sin(_clock * 3.7) * 0.3, sin(_clock * 6.1 + 1.0) * sin(_clock * 1.7)) * 0.30 * gale * air * (1.0 - warp)
 	if damage > 0.15:
 		# the torn wing drags: it drops, and the nose follows it round
 		want.z -= pull * smoothstep(0.15, 0.3, damage) * (0.45 + 0.75 * hurt) * hold
@@ -308,6 +311,7 @@ func _step_air(dt: float, dens: float) -> void:
 	# ---- forces
 	var acc := Vector3.DOWN * G * clampf(1.0 - (altitude - 20000.0) / 30000.0, 0.0, 1.0) * (1.0 - warp)
 	acc += fwd * ((throttle * THRUST + (BURNER if boosting else 0.0)) * power * tuned + (75.0 if slinging > 0.0 else 0.0)) * lerpf(0.7, 1.0, air)
+	acc += push * air * (1.0 - warp)
 	var cl := lift_curve(alpha) * lerpf(1.0, 0.8, sweep) * (0.85 if lost_wing != 0.0 else 1.0) * (1.0 - 0.45 * smoothstep(0.6, 0.95, damage))
 	if speed > 1.0:
 		var way := vel / speed

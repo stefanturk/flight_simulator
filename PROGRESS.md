@@ -131,3 +131,9 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - Flight._step_hover: hovering needs the upgrade "hover".
 - Style.own(): your own paint, look.paint = -2.
 - Pictures: world=1, stars=1, shop=1 shelf=5 fly=parked, race=1, hover=1, post=N, train=N, ward=wall|moat|shield, flagship=1.
+
+## Weather and heists (2026-12-28)
+- weather.gd: the kind comes from the real clock and the star (210 s each), so two players share it; tornado and falling stars are placed per player. Without Galaxy.keep it is always fair (storm on storm worlds). It owns storm.gd and drives air, sun, gale, and the shader globals weather_snow and weather_wet.
+- heist.gd: one job kind "heist" with loot plane|gold|train|crown. Its _log undoes each step when war.clock goes back. campaign.quiet keeps raids away from the town being robbed.
+- hangar.gd: stolen planes. Galaxy.planes is saved; Galaxy.look.plane is the one you fly.
+- Pictures: weather=storm|snow|fog|dust|stars|tornado, heist=plane|gold|crown site=N plane=hammer.

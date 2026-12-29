@@ -136,7 +136,7 @@ func _battle(dead: bool) -> void:
 		var p := _far[_far_n]
 		if p.playing and (loud < 0.2 or h[0] == "gunfire"): continue
 		_far_n = (_far_n + 1) % _far.size()
-		var what: String = {"missile": "missile", "flares": "flares", "splash": "flak", "flak": "flak", "gunfire": "gun", "falling": "falling", "pop": "pop", "collapse": "collapse", "ground": "crash", "huge": "blast_huge", "bomb": "bomb", "bomb_fall": "bomb_fall", "saucer": "saucer", "quack": "quack", "siren": "siren", "horn": "horn", "train": "train", "shield": "shield", "burst": "burst", "whale": "whale", "choir": "choir", "echo": "echo", "yum": "yum", "coral": "coral", "spores": "spores", "radio": "radio"}.get(h[0], ["explosion", "explosion_2", "explosion_3"].pick_random())
+		var what: String = {"missile": "missile", "flares": "flares", "splash": "flak", "flak": "flak", "gunfire": "gun", "falling": "falling", "pop": "pop", "collapse": "collapse", "ground": "crash", "huge": "blast_huge", "bomb": "bomb", "bomb_fall": "bomb_fall", "saucer": "saucer", "quack": "quack", "siren": "siren", "horn": "horn", "train": "train", "shield": "shield", "burst": "burst", "whale": "whale", "choir": "choir", "echo": "echo", "yum": "yum", "coral": "coral", "spores": "spores", "radio": "radio", "alarm": "alarm"}.get(h[0], ["explosion", "explosion_2", "explosion_3"].pick_random())
 		if far > 1100.0 and what.begins_with("explosion") or far > 1600.0 and what == "crash": what = "boom_far" # only the low part carries
 		if what == "gun": loud *= 0.35
 		if what == "boom_far": loud *= 2.0
@@ -172,7 +172,7 @@ func update(dt: float) -> void:
 	_set_level("boost", 1.0 if flight.slinging > 0.0 else 0.75 if flight.boosting else 0.5 * flight.warp, dt, 9.0)
 	(_loops.boost as AudioStreamPlayer).pitch_scale = 0.9 + 0.35 * fast
 	# space is quiet: only the hull carries the engines
-	var gust := fast * fast * 0.7 + clampf(absf(flight.omega.z) * 0.08, 0.0, 0.35) + (0.25 if flight.braking and speed > 60.0 else 0.0) + (0.4 if flight.stalled else 0.0)
+	var gust := fast * fast * 0.7 + clampf(absf(flight.omega.z) * 0.08, 0.0, 0.35) + (0.25 if flight.braking and speed > 60.0 else 0.0) + (0.4 if flight.stalled else 0.0) + 0.3 * minf(flight.gale, 1.0)
 	_set_level("wind", 0.0 if wet or dead else gust * clampf(air * 1.4, 0.0, 1.0), dt)
 	(_loops.wind as AudioStreamPlayer).pitch_scale = 0.75 + 0.6 * fast
 	_set_level("underwater", 0.7 if wet else 0.0, dt, 7.0)

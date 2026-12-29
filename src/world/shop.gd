@@ -116,6 +116,7 @@ static func stock(s: Campaign.Site) -> Array:
 	if not Galaxy.weapons.any(func(w: Dictionary) -> bool: return w.name == Gear.LASER.name):
 		out.append({"what": "weapon", "gear": Gear.LASER.duplicate(), "id": "laser", "name": Gear.LASER.name, "say": String(Gear.LASER.note), "cost": 120, "sold": false, "shelf": 1 if Style.is_market(s) else 0})
 	if not Galaxy.paints.is_empty() or int(Galaxy.look.get("paint", -1)) == Style.OWN: out.append({"what": "repaint", "name": "Change paint", "say": "Now:  %s" % Style.paint_name(), "cost": 0, "sold": false, "shelf": 3})
+	if not Galaxy.planes.is_empty(): out.append({"what": "plane", "name": "Change plane", "say": "Now:  %s.   %s" % [Hangar.title(Hangar.now()), Hangar.PLANES[Hangar.now()].say if Hangar.PLANES.has(Hangar.now()) else "Good at everything"], "cost": 0, "sold": false, "shelf": 3})
 	for f: String in Style.FREE: out.append({"what": "own_" + f, "name": Style.FREE[f], "say": "Now:  %s.   Space changes it" % Style.own_name(f) if int(Galaxy.look.get("paint", -1)) == Style.OWN else "Paint the plane your own way", "cost": 0, "sold": false, "shelf": 3})
 	if not Galaxy.glows.is_empty(): out.append({"what": "reglow", "name": "Change engines", "say": "Now:  %s" % Style.glow_name(), "cost": 0, "sold": false, "shelf": 3})
 	if Powers.deal("sale"): for o: Dictionary in out: o.cost = int(o.cost) / 2
@@ -154,7 +155,7 @@ func update(p: Player) -> void:
 	var here: Campaign.Site = null
 	if p.campaign and (p.flight.mode == Flight.Mode.LANDED or p.campaign.docked) and p.flight.vel.length() < 3.0 and not p.flight.faster and not p.flight.backing and p.campaign.raid() == null:
 		for s in p.campaign.sites:
-			if p.campaign.mends(s) and (p.campaign.docked == s if s.form == "sunken" or p.campaign.docked else true) and (p.campaign.place(s) - p.war.me()).length() < s.pad * 1.25: here = s
+			if p.campaign.mends(s) and not (p.jobs and p.jobs.heist and p.jobs.heist.shut(s)) and (p.campaign.docked == s if s.form == "sunken" or p.campaign.docked else true) and (p.campaign.place(s) - p.war.me()).length() < s.pad * 1.25: here = s
 	if here == site: return
 	site = here
 	note = ""
@@ -252,6 +253,9 @@ func buy(p: Player) -> bool:
 		"own_p", "own_a", "own_b", "own_c", "own_f":
 			Style.change(String(o.what).right(1))
 			note = Style.own_name(String(o.what).right(1))
+		"plane":
+			Hangar.next()
+			note = Hangar.title(Hangar.now())
 		"repaint":
 			Style.next_paint()
 			note = Style.paint_name()
@@ -265,7 +269,7 @@ func buy(p: Player) -> bool:
 				Galaxy.upgrades[o.what] = int(Galaxy.upgrades.get(o.what, 1)) - 1
 				if int(Galaxy.upgrades[o.what]) <= 0: Galaxy.upgrades.erase(o.what)
 	Galaxy.salvage -= int(o.cost)
-	var free: bool = o.what in ["repaint", "reglow", "fit", "job", "drop_job"] or String(o.what).begins_with("own_")
+	var free: bool = o.what in ["repaint", "plane", "reglow", "fit", "job", "drop_job"] or String(o.what).begins_with("own_")
 	o.sold = not free
 	var key := "%s %d" % [site.title, stage()]
 	for k: String in Galaxy.bought.keys(): # older offers are gone for good

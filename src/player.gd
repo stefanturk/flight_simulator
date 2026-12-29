@@ -18,6 +18,7 @@ var hollow: Hollow
 var gates: Gates
 var oddity: Oddity
 var storm: Storm
+var weather: Weather
 var sun_height := 1.0
 var hull := 100.0
 var hit_flash := 0.0
@@ -91,6 +92,7 @@ var _probe_piece: Array = []
 var _probe_war := 0
 var _probe_land := 0
 var _probe_sky := 0
+var _probe_air := 0
 
 
 func _ready() -> void:
@@ -268,10 +270,11 @@ func step(delta: float) -> void:
 	if hollow: hollow.update(delta, self)
 	if gates: gates.update(delta, self)
 	if oddity: oddity.update(delta, self)
-	if storm: storm.update(delta, moved)
+	if weather: weather.update(delta, moved)
+	elif storm: storm.update(delta, moved)
 	# the cannons swivel a little: near the lead mark, they shoot at it
 	var shoot := aim
-	guns.power = (1.0 + (1.0 - hull / 100.0) * 0.9 if Galaxy.has("spite") else 1.0) * (1.2 if Style.has("hot") else 1.0)
+	guns.power = (1.0 + (1.0 - hull / 100.0) * 0.9 if Galaxy.has("spite") else 1.0) * (1.2 if Style.has("hot") else 1.0) * Hangar.get_of("guns", 1.0)
 	if war.mark:
 		var lead := war.lead_for(war.mark)
 		if lead.length() < 1900.0 and aim.angle_to(lead) < 0.13: shoot = lead.normalized()
@@ -302,10 +305,11 @@ func next_weapon() -> void:
 func take_gear() -> void:
 	guns.use(Galaxy.weapons[Galaxy.using])
 	named_for = 5.0
-	flight.burn_time = 14.0 if Galaxy.has("long_burn") else 7.0
+	flight.burn_time = (14.0 if Galaxy.has("long_burn") else 7.0) * Hangar.get_of("burn", 1.0)
 	flight.can_skim = Galaxy.has("skim")
 	flight.can_sling = Galaxy.has("sling")
-	flight.nimble = 1.0 + 0.12 * int(Galaxy.upgrades.get("nimble", 0))
+	var heavy := jobs != null and jobs.heist != null and jobs.heist.heavy()
+	flight.nimble = (1.0 + 0.12 * int(Galaxy.upgrades.get("nimble", 0)) + Hangar.get_of("nimble", 0.0)) * (0.9 if heavy else 1.0)
 	field_most = 22.0 * int(Galaxy.upgrades.get("shield", 0))
 	if ship.is_inside_tree():
 		ship.kit.fit()
@@ -314,7 +318,7 @@ func take_gear() -> void:
 	flight.star_drive = Style.has("star")
 	flight.fins = Style.has("fins")
 	flight.hover = int(Galaxy.upgrades.get("hover", 0)) > 0
-	flight.tuned = 1.0 + 0.08 * int(Galaxy.upgrades.get("engine", 0))
+	flight.tuned = (1.0 + 0.08 * int(Galaxy.upgrades.get("engine", 0)) + Hangar.get_of("thrust", 0.0)) * (0.9 if heavy else 1.0)
 
 
 ## Mends the ship, but never past `most`.
@@ -400,7 +404,7 @@ func hurt(much: float, from: Vector3) -> void:
 		ship.kit.flash(from - war.me())
 		sound.field()
 		if much <= 0.01: return
-	much *= pow(0.88, int(Galaxy.upgrades.get("armour", 0)))
+	much *= pow(0.88, int(Galaxy.upgrades.get("armour", 0))) * Hangar.get_of("harm", 1.0)
 	if resting(): much *= 0.25 # a stray
 	hull -= much
 	var side := (flight.basis.transposed() * (from - war.me())).normalized().x
@@ -583,6 +587,7 @@ func _step_rewind(dt: float) -> void:
 func start_over() -> void:
 	if _start.is_empty(): return
 	law.forget(self) # a new start, and nobody looking for you
+	if jobs: jobs.crashed()
 	_clear_wreck()
 	war.clear_shots()
 	_start[16] = war.snapshot() # what you have beaten stays beaten
@@ -664,6 +669,8 @@ func _ask_ground() -> void:
 	ask.append_array(PackedVector3Array(war.wanted_probes(PlanetTerrain.PROBES - ask.size())))
 	_probe_sky = ask.size()
 	if sky_life: ask.append_array(PackedVector3Array(sky_life.wanted_probes(mini(7, PlanetTerrain.PROBES - ask.size()))))
+	_probe_air = ask.size()
+	if weather: ask.append_array(PackedVector3Array(weather.wanted_probes(mini(3, PlanetTerrain.PROBES - ask.size()))))
 	_probe_land = ask.size()
 	if landmarks: ask.append_array(PackedVector3Array(landmarks.wanted_probes(PlanetTerrain.PROBES - ask.size())))
 	terrain.request_probes(ask)
@@ -685,6 +692,7 @@ func _read_ground() -> void:
 	if _probe_war > 0: war.got_probes(p, _probe_war)
 	if landmarks: landmarks.got_probes(p, _probe_land)
 	if sky_life: sky_life.got_probes(p, _probe_sky)
+	if weather: weather.got_probes(p, _probe_air)
 	for i in _probe_piece.size():
 		_probe_piece[i].floor_y = p[4 + i]
 	for i in _probe_round.size():

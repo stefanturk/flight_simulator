@@ -12,6 +12,8 @@ uniform sampler2DArray tex_arm : filter_linear_mipmap_anisotropic, repeat_enable
 uniform float snow_line = 1500.0;
 uniform vec3 flora = vec3(1.0); // each world has its own plants and stone
 uniform vec3 rock_tint = vec3(1.0);
+global uniform float weather_snow;
+global uniform float weather_wet;
 
 instance uniform vec4 tile_center; // cube-space centre, w = layer
 instance uniform vec4 tile_du; // cube-space half edge u, w = morph start (m)
@@ -142,6 +144,8 @@ void fragment() {
 	float grass_k = smoothstep(0.76, 0.88, flat_ + ragged * 0.3 + (moist - 0.5) * 0.12) * smoothstep(snow_line * 0.95, snow_line * 0.55, v_h + ragged * 500.0);
 	float sand_k = smoothstep(11.0, 5.0, v_h + ragged * 10.0) * smoothstep(0.72, 0.88, flat_);
 	float snow_k = smoothstep(snow_line, snow_line * 1.15, v_h + ragged * 600.0 - erosion * 140.0) * smoothstep(0.64, 0.78, flat_);
+	float fresh = weather_snow > 0.0 ? smoothstep(1.02 - weather_snow * 0.62, 1.12 - weather_snow * 0.52, flat_ * 0.9 + (big - 0.5) * mix(0.35, 0.05, weather_snow)) * smoothstep(0.5, 3.0, v_h) * 0.97 : 0.0;
+	snow_k = max(snow_k, fresh);
 	float cover = max(max(grass_k, sand_k), snow_k);
 
 	Mat m; m.alb = vec3(0.0); m.nrm = vec3(0.0); m.arm = vec3(1.0, 0.9, 0.0);
@@ -174,8 +178,10 @@ void fragment() {
 	}
 	if (sand_k > 0.01) m = mix_mat(m, tri(SAND, 16.0, w, max(calm, far_k * 0.8)), sand_k);
 	if (snow_k > 0.01) m = mix_mat(m, tri(SNOW, 64.0, w, calm), snow_k);
+	m.alb = mix(m.alb, vec3(0.80, 0.82, 0.84), fresh * 0.88); // new snow is smooth and even
+	m.nrm *= 1.0 - fresh * 0.7;
 
-	float wet = smoothstep(2.2, 0.3, v_h);
+	float wet = max(smoothstep(2.2, 0.3, v_h), step(0.0, v_h) * weather_wet * mix(0.45, 0.9, smoothstep(0.55, 0.40, big)) * (1.0 - snow_k));
 	m.alb *= mix(1.0, 0.5, wet);
 	vec3 wn = normalize(n + m.nrm * mix(1.0, 0.45, snow_k));
 	if (v_h < -8.0) {

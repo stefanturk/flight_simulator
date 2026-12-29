@@ -21,6 +21,7 @@ var player: Player
 var hud: Hud
 var placing := false
 var _cover: ColorRect
+var _sunny := 11.0 # sunlight on a fine day
 ## Kept between restarts of the scene, when you pick another planet size.
 var star: Galaxy.Star
 
@@ -51,7 +52,7 @@ func _ready() -> void:
 	sky.time_of_day = float(opts.get("time", str(star.hour)))
 	sky.camera = cam
 	sky.haze_distance = 0.0
-	if star.storm: sky.sun_illuminance *= 0.62 # hardly any sun gets through
+	_sunny = sky.sun_illuminance
 	# this sky is only seen in reflections and ambient light, so it can be small and slow
 	sky.clouds_quality = 0
 	sky.clouds_refresh_frames = 16
@@ -60,7 +61,6 @@ func _ready() -> void:
 	air.coverage = float(opts.get("clouds", str(star.clouds)))
 	air.tint = star.air
 	air.clouds_on = air.coverage > 0.0
-	if star.storm: air.haze = 1.5
 	cam.compositor = Compositor.new()
 	cam.compositor.compositor_effects = [air]
 	add_child(sky)
@@ -282,10 +282,10 @@ func _find_place(kind: String) -> void:
 				if Galaxy.unveil(): c.say("The last key turns.  A world that was on no map is now one jump from Home", 14.0)
 				elif k < Galaxy.KEYS: c.say("The gates wake.  Key %d of %d, and a weapon:  %s   %s" % [k, Galaxy.KEYS, g.name, Galaxy.where_is_it()], 11.0)
 				else: c.say("The gates wake, and give you a weapon:  %s   %s" % [g.name, Galaxy.where_is_it()], 11.0))
-		if star.storm:
-			player.storm = Storm.new()
-			add_child(player.storm)
-			player.storm.setup(player)
+		Weather.forced = opts.get("weather", "")
+		player.weather = Weather.new()
+		add_child(player.weather)
+		player.weather.setup(player, star)
 		if star.odd != "":
 			player.oddity = Oddity.new()
 			add_child(player.oddity)
@@ -871,6 +871,12 @@ func _ease(dt: float) -> void:
 		_late = 8.0
 
 
+## Under thick clouds the light from above is grey, not blue.
+func _dull(c: Vector3) -> Vector3:
+	if player == null or player.weather == null: return c
+	return c.lerp(Vector3(0.96, 1.0, 1.05) * (c.x * 0.3 + c.y * 0.55 + c.z * 0.15) * 1.1, 0.88 * player.weather.grey)
+
+
 func _process(delta: float) -> void:
 	if n == 5: RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	if n > 60 and terrain and not opts.has("profile"): terrain.tune_trees(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), delta)
@@ -907,16 +913,23 @@ func _process(delta: float) -> void:
 	clock += delta
 	var sun := frame.dir_to_world(sun_planet)
 	if player and player.storm: player.storm.daylight = sky.get_sky_irradiance()
+	if player and player.weather and not placing:
+		if not opts.has("clouds"): air.coverage = player.weather.cover
+		air.clouds_on = air.coverage > 0.0
+		air.haze = player.weather.haze
+		sky.sun_illuminance = _sunny * player.weather.sun
+		air.dust = player.weather.brown
+		air.tint = star.air.lerp(star.air * 0.35, player.weather.grey)
 	sky.sun_override = sun
 	if player: player.sun_height = sun.y
-	air.update(frame, cam.global_position, sun, sky.sun_illuminance, sky.get_sky_irradiance() * (1.0 + (player.storm.flash * 1.3 if player and player.storm else 0.0)), clock)
+	var glow := _dull(sky.get_sky_irradiance())
+	air.update(frame, cam.global_position, sun, sky.sun_illuminance, glow * (1.0 + (player.storm.flash * 1.3 if player and player.storm else 0.0)), clock)
 	if film and player:
 		for b: Array in player.war.fx.bangs: film.wave(b[0], b[1])
 		player.war.fx.bangs.clear()
 	if film: film.update(delta, player.war.slid if player else Vector3.ZERO, cam, sun, Vector3(1.0, 0.9, 0.76).lerp(Vector3(1.0, 0.6, 0.35), clampf(1.0 - sun.y * 3.0, 0.0, 1.0)), player.flight if player else null)
 	# light from the whole sky, clouds included, so shade is never black
 	var env := sky._get_environment()
-	var glow := sky.get_sky_irradiance()
 	var grey := glow.x * 0.25 + glow.y * 0.65 + glow.z * 0.1
 	var fill := (glow * 2.4 + Vector3.ONE * grey * 4.6) * float(opts.get("amb", "1")) + Vector3(0.10, 0.115, 0.15)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -941,6 +954,12 @@ func _process(delta: float) -> void:
 			if player.shop.offers[i].shelf == int(opts.shelf):
 				player.shop.pick = i
 				break
+	if n == 5 and opts.has("heist"): # for pictures: heist=plane, gold or crown in the town of site=
+		var hs := player.campaign.sites[int(opts.get("site", "0"))]
+		player.jobs.take({"kind": "heist", "loot": opts.heist, "to": hs, "from": player.campaign.sites.filter(func(x: Campaign.Site) -> bool: return x != hs and x.kind == "base")[0], "plane": opts.get("plane", "hammer"), "pay": 100, "name": "Heist"})
+	if n == 5 and opts.has("plane") and not opts.has("heist"):
+		Galaxy.look.plane = opts.plane
+		player.take_gear()
 	if n == 20 and opts.has("race"): player.jobs.take({"kind": "race", "from": player.campaign.sites[int(opts.get("site", "0"))], "time": 75.0, "seed": 4, "name": "The course", "pay": 55})
 	if n == 60 and opts.has("race") and not player.jobs.rings.is_empty():
 		var q := player.jobs._ring(0)

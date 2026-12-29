@@ -24,7 +24,7 @@ layout(set = 0, binding = 0, std140) uniform P {
 	vec4 cloud; // bottom, top, coverage, extinction (1/m)
 	vec4 ambient; // sky irradiance / PI, density scale of the air
 	vec4 size; // full w, h, half w, h
-	vec4 misc; // frame, haze, clouds on, 0
+	vec4 misc; // frame, haze, clouds on, how brown the haze is
 } u;
 
 const float PI = 3.14159265;
@@ -236,6 +236,7 @@ void main() {
 		vec3 T = vec3(1.0), Lc = vec3(0.0), Tc = vec3(1.0), La = vec3(0.0);
 		float pr = 3.0 / (16.0 * PI) * (1.0 + mu * mu);
 		float pm = mix(hg(mu, 0.8), hg(mu, 0.2), 0.25);
+		vec3 hz = mix(vec3(1.0), vec3(1.0, 0.64, 0.36), u.misc.w); // dust is brown
 		float tp = t0;
 		bool passed = false;
 		for (int i = 0; i < N; i++) {
@@ -250,7 +251,7 @@ void main() {
 			float ms_mu = dot(up_at(p), L);
 			vec3 st = sun_t(h, ms_mu);
 			float shaft = tn < 40000.0 && i > 1 ? cloud_shadow(rel, cam, 1, fract(jit + float(i) * 0.618034)) : 1.0;
-			vec3 S = u.sun.w * (st * max(shaft, 0.0) * (sr * pr + sm * pm) + (sr + sm) * 0.055 * smoothstep(-0.16, 0.25, ms_mu) * mix(st, vec3(1.0), 0.5));
+			vec3 S = u.sun.w * (st * max(shaft, 0.0) * (sr * pr + sm * pm * hz) + (sr + sm * hz) * 0.055 * smoothstep(-0.16, 0.25, ms_mu) * mix(st, vec3(1.0), 0.5));
 			vec3 tr = exp(-ex * dt);
 			vec3 add = T * S * (1.0 - tr) / max(ex, vec3(1e-9));
 			if (!passed && tn >= tc) {

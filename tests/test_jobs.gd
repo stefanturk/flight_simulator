@@ -68,7 +68,7 @@ func _initialize() -> void:
 	for i in 40:
 		Galaxy.jobs_done = i
 		for o: Dictionary in j.offers(c.sites[0]): kinds[o.kind] = o
-	ok(kinds.size() == 4, "towns offer %s" % [kinds.keys()])
+	ok(kinds.size() == 5, "towns offer %s" % [kinds.keys()])
 	Galaxy.jobs_done = 0
 	# a raid: the squadron flies there, and the job pays once the target falls
 	_go(p, c, c.sites[0], 0.0)

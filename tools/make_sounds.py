@@ -102,3 +102,8 @@ save("train",sum((np.sin(2*np.pi*f*a)+.5*np.sin(4*np.pi*f*a)+.3*np.sin(6*np.pi*f
 a=t(.34); n=rng.standard_normal(len(a)); f=np.cumsum(500+1500*np.minimum(a*6,1))/R; save("gun_swarm",band(n,900,7000)*np.minimum(a*50,1)*np.exp(-a*13)*2.2+np.sin(2*np.pi*f)*np.exp(-a*16)*.5)
 a=t(.6); n=rng.standard_normal(len(a)); save("gun_flak",low(n,1100)*np.exp(-a*22)*6+np.sin(2*np.pi*(58*a+10*(1-np.exp(-a*40))))*np.exp(-a*9)*1.6+band(n,1500,6000)*np.exp(-a*60)*2)
 a=t(.2); n=rng.standard_normal(len(a)); save("gun_arc",band(crackle(a,70),900,11000)*np.exp(-a*9)*3+np.sign(np.sin(2*np.pi*120*a))*band(n,1500,9000)*np.exp(-a*12)*1.4+np.sin(2*np.pi*118*a)*np.exp(-a*10)*.4)
+# ---- a tornado, whose ends cross over so it loops, and an alarm
+def ring(x,s):
+    q=int(R*s); f=np.linspace(0,1,q); x[:q]=x[:q]*f**.5+x[-q:]*(1-f)**.5; return x[:-q]
+a=t(6.0); n=rng.standard_normal(len(a)); k=np.interp(a,np.linspace(0,6,40),rng.uniform(.55,1,40)); save("twister",ring(low(n,110)*k*14+band(n,140,520)*k[::-1]*3.2+band(n,900,3500)*k*.35,1.0),True)
+a=t(3.0); f=np.cumsum(np.where((a%.75)<.375,620,466))/R; save("alarm",(np.sign(np.sin(2*np.pi*f))*.35+np.sin(2*np.pi*f)+.4*np.sin(6*np.pi*f))*np.minimum(a*30,1)*np.minimum((3-a)*3,1))

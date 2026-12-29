@@ -5,6 +5,7 @@ uniform vec3 offset = vec3(0.0);
 uniform vec3 way = vec3(0.0, -1.0, 0.0);
 uniform float stretch = 1.0;
 uniform float much = 1.0;
+uniform float thick = 1.0;
 uniform vec3 tone = vec3(0.3);
 varying float keep;
 void vertex() {
@@ -14,7 +15,7 @@ void vertex() {
 	vec3 other = cross(up, side);
 	float d = length(p);
 	keep = much * smoothstep(3.0, 7.0, d) * (1.0 - smoothstep(30.0, 45.0, d));
-	float wide = max(1.0, d / 9.0) * keep; // never thinner than a pixel or so
+	float wide = max(1.0, d / 9.0) * keep * thick; // never thinner than a pixel or so
 	vec3 v = side * VERTEX.x * wide + up * VERTEX.y * stretch + other * VERTEX.z * wide;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(CAMERA_POSITION_WORLD + p + v, 1.0);
 }

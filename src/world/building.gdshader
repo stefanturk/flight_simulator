@@ -1,6 +1,8 @@
 shader_type spatial;
 // Towns: scanned walls, roofs and streets. Windows are set into the wall and have rooms behind them.
 // UV = metres along and up. COLOR: r = kind of window / 4, g = glow, b = surface / 15, a = which wall colour. See builder.gd.
+global uniform float weather_snow;
+global uniform float weather_wet;
 uniform sampler2DArray scan_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray scan_shape : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 wall : source_color = vec3(0.7, 0.66, 0.6);
@@ -180,6 +182,10 @@ void fragment() {
 	glow += trim * step(0.9, COLOR.g) * mix(1.0, 2.2, night);
 	bump *= clamp(1.3 - px * 2.0, 0.0, 1.0);
 	NORMAL = normalize(v_t * bump.x + v_b * bump.y + NORMAL * sqrt(max(1.0 - dot(bump, bump), 0.05)));
+	float top_ = smoothstep(0.6, 0.85, n.y);
+	col = mix(col, vec3(0.70, 0.74, 0.79), weather_snow * top_ * (surf == 9 || surf == 10 ? 0.35 : 0.9));
+	col *= 1.0 - 0.35 * weather_wet * top_;
+	rough = mix(rough, 0.12 + 0.25 * big, weather_wet * top_ * 0.85);
 	ALBEDO = col;
 	ROUGHNESS = clamp(rough, 0.04, 1.0);
 	METALLIC = metal;

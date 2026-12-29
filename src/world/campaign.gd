@@ -61,6 +61,7 @@ var places: Places
 var forms: Array[String] = [] # special towns of this world
 var on_deck: Site # the cloud city you are over
 var docked: Site # the sunken city you have stopped at
+var quiet: Site # you are robbing this town: no raid gets in the way
 var serpent := false # a leviathan lives here
 var warden := false # nobody lives here but the Warden
 var _hits := 0
@@ -831,7 +832,7 @@ func update(dt: float) -> void:
 			continue
 		var guards := _left(s.guards)
 		var raiders := _left(s.raiders)
-		if not war.locals_hostile and s.boss == null and s.wave < WAVES:
+		if not war.locals_hostile and s.boss == null and s.wave < WAVES and s != quiet:
 			if s.wave == 0:
 				if far < minf(3500.0, reach * 0.6):
 					s.calm += dt

@@ -37,6 +37,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Halos:** five worlds have a ring 12 km across. Fly through the light at its heart for a gift.
 - **Hollow moons:** six worlds have one in the sky. In one end, out of the other, and touch the crystal on the way.
 - **Old gates:** seven worlds, Home included, have nine stone rings in the sky. Start at a pillar of light and fly through all nine, never more than 9 seconds apart. Each course gives a key. Five keys show you something.
+- **Weather:** it changes every few minutes: rain, storms, fog, snow, dust and falling stars, depending on the world. Bad weather hides you a little. A tornado carries you up and pays if you ride it; the afterburner breaks you out. Fly over a fallen star stone to collect it.
 - **Storms:** three worlds never see the sun. Near the clouds lightning can hit you: it hurts, but fills missiles, flares and afterburner.
 - **Asteroids:** two worlds are so small you can lap them in a couple of minutes.
 - **Two worlds hide something that should not be there.**
@@ -66,6 +67,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Cities:** bridges between skyscrapers, floating gardens, and on the glass-tower worlds a cable into space.
 - **Secrets:** more than before, and no list of them here.
 - **Compass at the top:** houses are towns, diamonds are fleets and patrols, question marks are secrets. Green ones are settled.
+- **Heists:** the biggest jobs. Steal a secret plane, a town's gold, a train's safe or a crown. Fly in below 130 m so nobody sees you (higher is fine at night or in bad weather), grab it, shake off the police and land where it was ordered. Four secret planes to collect: Wasp, Hammer, Ghost and Comet; change planes in any shop. Failing costs nothing.
 - **Jobs:** towns that trade with you have a shelf of them. Follow a squadron on a raid, deliver a parcel in time, fly a course of rings, or hunt a wanted raider. One at a time, and failing costs nothing.
 - **Hover jets** (150, in great markets): slow down and keep holding Down until the plane stops in the air. S sets it down anywhere, W lifts it straight off, A and D turn, Left and Right slide, Up flies on.
 - **Reasons to travel:** some worlds pay double salvage or sell at half price for a few jumps, and now and then a dreadnought sits over one (250 for sinking it). The star map shows them and the radio tells you.
@@ -89,7 +91,7 @@ macOS opens Spotlight on Command + Space. If that gets in the way while you fire
 
 ## For building
 - **Never run more than one copy of the game at once.** It most likely crashed the Mac's graphics driver twice (2026-12-28). `tools/try.sh` and `tools/shot.sh` refuse to start a second copy.
-- Tests without graphics: `tools/battles.sh`, and `TEST=test_campaign`, `test_galaxy`, `test_flight`, `test_capital`, `test_wing`, `test_halo`, `test_hollow`, `test_leviathan`, `test_gates`, `test_warden`, `test_storm`, `test_extras` or `test_net` before it; `TEST=all` runs every one
+- Tests without graphics: `tools/battles.sh`, and `TEST=test_campaign`, `test_heist`, `test_galaxy`, `test_flight`, `test_capital`, `test_wing`, `test_halo`, `test_hollow`, `test_leviathan`, `test_gates`, `test_warden`, `test_storm`, `test_extras` or `test_net` before it; `TEST=all` runs every one
 - Build the app: `godot --headless --path . --export-release Mac`
 - Checks in the real game: `godot --path . -- shot=x keys=1 at=sea alt=3000`, `crash=1`, `lap=8`, `switch=1`, `trial=12`; `friend=1` adds a pretend friend
 - Pictures: `tools/shot.sh "shot=name at=coast fly=reef alt=-60"`; manoeuvres are in `src/pilot.gd`

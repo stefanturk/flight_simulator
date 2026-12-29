@@ -209,6 +209,12 @@ func tagged(tag: int) -> Unit:
 	return null
 
 
+## Locking on takes them longer through your coating, and in fog, dust or heavy rain.
+func _veil(u: Unit) -> float:
+	if u.target != null: return 1.0
+	return (0.5 if Style.has("cloak") else 1.0) * Hangar.get_of("veil", 1.0) * (1.0 - 0.45 * player.weather.murk if player.weather else 1.0)
+
+
 func hurt_unit(u: Unit, much: float, by: int) -> void:
 	if not u.alive or u.falling >= 0.0 or u.safe: return
 	if u.spec.move == "deep" and by == Unit.Team.YOU and not by_wing and not by_torpedo: # its hull shrugs off everything else
@@ -616,7 +622,7 @@ func _try_missile(u: Unit, rel: Vector3, far: float, dt: float, every: float) ->
 	if not sees or u.wait_missile > 0.0:
 		u.lock = maxf(u.lock - dt * 0.8, 0.0)
 		return
-	u.lock += dt / 2.6 * (0.5 if u.target == null and Style.has("cloak") else 1.0)
+	u.lock += dt / 2.6 * _veil(u)
 	if u.lock >= 1.0:
 		u.lock = 0.0
 		u.wait_missile = every * randf_range(0.8, 1.5) / skill
@@ -721,7 +727,7 @@ func _think_sub(u: Unit, dt: float) -> void:
 	var far := rel.length()
 	if under:
 		u.wait_missile -= dt
-		if far < 750.0 and far > 60.0: u.lock += dt / 2.5 * (0.5 if u.target == null and Style.has("cloak") else 1.0)
+		if far < 750.0 and far > 60.0: u.lock += dt / 2.5 * _veil(u)
 		if u.lock >= 1.0 and u.wait_missile <= 0.0:
 			u.lock = 0.0
 			u.wait_missile = 8.0 / skill

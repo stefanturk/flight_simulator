@@ -1,6 +1,6 @@
 class_name Jobs
 extends Node3D
-## Small jobs that towns offer: follow somebody to a raid, carry a parcel, fly a course, hunt down a raider.
+## Small jobs that towns offer: follow somebody to a raid, carry a parcel, fly a course, hunt down a raider. The big ones are in heist.gd.
 ## One at a time. Nothing is lost when one goes wrong; the town simply asks again.
 
 const RINGS := 8
@@ -13,6 +13,7 @@ var leader: Unit
 var prey: Unit
 var rings: Array = [] # [planet place, node]
 var next := 0
+var heist: Heist
 var _remind := 70.0
 var _last := Vector3.ZERO
 static var _mat: StandardMaterial3D
@@ -45,7 +46,11 @@ func offers(s: Campaign.Site) -> Array:
 	out.append({"kind": "race", "from": s, "time": 75.0, "seed": rng.randi(), "name": "The %s course" % s.title, "say": "%d rings in 75 seconds.  The clock starts at the first" % RINGS, "pay": 55})
 	out.append({"kind": "hunt", "from": s, "angle": rng.randf() * TAU, "name": "Wanted: %s" % Campaign.make_name(rng), "say": "A raider with a price on their head, seen near here", "pay": 100})
 	while out.size() > 3: out.remove_at(rng.randi() % out.size())
-	for o: Dictionary in out: o.merge({"what": "job", "cost": 0, "sold": false, "shelf": 5, "tag": "Pays %d" % o.pay})
+	var big := Heist.offer(player, s, rng)
+	if not big.is_empty():
+		big.rare = true
+		out.push_front(big)
+	for o: Dictionary in out: o.merge({"what": "job", "cost": 0, "sold": false, "shelf": 5, "tag": "Pays %d%s" % [o.pay, " and the plane" if o.has("plane") else ""]})
 	return out
 
 
@@ -66,6 +71,10 @@ func take(o: Dictionary) -> void:
 				(o.get_or_add("squad", []) as Array).append(u)
 				if i == 0: leader = u
 		"race": _lay_course(o)
+		"heist":
+			heist = Heist.new()
+			add_child(heist)
+			heist.setup(player, o)
 		"hunt":
 			var s: Campaign.Site = o.from
 			var a: float = o.angle
@@ -115,6 +124,8 @@ func _lay_course(o: Dictionary) -> void:
 		rings.append([[spots[i][0] * r, spots[i][1] * r, spots[i][2] * r], n])
 
 
+var _kept := false # you delivered what you stole
+
 ## Ends the job. Nothing is taken from you.
 func drop() -> void:
 	for r: Array in rings: (r[1] as Node3D).queue_free()
@@ -122,6 +133,10 @@ func drop() -> void:
 	next = 0
 	for u: Variant in (job.get("squad", []) as Array): if is_instance_valid(u) and u in player.war.units: (u as Unit).home = (u as Unit).at.duplicate()
 	if is_instance_valid(prey) and prey in player.war.units and prey.alive: player.war.drop(prey)
+	if heist:
+		heist.leave(_kept)
+		heist = null
+		player.take_gear()
 	leader = null
 	prey = null
 	job = {}
@@ -131,11 +146,22 @@ func drop() -> void:
 func _done() -> void:
 	var pay := int(job.pay)
 	var called := String(job.name)
+	if heist: heist.finish()
+	_kept = true
 	drop()
+	_kept = false
 	Galaxy.jobs_done += 1
 	player.earn(pay, called)
 	player.sound.chime(9)
 	player.campaign.say("Job done:  %s" % called, 6.0)
+
+
+## You started over: whatever you were stealing is back where it was.
+func crashed() -> void:
+	if heist and heist.stage == Heist.AWAY: _failed("They got it back.  Somebody will ask again")
+	elif heist: # everything still stands
+		var o := job
+		take(o)
 
 
 func _failed(why: String) -> void:
@@ -147,6 +173,7 @@ func _failed(why: String) -> void:
 func mark() -> Dictionary:
 	if job.is_empty(): return {}
 	match String(job.kind):
+		"heist": return heist.mark()
 		"raid":
 			var x: Outposts.Post = job.post
 			var goal := player.outposts.place(x) + Vector3(0, 40, 0)
@@ -165,6 +192,7 @@ func _ring(i: int) -> Vector3:
 
 func line() -> String:
 	if job.is_empty(): return ""
+	if heist: return heist.line()
 	var t := String(job.name)
 	if left > 0.0 and (job.kind != "race" or next > 0): t += "     %d:%02d" % [int(left) / 60, int(left) % 60]
 	return t
@@ -182,6 +210,7 @@ func update(dt: float) -> void:
 			_failed("Too late.  They will ask again")
 			return
 	match String(job.kind):
+		"heist": if heist.update(dt) == "done": _done()
 		"raid":
 			if (job.post as Outposts.Post).gone: _done()
 		"parcel":

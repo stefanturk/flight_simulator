@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, skip_vertex_transform, diffuse_lambert_wrap;
 // Scanned plants. Each is one card that shows photographs of the real thing from the nearest of 48
 // sides (tools/photograph_plant.py), moved by their depth so it stays solid as you fly past.
+global uniform float weather_snow;
 uniform sampler2DArray heights : filter_linear, repeat_disable;
 uniform sampler2DArray plant_color : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2DArray plant_shape : filter_linear_mipmap, repeat_disable;
@@ -157,6 +158,7 @@ void fragment() {
 #if defined(CROWN) && !defined(TOWN)
 		ALBEDO *= vec3(0.80, 1.12, 0.62);
 #endif
+		if (weather_snow > 0.0) ALBEDO = mix(ALBEDO, vec3(0.62, 0.66, 0.72) * mix(0.5, 1.0, ao), weather_snow * smoothstep(0.05, 0.55, (own * m).y + (bit - 0.5) * 0.5) * 0.85);
 		AO = mix(0.35, 1.0, ao) * mix(0.6, 1.0, clamp(p.y + 0.6, 0.0, 1.0));
 		AO_LIGHT_AFFECT = 0.25;
 		ROUGHNESS = 0.8;

@@ -5,6 +5,7 @@ uniform sampler2DArray heights : filter_linear, repeat_disable;
 uniform float planet_radius = 100000.0;
 uniform float reach = 1700.0;
 uniform float snow_line = 1500.0;
+global uniform float weather_snow;
 uniform sampler2D rock : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grain : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -64,6 +65,7 @@ void fragment() {
 	float moss = smoothstep(1.02, 1.25, c.g / max(c.r, 0.001));
 	vec3 col = mix(mix(vec3(lum), c, 0.7) * rock_tint, c * flora, moss);
 	col = mix(col, vec3(0.75, 0.78, 0.82), smoothstep(0.35, 0.7, v_up) * smoothstep(snow_line * 0.95, snow_line * 1.15, v_h));
+	col = mix(col, vec3(0.75, 0.78, 0.82), smoothstep(1.0 - weather_snow * 0.7, 1.2 - weather_snow * 0.7, v_up) * step(0.01, weather_snow));
 	ALBEDO = col * mix(0.5, 1.0, smoothstep(-0.1, 0.45, v_low));
 	ROUGHNESS = 0.88;
 	SPECULAR = 0.3;

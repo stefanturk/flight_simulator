@@ -107,8 +107,13 @@ func _ready() -> void:
 	add_child(_smoke)
 
 
-## Puts on the paint and engine colour you chose in a shop.
+var _shape := ""
+
+## Puts on the plane, paint and engine colour you chose in a shop.
 func wear() -> void:
+	if _shape != Hangar.now():
+		_shape = Hangar.now()
+		Hangar.dress(model, _shape)
 	var p := Style.worn()
 	for s: Array in _skins:
 		var m: ShaderMaterial = s[0]
@@ -242,7 +247,7 @@ func _update_trails(dt: float) -> void:
 	_trail_mesh.clear_surfaces()
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
-		var tip := Vector3(side * 1.75, 0.14, 0.9) + Basis(Vector3.UP, -side * flight.sweep * FOLD) * Vector3(side * 4.85, 0.1, 1.5)
+		var tip := Vector3(side * 1.75, 0.14, 0.9) + Basis(Vector3.UP, -side * flight.sweep * FOLD) * Vector3(side * 4.85 * Hangar.span(_shape), 0.1, 1.5)
 		var tr: Array = _trails[i]
 		for pt in tr:
 			pt[0] -= slide

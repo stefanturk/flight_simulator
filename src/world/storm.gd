@@ -1,6 +1,7 @@
 class_name Storm
 extends Node3D
-## Weather that never ends: rain, thunder, and lightning. High up near the clouds it may strike you.
+## What falls from the clouds (rain, snow, dust), thunder, and lightning. High up near the clouds it may strike you.
+## weather.gd turns it up and down; on a few worlds it never ends.
 ## A strike hurts, but it fills your missiles, flares and afterburner.
 
 const BOLTS := 3
@@ -13,6 +14,9 @@ var base := 1300.0 # where the clouds begin
 var daylight := Vector3.ONE
 var flash := 0.0 # how bright the sky is lit just now
 var strikes := 0
+var much := 1.0 # how hard it rains, 0 to 1
+var bolts := 1.0 # how much lightning
+var falls := "rain"
 var charge := -1.0 # seconds until it hits you
 var _wait := 3.0
 var _bolts: Array[MeshInstance3D] = []
@@ -144,18 +148,23 @@ func update(dt: float, moved: Vector3) -> void:
 			_thunder.remove_at(i)
 	# rain falls below the clouds, not under water or in space
 	var cam := player.cam.position
-	var wet := clampf((base * 1.25 - cam.y) / 300.0, 0.0, 1.0) * (1.0 if cam.y > f.water else 0.0)
+	var wet := clampf((base * 1.25 - cam.y) / 300.0, 0.0, 1.0) * (1.0 if cam.y > f.water else 0.0) * much
+	var drop: Vector3 = {"snow": Vector3(7, -7, 3), "dust": Vector3(38, -2, 16)}.get(falls, Vector3(6, -42, 3))
 	_rain.visible = wet > 0.02
 	_rain.position = cam
-	_fall += (Vector3(6, -42, 3) * dt) - moved
+	_fall += drop * dt - moved
 	_fall = Vector3(fposmod(_fall.x, 90.0), fposmod(_fall.y, 90.0), fposmod(_fall.z, 90.0))
-	var v := Vector3(6, -42, 3) - (f.vel if f.mode != Flight.Mode.WRECKED else Vector3.ZERO)
+	var v := drop - (f.vel if f.mode != Flight.Mode.WRECKED else Vector3.ZERO)
 	_mat.set_shader_parameter(&"offset", _fall - Vector3(fposmod(cam.x, 90.0), fposmod(cam.y, 90.0), fposmod(cam.z, 90.0)))
 	_mat.set_shader_parameter(&"way", v.normalized())
-	_mat.set_shader_parameter(&"stretch", clampf(v.length() / 60.0, 0.8, 2.6))
+	_mat.set_shader_parameter(&"stretch", clampf(v.length() / 60.0, 0.8, 2.6) * {"snow": 0.07, "dust": 0.5}.get(falls, 1.0))
+	_mat.set_shader_parameter(&"thick", {"snow": 2.5, "dust": 1.3}.get(falls, 1.0))
 	_mat.set_shader_parameter(&"much", wet)
-	_mat.set_shader_parameter(&"tone", Color(0.88, 0.95, 1.08) * ((daylight.x + daylight.y + daylight.z) / 3.0 + 0.05) * (4.2 + flash * 4.0))
-	_patter.volume_linear = lerpf(_patter.volume_linear, 0.14 * wet, 1.0 - exp(-3.0 * dt))
+	_mat.set_shader_parameter(&"tone", {"snow": Color(1.7, 1.75, 1.85), "dust": Color(0.62, 0.45, 0.28)}.get(falls, Color(0.88, 0.95, 1.08)) * ((daylight.x + daylight.y + daylight.z) / 3.0 + 0.05) * (4.2 + flash * 4.0))
+	_patter.volume_linear = lerpf(_patter.volume_linear, 0.14 * wet if falls == "rain" else 0.0, 1.0 - exp(-3.0 * dt))
+	if bolts < 0.3:
+		charge = -1.0
+		return
 	_wait -= dt
 	if _wait <= 0.0:
 		_wait = randf_range(1.2, 6.0)
