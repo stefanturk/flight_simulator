@@ -12,9 +12,9 @@ Baseline (median / slowest 1%, ms): star 0 town with display 28.6/64, star 0 sea
 - [x] 6. Fights feel better: hits, kills and near misses you can see and hear
 - [x] 7. Seamless travel: no freeze or hard cut when jumping between worlds, landing or opening maps
 - [x] 8. Volcanoes with lava on a few worlds
-- [ ] 10. Second round: picture tour of other worlds, fix the weakest looking things
-- [ ] 11. Second round: old slow spots (star 1 jungle, towns on 13, 12, 8)
-- [ ] 12. Vapour off the wings in hard turns
+- [x] 10. Second round: picture tour of other worlds, fix the weakest looking things
+- [x] 11. Second round: old slow spots (star 1 jungle, towns on 13, 12, 8)
+- [x] 12. Vapour off the wings in hard turns
 - [ ] 9. LAST: full tests, build the app, check it, morning report, delete the cron job
 
 ## Log
@@ -27,3 +27,4 @@ Baseline (median / slowest 1%, ms): star 0 town with display 28.6/64, star 0 sea
 - Ground textures compressed at import (ASTC): jump freeze 2 s -> 0.2 s, inside the tunnel. Maps and pause: no freeze (switch=1 lists every frozen moment).
 - The 85 ms freeze near the first town was main.gd _ease resizing the 3D picture on a busy Mac: now at most once.
 - 00:11: first round done, every test passes, app built and checked (keys, crash). Second round added.
+- Second round: alien plants with gills, dunes, turquoise teal seas, city parks, shaped flying cars, wing vapour and trails that show against the sky. Old slow spots with another app using 70-90% of the graphics chip: star 1 17.7 ms, star 12 19.7, star 13 19.0, star 8 16.0 (median).

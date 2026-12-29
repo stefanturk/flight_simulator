@@ -15,6 +15,9 @@ var _light: OmniLight3D
 var _gear_out := 0.0
 var _trails := [[], []]
 var _trail_mesh := ImmediateMesh.new()
+var _vapour: Array[MeshInstance3D] = [] # over each wing in a hard pull
+var _vapour_mat := ShaderMaterial.new()
+var _vapour_now := 0.0
 var _spray: GPUParticles3D
 var _lamp: SpotLight3D
 var _lamp_on := 0.0
@@ -76,16 +79,14 @@ func _ready() -> void:
 	_light.light_color = Color(0.5, 0.75, 1.0)
 	_light.omni_range = 14.0
 	add_child(_light)
+	_make_vapour()
 	var tm := MeshInstance3D.new()
 	tm.mesh = _trail_mesh
 	tm.top_level = true
 	tm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://src/war/ribbon.gdshader") # shows against the sky as well
 	mat.render_priority = 10
-	mat.vertex_color_use_as_albedo = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	tm.material_override = mat
 	tm.custom_aabb = AABB(Vector3(-900, -900, -900), Vector3(1800, 1800, 1800))
 	add_child(tm)
@@ -232,7 +233,44 @@ func update(dt: float) -> void:
 	TidewaterUnderwaterEffect.publish({"lamp_pos": Vector4(at.x, at.y, at.z, _lamp_on * 20.0), "lamp_dir": Vector4(way.x, way.y, way.z, cos(deg_to_rad(33.0)))})
 	kit.update(dt)
 	_update_trails(dt)
+	_update_vapour(dt)
 	_update_spray()
+
+
+func _make_vapour() -> void:
+	_vapour_mat.shader = load("res://src/ship/vapour.gdshader")
+	_vapour_mat.render_priority = 9
+	for side: float in [-1.0, 1.0]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for layer in 3:
+			for i in 6:
+				for j in 8:
+					for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+						var u := (i + q.x) / 6.0
+						var v := (j + q.y) / 8.0
+						st.set_uv(Vector2(u, v))
+						st.set_normal(Vector3.UP)
+						st.add_vertex(Vector3(side * u * 4.6, 0.10 + layer * 0.16 + sin(v * PI) * (0.35 + 0.12 * layer) * (1.0 - u * 0.5), -1.6 * (1.0 - u) + 0.9 * u + v * (3.6 - u * 0.8) + layer * 0.15))
+		var m := MeshInstance3D.new()
+		m.mesh = st.commit()
+		m.material_override = _vapour_mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.position = Vector3(side * 1.75, 0.14, 0.9)
+		m.visible = false
+		add_child(m)
+		_vapour.append(m)
+
+
+func _update_vapour(dt: float) -> void:
+	var want := clampf((absf(flight.g_load) - 5.0) / 7.0, 0.0, 1.0) * clampf(flight.vel.length() / 110.0 - 0.6, 0.0, 1.0)
+	if flight.mode != Flight.Mode.FLY or flight.altitude > 14000.0: want = 0.0
+	_vapour_now = lerpf(_vapour_now, want, 1.0 - exp(-(9.0 if want > _vapour_now else 5.0) * dt))
+	_vapour_mat.set_shader_parameter(&"amount", _vapour_now)
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		_vapour[i].visible = _vapour_now > 0.03 and flight.lost_wing != side
+		_vapour[i].rotation.y = -side * flight.sweep * FOLD
 
 
 func _update_trails(dt: float) -> void:
@@ -245,6 +283,7 @@ func _update_trails(dt: float) -> void:
 		strength = 0.0
 	if flight.lost_wing != 0.0: strength = 0.0
 	_trail_mesh.clear_surfaces()
+	var eye := get_viewport().get_camera_3d().global_position if get_viewport() and get_viewport().get_camera_3d() else Vector3.ZERO
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var tip := Vector3(side * 1.75, 0.14, 0.9) + Basis(Vector3.UP, -side * flight.sweep * FOLD) * Vector3(side * 4.85 * Hangar.span(_shape), 0.1, 1.5)
@@ -262,10 +301,13 @@ func _update_trails(dt: float) -> void:
 			var pt: Array = tr[k]
 			var a: float = maxf(pt[1], 0.0) * pt[2] * 0.5 * daylight
 			var wdt: float = 0.05 + (1.0 - pt[1]) * 0.35
-			_trail_mesh.surface_set_color(Color(_tint, a))
-			_trail_mesh.surface_add_vertex(pt[0] + basis.y * wdt)
-			_trail_mesh.surface_set_color(Color(_tint, a))
-			_trail_mesh.surface_add_vertex(pt[0] - basis.y * wdt)
+			var from: Vector3 = tr[maxi(k - 1, 0)][0]
+			var side_ := (tr[mini(k + 1, tr.size() - 1)][0] - from as Vector3).cross(pt[0] - eye).normalized() * wdt * 1.6
+			for e: float in [0.0, 1.0]:
+				_trail_mesh.surface_set_color(Color(_tint, minf(a * 1.7, 0.9)))
+				_trail_mesh.surface_set_uv(Vector2(k * 1.5, e))
+				_trail_mesh.surface_set_uv2(Vector2.ZERO)
+				_trail_mesh.surface_add_vertex(pt[0] + side_ * (1.0 - e * 2.0))
 		_trail_mesh.surface_end()
 
 

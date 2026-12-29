@@ -29,13 +29,29 @@ void fragment() {
 	vec2 block = floor(p / lot);
 	float park = avenue ? smoothstep(32.0, 34.0, abs(p.x)) * (1.0 - smoothstep(92.0, 94.0, abs(p.x))) : step(0.86, h21(block + 7.0));
 	park *= smoothstep(15.0, 17.0, s);
-	stone = mix(stone, vec3(0.045, 0.085, 0.022) * flora * (0.6 + grain), park);
+	float pool = 0.0;
+	if (park > 0.0) { // lawns, winding paths, flower beds, ponds, and hedges along the edge
+		vec3 leaf = mix(vec3(dot(flora, vec3(0.3, 0.6, 0.1))), flora, 0.75);
+		float mow = 0.93 + 0.14 * smoothstep(-0.2, 0.2, sin((p.x + p.y) * 0.55)) * clamp(1.5 / px, 0.0, 1.0);
+		vec3 lawn = vec3(0.062, 0.112, 0.030) * leaf * (0.55 + grain * 0.8) * mow;
+		float w1 = vn(p * 0.022 + 3.0), w2 = vn(p * 0.030 + 40.0);
+		float path = 1.0 - smoothstep(1.6, 1.9 + px, abs(w1 - 0.5) * 60.0);
+		float pond = smoothstep(0.71, 0.73, w2);
+		float bed = smoothstep(0.62, 0.66, vn(p * 0.16)) * smoothstep(0.45, 0.62, w2) * (1.0 - pond);
+		vec3 bloom = mix(vec3(0.34, 0.05, 0.10), vec3(0.40, 0.26, 0.05), step(0.5, h21(floor(p * 0.12)))) * (0.4 + h21(floor(p * 2.5)));
+		lawn = mix(lawn, bloom, bed * 0.75);
+		lawn = mix(lawn, vec3(0.17, 0.155, 0.13) * (0.7 + grain * 0.4), path);
+		lawn = mix(lawn, vec3(0.20, 0.19, 0.17), smoothstep(0.70, 0.71, w2));
+		lawn = mix(lawn, vec3(0.012, 0.035, 0.042), pond);
+		stone = mix(stone, lawn, park);
+		pool = pond * park;
+	}
 	vec3 col = mix(stone, tar, street);
 	float along = g.x < g.y && !avenue ? p.y : p.x;
 	float dash = (1.0 - smoothstep(0.14, 0.18 + px, s)) * step(0.5, fract(along / 9.0)) * clamp(0.4 / px, 0.0, 1.0);
 	col = mix(col, vec3(0.55), dash * 0.7);
 	ALBEDO = col;
-	ROUGHNESS = mix(0.85, 0.45, street);
+	ROUGHNESS = mix(mix(0.85, 0.45, street), 0.06, pool);
 	SPECULAR = 0.35;
 	float rim = (1.0 - smoothstep(0.25, 0.4 + px, abs(s - 9.6))) * clamp(0.6 / px, 0.25, 1.0);
 	// wheels on the ground: white coming, red going

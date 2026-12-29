@@ -213,15 +213,52 @@ func _ground(radius: float) -> MeshInstance3D:
 	return mi
 
 
+## A flying car, nose toward +z: a low hull, a glass cabin, four round lifters, lamps, and a glow underneath.
+static func _car() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var quad := func(q: Array, part: float, mid: Vector3) -> void:
+		var out: Vector3 = (q[1] - q[0]).cross(q[2] - q[0])
+		if out.length() < 1e-5: out = (q[2] - q[0]).cross(q[3] - q[0])
+		out = out.normalized()
+		var flip: bool = out.dot((q[0] + q[1] + q[2] + q[3]) * 0.25 - mid) < 0.0
+		if flip: out = -out
+		for j: int in ([0, 1, 2, 0, 2, 3] if flip else [0, 2, 1, 0, 3, 2]): # clockwise from outside
+			st.set_normal(out)
+			st.set_uv(Vector2(part, 0))
+			st.set_color(Color.WHITE)
+			st.add_vertex(q[j])
+	var tube := func(rings: Array, part: float, ends: Array) -> void: # each ring: z, half as wide, bottom, top, how much the edges are cut
+		var loops := []
+		for r: Array in rings:
+			var w: float = r[1]
+			var c: float = r[4]
+			var o: float = r[5] if r.size() > 5 else 0.0
+			loops.append([Vector3(-w + c, r[2], r[0]), Vector3(w - c, r[2], r[0]), Vector3(w, r[2] + c, r[0]), Vector3(w, r[3] - c, r[0]), Vector3(w - c, r[3], r[0]), Vector3(-w + c, r[3], r[0]), Vector3(-w, r[3] - c, r[0]), Vector3(-w, r[2] + c, r[0])].map(func(v: Vector3) -> Vector3: return v + Vector3(o, 0, 0)))
+		for i in loops.size() - 1:
+			var mid := Vector3(rings[i][5] if rings[i].size() > 5 else 0.0, (rings[i][2] + rings[i][3]) * 0.5, (rings[i][0] + rings[i + 1][0]) * 0.5)
+			for j in 8: quad.call([loops[i][j], loops[i][(j + 1) % 8], loops[i + 1][(j + 1) % 8], loops[i + 1][j]], part, mid)
+		for e in 2: # closed at both ends
+			var l: Array = loops[-e]
+			var inside := Vector3(0, l[0].y, rings[1 if e == 0 else -2][0])
+			for t: Array in [[0, 1, 2, 7], [7, 2, 3, 6], [6, 3, 4, 5]]: quad.call([l[t[0]], l[t[1]], l[t[2]], l[t[3]]], ends[e], inside)
+	tube.call([[-5.4, 1.5, 0.05, 0.75, 0.2], [-4.6, 1.9, -0.45, 0.95, 0.3], [-1.0, 2.05, -0.6, 0.85, 0.32], [2.4, 1.95, -0.55, 0.55, 0.3], [4.6, 1.6, -0.35, 0.22, 0.2], [5.5, 1.15, -0.2, 0.05, 0.1]], 0.0, [3.0, 2.0])
+	tube.call([[-3.6, 1.0, 0.6, 0.98, 0.12], [-2.0, 1.35, 0.6, 1.65, 0.35], [0.4, 1.35, 0.5, 1.7, 0.38], [3.0, 1.0, 0.2, 0.55, 0.1]], 1.0, [1.0, 1.0])
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-3.3, 3.1]:
+			tube.call([[z - 1.5, 0.34, -0.45, 0.1, 0.12], [z - 1.1, 0.62, -0.68, 0.32, 0.25], [z + 1.0, 0.62, -0.68, 0.32, 0.25], [z + 1.5, 0.34, -0.45, 0.1, 0.12]].map(func(r: Array) -> Array: return r + [x * 2.25]), 0.0, [4.0, 0.0])
+			quad.call([Vector3(x * 0.4, -0.64, z - 1.0), Vector3(x * 1.4, -0.64, z - 1.0), Vector3(x * 1.4, -0.64, z + 1.0), Vector3(x * 0.4, -0.64, z + 1.0)], 4.0, Vector3.ZERO)
+	return st.commit()
+
+
 func _traffic(rng: RandomNumberGenerator, s: Campaign.Site) -> MultiMeshInstance3D:
-	var box := BoxMesh.new()
-	box.size = Vector3(4.2, 1.7, 11.0)
-	box.material = cars
+	var body := _car()
+	body.surface_set_material(0, cars)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.use_custom_data = true
-	mm.mesh = box
+	mm.mesh = body
 	mm.instance_count = 520
 	var n := int(PAD / LOT)
 	for i in mm.instance_count:
