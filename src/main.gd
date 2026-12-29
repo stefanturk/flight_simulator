@@ -44,7 +44,7 @@ func _ready() -> void:
 	cam.rotation_degrees = Vector3(float(opts.get("pitch", "-5")), float(opts.get("yaw", "0")), 0)
 	add_child(cam)
 	# render fewer pixels and let MetalFX rebuild the picture from several frames
-	var scale := float(opts.get("scale", "0.50"))
+	var scale := float(opts.get("scale", "0.44" if _smaller else "0.50"))
 	if scale < 1.0:
 		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_TEMPORAL
 		get_viewport().scaling_3d_scale = scale
@@ -892,6 +892,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 
 const SEA_MILK := Vector3(0.016, 0.034, 0.038)
 var _late := 0.0
+static var _smaller := false # kept from world to world
 var _ab := [[], []]
 func _set_ab(what: String, off: bool) -> void:
 	PlanetTerrain.skip = what if off else ""
@@ -903,14 +904,14 @@ var _land_ms := 0.0
 ## On a slow or busy Mac: when fewer trees are not enough, draw the 3D picture a little smaller, one time.
 func _ease(dt: float) -> void:
 	var view := get_viewport()
-	if view.scaling_3d_scale < 0.49:
-		_late = maxf(_late - dt, 0.0) if terrain._busy_ms < 10.5 else 8.0
-		if _late == 0.0: view.scaling_3d_scale = 0.50
+	if view.scaling_3d_scale < 0.49: # each change stops the picture for 80 ms, so the way back waits for a jump, see _ready
+		_smaller = terrain._busy_ms > 10.5
 		return
 	_late = _late + dt if terrain._busy_ms > 14.9 and terrain.tree_reach < 1600.0 else maxf(_late - dt, 0.0)
 	if _late > 3.0:
 		view.scaling_3d_scale = 0.44
-		_late = 8.0
+		_smaller = true
+		if opts.has("hitch"): print("hitch %d 0 ms: the picture got smaller here" % n)
 
 
 ## Under thick clouds the light from above is grey, not blue.

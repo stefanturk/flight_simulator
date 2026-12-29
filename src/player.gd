@@ -662,9 +662,27 @@ func warm_up() -> void:
 	w.explode(cam.position - cam.basis.z * 60.0, Vector3.ZERO, true)
 	guns.rounds.append([cam.position - cam.basis.z * 80.0, -cam.basis.z * 5.0, 0.0, NAN, null, Color.WHITE])
 	guns.update(0.0, Transform3D(flight.basis, ship.position), aim, Vector3.ZERO, -1e9, -1e9)
-	war.fx.boom("huge", cam.position - cam.basis.z * 500.0)
-	for i in 8:
+	# every effect and vehicle once, behind the cover, so nothing is made for the first time in the middle of a fight
+	var ahead := cam.position - cam.basis.z * 500.0
+	for kind: String in war.fx._pools: war.fx.boom(kind, ahead)
+	war.fx.rubble(ahead, 1.0)
+	war.fx.blaze(ahead, 1.0)
+	war.fx.pyres([[ahead, Vector3.UP, 1.0]])
+	var parade := Node3D.new()
+	add_child(parade)
+	for kind: String in ["fighter", "heavy", "tank", "launcher", "artillery", "gunboat", "submarine", "sac"]:
+		var u := Unit.make(kind, Unit.Team.RAIDERS, Color(0.3, 0.3, 0.3), Color(1, 0.4, 0.1))
+		parade.add_child(u)
+		u.position = ahead
+	for i in 8: # moving, because things that move are drawn by other programs than things that stand still
+		war._mm.visible_instance_count = 1 + i % 3 # everyone else's tracers
+		for k in 3:
+			war._mm.set_instance_transform(k, Transform3D(Basis.IDENTITY, cam.position - cam.basis.z * (80.0 + i * 3.0) + cam.basis.x * k))
+			war._mm.set_instance_color(k, Color.WHITE)
+		for u: Node3D in parade.get_children(): u.position = ahead + cam.basis.x * i
 		await get_tree().process_frame
+	war._mm.visible_instance_count = 0
+	parade.queue_free()
 	war.fx.clear()
 	war.fx.heard.clear()
 	guns.rounds.clear()
