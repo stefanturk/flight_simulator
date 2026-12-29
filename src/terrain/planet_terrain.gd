@@ -36,7 +36,11 @@ class Tile:
 	var node: MeshInstance3D
 	var wood: MultiMeshInstance3D # trees, only on tiles of the forest level
 	var wood_frame := -1
-	var groves: Array[Grove] = [] # pines, then leafy trees; none until the list arrives
+	var groves: Array[Grove] = [] # pines, leafy trees, then this world's two strange plants; none until the list arrives
+	var low := 0.0 # lowest and highest foot of anything growing here
+	var high := 0.0
+	var weeds: Array = [] # sea growth: [u, v, size, random, height of its foot, kind]
+	var weed_cells := {}
 	var trees_asked := false
 	var tree_list := PackedFloat32Array()
 	var rock_list := PackedFloat32Array()
@@ -100,6 +104,7 @@ const TREE_REACH := 3800.0
 var tree_reach := 2300.0 # drawn in when a scene is too heavy, see tune_trees
 const TREE_NEAR := 350.0
 const TREE_THIN := 850.0
+const ODD_NEAR := 190.0
 const TREE_SHADE := 330.0
 const BRUSH_REACH := 600.0
 const ROCK_REACH := 1700.0
@@ -111,6 +116,8 @@ var _wood_level := 8
 var _plant_mat: Array[ShaderMaterial] = [] # firs, leafy or desert trees, undergrowth
 var _plant_far: Array[ShaderMaterial] = [] # the same without the close-up work
 var _plant_thin: Array[ShaderMaterial] = []
+var number := 0 # which world this is: it has its own strange plants
+var strange: Array[Strange] = []
 var dry := false # a desert world: other trees
 var _card: ArrayMesh
 var _cards: ArrayMesh
@@ -209,16 +216,22 @@ func _build_forest() -> void:
 	for m in _plant_mat + _plant_far + _plant_thin:
 		m.set_shader_parameter(&"planet_radius", frame.radius)
 		m.set_shader_parameter(&"reach", TREE_REACH)
+	strange = Strange.grow(number, flora)
+	for s in strange:
+		s.mat.set_shader_parameter(&"planet_radius", frame.radius)
+		s.mat.set_shader_parameter(&"reach", tree_reach)
 	_card = _make_cards(1)
 	_cards = _make_cards(7)
 	_cards_far = _make_cards(2)
 	_reef_mesh = [ReefMeshes.kelp(), ReefMeshes.branches(), ReefMeshes.tubes(), ReefMeshes.fan()]
 	var looks := [ # smallest, largest, sway, skin, two glow colors, brightness
-		[10.0, 34.0, 1.0, Color(0.10, 0.16, 0.05), Color(0.45, 1.0, 0.25), Color(0.1, 0.9, 0.6), 0.9],
-		[4.0, 13.0, 0.05, Color(0.36, 0.14, 0.12), Color(1.0, 0.35, 0.15), Color(1.0, 0.2, 0.6), 1.5],
-		[4.0, 15.0, 0.03, Color(0.18, 0.12, 0.30), Color(0.15, 0.8, 1.0), Color(0.6, 0.3, 1.0), 2.4],
-		[4.0, 12.0, 0.25, Color(0.30, 0.10, 0.25), Color(1.0, 0.25, 0.7), Color(0.2, 0.7, 1.0), 1.4]]
+		[WEED[0][0], WEED[0][1], 1.0, Color(0.10, 0.16, 0.05), Color(0.45, 1.0, 0.25), Color(0.1, 0.9, 0.6), 0.9],
+		[WEED[1][0], WEED[1][1], 0.05, Color(0.36, 0.14, 0.12), Color(1.0, 0.35, 0.15), Color(1.0, 0.2, 0.6), 1.5],
+		[WEED[2][0], WEED[2][1], 0.03, Color(0.18, 0.12, 0.30), Color(0.15, 0.8, 1.0), Color(0.6, 0.3, 1.0), 2.4],
+		[WEED[3][0], WEED[3][1], 0.25, Color(0.30, 0.10, 0.25), Color(1.0, 0.25, 0.7), Color(0.2, 0.7, 1.0), 1.4]]
+	var drift := fposmod(number * 0.618, 1.0) * 0.8 if number > 0 else 0.0 # every sea has its own colours
 	for l in looks:
+		for i in [3, 4, 5]: l[i] = Color.from_hsv(fposmod((l[i] as Color).h + drift, 1.0), l[i].s, l[i].v)
 		var rm := ShaderMaterial.new()
 		rm.shader = load("res://src/sea/reef.gdshader")
 		rm.set_shader_parameter(&"planet_radius", frame.radius)
@@ -294,6 +307,105 @@ func _tree_set(mesh: Mesh, list: PackedFloat32Array) -> MultiMesh:
 	return mm
 
 
+func _odd_mats() -> Array[ShaderMaterial]:
+	var out: Array[ShaderMaterial] = []
+	for s in strange: out.append(s.mat)
+	return out
+
+
+func _odd_here(t: Tile) -> bool:
+	for k in strange.size(): if not t.groves[2 + k].list.is_empty(): return true
+	return false
+
+
+## Which of the two strange plants grows at this place (planet space): each keeps mostly to its own stands.
+func _odd_at(q: Vector3, r: float) -> int:
+	return 0 if sin(q.x / 410.0 + q.y / 290.0) + sin(q.z / 330.0 - q.y / 500.0) + (fposmod(r * 61.3, 1.0) - 0.5) * 0.7 > 0.0 else 1
+
+
+## Where the ship is on a tile, as [u, v, one tile along u, one tile along v] in world metres, or empty.
+func _on_tile(t: Tile) -> Array:
+	if t.size <= 0.0: return []
+	var dir := frame.up_dir()
+	var f: Array = FACES[t.face]
+	var along: float = dir.dot(f[0])
+	if along <= 0.0: return []
+	var gu: float = (dir.dot(f[1]) / along - t.u) / t.half * 0.5 + 0.5
+	var gv: float = (dir.dot(f[2]) / along - t.v) / t.half * 0.5 + 0.5
+	if gu < -0.04 or gu > 1.04 or gv < -0.04 or gv > 1.04: return []
+	var b := frame.basis()
+	return [gu, gv, b * (f[1] as Vector3) * t.size, b * (f[2] as Vector3) * t.size]
+
+
+## The strange plant you are touching: {what: "stem", "crown" or "burst", side, name, size}, or empty.
+## A soft one is gone afterwards.
+func hit_strange(at: Basis, height: float, ground: float, slope: Vector3) -> Dictionary:
+	for t in _wood_shown:
+		if t.groves.size() < 2 + strange.size() or not _odd_here(t): continue
+		var on := _on_tile(t)
+		if on.is_empty(): continue
+		for k in strange.size():
+			var s := strange[k]
+			var g := t.groves[2 + k]
+			var far_: float = maxf(float(Strange.SIZE[s.kind][5]), float(Strange.SIZE[s.kind][2])) * s.wide * float(Strange.SIZE[s.kind][1]) + 6.0
+			for i in range(0, g.list.size(), 16):
+				var off: Vector3 = on[2] * (g.list[i + 12] - on[0]) + on[3] * (g.list[i + 13] - on[1])
+				if absf(off.x) > far_ or absf(off.z) > far_: continue
+				off.y = 0.0
+				var foot := ground - (off.x * slope.x + off.z * slope.z) / maxf(slope.y, 0.3)
+				var what := s.touch(g.list[i + 14], off.length(), height - foot, 1.6)
+				if what == "": continue
+				var hit := {"what": what, "side": off.dot(at.x), "name": Strange.NAMES.get(s.kind, ""), "size": s.size_of(g.list[i + 14])}
+				if s.kind in Strange.SOFT:
+					hit.what = "burst"
+					g.list = g.list.slice(0, i) + g.list.slice(i + 16)
+					g.set_ = null
+					g.thin = null
+				return hit
+	return {}
+
+
+## The growth on the sea floor you are touching: [kind, size (m)], or empty. Coral breaks: it is gone afterwards.
+## Kinds: 0 kelp, 1 branches, 2 tubes, 3 fans.
+func hit_reef(height: float) -> Array:
+	for t in _reef_shown:
+		var on := _on_tile(t)
+		if on.is_empty() or t.weeds.is_empty(): continue
+		if t.weed_cells.is_empty():
+			for w: Array in t.weeds: t.weed_cells.get_or_add(Vector2i(int(w[0] * 40.0), int(w[1] * 40.0)), []).append(w)
+		for y in range(-1, 2):
+			for x in range(-1, 2):
+				var cell := Vector2i(int(on[0] * 40.0) + x, int(on[1] * 40.0) + y)
+				for w: Array in t.weed_cells.get(cell, []):
+					var big := weed_size(w)
+					var off: Vector3 = on[2] * (w[0] - on[0]) + on[3] * (w[1] - on[1])
+					off.y = 0.0
+					if height - w[4] > big * 0.92 + 0.8 or off.length() > big * WEED_WIDE[w[5]] + 1.4: continue
+					if w[5] > 0:
+						t.weed_cells[cell].erase(w)
+						t.weeds.erase(w)
+						_replant(t, w[5])
+					return [w[5], big]
+	return []
+
+
+const WEED := [[10.0, 34.0], [4.0, 13.0], [4.0, 15.0], [4.0, 12.0]] # smallest and largest (m), as in _build_forest
+const WEED_WIDE := [0.10, 0.34, 0.28, 0.42]
+
+static func weed_size(w: Array) -> float:
+	return minf(lerpf(WEED[w[5]][0], WEED[w[5]][1], w[2] * w[2]), maxf((-w[4] - 3.0) / 1.05, 0.5))
+
+
+func _replant(t: Tile, k: int) -> void:
+	var list := PackedFloat32Array()
+	for w: Array in t.weeds: if w[5] == k: list.append_array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, w[0], w[1], w[2], w[3]])
+	if t.reef.size() <= k: return
+	t.reef[k] = _tree_set(_reef_mesh[k], list) if not list.is_empty() else null
+	if t.reef_nodes.is_empty(): return
+	t.reef_nodes[k].multimesh = t.reef[k]
+	t.reef_nodes[k].visible = t.reef[k] != null
+
+
 ## The tree touching a ship at the frame's centre, as [sideways offset, true if it hits the body], or empty.
 func hit_tree(at: Basis, height: float, ground: float, slope: Vector3) -> Array:
 	var dir := frame.up_dir()
@@ -355,7 +467,7 @@ func tune_trees(gpu_ms: float, dt: float) -> void:
 	var go := clampf((13.9 - _busy_ms) / 1.0, -1.0, 1.0)
 	if absf(go) < 0.35: return
 	tree_reach = clampf(tree_reach + go * 900.0 * dt, 1500.0, TREE_REACH)
-	for m in _plant_mat + _plant_far + _plant_thin: m.set_shader_parameter(&"reach", tree_reach)
+	for m in _plant_mat + _plant_far + _plant_thin + _odd_mats(): m.set_shader_parameter(&"reach", tree_reach)
 
 
 ## Shows the trees of a forest tile that is on screen and near enough.
@@ -363,20 +475,20 @@ func _show_forest(t: Tile, d: float) -> void:
 	if t.groves.is_empty():
 		if not t.trees_asked:
 			t.trees_asked = true
-			RenderingServer.call_on_render_thread(_rt_trees.bind(_push(t), t))
+			RenderingServer.call_on_render_thread(_rt_trees.bind(_push(t, 1.0 if not strange.is_empty() else 0.0), t))
 		return
 	if _cam.y < 25.0 and d < REEF_REACH and not t.reef.is_empty():
 		_show_reef(t)
-	if t.tree_list.is_empty() and t.rock_list.is_empty():
+	if t.tree_list.is_empty() and t.rock_list.is_empty() and not _odd_here(t):
 		return
 	t.wood_frame = _frame_no
 	if t.wood == null:
 		if _wood_free.is_empty():
 			var m := MultiMeshInstance3D.new()
 			m.material_override = _plant_mat[0]
-			for i in 5: # leafy trees, undergrowth, three shapes of stone
+			for i in 5 + strange.size(): # leafy trees, undergrowth, three shapes of stone, strange plants
 				var c := MultiMeshInstance3D.new()
-				c.material_override = _plant_mat[i + 1] if i < 2 else _rock_material
+				c.material_override = _plant_mat[i + 1] if i < 2 else (_rock_material if i < 5 else strange[i - 5].mat)
 				m.add_child(c)
 			for c: MultiMeshInstance3D in [m] + m.get_children():
 				c.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -390,14 +502,8 @@ func _show_forest(t: Tile, d: float) -> void:
 		var du: Vector3 = f[1] * t.half
 		var dv: Vector3 = f[2] * t.half
 		# a box that fits, so tiles outside a shadow slice or the screen are skipped
-		var low := 1e9
-		var high := -1e9
-		for i in range(14, t.tree_list.size(), 16):
-			low = minf(low, t.tree_list[i])
-			high = maxf(high, t.tree_list[i])
-		if low > high: # list not here yet
-			low = -mountain_height
-			high = mountain_height * 1.4
+		var low := t.low
+		var high := t.high
 		var e := t.size + (high - low) * 0.5 + 45.0
 		var mid_up := c.normalized() * (low + high) * 0.5
 		for m: MultiMeshInstance3D in [t.wood] + t.wood.get_children():
@@ -420,6 +526,18 @@ func _show_forest(t: Tile, d: float) -> void:
 		show_.multimesh = g.thin if d > TREE_THIN else g.set_
 		show_.material_override = (_plant_thin if d > TREE_THIN else (_plant_far if d > TREE_NEAR else _plant_mat))[k]
 		show_.cast_shadow = shade
+	for k in strange.size():
+		var show_ := t.wood.get_child(5 + k) as MultiMeshInstance3D
+		var g := t.groves[2 + k]
+		show_.visible = not g.list.is_empty() and not skip.contains("odd")
+		if not show_.visible: continue
+		if d < ODD_NEAR:
+			if g.set_ == null: g.set_ = _tree_set(strange[k].near, g.list)
+			show_.multimesh = g.set_
+		else:
+			if g.thin == null: g.thin = _tree_set(strange[k].far, g.list)
+			show_.multimesh = g.thin
+		show_.cast_shadow = shade if d < ODD_NEAR else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var low_ := t.wood.get_child(1) as MultiMeshInstance3D
 	low_.visible = d < BRUSH_REACH and not skip.contains("brush")
 	if low_.visible:
@@ -655,6 +773,8 @@ func _evict_below(t: Tile) -> bool:
 		t.rock_list = PackedFloat32Array()
 		t.trees_asked = false
 		t.reef.clear()
+		t.weeds = []
+		t.weed_cells = {}
 		t.tree_list = PackedFloat32Array()
 		t.tree_cells = {}
 	t.kids.clear()
@@ -665,13 +785,13 @@ func _shape(texel: float) -> Array:
 	return [frame.radius * 0.75, mountain_height, sea_bias, texel]
 
 
-func _push(t: Tile) -> PackedByteArray:
+func _push(t: Tile, extra := -1.0) -> PackedByteArray:
 	var f: Array = FACES[t.face]
 	var o: Vector3 = f[0] + f[1] * (t.u - t.half) + f[2] * (t.v - t.half)
 	var du: Vector3 = f[1] * (t.half * 2.0 / 128.0)
 	var dv: Vector3 = f[2] * (t.half * 2.0 / 128.0)
 	var a := PackedFloat32Array([o.x, o.y, o.z, frame.radius, du.x, du.y, du.z, t.layer, dv.x, dv.y, dv.z, seed_value])
-	a.append_array(PackedFloat32Array(_shape(t.size / 128.0)))
+	a.append_array(PackedFloat32Array(_shape(t.size / 128.0 if extra < 0.0 else extra))) # listing trees: are there strange ones?
 	return a.to_byte_array()
 
 
@@ -746,7 +866,7 @@ func _publish() -> void:
 	_normals.texture_rd_rid = _n_tex
 	material.set_shader_parameter(&"heights", _heights)
 	material.set_shader_parameter(&"normals", _normals)
-	for m in _plant_mat + _plant_far + _plant_thin: m.set_shader_parameter(&"heights", _heights)
+	for m in _plant_mat + _plant_far + _plant_thin + _odd_mats(): m.set_shader_parameter(&"heights", _heights)
 	_rock_material.set_shader_parameter(&"heights", _heights)
 	for rm in _reef_mat:
 		rm.set_shader_parameter(&"heights", _heights)
@@ -803,12 +923,23 @@ func _got_trees(t: Tile, data: PackedByteArray) -> void:
 	t.tree_cells = {}
 	var land := PackedFloat32Array()
 	var kinds: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
+	t.weeds = []
+	t.weed_cells = {}
+	var first := true
 	for i in count:
 		var one := all.slice(i * 16, i * 16 + 16)
+		var h := one[7]
+		one[7] = 0.0
 		if one[14] < 0.0:
 			one[14] = -one[14]
-			kinds[int(one[15] * 3.999)].append_array(one)
-		elif one[15] >= 2.0:
+			var k := int(one[15] * 3.999)
+			kinds[k].append_array(one)
+			t.weeds.append([one[12], one[13], one[14], one[15], h, k])
+			continue
+		t.low = h if first else minf(t.low, h)
+		t.high = h if first else maxf(t.high, h)
+		first = false
+		if one[15] >= 2.0 and one[15] < 4.0:
 			one[15] -= 2.0
 			t.rock_list.append_array(one)
 		else:
@@ -819,11 +950,16 @@ func _got_trees(t: Tile, data: PackedByteArray) -> void:
 	# leafy trees and pines grow in patches that run into each other
 	var standing := PackedFloat32Array()
 	var kin: Array[Grove] = [Grove.new(), Grove.new()]
+	for k in strange: kin.append(Grove.new())
 	var face: Array = FACES[t.face]
 	for i in range(0, land.size(), 16):
 		var q: Vector3 = (face[0] + face[1] * (t.u + (land[i + 12] * 2.0 - 1.0) * t.half) + face[2] * (t.v + (land[i + 13] * 2.0 - 1.0) * t.half)).normalized() * frame.radius
 		var blend := sin(q.x / 210.0) * sin(q.z / 170.0) + sin(q.y / 130.0 + q.x / 330.0) * 0.6 + (fposmod(land[i + 15] * 53.3, 1.0) - 0.5) * 1.1
 		var one := land.slice(i, i + 16)
+		if one[15] >= 4.0:
+			one[15] -= 4.0
+			kin[2 + _odd_at(q, one[15])].list.append_array(one)
+			continue
 		if blend > -leafy:
 			if fposmod(one[15] * 91.7, 1.0) < 0.38: continue # leafy crowns are wide: fewer stand on the same ground
 			kin[1].list.append_array(one)
@@ -867,7 +1003,7 @@ func _rt_probe_done(data: PackedByteArray) -> void:
 func _exit_tree() -> void:
 	material.set_shader_parameter(&"heights", null)
 	material.set_shader_parameter(&"normals", null)
-	for m in _plant_mat + _plant_far + _plant_thin: m.set_shader_parameter(&"heights", null)
+	for m in _plant_mat + _plant_far + _plant_thin + _odd_mats(): m.set_shader_parameter(&"heights", null)
 	_rock_material.set_shader_parameter(&"heights", null)
 	for rm in _reef_mat:
 		rm.set_shader_parameter(&"heights", null)

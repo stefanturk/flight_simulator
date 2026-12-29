@@ -135,7 +135,7 @@ func _battle(dead: bool) -> void:
 		var p := _far[_far_n]
 		if p.playing and (loud < 0.2 or h[0] == "gunfire"): continue
 		_far_n = (_far_n + 1) % _far.size()
-		var what: String = {"missile": "missile", "flares": "flares", "splash": "flak", "flak": "flak", "gunfire": "gun", "falling": "falling", "pop": "pop", "collapse": "collapse", "ground": "crash", "huge": "blast_huge", "bomb": "bomb", "bomb_fall": "bomb_fall", "saucer": "saucer", "quack": "quack", "siren": "siren", "horn": "horn", "burst": "burst", "whale": "whale", "choir": "choir", "echo": "echo", "yum": "yum", "radio": "radio"}.get(h[0], ["explosion", "explosion_2", "explosion_3"].pick_random())
+		var what: String = {"missile": "missile", "flares": "flares", "splash": "flak", "flak": "flak", "gunfire": "gun", "falling": "falling", "pop": "pop", "collapse": "collapse", "ground": "crash", "huge": "blast_huge", "bomb": "bomb", "bomb_fall": "bomb_fall", "saucer": "saucer", "quack": "quack", "siren": "siren", "horn": "horn", "burst": "burst", "whale": "whale", "choir": "choir", "echo": "echo", "yum": "yum", "coral": "coral", "spores": "spores", "radio": "radio"}.get(h[0], ["explosion", "explosion_2", "explosion_3"].pick_random())
 		if far > 1100.0 and what.begins_with("explosion") or far > 1600.0 and what == "crash": what = "boom_far" # only the low part carries
 		if what == "gun": loud *= 0.35
 		if what == "boom_far": loud *= 2.0

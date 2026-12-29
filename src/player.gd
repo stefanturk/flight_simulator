@@ -194,6 +194,7 @@ func step(delta: float) -> void:
 			lap += Vector2(flight.vel.x, flight.vel.z).length() * dt * frame.radius / (frame.radius + flight.altitude)
 			left -= dt
 		if not (skyway and skyway.on_it): _check_trees()
+		_check_growth(delta)
 		_remember(delta)
 	if &"wing_off" in flight.events and flight.mode != Flight.Mode.WRECKED:
 		ship.update(0.0)
@@ -232,6 +233,10 @@ func step(delta: float) -> void:
 	shop.update(self)
 	earned_for = maxf(earned_for - delta, 0.0)
 	if landmarks: landmarks.update(self)
+	var windy := clampf(flight.vel.length() / 160.0, 0.0, 1.0) if flight.mode != Flight.Mode.WRECKED else 0.0
+	for s in terrain.strange:
+		s.mat.set_shader_parameter(&"wash", Vector4(0, flight.altitude, 0, windy))
+		s.mat.set_shader_parameter(&"night", smoothstep(0.12, -0.05, sun_height))
 	stunts.update(delta, self)
 	if surprises: surprises.update(delta, self)
 	if secrets: secrets.update(delta, self)
@@ -370,6 +375,55 @@ func _check_trees() -> void:
 		return
 	if hit[1]: flight.wreck(hit[2] if hit.size() > 2 else "Hit a tree")
 	else: flight.tear_wing(signf(hit[0]))
+
+
+var _growth_wait := 0.0
+
+## Strange plants on land, coral and kelp under water.
+func _check_growth(dt: float) -> void:
+	_growth_wait = maxf(_growth_wait - dt, 0.0)
+	var speed := flight.vel.length()
+	if flight.mode == Flight.Mode.WRECKED or _growth_wait > 0.0 or speed < 8.0: return
+	var over := flight.altitude - flight.ground
+	if flight.mode == Flight.Mode.WATER:
+		if over > 34.0: return
+		var it := terrain.hit_reef(flight.altitude)
+		if it.is_empty(): return
+		if it[0] == 0: # kelp only holds you back
+			flight.vel *= exp(-0.9 * dt)
+			return
+		_growth_wait = 0.3
+		var hard := clampf(speed / 90.0, 0.25, 1.6)
+		flight.vel *= 1.0 - clampf(0.02 * float(it[1]) * hard, 0.05, 0.3)
+		flight.vel.y = maxf(flight.vel.y, 5.0 * hard)
+		var at := war.me() + flight.forward() * 6.0
+		war.fx.rubble(at, 0.3 + 0.03 * float(it[1]))
+		war.fx.heard.append(["coral", at, 1.0])
+		hurt((3.0 + 0.9 * float(it[1])) * hard, at)
+		if flight.mode == Flight.Mode.WRECKED: flight.wreck_reason = "Hit the reef"
+		return
+	if over > 60.0 or flight.ground < 2.0 or terrain.strange.is_empty() or skyway and skyway.on_it: return
+	var hit := terrain.hit_strange(flight.basis, flight.altitude, flight.ground, flight.ground_normal)
+	if hit.is_empty(): return
+	if hit.what == "burst": # full of gas that burns well
+		_growth_wait = 0.1
+		flight.fuel = 1.0
+		_shake = maxf(_shake, 0.35)
+		var at := war.me() + flight.forward() * 14.0
+		war.fx.fireball(at, float(hit.size) * 0.22, 3, 1.0, 1.5, 3.0, Color(0.95, 0.85, 0.62, 0.9))
+		war.fx.heard.append(["spores", at, 1.0])
+		if campaign and not _told_spores:
+			_told_spores = true
+			campaign.say("Its gas fills your afterburner", 5.0)
+		return
+	_growth_wait = 0.5
+	if hit.what == "stem": flight.wreck("Hit " + hit.name)
+	elif flight.lost_wing == 0.0 or signf(hit.side) != flight.lost_wing:
+		if absf(hit.side) < 2.0: flight.wreck("Hit " + hit.name)
+		else: flight.tear_wing(signf(hit.side))
+
+
+static var _told_spores := false
 
 
 func _break_up() -> void:

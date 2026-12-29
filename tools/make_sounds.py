@@ -90,3 +90,6 @@ for i,f in enumerate((523,659,784,1047,1319)): b=np.maximum(a-i*.09,0); x+=(a>=i
 save("yum",x)
 a=t(1.7); n=rng.standard_normal(len(a)); x=np.sign(np.sin(2*np.pi*np.cumsum(120+25*np.sin(2*np.pi*2.2*a)+15*np.sin(2*np.pi*5.1*a))/R)); syl=np.clip(np.sin(2*np.pi*4.6*a)+.35,0,1)*(a>.12)*(a<1.5)
 save("radio",(band(x,500+0,1900)*syl*2+band(n,900,3000)*.28)*((a>.02)&(a<1.62))+band(n,900,4000)*((a>1.55)&(a<1.64)))
+# ---- things you fly into
+a=t(1.1); n=rng.standard_normal(len(a)); save("coral",band(crackle(a,60),700,9000)*np.exp(-a*5)*3+band(n,400,5000)*np.exp(-a*26)*3+low(n,260)*np.exp(-a*9)*9)
+a=t(1.3); n=rng.standard_normal(len(a)); save("spores",low(n,900)*np.exp(-a*12)*5+band(n,1500,9000)*np.minimum(a*12,1)*np.exp(-a*4)*1.1+thump(a,210,70,14,7)*1.3)

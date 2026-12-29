@@ -253,8 +253,13 @@ void main() {
 		if (pads[i * 2].w <= 0.0) break;
 		if (length(dir - pads[i * 2].xyz) * pc.origin.w < pads[i * 2].w * 1.25) return;
 	}
-	bool stone = false;
-	if (r2.x >= grow) {
+	bool stone = false, odd = false;
+	if (pc.shape.w > 0.5 && !sea && h > 4.0 && h < snow * 0.8 && f > 0.80) { // stands of this world's own strange plants
+		float stand = smoothstep(0.02, 0.30, noised(wp / 760.0 + 91.0).x + noised(wp / 230.0 + 17.0).x * 0.45);
+		if (r2.x < stand * 0.075 + 0.0010) odd = true;
+		else if (stand > 0.55) grow *= 0.12; // few ordinary trees among them
+	}
+	if (!odd && r2.x >= grow) {
 		if (sea || h < 3.0) return;
 		// boulders: a few everywhere, many below steep ground, and in loose fields
 		vec3 q = dir * pc.origin.w;
@@ -265,7 +270,8 @@ void main() {
 	}
 	uint k = atomicAdd(count, 1u) * 16u;
 	for (uint j = 0u; j < 12u; j++) data[k + j] = (j == 0u || j == 5u || j == 10u) ? 1.0 : 0.0;
-	data[k + 12u] = uv.x; data[k + 13u] = uv.y; data[k + 14u] = sea ? -r.z - 0.001 : r.z; data[k + 15u] = stone ? 2.0 + r2.y : r2.y;
+	data[k + 7u] = h; // taken out again before drawing (planet_terrain.gd)
+	data[k + 12u] = uv.x; data[k + 13u] = uv.y; data[k + 14u] = sea ? -r.z - 0.001 : r.z; data[k + 15u] = odd ? 4.0 + r2.y : (stone ? 2.0 + r2.y : r2.y);
 }
 #else
 layout(local_size_x = 16) in;

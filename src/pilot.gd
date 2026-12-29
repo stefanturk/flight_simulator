@@ -175,6 +175,32 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 			return func(p: Player) -> void:
 				p.flight.pitch = -0.4 if p.flight.forward().y > -0.2 else 0.0
 				if p.flight.altitude < p.flight.water + 3.0: p.flight.wreck("Hit the water badly")
+		"odd0", "odd1", "odd0_near", "odd1_near": # beside the thickest stand of this world's strange plants
+			var spot := {"n": 0}
+			return func(p: Player) -> void:
+				spot.n += 1
+				if spot.n == 30 or spot.n == 60:
+					var k := int(what[3])
+					var best: PlanetTerrain.Tile = null
+					for t in p.terrain._wood_shown:
+						if t.groves.size() > 2 + k and (best == null or t.groves[2 + k].list.size() > best.groves[2 + k].list.size()): best = t
+					if best == null or best.groves[2 + k].list.is_empty():
+						print("  no strange plants near here")
+						return
+					var g := best.groves[2 + k].list
+					var i := 0
+					for j in range(0, g.size(), 16): if g[j + 14] > g[i + 14]: i = j # its tallest
+					var fa: Array = PlanetTerrain.FACES[best.face]
+					var d: Vector3 = (fa[0] + fa[1] * (best.u + (g[i + 12] * 2.0 - 1.0) * best.half) + fa[2] * (best.v + (g[i + 13] * 2.0 - 1.0) * best.half)).normalized()
+					var at := p.frame.to_world(d.x * p.frame.radius, d.y * p.frame.radius, d.z * p.frame.radius)
+					var back := 90.0 if what.ends_with("near") else 230.0
+					p.frame.advance(at.x + 9.0, at.z + back, 0.0)
+					p.flight.basis = Basis.IDENTITY
+					p._look = Basis.IDENTITY
+					p.flight.vel = Vector3(0, 0, -12)
+					print("  %s: %d here, %.0f m tall" % [p.terrain.strange[k].kind, g.size() / 16, p.terrain.strange[k].size_of(g[i + 14])])
+				p.flight.vel = p.flight.vel.normalized() * 12.0
+				if spot.n > 30 and p.flight.ground > 0.0: p.flight.altitude = p.flight.ground + (24.0 if what.ends_with("near") else 70.0)
 		"reef": # explore just above the sea floor
 			return func(p: Player) -> void:
 				p.flight.throttle = 0.25
@@ -424,3 +450,4 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 static func _hold(f: Flight, h: float) -> void:
 	var climb := clampf((h - f.altitude) * 0.02 - f.vel.y * 0.012, -0.5, 0.6)
 	f.pitch = clampf((climb - f.forward().y) * 5.0, -1.0, 1.0)
+

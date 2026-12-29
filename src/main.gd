@@ -95,6 +95,7 @@ func _ready() -> void:
 	terrain.leafy = {"green": 0.35, "teal": 0.9, "violet": 0.5, "amber": -0.2, "ember": 0.4, "pale": -0.6, "ocean": 1.2}.get(star.kind, 0.2) if star.number > 0 else 0.05
 	terrain.rock = star.rock
 	terrain.dry = star.number > 0 and star.kind in ["amber", "ember"]
+	terrain.number = star.number
 	terrain.setup(frame)
 	terrain.hold = opts.has("at") or not opts.has("shot")
 	# start somewhere else on the planet: degrees travelled along x and z
