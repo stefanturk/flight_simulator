@@ -241,7 +241,7 @@ static func _look(s: Star, rng: RandomNumberGenerator) -> void:
 	s.kind = ["green", "amber", "teal", "violet", "pale", "ember", "ocean"][rng.randi() % 7]
 	s.radius = [10000.0, 40000.0, 70000.0, 100000.0, 100000.0][rng.randi() % 5]
 	s.clouds = rng.randf_range(0.30, 0.60)
-	s.hour = rng.randf_range(7.5, 17.4)
+	s.hour = clampf(rng.randf_range(7.5, 17.4), 8.2, 16.7) # low sun is beautiful, no sun is only dark
 	s.peaks = rng.randf_range(0.7, 1.5)
 	s.hostile = rng.randf() < 0.4
 	var words := ""

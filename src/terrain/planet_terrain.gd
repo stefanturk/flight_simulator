@@ -150,7 +150,7 @@ func setup(p_frame: PlanetFrame) -> void:
 	material.set_shader_parameter(&"flora", flora)
 	material.set_shader_parameter(&"rock_tint", rock)
 	material.set_shader_parameter(&"dunes", 1.0 if dry else 0.0)
-	material.set_shader_parameter(&"snow_line", mountain_height * 0.52)
+	material.set_shader_parameter(&"snow_line", mountain_height * (1.15 if dry else 0.52)) # deserts: only the very highest tops
 	material.set_shader_parameter(&"tex_albedo", _load_array(["diff", "col"], true))
 	material.set_shader_parameter(&"tex_normal", _load_array(["nor_gl"], false))
 	material.set_shader_parameter(&"tex_arm", _load_array(["arm"], false))
@@ -248,7 +248,7 @@ func _build_forest() -> void:
 	_rock_material.shader = load("res://src/terrain/rock.gdshader")
 	_rock_material.set_shader_parameter(&"planet_radius", frame.radius)
 	_rock_material.set_shader_parameter(&"reach", ROCK_REACH)
-	_rock_material.set_shader_parameter(&"snow_line", mountain_height * 0.52)
+	_rock_material.set_shader_parameter(&"snow_line", mountain_height * (1.15 if dry else 0.52)) # deserts: only the very highest tops
 	_rock_material.set_shader_parameter(&"rock", load("res://assets/plants/boulders_diff_2k.jpg"))
 	_rock_material.set_shader_parameter(&"rock_n", load("res://assets/plants/boulders_nor_gl_2k.jpg"))
 	_rock_material.set_shader_parameter(&"rock_tint", rock)

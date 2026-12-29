@@ -28,3 +28,4 @@ Baseline (median / slowest 1%, ms): star 0 town with display 28.6/64, star 0 sea
 - The 85 ms freeze near the first town was main.gd _ease resizing the 3D picture on a busy Mac: now at most once.
 - 00:11: first round done, every test passes, app built and checked (keys, crash). Second round added.
 - Second round: alien plants with gills, dunes, turquoise teal seas, city parks, shaped flying cars, wing vapour and trails that show against the sky. Old slow spots with another app using 70-90% of the graphics chip: star 1 17.7 ms, star 12 19.7, star 13 19.0, star 8 16.0 (median).
+- Third tour (worlds 2, 4, 7, 10, 17, 24): deserts lost their glaring snow, snow keeps its shape in the sun, dusk is bright enough to fly in. Then full tests and the final build.

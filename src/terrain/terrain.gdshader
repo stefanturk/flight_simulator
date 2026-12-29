@@ -206,7 +206,11 @@ void fragment() {
 		m = grass_k > 0.99 ? g : mix_mat(m, g, grass_k);
 	}
 	if (sand_k > 0.01) m = mix_mat(m, tri(SAND, 16.0, w, max(calm, far_k * 0.8)), sand_k);
-	if (snow_k > 0.01) m = mix_mat(m, tri(SNOW, 64.0, w, calm), snow_k);
+	if (snow_k > 0.01) {
+		Mat sn = tri(SNOW, 64.0, w, calm);
+		sn.alb = min(sn.alb, vec3(0.80)) * vec3(0.74, 0.77, 0.82) * (0.80 + 0.32 * big) * (1.0 + clamp(erosion, -0.6, 0.4) * 0.22); // packed and blown, so the sun does not burn it out
+		m = mix_mat(m, sn, snow_k);
+	}
 	m.alb = mix(m.alb, vec3(0.80, 0.82, 0.84), fresh * 0.88); // new snow is smooth and even
 	m.nrm *= 1.0 - fresh * 0.7;
 

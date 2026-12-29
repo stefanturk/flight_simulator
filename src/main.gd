@@ -990,7 +990,7 @@ func _process(delta: float) -> void:
 	# light from the whole sky, clouds included, so shade is never black
 	var env := sky._get_environment()
 	var grey := glow.x * 0.25 + glow.y * 0.65 + glow.z * 0.1
-	var fill := (glow * 2.4 + Vector3.ONE * grey * 4.6) * float(opts.get("amb", "1")) + Vector3(0.10, 0.115, 0.15)
+	var fill := (glow * 2.4 + Vector3.ONE * grey * 4.6) * float(opts.get("amb", "1")) * (1.0 + 1.6 * smoothstep(0.35, 0.02, sun.y) * smoothstep(-0.12, 0.02, sun.y)) + Vector3(0.10, 0.115, 0.15) # eyes get used to a low sun
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_sky_contribution = 0.0
 	env.ambient_light_color = Color(fill.x, fill.y, fill.z).linear_to_srgb()
