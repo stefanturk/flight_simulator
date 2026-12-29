@@ -129,9 +129,8 @@ func _send_home(list: Array) -> void:
 
 func _free() -> bool:
 	var p := player
-	return not ally() and Galaxy.done.size() + int(Galaxy.salvage > 40) + level() > 0 and p.flight.mode == Flight.Mode.FLY and p.flight.warp <= 0.0 and not p.campaign.raid() \
-		and not (p.net and p.net.linked()) and not p.war.beast and not p.war.big and not p.war.warden and not p.law.wanted \
-		and p.jobs != null and p.jobs.job.is_empty() and not (p.front and p.front.fighting()) and not (p.surprises and p.surprises.gold)
+	return not ally() and Galaxy.done.size() + int(Galaxy.salvage > 40) + level() > 0 and p.flight.mode == Flight.Mode.FLY and p.flight.warp <= 0.0 and p.campaign.calm_enough() \
+		and not (p.net and p.net.linked()) and not p.war.beast and not p.war.big and not p.war.warden and p.jobs != null
 
 
 func update(dt: float) -> void:

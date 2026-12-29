@@ -578,6 +578,36 @@ const WAVES := 3
 const BREATH := 18.0 # seconds between waves
 static var CALM := 40.0 # seconds near a town before anyone attacks it
 static var ARRIVE := 75.0 # and nobody comes this soon after you reach a world
+static var GAP := 90.0 # seconds of peace after any trouble before the next may begin
+var peace := 1e9 # seconds since the last trouble ended
+
+
+## What you have on your hands right now, or "" for nothing. Only ever one thing at a time: whatever wants to begin
+## asks here first. `but`: leave this one out.
+func trouble(but := "") -> String:
+	var p := player
+	if but != "police" and p.law.wanted: return "police"
+	if but != "raid" and raid() != null: return "raid"
+	if but != "battle" and p.front and p.front.fighting(): return "battle"
+	if but != "rival" and p.rival and p.rival.here(): return "rival"
+	if but != "gold" and p.surprises and is_instance_valid(p.surprises.gold): return "gold"
+	if but != "siege":
+		var robbing: bool = p.jobs != null and p.jobs.heist != null
+		for s in sites:
+			if s.state != "busy" or (place(s) - war.me()).length() > reach: continue
+			if s.boss and not s.boss.dead or war.locals_hostile and not robbing and _left(s.guards) > 0: return "siege"
+	return ""
+
+
+## May something come looking for you now? Not during anything else, not during a job, and not right after.
+func calm_enough() -> bool:
+	return peace >= GAP and trouble() == "" and (player.jobs == null or player.jobs.job.is_empty())
+
+
+## A battle has begun: raids you flew away from do not wait for you as well.
+func hush() -> void:
+	for s in sites: if s.state == "busy" and s.wave > 0 and s.boss == null: _stand_down(s)
+
 
 ## Beating a wave pays, once: going back in time does not pay twice.
 func _pay_wave(s: Site, n: int) -> void:
@@ -795,6 +825,7 @@ func _on_locals_hit() -> void:
 
 func update(dt: float) -> void:
 	said_for = maxf(said_for - dt, 0.0)
+	peace = 0.0 if trouble() != "" else peace + dt
 	_step_wing(dt)
 	var sun_up := player.sun_height
 	builder.material.set_shader_parameter(&"night", smoothstep(0.16, -0.06, sun_up))
@@ -836,7 +867,7 @@ func update(dt: float) -> void:
 			if s.wave == 0:
 				if far < minf(3500.0, reach * 0.6):
 					s.calm += dt
-					if s.calm > CALM * (2.0 if _crippled("dish") else 1.0) and player.time > ARRIVE: _raid(s)
+					if s.calm > CALM * (2.0 if _crippled("dish") else 1.0) and player.time > ARRIVE and calm_enough(): _raid(s)
 			elif raiders == 0:
 				s.next_wave -= dt
 				if s.next_wave <= 0.0: _raid(s)

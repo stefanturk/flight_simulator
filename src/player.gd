@@ -598,7 +598,7 @@ func rewind() -> void:
 	# never wake up in a dive you cannot leave: look a little further back for calm flight
 	while from > 0 and (_history[from][7] - maxf(_history[from][14], 0.0) < 40.0 and _history[from][6].y < -12.0):
 		from -= 1
-	if law.wasted(self): law.forget(self)
+	if flight.mode == Flight.Mode.WRECKED: law.forget(self) # however you went down, nobody is after you any more
 	shop.take_back(self, float(_history[from][18]))
 	_replay = _history.slice(from)
 	_history = _history.slice(0, from + 1)

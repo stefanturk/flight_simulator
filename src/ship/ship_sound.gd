@@ -54,7 +54,8 @@ func _ready() -> void:
 	_shots.max_polyphony = 6
 	_shots.volume_linear = 0.35
 	_alarm.stream = load("res://assets/sounds/stall.wav")
-	_alarm.volume_linear = 0.22
+	_alarm.volume_linear = 0.05
+	_alarm.pitch_scale = 0.7
 	_hits.stream = load("res://assets/sounds/hit.wav")
 	_hits.max_polyphony = 3
 	_warn.volume_linear = 0.2
@@ -183,6 +184,7 @@ func update(dt: float) -> void:
 	_set_level("engine", 0.0 if dead else 0.08 + 0.42 * flight.throttle, dt)
 	if (flight.stall_warning or flight.stalled) and not dead:
 		if not _alarm.playing: _alarm.play()
+	elif _alarm.playing: _alarm.stop()
 	(_loops.engine as AudioStreamPlayer).pitch_scale = 0.65 + 0.45 * flight.throttle + 0.25 * fast + 0.4 * flight.warp
 	_set_level("boost", 1.0 if flight.slinging > 0.0 else 0.75 if flight.boosting else 0.5 * flight.warp, dt, 9.0)
 	(_loops.boost as AudioStreamPlayer).pitch_scale = 0.9 + 0.35 * fast

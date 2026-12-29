@@ -234,11 +234,11 @@ func _step_air(dt: float, dens: float) -> void:
 	var fwd := forward()
 	var want := Vector3.ZERO
 	# holding the stick back asks for more g. With speed in hand the ship stops just short of a stall;
-	# slow, nothing protects you
+	# only when it is really slow does nothing protect you
 	want.x = _p * nimble * minf(2.2 * hold * more, 21.0 * more * G / maxf(speed, 30.0) if air > 0.5 else 2.0)
 	if not stalled and signf(want.x) == signf(alpha):
 		var room := clampf((STALL * (0.98 - 0.42 * hurt) - absf(alpha)) / (STALL * 0.45), 0.0, 1.0)
-		want.x *= lerpf(1.0, room, smoothstep(68.0, 88.0, speed) * air)
+		want.x *= lerpf(1.0, room, smoothstep(42.0, 56.0, speed) * air)
 	var near := altitude - maxf(ground, water)
 	if want.x < 0.0 and near < 60.0 and speed < 110.0 and basis.y.y > 0.5: want.x *= lerpf(0.22, 1.0, near / 60.0) # gentle hands for landing
 	var flat := clampf(1.0 - absf(fwd.y) * 1.15, 0.0, 1.0)

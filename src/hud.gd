@@ -151,7 +151,7 @@ func _battle(s: Vector2, k: float) -> void:
 	if player.law.stars() > 0: # how badly the police want you
 		var n := player.law.stars()
 		for i in 5: _star(Vector2(s.x * 0.5 + (i - 2) * 34 * k, s.y * 0.165 + 34 * k), 12 * k, Color(1.0, 0.85, 0.3, (0.95 if not player.law.wanted or fmod(player.time, 0.6) < 0.42 else 0.4) if i < n else 0.16))
-		if player.law.escaping: _text(Vector2(0, s.y * 0.165 + 76 * k), "Losing them.  Stay away and hold your fire", int(18 * k), 0.9, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		if player.law.escaping: _text(Vector2(0, s.y * 0.165 + 76 * k), "Losing them:  %d" % ceili(player.law.left()), int(18 * k), 0.9, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	var hb := Rect2(x - 340 * k, y - 88 * k + 70 * k - 70 * k, 340 * k, 7 * k)
 	draw_rect(hb, Color(0, 0, 0, 0.35))
 	var hurt := player.hull / 100.0
@@ -230,7 +230,7 @@ func _battle(s: Vector2, k: float) -> void:
 ## The war here: how strong each side still is, and how to join.
 func _front(s: Vector2, k: float) -> void:
 	var f := player.front
-	if f == null or f.over: return
+	if f == null or f.over or f.waiting(): return
 	var at := f.centre() + Vector3(0, 500, 0)
 	var away := f.centre().distance_to(player.war.me())
 	if away > 3000.0:
@@ -666,7 +666,7 @@ func _draw() -> void:
 	elif f.lost_wing != 0.0:
 		_text(Vector2(0, s.y * 0.30), "Wing lost.  Steer against it, and land in a town for a new one", int(26 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	elif f.stalled:
-		_text(Vector2(0, s.y * 0.30), "STALL.  Let go of W, add power", int(30 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_text(Vector2(0, s.y * 0.30), "STALL.  Let go of S, add power", int(30 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	elif f.stall_warning:
 		_text(Vector2(0, s.y * 0.30), "Too slow" if f.vel.length() < 85.0 else "Pulling too hard", int(26 * k), 0.8, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	# where the guns point

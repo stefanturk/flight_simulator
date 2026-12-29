@@ -8,7 +8,7 @@ const KINDS := {
 	"ace": {"hp": 150.0, "r": 6.0, "half": 3.0, "move": "air", "slow": 110.0, "fast": 218.0, "g": 7.6, "say": "Ace", "model": "fighter"},
 	"rival": {"hp": 95.0, "r": 6.0, "half": 3.0, "move": "air", "slow": 108.0, "fast": 205.0, "g": 6.8, "say": "Nightjar", "model": "fighter"},
 	"gold": {"hp": 75.0, "r": 6.5, "half": 3.0, "move": "air", "slow": 105.0, "fast": 192.0, "g": 5.0, "say": "Golden raider", "model": "fighter"},
-	"police": {"hp": 48.0, "r": 6.0, "half": 3.0, "move": "air", "slow": 105.0, "fast": 208.0, "g": 6.8, "say": "Police", "model": "fighter"},
+	"police": {"hp": 48.0, "r": 6.0, "half": 3.0, "move": "air", "slow": 105.0, "fast": 178.0, "g": 6.8, "say": "Police", "model": "fighter"},
 	"police_heavy": {"hp": 130.0, "r": 6.0, "half": 6.0, "move": "air", "slow": 85.0, "fast": 150.0, "g": 3.0, "say": "Police heavy", "model": "heavy", "muzzle": 3.0},
 	"police_tank": {"hp": 55.0, "r": 3.6, "half": 2.0, "move": "land", "say": "Police tank", "model": "tank", "muzzle": 6.6, "gun": 1.75, "drive": 20.0},
 	"police_boat": {"hp": 110.0, "r": 5.5, "half": 19.0, "move": "sea", "say": "Police boat", "model": "gunboat", "muzzle": 6.5, "gun": 3.8, "drive": 27.0},

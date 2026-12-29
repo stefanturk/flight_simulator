@@ -69,6 +69,11 @@ func fighting() -> bool:
 	return not over and not _asleep
 
 
+## Something else is going on: the battle holds until that is over.
+func waiting() -> bool:
+	return not over and _asleep and campaign.trouble("battle") != ""
+
+
 func centre() -> Vector3:
 	var r := player.frame.radius + height
 	return player.frame.to_world(dir[0] * r, dir[1] * r, dir[2] * r)
@@ -312,15 +317,16 @@ func update(dt: float) -> void:
 			if _left <= 0.0: _clear_troops()
 		elif ready_in <= 0.0 and not _busy:
 			var w := Powers.war_at(Galaxy.here)
-			if not w.is_empty() and player.flight.mode != Flight.Mode.WRECKED: begin(w)
+			if not w.is_empty() and player.flight.mode != Flight.Mode.WRECKED and campaign.calm_enough(): begin(w)
 		return
 	var now := player.war.clock
 	while not _log.is_empty() and float(_log[-1][0]) > now + 0.001: _log.pop_back() # gone back in time
 	for s in 2: _troops[s] = _troops[s].filter(func(u: Unit) -> bool: return is_instance_valid(u) and u in player.war.units)
 	var far := centre().length()
 	if _asleep:
-		if far < 9500.0:
+		if far < 9500.0 and not waiting():
 			_asleep = false
+			campaign.hush()
 			for s in 2: for i in 12:
 				_wait_air[s] = 0.0
 				_wait_low[s] = 0.0

@@ -23,6 +23,7 @@ func _world(seed_: int, level: float, great := false) -> Array:
 	p.autopilot = func(x: Player) -> void: Pilot._hold(x.flight, level + 600.0)
 	Campaign.CALM = -1.0
 	Campaign.ARRIVE = -1.0
+	Campaign.GAP = -1.0
 	var c := Campaign.new()
 	root.add_child(c)
 	c.great = great

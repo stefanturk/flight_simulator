@@ -9,6 +9,9 @@ const HEAT := {"person": 0.12, "car": 0.3, "truck": 0.3, "flyer": 0.3, "balloon"
 const PLANES := [0, 1, 2, 3, 4, 6] # by stars
 const GROUND := [0, 0, 1, 2, 3, 4] # tanks where there is land below you, boats where there is sea
 const MOST := 5.3
+const LOSE := 1800.0 # this far from every police plane they cannot see you
+const HEAD := 4.0 # after so many seconds out of sight the stars begin to go
+const PER_STAR := 7.0 # seconds each
 
 var heat := 0.0
 var wanted := false
@@ -21,6 +24,8 @@ var _more := 0.0
 var _more_low := 0.0
 var _blink := 0.0
 var escaping := false # they are losing you
+var _away := 0.0 # seconds out of their sight
+var _pardon := -99.0 # when you started again with a clean name
 
 
 ## Are you at war with whoever lives here?
@@ -57,16 +62,25 @@ func did(p: Player, what: String, undo := Callable(), s: Campaign.Site = null) -
 	_heat_up(p, float(HEAT[what]), Galaxy.salvage - before, undo)
 
 
+## Seconds until all the stars are gone, if you stay away.
+func left() -> float:
+	return maxf(HEAD - _away, 0.0) + maxf(heat - 0.4, 0.0) * PER_STAR / Hangar.get_of("hide", 1.0)
+
+
 func _heat_up(p: Player, much: float, paid: int, undo: Callable) -> void:
+	if p.time - _pardon < 6.0 and p._shot_at < _pardon: # what still falls and burns from before you started again
+		if paid != 0 or undo.is_valid(): _log.append([p.war.clock, paid, 0.0, undo])
+		return
 	var was := heat
 	heat = minf(maxf(heat + much, 1.0), MOST)
 	_quiet = 0.0
+	_away = 0.0
 	if heat != was or paid != 0 or undo.is_valid(): _log.append([p.war.clock, paid, heat - was, undo])
 	if not wanted:
 		wanted = true
 		_more = 1.5
 		_more_low = 4.0
-		p.campaign.say("The police are after you.  Outrun them, or hide in a town", 6.0)
+		p.campaign.say("The police are after you.  Outrun them, or hide in a town" if p.campaign.trouble("police") == "" else "The police saw that, but they have their hands full", 6.0)
 
 
 func update(dt: float, p: Player) -> void:
@@ -85,19 +99,21 @@ func update(dt: float, p: Player) -> void:
 		if not u.alive or u.falling >= 0.0: continue
 		var far := u.pos.distance_to(p.war.me())
 		var flies: bool = u.spec.move == "air"
-		if far > (9000.0 if flies else 4500.0) or not flies and not is_nan(u.ground) and (u.ground < 1.0) == (u.spec.move == "land"): # left behind, or set down in the wrong place
+		if far > (6000.0 if flies else 4500.0) or not flies and not is_nan(u.ground) and (u.ground < 1.0) == (u.spec.move == "land"): # left behind, or set down in the wrong place
 			police.erase(u)
 			p.war.drop(u)
 			continue
-		if far < (3000.0 if flies else 900.0): close = true
+		if far < (LOSE if flies else 900.0): close = true
 		if flies: planes += 1
 		else:
 			low += 1
 			var me := p.frame.dir_to_planet(Vector3(0, p.frame.radius, 0))
 			u.home = [float(me.x), float(me.y), float(me.z)] # they drive to where you are
-	if p.weather and p.weather.murk > 0.4 and close: close = police.any(func(u: Unit) -> bool: return u.alive and u.pos.distance_to(p.war.me()) < 1300.0) # they cannot see far in this
-	escaping = wanted and _quiet > 12.0 and not close
-	if _quiet > 12.0: heat = maxf(heat - dt / (70.0 if close else 9.0) * Hangar.get_of("hide", 1.0), 0.0)
+	if p.weather and p.weather.murk > 0.4 and close: close = police.any(func(u: Unit) -> bool: return u.alive and u.pos.distance_to(p.war.me()) < 900.0) # they cannot see far in this
+	_away = 0.0 if close else _away + dt
+	escaping = wanted and _away > 1.5 and _quiet > 1.5
+	if _away > HEAD: heat = maxf(heat - dt / PER_STAR * Hangar.get_of("hide", 1.0), 0.0)
+	elif _quiet > 12.0: heat = maxf(heat - dt / 45.0 * Hangar.get_of("hide", 1.0), 0.0)
 	if not wanted: return
 	_blink += dt
 	for u in police:
@@ -116,7 +132,8 @@ func update(dt: float, p: Player) -> void:
 	_more -= dt
 	_more_low -= dt
 	if not p.flight.mode in [Flight.Mode.FLY, Flight.Mode.WATER] or p.flight.warp > 0.0: return
-	if _quiet > 25.0: return # they have lost the trail: nobody new comes
+	if _quiet > 12.0 or _away > HEAD and not police.is_empty(): return # they have lost the trail: nobody new comes
+	if p.campaign.trouble("police") != "": return # one thing at a time
 	var n := stars()
 	if _more <= 0.0 and planes < int(PLANES[n]) and not sunken:
 		_more = 7.0 if planes == 0 else 1.5
@@ -170,11 +187,12 @@ func _lamps(u: Unit, at: Vector3) -> void:
 		u.add_child(l)
 
 
-## The police got you: that settles it. No stars, and none of them left, also not the ones going back in time would bring back.
+## They got you, or you crashed: that settles it. No stars, and none of them left, also not the ones going back in time would bring back.
 func forget(p: Player) -> void:
 	_call_off(p)
 	heat = 0.0
 	hit_at = -99.0
+	_pardon = p.time
 	for u: Unit in p.war.units.duplicate():
 		if u.team == Unit.Team.POLICE: p.war.drop(u)
 

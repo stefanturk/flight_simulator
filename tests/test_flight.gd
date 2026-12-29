@@ -26,7 +26,10 @@ func _init() -> void:
 	ok(saw[0] and saw[1], "too slow: warning, then stall (fell at up to %.0f m/s)" % saw[2])
 	f.slower = false; f.faster = true; f.pitch = 0.0; fly(f, 9.0); f.faster = false
 	ok(not f.stalled and f.vel.length() > 90.0 and f.altitude > 300.0, "power and no pulling recovers it at %.0f m, %.0f m/s" % [f.altitude, f.vel.length()])
-	f = Flight.new(); f.altitude = 3000.0; f.throttle = 0.2; f.vel = Vector3(0, 0, -75); saw = [false, 0.0]; f.pitch = 1.0
+	f = Flight.new(); f.altitude = 3000.0; f.throttle = 0.2; f.vel = Vector3(0, 0, -72); saw = [false, 0.0]; f.pitch = 1.0
+	fly(f, 1.0, func(x: Flight) -> void: saw[0] = saw[0] or x.stalled)
+	ok(not saw[0], "pulling hard at 260 km/h does not stall")
+	f = Flight.new(); f.altitude = 3000.0; f.throttle = 0.0; f.vel = Vector3(0, 0, -44); saw = [false, 0.0]; f.pitch = 1.0
 	fly(f, 4.0, func(x: Flight) -> void:
 		saw[0] = saw[0] or x.stalled; saw[1] = maxf(saw[1], absf(x.bank())))
 	ok(saw[0] and saw[1] > 0.4, "pulling hard when slow stalls and drops a wing: %.0f degrees" % rad_to_deg(saw[1]))

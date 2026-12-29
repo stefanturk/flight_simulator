@@ -131,7 +131,7 @@ func _step_gold(dt: float, p: Player) -> void:
 			gold = null
 			p.campaign.say("The golden raider got away", 5.0)
 		return
-	if p.flight.mode != Flight.Mode.FLY or p.campaign.raid() or p.flight.warp > 0.0 or (p.net and p.net.linked()) or p.war.beast or p.war.big or p.war.warden: return
+	if p.flight.mode != Flight.Mode.FLY or not p.campaign.calm_enough() or p.flight.warp > 0.0 or (p.net and p.net.linked()) or p.war.beast or p.war.big or p.war.warden: return
 	_gold_in -= dt
 	if _gold_in <= 0.0: call_gold(p)
 

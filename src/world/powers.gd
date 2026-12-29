@@ -122,7 +122,7 @@ static func tick(ambush := false) -> void:
 		var taken: bool = w.star != 0 and rng.randf() < 0.5
 		finish(w, taken)
 		news.append("%s  %s  %s" % [title(w.by), "has taken" if taken else "was thrown back at", Galaxy.stars[w.star].title])
-	if ambush and war_at(Galaxy.here).is_empty() and rng.randf() < 0.4: _start(Galaxy.here, rng, "sneak")
+	if ambush and war_at(Galaxy.here).is_empty() and rng.randf() < 0.25: _start(Galaxy.here, rng, "sneak")
 	var near := wars.any(func(w: Dictionary) -> bool: return w.star in Galaxy.stars[Galaxy.here].links)
 	for go in 60:
 		if wars.size() >= WARS and near: break

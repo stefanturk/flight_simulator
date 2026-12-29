@@ -59,7 +59,9 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Lost wing:** the plane leans that way. Steer against it and land.
 - **Upgrades you can see:** a turret that shoots close planes by itself, a force field, steering vanes, armour plates.
 - **More salvage:** beating raid waves (20, 30, 40), settling a place (60, bosses 150), secrets (100), all nine gates (150), and stunts: through arches, bones and between towers, under giant trees, very low, low and upside down. Stunts in a row multiply up to 5 times.
-- **Mayhem is free:** hurt anybody, people on the pavement too, and you get at least one star. No fines, ever. The more you do, the more police come: planes, then tanks on land and boats at sea. Outrun them, or stop in a town to hide. If they bring you down you are WASTED. At war with a world, the same mayhem also pays.
+- **Mayhem is free:** hurt anybody, people on the pavement too, and you get at least one star. No fines, ever. The more you do, the more police come: planes, then tanks on land and boats at sea. Get about 2 km away from them and stay out of sight: the stars go one by one, in 10 to 40 seconds depending on how many there are. Stopping in a town hides you too. If they bring you down you are WASTED, and any crash clears your stars.
+- **One thing at a time:** raids, wars, the police and pilots who come looking for you wait for each other, and after each there is a minute and a half of peace.
+- **At war with a world**, the same mayhem also pays.
 - **Fires:** bombs and falling towers set buildings alight, and fire jumps from one to the next. Skim just above water for a couple of seconds to fill your tank, then Option over the flames. Putting fires out cools the police down and fills your missiles.
 - **Every world builds its own way:** nine kinds of towns, from mud hives to glass shards, each in its own colours.
 - **Towns in the clouds, on mountains and under the sea:** the first float with a runway on top. The second have huge siege guns and cable cars. The third have boats and submarines: dive, and stop over the great dome to dock.

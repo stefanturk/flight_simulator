@@ -131,6 +131,7 @@ func _back(p: Player) -> void:
 	p._clear_wreck()
 	# brought down by the police
 	for enter in [false, true]:
+		p.law._pardon = -99.0
 		p.law.harm(p)
 		p.law.hit_at = p.war.clock
 		p.flight.mode = Flight.Mode.FLY
