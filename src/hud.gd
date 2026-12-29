@@ -21,14 +21,17 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 
-func _text(p: Vector2, s: String, size_px: int, a := 0.9, align := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0) -> void:
+func _text(p: Vector2, s: String, size_px: int, a := 0.9, align := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0, tint := Color.WHITE) -> void:
 	draw_string(_font, p + Vector2(1, 2), s, align, w, size_px, Color(0, 0, 0, a * 0.45))
-	draw_string(_font, p, s, align, w, size_px, Color(1, 1, 1, a))
+	draw_string(_font, p, s, align, w, size_px, Color(tint, a))
 
 
 func _wreck_text(s: Vector2, k: float) -> void:
 	var a := clampf((player.dead_for - 0.9) * 1.5, 0.0, 1.0)
 	if a > 0.0:
+		if player.law.wasted(player): # the police got you
+			draw_rect(Rect2(Vector2(0, s.y * 0.38), Vector2(s.x, s.y * 0.20)), Color(0, 0, 0, 0.45 * a))
+			_text(Vector2(0, s.y * 0.38 + 146 * k), "WASTED", int(lerpf(230.0, 130.0, minf(a * 1.4, 1.0)) * k), a, HORIZONTAL_ALIGNMENT_CENTER, s.x, Color(0.78, 0.10, 0.08))
 		_text(Vector2(0, s.y * 0.80), player.flight.wreck_reason, int(42 * k), 0.95 * a, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 		_text(Vector2(0, s.y * 0.80 + 46 * k), "R  go back in time        Enter  start over", int(23 * k), 0.85 * a, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 
@@ -106,7 +109,7 @@ func _battle(s: Vector2, k: float) -> void:
 		var r := Rect2(x - (i + 1) * 20 * k, y - 30 * k, 8 * k, 34 * k)
 		draw_rect(r, Color(0, 0, 0, 0.35))
 		draw_rect(Rect2(r.position + Vector2(0, r.size.y * (1.0 - full)), Vector2(r.size.x, r.size.y * full)), Color(1, 1, 1, 0.95 if full >= 1.0 else 0.35))
-	_text(Vector2(x - 330 * k, y + 26 * k), "missiles", int(17 * k), 0.6, HORIZONTAL_ALIGNMENT_RIGHT, 330 * k)
+	_text(Vector2(x - 330 * k, y + 26 * k), "torpedoes" if player.flight.mode == Flight.Mode.WATER else "missiles", int(17 * k), 0.6, HORIZONTAL_ALIGNMENT_RIGHT, 330 * k)
 	draw_arc(Vector2(x - 122 * k, y - 13 * k), 13 * k, -PI / 2, -PI / 2 + TAU * war.flares_ready, 24, Color(1, 0.85, 0.5, 0.95 if war.flares_ready >= 1.0 else 0.4), 4 * k, true)
 	_text(Vector2(x - 160 * k, y + 26 * k), "flares", int(17 * k), 0.6)
 	for i in Bombs.MOST:
@@ -115,6 +118,15 @@ func _battle(s: Vector2, k: float) -> void:
 		draw_circle(at, 7 * k, Color(0, 0, 0, 0.35))
 		draw_circle(at, 7 * k * sqrt(full), Color(1, 1, 1, 0.95 if full >= 1.0 else 0.35))
 	_text(Vector2(x - 256 * k, y + 26 * k), "bombs", int(17 * k), 0.6)
+	if player.fires and player.fires.tank > 0.02: # water aboard
+		var w := Rect2(x - 340 * k, y - 104 * k, 340 * k, 5 * k)
+		draw_rect(w, Color(0, 0, 0, 0.35))
+		draw_rect(Rect2(w.position + Vector2(w.size.x * (1.0 - player.fires.tank), 0), Vector2(w.size.x * player.fires.tank, w.size.y)), Color(0.35, 0.7, 1.0, 0.95))
+		if player.fires.tank >= 0.35 and player.fires.near(): _text(Vector2(0, s.y * 0.74), "B  drop the water", int(24 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	if player.fires: # what burns
+		for b in player.fires.fires:
+			var bc := _on_screen(player.fires._place(b), s)
+			if bc.x >= 0.0 and Rect2(Vector2.ZERO, s).has_point(bc): draw_arc(bc, 13 * k, 0, TAU, 3, Color(1.0, 0.5, 0.1, 0.9), 2.4 * k, true)
 	if war.bombs.aim and war.bombs.left >= 1.0: # what a bomb let go now would steer onto
 		var bc := _on_screen(war.bombs.aim.pos, s)
 		if bc.x < 0.0 or not Rect2(Vector2.ZERO, s).grow(-60 * k).has_point(bc): bc = Vector2(s.x * 0.5, s.y * 0.80) # under your nose
@@ -416,7 +428,7 @@ func _draw() -> void:
 	var a := 0.92 if paused else clampf(help / 2.0, 0.0, 1.0) * 0.92
 	if a > 0.01:
 		var lines := [
-			["W / S", "nose down / up"], ["A / D", "turn"], ["Q / E", "roll"], ["Shift", "faster,  keep holding for afterburner"], ["Control", "slower"], ["Arrows", "look and aim"], ["Space", "fire"], ["F", "missile:  point at an enemy, wait for LOCKED"], ["Tab", "next target"], ["C", "flares"], ["G", "next weapon"], ["M", "star map"], ["N", "fly with a friend on this wifi (paused: leave)"], ["B", "guided bomb"], ["Esc, R", "go back in time"]]
+			["W / S", "nose down / up"], ["A / D", "turn"], ["Q / E", "roll"], ["Shift", "faster,  keep holding for afterburner"], ["Control", "slower"], ["Arrows", "look and aim"], ["Space", "fire"], ["F", "missile:  point at an enemy, wait for LOCKED"], ["Tab", "next target"], ["C", "flares"], ["G", "next weapon"], ["M", "star map"], ["N", "fly with a friend on this wifi (paused: leave)"], ["B", "guided bomb,  or water after skimming the sea"], ["Esc, R", "go back in time"]]
 		if paused:
 			lines.append_array([["T", "time of day"], ["I", "flip up and down"], ["H", "hide the display"], ["Esc", "back to flying"]])
 		var y := s.y * 0.17

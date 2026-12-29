@@ -92,7 +92,7 @@ func _folk() -> void:
 	var clock := p.war.clock
 	folk._cells_at = -1
 	ok(folk.struck(one.pos + Vector3(0, 40, 0), one.pos - Vector3(0, 4, 0), 50.0) and one.dead >= 0.0, "a shot hits a car")
-	ok(Galaxy.salvage == 100 - Law.FINE.car and p.law.stars() == 1, "and costs %d, %d star" % [100 - Galaxy.salvage, p.law.stars()])
+	ok(Galaxy.salvage == 100 and p.law.stars() == 1 and p.law.wanted, "which is free, and worth %d star" % p.law.stars())
 	p.war.clock = clock - 1.0 # as rewinding does
 	p.law.update(0.0, p)
 	ok(Galaxy.salvage == 100 and one.dead < 0.0 and p.law.stars() == 0, "going back in time takes it back")
@@ -100,7 +100,7 @@ func _folk() -> void:
 	p.war.locals_hostile = true
 	folk._cells_at = -1
 	folk.struck(one.pos + Vector3(0, 40, 0), one.pos - Vector3(0, 4, 0), 50.0)
-	ok(Galaxy.salvage == 100 + Law.LOOT.car and p.law.stars() == 0, "at war it pays %d" % (Galaxy.salvage - 100))
+	ok(Galaxy.salvage == 100 + Law.LOOT.car and p.law.stars() == 1, "at war it also pays %d" % (Galaxy.salvage - 100))
 	p.war.locals_hostile = false
 	# a balloon and an airship
 	var b := folk.balloons[0]
@@ -108,7 +108,7 @@ func _folk() -> void:
 	b.node.visible = true
 	Galaxy.salvage = 200
 	folk.struck(Vector3(0, 508, -260), Vector3(0, 508, -300), 50.0)
-	ok(b.dead >= 0.0 and Galaxy.salvage == 200 - Law.FINE.balloon, "a balloon bursts and costs %d" % (200 - Galaxy.salvage))
+	ok(b.dead >= 0.0 and Galaxy.salvage == 200, "a balloon bursts for free")
 	var a := folk.ships[0]
 	a.pos = Vector3(0, 900, -600)
 	a.rot = Basis.IDENTITY
@@ -117,7 +117,7 @@ func _folk() -> void:
 	while a.dead < 0.0 and shots < 500:
 		shots += 1
 		folk.struck(Vector3(60, 900, -600), Vector3(0, 900, -600), 5.0)
-	ok(shots > 40 and p.law.wanted, "an airship takes %d rounds, and then you are wanted: %d stars" % [shots, p.law.stars()])
+	ok(shots > 40 and p.law.stars() >= 2, "an airship takes %d rounds: %d stars" % [shots, p.law.stars()])
 	# the police
 	p.flight.mode = Flight.Mode.FLY
 	p.flight.altitude = 1500.0
@@ -129,8 +129,9 @@ func _folk() -> void:
 		p.step(1.0 / 60.0)
 	ok(p.law.police.size() >= 2 and p.law.police[0].hunting and p.law.police[0].target == null, "%d police planes hunt you" % p.law.police.size())
 	Galaxy.salvage = 100
+	var hot := p.law.heat
 	p.war.hurt_unit(p.law.police[0], 999.0, Unit.Team.YOU)
-	ok(Galaxy.salvage == 100 - Law.FINE.police and not p.war.locals_hostile, "shooting one down costs %d more" % (100 - Galaxy.salvage))
+	ok(Galaxy.salvage == 100 and p.law.heat > hot, "shooting one down costs nothing and makes it hotter: %.1f" % p.law.heat)
 	p.law._quiet = 99.0
 	for u in p.law.police.duplicate(): p.war.drop(u)
 	p.law._more = 1e9
@@ -145,7 +146,7 @@ func _folk() -> void:
 	_land(p, c, towns[0])
 	p.autopilot = func(x: Player) -> void: x.flight.faster = false
 	for i in 30: p.step(1.0 / 60.0)
-	ok(not p.law.wanted and Galaxy.salvage < 100, "or land and pay: %d" % (100 - Galaxy.salvage))
+	ok(not p.law.wanted and Galaxy.salvage == 100, "or land in a town and hide")
 	# town traffic keeps to the streets
 	for i in 60 * 20: folk._step_town(1.0 / 60.0)
 	var good := true
@@ -155,7 +156,8 @@ func _folk() -> void:
 	ok(good, "%d cars drive in %s and none is on the runway" % [folk.town_cars.size(), towns[0].title])
 	# too much
 	for i in 12: p.law.did(p, "building")
-	ok(p.war.locals_hostile, "and too much means war")
+	ok(not p.war.locals_hostile and p.law.stars() == 5, "five stars is the most, and the world still loves you")
+	_law_ways(p, c, towns[0])
 	p.war.locals_hostile = false
 	# a stolen car
 	p.law.heat = 0.0
@@ -164,6 +166,39 @@ func _folk() -> void:
 	folk.steal()
 	Galaxy.salvage = 0
 	folk._crash(folk.stolen)
-	ok(Galaxy.salvage == Folk.STOLEN_PAY and p.law.stars() == 0, "stopping a stolen car pays %d" % Galaxy.salvage)
+	ok(Galaxy.salvage == 0 and p.law.stars() == 0 and p.war.missiles_left == 4.0, "stopping a stolen car fills you up")
 	print("FAIL" if fails else "PASS")
 	quit(fails)
+
+
+## People on foot, tanks, boats, submarines, and WASTED.
+func _law_ways(p: Player, c: Campaign, t: Campaign.Site) -> void:
+	for u in p.law.police.duplicate(): p.war.drop(u)
+	p.law.police.clear()
+	p.law.heat = 0.0
+	p.law.wanted = false
+	var folk := p.folk
+	_go(p, c, t, 900.0)
+	p.flight.mode = Flight.Mode.FLY
+	for i in 5: folk._step_town(1.0 / 60.0)
+	var walker: Folk.Car = null
+	for x in folk.town_cars: if x.foot and x.dead < 0.0: walker = x
+	folk._cells_at = -1
+	folk.struck(walker.pos + Vector3(0, 20, 0), walker.pos - Vector3(0, 2, 0), 0.1)
+	ok(walker.dead < 0.0 and p.law.stars() == 1, "a scratch on somebody walking: %d star" % p.law.stars())
+	for want: Array in [[60.0, false, "police_tank"], [-60.0, false, "police_boat"], [-60.0, true, "police_sub"]]:
+		p.law.police.clear()
+		p.flight.ground = want[0]
+		p.law.sunken = want[1]
+		for i in 2: p.law._send_low(p, i)
+		ok(p.law.police.any(func(u: Unit) -> bool: return u.kind == want[2]), "over %s they send a %s" % ["land" if want[0] > 0.0 else "a sunken city" if want[1] else "the sea", want[2]])
+		for u in p.law.police: p.war.drop(u)
+	p.law.police.clear()
+	p.law.sunken = false
+	p.law.hit_at = p.war.clock
+	p.dead_for = 0.0
+	p.flight.mode = Flight.Mode.WRECKED
+	ok(p.law.wasted(p), "brought down by them you are WASTED")
+	p.law.hit_at = p.war.clock - 60.0
+	ok(not p.law.wasted(p), "but not when you simply crash")
+	p.flight.mode = Flight.Mode.FLY

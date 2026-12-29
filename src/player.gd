@@ -68,6 +68,7 @@ var surprises: Surprises
 var skyway: Skyway
 var folk: Folk
 var law := Law.new()
+var fires: Fires
 var lift: SpaceLift
 var secrets: Secrets
 var _bare := -1e9 # the ground without the skyway on it
@@ -130,7 +131,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			if flight.mode == Flight.Mode.WRECKED: rewind() # in flight it takes Esc, then R
 		KEY_F: war.fire_missile()
 		KEY_C: war.drop_flares()
-		KEY_B: war.bombs.drop()
+		KEY_B: if not (fires and fires.drop()): war.bombs.drop()
 		KEY_G: next_weapon()
 		KEY_TAB: war.next_mark()
 		KEY_ENTER, KEY_KP_ENTER:
@@ -229,6 +230,7 @@ func step(delta: float) -> void:
 	if skyway: skyway.update()
 	if folk: folk.update(delta, self)
 	if lift: lift.update(delta, self)
+	if fires: fires.update(delta, moved)
 	law.update(delta, self)
 	shop.update(self)
 	earned_for = maxf(earned_for - delta, 0.0)
@@ -317,10 +319,10 @@ func _trail_smoke(dt: float) -> void:
 
 ## Pay for what you shoot down. The same one never pays twice, even after going back in time.
 func _salvage(u: Unit, by_you: bool) -> void:
-	if by_you and u.kind == "police" and not war.by_wing and not war.by_gun:
+	if by_you and u.team == Unit.Team.POLICE and not war.by_wing and not war.by_gun:
 		law.did(self, "police")
 		return
-	if not by_you or u.kind == "police" or u.has_meta(&"paid") or not war.hostile(0, u.team): return
+	if not by_you or u.team == Unit.Team.POLICE or u.has_meta(&"paid") or not war.hostile(0, u.team): return
 	u.set_meta(&"paid", true)
 	var much := Shop.worth(float(u.spec.hp)) if u.kind != "gold" else Surprises.GOLD_PAY
 	earn(much)

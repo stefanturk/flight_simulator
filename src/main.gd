@@ -184,6 +184,9 @@ func _find_place(kind: String) -> void:
 		player.folk = Folk.new()
 		add_child(player.folk)
 		player.folk.setup(player)
+		player.fires = Fires.new()
+		add_child(player.fires)
+		player.fires.setup(player)
 		if opts.has("nolife"): # leaves civil life out, to measure what it costs
 			for n: Node3D in [player.folk, player.skyway]: n.queue_free()
 			player.folk = null

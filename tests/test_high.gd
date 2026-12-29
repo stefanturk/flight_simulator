@@ -40,7 +40,7 @@ func _high() -> void:
 	while x.fell < 0.0 and n < 40:
 		n += 1
 		c.struck(t * (mid + Vector3(0, 25, 0)), t * (mid - Vector3(0, 2, 0)), 20.0, Unit.Team.YOU)
-	ok(x.fell >= 0.0 and Galaxy.salvage == money - Law.FINE.bridge, "it falls after %d hits and costs %d" % [n, money - Galaxy.salvage])
+	ok(x.fell >= 0.0 and Galaxy.salvage == money, "it falls after %d hits, for free" % n)
 	_fly(p, 1.0)
 	p.war.clock = before - 0.5
 	c.update(0.0)
@@ -56,7 +56,7 @@ func _high() -> void:
 	ok(c.downtown.flyer_hit(s, q - Vector3(3, 0, 0), q + Vector3(3, 0, 0), 5.0) >= 0, "a shot can hit a flying car")
 	money = Galaxy.salvage
 	c._lose_flyer(s, i)
-	ok(s.lost.has(i) and Galaxy.salvage == money - Law.FINE.flyer, "which costs %d" % (money - Galaxy.salvage))
+	ok(s.lost.has(i) and Galaxy.salvage == money and p.law.stars() == 1, "worth %d star" % p.law.stars())
 	# the lift
 	Galaxy.taken = {}
 	p.lift = SpaceLift.new()

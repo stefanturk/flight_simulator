@@ -130,7 +130,7 @@ func step(dt: float, moved: Vector3) -> void:
 		var way := b.vel.normalized()
 		b.node.transform = Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT), b.pos)
 		var hit := b.pos.y <= bottom or b.age > 40.0
-		if war.player.campaign and war.player.campaign.struck(a, b.pos, HURT * 2.0, Unit.Team.YOU): hit = true
+		if war.player.campaign and war.player.campaign.struck(a, b.pos, HURT * 3.0, Unit.Team.YOU): hit = true
 		if war.player.skyway and war.player.skyway.struck(a, b.pos): hit = true
 		if hit: _burst(b)
 		else: keep.append(b)
@@ -154,5 +154,6 @@ func _burst(b: Bomb) -> void:
 	if war.player.folk: war.player.folk.blast(b.pos, WIDE)
 	if war.player.campaign and not wet:
 		for i in 4: war.player.campaign.struck(b.pos + Vector3(0, 4, 0), b.pos + Vector3(0, 4, 0) + Vector3.RIGHT.rotated(Vector3.UP, i * PI / 2.0) * 26.0, HURT, Unit.Team.YOU)
+		if war.player.fires: war.player.fires.spark(b.pos, 85.0)
 	var close := b.pos.distance_to(war.me()) # let go too low and you catch your own blast
 	if close < 45.0: war.player.hurt(24.0 * (1.0 - close / 60.0), b.pos)

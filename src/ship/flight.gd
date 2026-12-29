@@ -322,19 +322,19 @@ func _step_water(dt: float) -> void:
 	var speed := vel.length()
 	sweep = move_toward(sweep, 0.7, dt * 1.5)
 	var flat := clampf(1.0 - absf(forward().y) * 1.1, 0.0, 1.0)
-	var want := Vector3(_p * 1.6, 0.0, -_r * 2.6)
+	var want := Vector3(_p * 2.5, 0.0, -_r * 3.6) * lerpf(1.0, nimble, 0.6)
 	if absf(_r) < 0.05:
-		want.z = -clampf(wrapf(_t * 0.7 - bank(), -PI, PI) * 1.6, -1.6, 1.6) * flat
-	want += basis.transposed() * Vector3(0, -_t * 1.2, 0)
-	omega = omega.lerp(want, 1.0 - exp(-2.6 * dt)) # heavy and smooth
+		want.z = -clampf(wrapf(_t * 0.95 - bank(), -PI, PI) * 2.4, -2.6, 2.6) * flat
+	want += basis.transposed() * Vector3(0, -_t * 1.9, 0)
+	omega = omega.lerp(want, 1.0 - exp(-4.2 * dt)) # quick as a fish, still smooth
 	_rotate(dt)
 	var fwd := forward()
 	var depth := water - altitude
-	var acc := fwd * (4.0 + (throttle * 20.0 + (42.0 if boosting else 0.0)) * power)
+	var acc := fwd * (4.0 + (throttle * 30.0 + (58.0 if boosting else 0.0)) * power)
 	acc += Vector3.UP * minf(1.5 + depth * 0.03, 4.0) # still wants back up, gently, so you can explore
 	acc -= vel * (0.32 + speed * 0.0042 + (0.7 if braking else 0.0))
 	vel += acc * dt
-	vel = vel.lerp(fwd * vel.dot(fwd), 1.0 - exp(-1.7 * dt))
+	vel = vel.lerp(fwd * vel.dot(fwd), 1.0 - exp(-3.0 * dt))
 	alpha = 0.0
 	g_load = lerpf(g_load, 1.0, 1.0 - exp(-4.0 * dt))
 

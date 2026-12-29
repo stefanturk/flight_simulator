@@ -583,7 +583,7 @@ func _think_land(u: Unit, dt: float) -> void:
 		var want := (flat.normalized() * clampf((flat.length() - 45.0) / 30.0, -0.5, 1.0) + up.cross(flat.normalized()) * u.side).normalized() if flat.length() > 2.0 else -u.rot.z
 		var ang := (-u.rot.z).signed_angle_to(want, up)
 		u.rot = Basis(up, clampf(ang, -0.5, 0.5) * dt) * u.rot
-		u.vel = (-u.rot.z).slide(up).normalized() * 6.0
+		u.vel = (-u.rot.z).slide(up).normalized() * float(u.spec.get("drive", 6.0))
 	u.rot = u.rot.orthonormalized().slerp(Basis.looking_at((-u.rot.z).slide(up).normalized(), up), 1.0 - exp(-4.0 * dt))
 	u.set_height(frame, y)
 	u.pos = frame.to_world(u.at[0], u.at[1], u.at[2])
@@ -593,7 +593,7 @@ func _think_land(u: Unit, dt: float) -> void:
 	var rel2 := place_of(u.target) - u.pos
 	var far := rel2.length()
 	match u.kind:
-		"tank": _shoot_turret(u, dt, 560.0, 1500.0, 0.42, 7.0)
+		"tank", "police_tank": _shoot_turret(u, dt, 560.0, 1500.0, 0.42, 7.0)
 		"launcher":
 			u.aim_gun((rel2 + Vector3(0, far * 0.12, 0)).normalized(), dt, 0.9)
 			_try_missile(u, rel2, far, dt, 11.0)
@@ -644,7 +644,7 @@ func _sail(u: Unit, dt: float, speed: float, y: float) -> void:
 
 func _think_boat(u: Unit, dt: float) -> void:
 	var wave := player.ocean.get_wave_height(Vector3(u.pos.x, 0, u.pos.z)) * 0.6 if u.pos.length() < 1500.0 else 0.0
-	_sail(u, dt, 13.0, wave)
+	_sail(u, dt, float(u.spec.get("drive", 13.0)), wave)
 	if not u.hunting: return
 	var rel := place_of(u.target) - u.pos
 	if u.target == null and player.flight.altitude < -6.0: # rolls depth charges when you hide below it
@@ -661,7 +661,7 @@ func _think_sub(u: Unit, dt: float) -> void:
 	var under := u.target == null and player.flight.mode == Flight.Mode.WATER or u.target != null and (u.target as Unit).height < -4.0
 	var y := -34.0 if under or not u.hunting else -3.4 # comes up to fire at things in the sky
 	if not is_nan(u.ground): y = maxf(y, minf(u.ground + 14.0, -3.4))
-	_sail(u, dt, 11.0, y)
+	_sail(u, dt, float(u.spec.get("drive", 11.0)), y)
 	if not u.hunting: return
 	var rel := place_of(u.target) - u.pos
 	var far := rel.length()
@@ -743,6 +743,7 @@ func _step_rounds(dt: float, moved: Vector3) -> void:
 			var c := Geometry3D.get_closest_point_to_segment(mine, a - moved, b)
 			if c.distance_to(mine) < 5.5:
 				fx.boom("hit", c, 0.8)
+				if r[3] == Unit.Team.POLICE: player.law.hit_at = clock
 				player.hurt(r[4], a)
 				continue
 			if r.size() == 7 and c.distance_to(mine) < 17.0 and Galaxy.has("graze"): # a near miss, counted once
@@ -875,7 +876,9 @@ func _shoot_missile() -> void:
 		m.bait = me() + player.aim * 6000.0
 	if f.mode == Flight.Mode.WATER:
 		m.wet = true
-		m.top = maxf(95.0, f.vel.length() + 50.0)
+		m.top = maxf(150.0, f.vel.length() + 80.0)
+		m.agile = 3.0
+		m.hurt = 115.0
 	if player.net: player.net.missile(m)
 
 
@@ -939,7 +942,7 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 		else: m.bait -= moved
 		var rel := goal - m.pos
 		var far := rel.length()
-		var speed := move_toward(m.vel.length(), m.top, (m.push if not m.wet else 40.0) * dt)
+		var speed := move_toward(m.vel.length(), m.top, (m.push if not m.wet else 90.0 if m.team == Unit.Team.YOU else 40.0) * dt)
 		var tgo := clampf(far / maxf(speed - gv.dot(rel / maxf(far, 1.0)), 60.0), 0.0, 6.0)
 		var want := (rel + gv * tgo * 0.85).normalized()
 		var way := m.vel.normalized()
@@ -957,10 +960,18 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 		if close < size and (m.age > 0.35 or not m.at_you):
 			bang = true
 			if not m.fooled:
-				if m.at_you: player.hurt(m.hurt, m.pos)
+				if m.at_you:
+					if m.team == Unit.Team.POLICE: player.law.hit_at = clock
+					player.hurt(m.hurt, m.pos)
 				elif not (m.target as Unit).remote and m.hurt > 0.0: hurt_unit(m.target, m.hurt, m.team)
 		if m.team == Unit.Team.YOU and m.fooled and not m.copy and hits(a, m.pos, m.team, m.hurt, 0.0, not m.wing): bang = true
-		if not m.wet and m.pos.y < player.flight.water - 1.0 and player.flight.ground < 0.0: bang = true
+		if not m.wet and m.pos.y < player.flight.water - 1.0 and player.flight.ground < 0.0:
+			if m.team == Unit.Team.YOU and not m.fooled and m.target and (m.target as Unit).spec.move in ["sea", "deep"]: # dives in and goes on as a torpedo
+				m.wet = true
+				m.top = 150.0
+				m.hurt = maxf(m.hurt, 115.0) if m.hurt > 0.0 else 0.0
+				fx.boom("splash", m.pos, 0.9)
+			else: bang = true
 		if m.wet and m.pos.y > player.flight.water: m.vel.y = minf(m.vel.y, -4.0)
 		if m.age > 0.6 and player.flight.ground > 0.0 and m.pos.length() < 2500.0 and m.pos.y < player.flight.ground - 60.0: bang = true
 		if m.age > 0.4 and (big and big.stops(m.pos) or beast and beast.stops(m.pos) or warden and warden.stops(m.pos)): bang = true

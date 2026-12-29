@@ -6,6 +6,7 @@ extends Node3D
 class Car:
 	var slot := 0 # its place in the MultiMesh, which also picks its paint
 	var truck := false
+	var foot := false # a person walking
 	var speed := 25.0
 	var now := 25.0
 	var way := 1.0 # along the road or against it
@@ -45,11 +46,11 @@ class Airship:
 const ROAD := 64 # cars on the skyway near you
 const TOWN := 40
 const TRUCKS := 22
+const WALKERS := 110
 const FAR := 2300.0
 const GONE := 26.0 # seconds until a wrecked car is replaced
 const SHIP_LONG := 74.0
 const SHIP_WIDE := 17.0
-const STOLEN_PAY := 60
 
 var player: Player
 var cars: Array[Car] = []
@@ -61,6 +62,7 @@ var _stolen_in := 120.0
 var _stolen_for := 0.0
 var _mm := MultiMesh.new()
 var _tm := MultiMesh.new()
+var _pm := MultiMesh.new()
 var _town: Campaign.Site
 var _grid := {} # corner -> corners next to it
 var _cells := {} # where everything is, for shots
@@ -102,6 +104,24 @@ func setup(p: Player) -> void:
 		c.speed = _rng.randf_range(20.0, 25.0) if i < 16 else _rng.randf_range(8.0, 11.0)
 		if i < 16: cars.append(c)
 		else: town_cars.append(c)
+	_pm.transform_format = MultiMesh.TRANSFORM_3D
+	_pm.use_custom_data = true
+	_pm.mesh = _person()
+	_pm.instance_count = WALKERS
+	var pn := MultiMeshInstance3D.new()
+	pn.multimesh = _pm
+	pn.custom_aabb = AABB(Vector3(-4000, -2000, -4000), Vector3(8000, 4000, 8000))
+	add_child(pn)
+	for i in WALKERS:
+		var c := Car.new()
+		c.slot = i
+		c.foot = true
+		c.hp = 1.0
+		c.speed = _rng.randf_range(1.1, 1.9)
+		c.lane = 1.0 if i % 2 else -1.0
+		_pm.set_instance_transform(i, NOWHERE)
+		_pm.set_instance_custom_data(i, Color(_rng.randf(), _rng.randf(), _rng.randf(), c.speed))
+		town_cars.append(c)
 	_make_red(b)
 	_make_balloons()
 	_make_ships()
@@ -125,6 +145,40 @@ func _make_red(b: Builder) -> void:
 	ball.radius = 0.5
 	ball.height = 1.0
 	add_child(_red)
+
+
+## A small walking figure, 1.75 m tall. COLOR: r = legs, g = skin, b = which leg. The shader swings the legs.
+func _person() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var part := func(at: Vector3, r0: float, r1: float, tall: float, col: Color) -> void:
+		for i in 7:
+			var a := TAU * i / 7.0
+			var b := TAU * (i + 1) / 7.0
+			var p := [Vector3(cos(a) * r0, 0, sin(a) * r0 * 0.7), Vector3(cos(b) * r0, 0, sin(b) * r0 * 0.7), Vector3(cos(b) * r1, tall, sin(b) * r1 * 0.7), Vector3(cos(a) * r1, tall, sin(a) * r1 * 0.7)]
+			for k: int in [0, 1, 2, 0, 2, 3]:
+				st.set_color(col)
+				st.set_normal(Vector3(p[k].x, 0.02, p[k].z).normalized())
+				st.add_vertex(at + p[k])
+			for k: int in [3, 2]:
+				st.set_color(col)
+				st.set_normal(Vector3.UP)
+				st.add_vertex(at + p[k])
+			st.set_color(col)
+			st.set_normal(Vector3.UP)
+			st.add_vertex(at + Vector3(0, tall * 1.03, 0))
+	part.call(Vector3(-0.10, 0, 0), 0.07, 0.10, 0.85, Color(1, 0, 0))
+	part.call(Vector3(0.10, 0, 0), 0.07, 0.10, 0.85, Color(1, 0, 1))
+	part.call(Vector3(0, 0.80, 0), 0.17, 0.23, 0.62, Color(0, 0, 0.5))
+	part.call(Vector3(-0.27, 0.78, 0), 0.05, 0.07, 0.60, Color(0, 0, 1))
+	part.call(Vector3(0.27, 0.78, 0), 0.05, 0.07, 0.60, Color(0, 0, 0))
+	part.call(Vector3(0, 1.42, 0), 0.06, 0.12, 0.14, Color(0, 1, 0.5))
+	part.call(Vector3(0, 1.56, 0), 0.12, 0.07, 0.20, Color(0, 1, 0.5))
+	var m := st.commit()
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://src/world/person.gdshader")
+	m.surface_set_material(0, mat)
+	return m
 
 
 # ------------------------------------------------------------------ balloons and airships
@@ -424,33 +478,44 @@ func _place(c: Car, at: Vector3, fwd: Vector3, up: Vector3, gone: float) -> void
 		if gone > 18.0:
 			_hide(c)
 			return
-	if not c.stolen: (_tm if c.truck else _mm).set_instance_transform(c.slot, Transform3D(c.rot, c.pos))
+	if not c.stolen: _many(c).set_instance_transform(c.slot, Transform3D(c.rot, c.pos))
 
 
 func _hide(c: Car) -> void:
-	if not c.stolen: (_tm if c.truck else _mm).set_instance_transform(c.slot, NOWHERE)
+	if not c.stolen: _many(c).set_instance_transform(c.slot, NOWHERE)
+
+
+func _many(c: Car) -> MultiMesh:
+	return _pm if c.foot else _tm if c.truck else _mm
 
 
 func _bump(c: Car, me: Vector3) -> void:
 	if c.dead < 0.0 and player.flight.mode in [Flight.Mode.FLY, Flight.Mode.LANDED] and player.flight.vel.length() > 9.0 and me.distance_squared_to(c.pos) < (30.0 if c.truck else 16.0):
 		_crash(c)
-		player.hurt(14.0, c.pos)
+		if not c.foot: player.hurt(14.0, c.pos)
 
 
 func _crash(c: Car) -> void:
 	c.dead = player.war.clock
 	c.spin = Vector3(_rng.randf_range(-5, 5), _rng.randf_range(-4, 4), _rng.randf_range(-6, 6))
 	var fx := player.war.fx
-	fx.boom("pop", c.pos + Vector3.UP, 1.5 if c.truck else 1.1)
-	fx.blaze(c.pos, 9.0, 0.5)
+	if c.foot: fx.boom("hit", c.pos + Vector3.UP, 0.7) # over they go
+	else:
+		fx.boom("pop", c.pos + Vector3.UP, 1.5 if c.truck else 1.1)
+		fx.blaze(c.pos, 9.0, 0.5)
 	if c.stolen:
-		player.earn(STOLEN_PAY, "Stolen car stopped")
-		player.law._log.append([player.war.clock, STOLEN_PAY, 0.0, Callable()])
-		player.campaign.say("Got it.  The police thank you", 5.0)
+		player.war.missiles_left = 4.0
+		player.war.bombs.left = Bombs.MOST
+		player.flight.fuel = 1.0
+		player.campaign.say("Got it.  The police filled up your missiles, bombs and afterburner", 6.0)
 		return
-	player.law.did(player, "truck" if c.truck else "car", func() -> void:
+	player.law.did(player, "person" if c.foot else "truck" if c.truck else "car", func() -> void:
 		c.dead = -1.0
-		c.hp = 22.0 if c.truck else 10.0, _town if c in town_cars else null)
+		c.hp = _whole(c), _town if c in town_cars else null)
+
+
+static func _whole(c: Car) -> float:
+	return 1.0 if c.foot else 22.0 if c.truck else 10.0
 
 
 # in the towns: corners of the streets, and from each to the next
@@ -499,16 +564,17 @@ func _step_town(dt: float) -> void:
 	if s == null: return
 	var me := player.war.me()
 	var t := s.node.transform
+	var fear := 3.2 if player.law.wanted or player.campaign.raid() else 1.0 # they run
 	for c in town_cars:
 		if c.dead > player.war.clock: c.dead = -1.0
 		var gone := player.war.clock - c.dead if c.dead >= 0.0 else 0.0
 		if gone > GONE:
 			c.dead = -1.0
-			c.hp = 22.0 if c.truck else 10.0
+			c.hp = _whole(c)
 		var a := _corner(s, c.from)
 		var b := _corner(s, c.to)
 		var long := a.distance_to(b)
-		if c.dead < 0.0: c.u += c.speed * dt
+		if c.dead < 0.0: c.u += c.speed * (fear if c.foot else 1.0) * dt
 		if c.u > long:
 			c.u -= long
 			var next: Array = _grid[c.to]
@@ -520,7 +586,7 @@ func _step_town(dt: float) -> void:
 			b = _corner(s, c.to)
 			long = a.distance_to(b)
 		var way := (b - a) / long
-		var p := a + way * c.u + Vector2(-way.y, way.x) * (4.2 if s.city else 1.9)
+		var p := a + way * c.u + Vector2(-way.y, way.x) * ((4.2 if s.city else 1.9) if not c.foot else (10.5 if s.city else 4.9) * c.lane)
 		_place(c, t * Vector3(p.x, 0.32 - p.length_squared() / (2.0 * player.frame.radius), p.y), t.basis * Vector3(way.x, 0, way.y), t.basis.y, gone)
 		_bump(c, me)
 
@@ -546,7 +612,7 @@ func steal() -> void:
 	var mid := _road.cursor * _road.step
 	stolen.way = 1.0 if mid < _road.long * 0.5 else -1.0
 	stolen.u = clampf(mid + stolen.way * 700.0, 20.0, _road.long - 20.0)
-	player.campaign.say("Police radio:  a stolen red car on the skyway.  %d salvage to stop it.  Mind the others" % STOLEN_PAY, 9.0)
+	player.campaign.say("Police radio:  a stolen red car on the skyway.  Stop it and they fill you up.  Mind the others", 9.0)
 	player.war.fx.heard.append(["siren", player.war.me() + Vector3(0, -200, 0), 0.8])
 
 
@@ -589,8 +655,9 @@ func struck(a: Vector3, b: Vector3, much: float, wide := 0.0) -> bool:
 		for c: Car in list:
 			if c.dead >= 0.0: continue
 			var mid := c.pos + Vector3.UP
-			if Geometry3D.get_closest_point_to_segment(mid, a, b).distance_to(mid) < (4.6 if c.truck else 3.0) + wide * 0.5:
+			if Geometry3D.get_closest_point_to_segment(mid, a, b).distance_to(mid) < (4.6 if c.truck else 2.2 if c.foot else 3.0) + wide * 0.5:
 				c.hp -= much
+				if not c.stolen: player.law.harm(player)
 				if c.hp <= 0.0: _crash(c)
 				return true
 	for x in balloons:
@@ -598,6 +665,7 @@ func struck(a: Vector3, b: Vector3, much: float, wide := 0.0) -> bool:
 		var mid := x.pos + Vector3(0, 8.0, 0)
 		if (mid - b).length_squared() < 10000.0 and Geometry3D.get_closest_point_to_segment(mid, a, b).distance_to(mid) < 9.0:
 			x.hp -= much
+			player.law.harm(player)
 			if x.hp <= 0.0: _pop(x)
 			return true
 	for x in ships:
@@ -607,6 +675,7 @@ func struck(a: Vector3, b: Vector3, much: float, wide := 0.0) -> bool:
 		var size := Vector3(SHIP_WIDE, SHIP_WIDE + 2.0, SHIP_LONG)
 		if Geometry3D.get_closest_point_to_segment(Vector3.ZERO, p / size, q / size).length() < 1.0:
 			x.hp -= much
+			player.law.harm(player)
 			if x.hp <= 0.0: _down(x)
 			return true
 	return false
@@ -616,7 +685,7 @@ func struck(a: Vector3, b: Vector3, much: float, wide := 0.0) -> bool:
 func blast(at: Vector3, wide: float) -> void:
 	for list: Array in [town_cars if _town else [], cars if _road else [], [stolen] if stolen else []]:
 		for c: Car in list:
-			if c.dead < 0.0 and c.pos.distance_to(at) < wide * 0.6: _crash(c)
+			if c.dead < 0.0 and c.pos.y > -1e5 and c.pos.distance_to(at) < wide * 0.6: _crash(c)
 	for x in balloons: if x.dead < 0.0 and x.node.visible and x.pos.distance_to(at) < wide: _pop(x)
 
 
