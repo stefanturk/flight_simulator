@@ -15,6 +15,7 @@ const KINDS := {
 	"tank": {"hp": 55.0, "r": 3.6, "half": 2.0, "move": "land", "say": "Tank", "muzzle": 6.6, "gun": 1.75},
 	"launcher": {"hp": 50.0, "r": 4.2, "half": 0.0, "move": "still", "say": "Launcher", "muzzle": 2.6, "gun": 2.7},
 	"artillery": {"hp": 75.0, "r": 5.0, "half": 2.0, "move": "still", "say": "Artillery", "muzzle": 15.0, "gun": 2.6},
+	"siege": {"hp": 210.0, "r": 11.0, "half": 3.0, "move": "still", "say": "Siege gun", "model": "artillery", "scale": 2.6, "muzzle": 15.0, "gun": 2.6},
 	"gunboat": {"hp": 130.0, "r": 5.5, "half": 19.0, "move": "sea", "say": "Gunboat", "muzzle": 6.5, "gun": 3.8},
 	"friend": {"hp": 100.0, "r": 5.5, "half": 3.0, "move": "friend", "say": "Friend"},
 	"generator": {"hp": 110.0, "r": 12.0, "half": 0.0, "move": "fixed", "say": "Shield generator"},

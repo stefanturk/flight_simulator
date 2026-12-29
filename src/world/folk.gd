@@ -80,7 +80,8 @@ func setup(p: Player) -> void:
 	_rng.seed = p.campaign.world_seed * 13 + 1
 	_stolen_in = _rng.randf_range(80.0, 150.0)
 	var b := p.campaign.builder
-	for x: Array in [[_mm, b.car(true), ROAD + TOWN], [_tm, b.truck(), TRUCKS]]:
+	var hover := p.campaign.culture.style in Culture.PODS
+	for x: Array in [[_mm, p.campaign.culture.pod() if hover else b.car(true), ROAD + TOWN], [_tm, b.truck(), TRUCKS]]:
 		var mm: MultiMesh = x[0]
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = x[1]
@@ -187,7 +188,7 @@ func _make_balloons() -> void:
 	_balloon_mat.shader = load("res://src/world/balloon.gdshader")
 	var mesh := _balloon()
 	for s in player.campaign.sites:
-		if s.kind != "base": continue
+		if s.kind != "base" or s.form == "sunken": continue
 		for i in _rng.randi_range(4, 6):
 			var x := Balloon.new()
 			var a := _rng.randf() * TAU
@@ -545,7 +546,7 @@ func _step_town(dt: float) -> void:
 	var best := 3800.0
 	var s: Campaign.Site = null
 	for x in player.campaign.sites:
-		if x.kind != "base" or x.node == null: continue
+		if x.kind != "base" or x.node == null or x.form == "sunken": continue
 		var d := x.node.position.length()
 		if d < best:
 			best = d

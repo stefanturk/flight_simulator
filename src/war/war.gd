@@ -598,6 +598,7 @@ func _think_land(u: Unit, dt: float) -> void:
 			u.aim_gun((rel2 + Vector3(0, far * 0.12, 0)).normalized(), dt, 0.9)
 			_try_missile(u, rel2, far, dt, 11.0)
 		"artillery": _flak(u, dt, 3600.0, 2.4)
+		"siege": _flak(u, dt, 6500.0, 3.4, 40.0, 6.5) # you see these shells coming, and should
 
 
 ## Guns bolted to the great ship.
@@ -613,7 +614,7 @@ func _think_fixed(u: Unit, dt: float) -> void:
 
 
 ## Big guns: shells timed to burst where you are going to be.
-func _flak(u: Unit, dt: float, reach: float, every: float) -> void:
+func _flak(u: Unit, dt: float, reach: float, every: float, hard := 22.0, size := 3.0) -> void:
 	var from := u.muzzle()
 	var aim := _lead(from, Vector3.ZERO, u.target, 620.0)
 	var off := u.aim_gun(aim.normalized(), dt, 0.55)
@@ -622,8 +623,8 @@ func _flak(u: Unit, dt: float, reach: float, every: float) -> void:
 	u.wait_gun = every * randf_range(0.8, 1.3)
 	var miss := 0.014 / skill
 	var d := (aim.normalized() + Vector3(randfn(0, miss), randfn(0, miss), randfn(0, miss))).normalized()
-	_fire(from, d * 620.0, u.team, 22.0, aim.length() / 620.0 * randf_range(0.95, 1.03), 3.0)
-	fx.boom("flak", from, 0.7)
+	_fire(from, d * 620.0, u.team, hard, aim.length() / 620.0 * randf_range(0.95, 1.03), size)
+	fx.boom("flak", from, size * 0.23)
 
 
 func _sail(u: Unit, dt: float, speed: float, y: float) -> void:
@@ -706,6 +707,9 @@ func hits(a: Vector3, b: Vector3, team: int, much: float, wide := 0.0, yours := 
 			hurt_unit(u, much, team)
 			return true
 	if team == Unit.Team.YOU and player.folk and not by_gun and not by_wing and player.folk.struck(a, b, much, wide):
+		fx.boom("hit", b, 1.0)
+		return true
+	if team == Unit.Team.YOU and player.cable and not by_gun and not by_wing and player.cable.struck(a, b, much):
 		fx.boom("hit", b, 1.0)
 		return true
 	if player.skyway and player.skyway.struck(a, b):
@@ -1086,7 +1090,7 @@ func got_probes(p: PackedFloat32Array, from: int) -> void:
 		if is_instance_valid(_asked[i]) and from + i < p.size():
 			var u: Unit = _asked[i]
 			var first := is_nan(u.ground)
-			u.ground = p[from + i]
+			u.ground = p[from + i] if not (u.site is Campaign.Site and (u.site as Campaign.Site).form == "cloud") else (u.site as Campaign.Site).height
 			if first and u.spec.move in ["land", "still"]: u.set_height(frame, u.ground)
 
 

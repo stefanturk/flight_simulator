@@ -165,11 +165,18 @@ func _find_place(kind: String) -> void:
 		c.serpent = star.serpent
 		c.warden = star.warden
 		c.cities = star.city
+		if star.number > 0 and not star.warden and star.radius > 5000.0:
+			for x: Array in [["cloud", Culture.CLOUD], ["sunken", Culture.SUNKEN], ["peak", Culture.PEAK]]: if star.number in x[1]: c.forms.append(x[0])
 		await c.find_sites()
+		if opts.has("form"): # or beside a special town
+			for i in c.sites.size(): if c.sites[i].form == opts.form: opts["site"] = str(i)
 		if opts.has("site"): # begin beside a stronghold, for pictures and tests
 			var s: Campaign.Site = c.sites[int(opts.site)]
 			var at := c.place(s)
 			frame.advance(at.x, at.z + float(opts.get("back", "1500")), 0.0)
+			at = c.place(s) # once more from close by, where the round ground no longer matters
+			frame.advance(at.x, at.z + float(opts.get("back", "1500")), 0.0)
+			if opts.has("rise"): player.flight.altitude = s.height + float(opts.rise) # metres above the town itself
 			print("  site %s %s, height %.0f" % [s.kind, s.title, s.height])
 		if opts.has("kit"): Galaxy.upgrades = {"gunner": 2, "nimble": 2, "armour": 3, "shield": 2} # for pictures
 		if opts.has("kit"): player.take_gear()
@@ -184,6 +191,12 @@ func _find_place(kind: String) -> void:
 		player.folk = Folk.new()
 		add_child(player.folk)
 		player.folk.setup(player)
+		for s in c.sites:
+			if s.form == "peak":
+				var way := Cableway.new()
+				add_child(way)
+				if await way.setup(player, s): player.cable = way
+				else: way.queue_free()
 		player.fires = Fires.new()
 		add_child(player.fires)
 		player.fires.setup(player)

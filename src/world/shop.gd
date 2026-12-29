@@ -78,9 +78,9 @@ static func rumour(rng: RandomNumberGenerator) -> String:
 ## Call every frame. Opens when you have stopped in a town that is not your enemy.
 func update(p: Player) -> void:
 	var here: Campaign.Site = null
-	if p.campaign and p.flight.mode == Flight.Mode.LANDED and p.flight.vel.length() < 3.0 and not p.flight.faster and not p.flight.backing and p.campaign.raid() == null:
+	if p.campaign and (p.flight.mode == Flight.Mode.LANDED or p.campaign.docked) and p.flight.vel.length() < 3.0 and not p.flight.faster and not p.flight.backing and p.campaign.raid() == null:
 		for s in p.campaign.sites:
-			if p.campaign.mends(s) and (p.campaign.place(s) - p.war.me()).length() < s.pad * 1.25: here = s
+			if p.campaign.mends(s) and (p.campaign.docked == s if s.form == "sunken" or p.campaign.docked else true) and (p.campaign.place(s) - p.war.me()).length() < s.pad * 1.25: here = s
 	if here == site: return
 	site = here
 	note = ""

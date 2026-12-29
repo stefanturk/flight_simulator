@@ -123,6 +123,11 @@ static func make() -> void:
 	for i: int in [18, 3, 14, 23, 27, 9]:
 		stars[i].city = 3 if i in [18, 27] else 1
 		stars[i].clue += ", a world of glass towers" if stars[i].city > 1 else ", a city that never sleeps"
+	for i in range(1, COUNT):
+		if i in [7, 25]: continue
+		if i in Culture.CLOUD: stars[i].clue += ", a town in the clouds"
+		if i in Culture.SUNKEN: stars[i].clue += ", lights under the sea"
+		if i in Culture.PEAK: stars[i].clue += ", big guns on a mountain"
 	stars[18].hour = 17.7
 	stars[27].hour = 6.6
 	# two worlds so small you can lap them in a minute or two

@@ -19,6 +19,7 @@ class Site:
 	var solids: Array = [] # [x, z, radius, height, hp, when it fell or -1, its MultiMesh, number in it, turn and size] in site space
 	var lots := {} # in a city: which building stands on which plot
 	var city := false
+	var form := "" # "", peak, cloud or sunken: where this town stands
 	var paid := 0 # waves already paid for
 	var bridges: Array[Dictionary] = [] # over a city, see high_city.gd
 	var isles: Array = [] # [place, radius, depth]
@@ -45,6 +46,11 @@ var lane := 0.0
 var great := false # the raiders' great ship is here
 var cities := 0 # how many of the towns are great cities
 var downtown: City
+var culture: Culture
+var places: Places
+var forms: Array[String] = [] # special towns of this world
+var on_deck: Site # the cloud city you are over
+var docked: Site # the sunken city you have stopped at
 var serpent := false # a leviathan lives here
 var warden := false # nobody lives here but the Warden
 var _hits := 0
@@ -69,6 +75,8 @@ func setup(p: Player, seed_: int) -> void:
 	accent = Color.from_hsv(rng.randf_range(0.28, 0.85), 0.85, 0.85)
 	paint = Color.from_hsv(rng.randf(), rng.randf_range(0.05, 0.35), rng.randf_range(0.42, 0.62))
 	builder = Builder.new(seed_, accent)
+	culture = Culture.new(builder, Galaxy.now())
+	places = Places.new(culture, frame.radius)
 	war.locals_hostile = rng.randf() < 0.35 and seed_ != 7
 	war.locals_hit.connect(_on_locals_hit)
 	war.unmade.connect(_on_unmade)
@@ -98,11 +106,12 @@ func find_sites() -> void:
 			left -= 1
 	if great: plans.append(["capital", 9.0, 17.0])
 	if serpent: plans.append(["beast", 6.0, 20.0])
+	for f in forms: plans.append([f, 9.0, 24.0]) # always last, so the older places stay where they were
 	for plan: Array in plans:
 		var best := -1e9
 		var pick: Site = null
-		var wide := 2.4 if plan[0] == "city" else 1.0
-		var town: bool = plan[0] in ["base", "city"]
+		var wide: float = {"city": 2.4, "peak": 2.8}.get(plan[0], 1.0)
+		var town: bool = plan[0] in ["base", "city", "peak", "cloud", "sunken"]
 		for round_no in 6:
 			var ask := PackedVector3Array()
 			var spots := []
@@ -128,7 +137,10 @@ func find_sites() -> void:
 					high = maxf(high, h[i * 6 + j])
 					sum += h[i * 6 + j] / 6.0
 				var score := -absf(high - low)
-				if town and (low < 12.0 or high > terrain.mountain_height * 0.45): score -= 5000.0
+				if plan[0] in ["base", "city"] and (low < 12.0 or high > terrain.mountain_height * 0.45): score -= 5000.0
+				if plan[0] == "peak": score = minf(h[i * 6], terrain.mountain_height * 0.8) * 0.35 + (h[i * 6] - sum) * 0.8 - (5000.0 if h[i * 6] < 120.0 else 0.0) # a top, with the land falling away from it
+				if plan[0] == "cloud": score = -maxf(high, 0.0) * 0.05
+				if plan[0] == "sunken": score = -absf(high + 82.0) - (high - low) * 0.4 - (5000.0 if high > -45.0 or low < -260.0 else 0.0)
 				if plan[0] == "port" and high > -30.0: score -= 5000.0 + high
 				if plan[0] == "beast": # wide, deep water
 					score = minf(-high, 160.0) - (9000.0 if high > -45.0 else 0.0)
@@ -143,15 +155,18 @@ func find_sites() -> void:
 					pick.kind = "base" if town else plan[0]
 					pick.city = plan[0] == "city"
 					if pick.city: pick.pad = City.PAD
+					if plan[0] in ["peak", "cloud", "sunken"]: pick.form = plan[0]
 					pick.dir = spots[i].duplicate()
-					pick.height = maxf(sum, 6.0) if town else (maxf(high, 0.0) + 1100.0 if plan[0] == "capital" else (maxf(high, 0.0) + 1700.0 if plan[0] == "warden" else 0.0))
+					pick.height = (sum if plan[0] == "sunken" else maxf(high, 0.0) + 1450.0 if plan[0] == "cloud" else lerpf(h[i * 6], sum, 0.2) if plan[0] == "peak" else maxf(sum, 6.0)) if town else (maxf(high, 0.0) + 1100.0 if plan[0] == "capital" else (maxf(high, 0.0) + 1700.0 if plan[0] == "warden" else 0.0))
+			if pick.form == "sunken": pick.height = minf(pick.height, -50.0)
+			if plan[0] == "peak" and round_no < 5: continue # look everywhere for the best one
 			if best > (-90.0 if plan[0] == "city" else -30.0): break
 		if pick and best > -4000.0:
 			pick.title = "The Warden" if pick.kind == "warden" else ("Dreadnought " if pick.kind == "capital" else ("Leviathan " if pick.kind == "beast" else "")) + make_name(rng)
 			sites.append(pick)
 	var pads := []
 	for s in sites:
-		if s.kind == "base": pads.append([Vector3(s.dir[0], s.dir[1], s.dir[2]), s.pad, s.height])
+		if s.kind == "base" and s.form != "cloud": pads.append([Vector3(s.dir[0], s.dir[1], s.dir[2]), s.pad, s.height])
 	terrain.set_pads(pads)
 
 
@@ -201,6 +216,10 @@ func _build(s: Site) -> void:
 		downtown.build(s, rng, frame.radius)
 		_runway(s)
 		return
+	if s.form == "sunken":
+		places.sunken(s, rng)
+		return
+	if s.form == "cloud": places.platform(s)
 	if town == null: town = Town.new(builder, world_seed, frame.radius)
 	town.build(s, rng)
 	_runway(s)
@@ -224,6 +243,36 @@ static func tough(o: Array) -> float:
 
 static func fall_time(o: Array) -> float:
 	return clampf(FALL_TIME * sqrt(float(o[3]) / 130.0), 2.5, 9.0)
+
+
+## A cloud city is your ground while you are over it. Call before the ship moves.
+func hold(p: Player) -> void:
+	var f := p.flight
+	if on_deck and f.mode != Flight.Mode.WRECKED: f.ground = p._bare
+	on_deck = null
+	for s in sites:
+		if s.form != "cloud": continue
+		var l := (frame.basis() * _axes(s)).transposed() * (war.me() - place(s))
+		var d := Vector2(l.x, l.z).length()
+		if d > Places.DECK + 40.0 or l.y > 3000.0 or l.y < -Places.DEEP - 60.0: continue
+		var over := f.altitude - s.height
+		if d < Places.DECK and over > -4.0:
+			on_deck = s
+			f.ground = s.height
+			f.ground_normal = Vector3.UP
+			p._cam_ground = s.height
+		elif f.mode != Flight.Mode.WRECKED and over <= -4.0 and over > -Places.DEEP and d < Places.hull(over) + 2.0: f.wreck("Hit a city from below")
+
+
+## Stop over the great dome of a sunken city and you are docked, as good as landed.
+func _dock(s: Site, p: Vector3, dt: float) -> void:
+	var f := player.flight
+	var d := p - war.me()
+	if d.length() < 3500.0 and f.altitude < 60.0: player.law.sunken = true
+	if f.mode != Flight.Mode.WATER or f.faster or Vector2(d.x, d.z).length() > 105.0: return
+	if f.vel.length() > 16.0 or not mends(s) and s.state != "clear": return
+	docked = s
+	f.vel *= exp(-3.0 * dt)
 
 
 ## The buildings that a line on the ground could touch.
@@ -416,11 +465,24 @@ func _wake(s: Site) -> void:
 		return u
 	match s.kind:
 		"base":
-			for i in 2 + rank / 2: put.call("tank", -90.0 + i * 180.0, 380.0, 0.0, 1)
-			put.call("launcher", 75.0, -285.0, 0.0, 1)
-			if rank >= 2: put.call("launcher", -75.0, 290.0, 0.0, 1)
-			put.call("artillery", -80.0, -270.0, 0.0, 1)
-			for i in 1 + rank / 2: put.call("fighter", 400.0 * i, 300.0, 520.0 + i * 60.0, 1)
+			if s.form == "sunken":
+				for i in 2: put.call("submarine", -260.0 + i * 520.0, 120.0, -s.height - 30.0, 1)
+				for i in 2: put.call("gunboat", 0.0, -330.0 + i * 660.0, -s.height, 1)
+				_tag(s)
+				if war.locals_hostile: say("%s  is hostile.  It lies under the water" % s.title)
+				if player.net: player.net.site_event("wake", rank)
+				return
+			if s.form == "cloud":
+				for i in 2: put.call("launcher", -300.0 + i * 600.0, 110.0, 0.0, 1)
+				put.call("artillery", -300.0, -90.0, 0.0, 1)
+				for i in 3: put.call("fighter", 500.0 * (i - 1), 420.0, 160.0 + i * 60.0, 1)
+			if s.form == "peak":
+				for i in 2: put.call("siege", -302.0 + i * 604.0, 60.0 - i * 150.0, 0.0, 1)
+			if s.form != "cloud": for i in 2 + rank / 2: put.call("tank", -90.0 + i * 180.0, 380.0, 0.0, 1)
+			if s.form != "cloud": put.call("launcher", 75.0, -285.0, 0.0, 1)
+			if s.form == "" and rank >= 2: put.call("launcher", -75.0, 290.0, 0.0, 1)
+			if s.form == "": put.call("artillery", -80.0, -270.0, 0.0, 1)
+			if s.form != "cloud": for i in 1 + mini(rank, 4) / 2: put.call("fighter", 400.0 * i, 300.0, 520.0 + i * 60.0, 1)
 		"port":
 			for i in 2: put.call("gunboat", -350.0 + i * 700.0, 0.0, 0.0, 1)
 			put.call("submarine", 0.0, 350.0, -20.0, 1)
@@ -485,7 +547,14 @@ func _raid(s: Site) -> void:
 	for i in many:
 		var heavy := i >= many - (s.wave - 1 if rank > 0 else int(s.wave == WAVES))
 		var p := from + across * (i - (many - 1) * 0.5) * 350.0
-		var u := war.add("heavy" if heavy else "fighter", Unit.Team.RAIDERS, _spot(s, p.x, p.z, 750.0 + i * 70.0), Vector3(0, 0, 1), RAIDER, RAIDER_GLOW)
+		var kind := "heavy" if heavy else "fighter"
+		var up := 750.0 + i * 70.0
+		if s.form == "sunken": # they come by sea
+			kind = "gunboat" if i % 2 else "submarine"
+			p *= 0.45
+			up = -s.height - (0.0 if i % 2 else 25.0)
+		elif s.form == "cloud": up = 60.0 + i * 70.0
+		var u := war.add(kind, Unit.Team.RAIDERS, _spot(s, p.x, p.z, up), Vector3(0, 0, 1), RAIDER, RAIDER_GLOW)
 		u.site = s
 		u.wave = s.wave
 		u.tag = rank * 100 + 50 + (s.wave - 1) * 10 + i
@@ -503,6 +572,7 @@ func _friend_far(p: Vector3) -> float: # how far your friend is from a place
 
 
 func _landed(s: Site, far: float, p: Vector3) -> bool:
+	if s.form == "sunken": return docked == s
 	if player.flight.mode == Flight.Mode.LANDED and far < s.pad * 1.25 and player.flight.vel.length() < 12.0: return true
 	return _friend_far(p) < s.pad * 1.25 and player.net.friend.copy_mode == Flight.Mode.LANDED and player.net.friend.vel.length() < 12.0
 
@@ -671,9 +741,13 @@ func update(dt: float) -> void:
 	var sun_up := player.sun_height
 	builder.material.set_shader_parameter(&"night", smoothstep(0.16, -0.06, sun_up))
 	if downtown: downtown.update(dt, smoothstep(0.30, 0.0, sun_up))
+	culture.mat.set_shader_parameter(&"night", smoothstep(0.16, -0.06, sun_up))
 	var b := frame.basis()
+	docked = null
+	player.law.sunken = false
 	for s in sites:
 		var p := place(s)
+		if s.form == "sunken": _dock(s, p, dt)
 		var far := (p - war.me()).length()
 		if far < NEAR * 1.5 and s.node == null: _build(s)
 		if s.node:
@@ -686,7 +760,7 @@ func update(dt: float) -> void:
 		if s.boss:
 			s.boss.transform = Transform3D(b * _axes(s), p)
 			if dt > 0.0: s.boss.step(dt)
-		if far < s.pad * 1.25 and mends(s) and player.flight.mode == Flight.Mode.LANDED and player.flight.vel.length() < 12.0: player.repair(dt * 5.0) # nothing left to 100 takes 20 seconds
+		if far < s.pad * 1.25 and mends(s) and (docked == s or player.flight.mode == Flight.Mode.LANDED and s.form != "sunken") and player.flight.vel.length() < 12.0: player.repair(dt * 5.0) # nothing left to 100 takes 20 seconds
 		if s.state == "won" or s.state == "friend": continue
 		if player.net and player.net.guest(): continue # the host runs the fights
 		var alone := far
@@ -711,7 +785,7 @@ func update(dt: float) -> void:
 		if beaten and s.state == "busy":
 			s.state = "clear"
 			if s.wave > 0: _pay_wave(s, s.wave)
-			if s.kind == "base": say("%s  is open.  Land there to take it" % s.title if war.locals_hostile else "The raid is over.  Land at  %s  to make friends" % s.title, 9.0)
+			if s.kind == "base": say("%s  is open.  %s to take it" % [s.title, "Dive, and stop over the great dome" if s.form == "sunken" else "Land there"] if war.locals_hostile else ("The raid is over.  Dive to  %s,  and stop over the great dome" if s.form == "sunken" else "The raid is over.  Land at  %s  to make friends") % s.title, 9.0)
 		elif not beaten and s.state == "clear": s.state = "busy" # after going back in time
 		if s.state == "clear" and (s.kind != "base" or _landed(s, alone, p)):
 			var friendly := not war.locals_hostile

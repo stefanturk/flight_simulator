@@ -38,7 +38,7 @@ var _b: Builder
 func setup(c: Campaign) -> void:
 	frame = c.frame
 	_b = c.builder
-	var towns := c.sites.filter(func(s: Campaign.Site) -> bool: return s.kind == "base")
+	var towns := c.sites.filter(func(s: Campaign.Site) -> bool: return s.kind == "base" and s.form == "")
 	if towns.size() < 2: return
 	var linked := [towns.pop_front()]
 	while not towns.is_empty():

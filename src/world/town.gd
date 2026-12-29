@@ -15,6 +15,7 @@ var tree_card: ArrayMesh
 var tree_mat: ShaderMaterial
 var tree_kinds := [5.0, 6.0, 7.0, 8.0]
 var _lamp: ArrayMesh
+var mat: ShaderMaterial # of the buildings, when they are not the ordinary kind
 var _car: ArrayMesh
 
 
@@ -23,6 +24,13 @@ func _init(builder: Builder, _world_seed: int, r: float) -> void:
 	radius = r
 	kits = {"tower": [b.tower(), b.tower(), b.tower()], "flats": [b.flats(), b.flats(), b.flats()], "house": [b.house(), b.house(), b.house(), b.house()],
 		"hangar": [b.hangar(), b.hangar()], "dome": [b.dome()], "tanks": [b.tanks()], "mast": [b.mast()]}
+	var culture := Culture.new(b, Galaxy.now())
+	if culture.style != "old":
+		var rng := RandomNumberGenerator.new()
+		rng.seed = Galaxy.now().seed_ + 3
+		for k: String in ["tower", "flats", "house"]:
+			for i in kits[k].size(): kits[k][i] = culture.building(k, rng)
+		mat = culture.mat
 	_lamp = b.lamp()
 	_car = b.car()
 	var star := Galaxy.now()

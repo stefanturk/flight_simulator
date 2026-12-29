@@ -67,7 +67,7 @@ func burning(s: Campaign.Site, n: int) -> bool:
 ## Sets a building alight. False if it cannot burn, or enough burns already.
 func light(s: Campaign.Site, n: int) -> bool:
 	var o: Array = s.solids[n]
-	if o[5] >= 0.0 or o[6] == null or fires.size() >= MOST or burning(s, n): return false
+	if s.form == "sunken" or o[5] >= 0.0 or o[6] == null or fires.size() >= MOST or burning(s, n): return false
 	if fires.is_empty(): saved = 0
 	var f := Fire.new()
 	f.site = s

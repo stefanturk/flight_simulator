@@ -69,6 +69,7 @@ var skyway: Skyway
 var folk: Folk
 var law := Law.new()
 var fires: Fires
+var cable: Cableway
 var lift: SpaceLift
 var secrets: Secrets
 var _bare := -1e9 # the ground without the skyway on it
@@ -177,8 +178,9 @@ func step(delta: float) -> void:
 	else:
 		_read_keys(delta)
 	_read_ground()
+	if campaign: campaign.hold(self)
 	if skyway: # the road is your ground while you are over it
-		if skyway.on_it and flight.mode != Flight.Mode.WRECKED: flight.ground = _bare
+		if skyway.on_it and flight.mode != Flight.Mode.WRECKED and not (campaign and campaign.on_deck): flight.ground = _bare
 		skyway.hold(self)
 	flight.water = ocean.get_wave_height(Vector3.ZERO)
 	ship.daylight = clampf(0.12 + sun_height * 5.0, 0.12, 1.0)
@@ -231,6 +233,7 @@ func step(delta: float) -> void:
 	if folk: folk.update(delta, self)
 	if lift: lift.update(delta, self)
 	if fires: fires.update(delta, moved)
+	if cable: cable.update(delta)
 	law.update(delta, self)
 	shop.update(self)
 	earned_for = maxf(earned_for - delta, 0.0)
@@ -330,6 +333,7 @@ func _salvage(u: Unit, by_you: bool) -> void:
 
 ## Parked and not shooting: nobody aims at you.
 func resting() -> bool:
+	if campaign and campaign.docked and time - _shot_at > 8.0: return true
 	return flight.mode == Flight.Mode.LANDED and flight.vel.length() < 14.0 and time - _shot_at > 8.0
 
 

@@ -168,7 +168,7 @@ func _battle(s: Vector2, k: float) -> void:
 	if cam:
 		var g := cam.goal()
 		if g:
-			var gp := cam.place(g) + Vector3(0, 260.0 if g.kind == "base" else ({"port": 120.0, "capital": 240.0, "beast": 260.0, "warden": 0.0}.get(g.kind, 1500.0)), 0)
+			var gp := cam.place(g) + Vector3(0, (20.0 if g.form == "sunken" else 260.0) if g.kind == "base" else ({"port": 120.0, "capital": 240.0, "beast": 260.0, "warden": 0.0}.get(g.kind, 1500.0)), 0)
 			var gc := _on_screen(gp, s)
 			var away := (cam.place(g) - war.me()).length()
 			var tone := Color(1, 0.86, 0.5, 0.9)
@@ -399,6 +399,8 @@ func _draw() -> void:
 	var say := ""
 	if f.mode == Flight.Mode.LANDED:
 		say = "A / D  choose        Space  buy        Shift  take off        Control  back up" if player.shop.site else ("Backing up.  A / D  turn" if f.backing else "Landed.  Shift  take off        Control  back up")
+	elif player.campaign and player.campaign.docked:
+		say = "A / D  choose        Space  buy        Shift  leave the dock" if player.shop.site else "Docked.   Shift  leave"
 	elif f.cruising:
 		say = "Cruise"
 	elif f.gear_down and f.altitude - f.ground < 170.0 and player.rewinding <= 0.0: # talks you down

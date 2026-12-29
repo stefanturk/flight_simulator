@@ -9,7 +9,6 @@ const HEAT := {"person": 0.12, "car": 0.3, "truck": 0.3, "flyer": 0.3, "balloon"
 const PLANES := [0, 1, 2, 3, 4, 6] # by stars
 const GROUND := [0, 0, 1, 2, 3, 4] # tanks where there is land below you, boats where there is sea
 const MOST := 5.3
-const BLUE := Color(0.12, 0.35, 1.0)
 
 var heat := 0.0
 var wanted := false
@@ -141,7 +140,7 @@ func _send_low(p: Player, n: int) -> void:
 
 func _put(p: Player, kind: String, at: Vector3, way: Vector3) -> Unit:
 	var d := p.frame.dir_to_planet(at + Vector3(0, p.frame.radius, 0))
-	var u := p.war.add(kind, Unit.Team.POLICE, [float(d.x), float(d.y), float(d.z)], way, Color(0.62, 0.64, 0.67), BLUE)
+	var u := p.war.add(kind, Unit.Team.POLICE, [float(d.x), float(d.y), float(d.z)], way, Color(0.62, 0.64, 0.67), Culture.police(Galaxy.here))
 	police.append(u)
 	return u
 
