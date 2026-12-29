@@ -45,7 +45,6 @@ func key(code: Key) -> void:
 			asking = false
 			pick = 1
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
-			player.sound.chime(4)
 			match String(items()[pick]):
 				"New game" when Galaxy.saved():
 					asking = true
@@ -60,7 +59,6 @@ func key(code: Key) -> void:
 
 func _move(by: int) -> void:
 	pick = posmod(pick + by, items().size())
-	player.sound.chime(1)
 
 
 # ------------------------------------------------------------------ the plane on the runway
@@ -121,7 +119,7 @@ func step(dt: float) -> void:
 	if p.landmarks: p.landmarks.update(p)
 	if p.sky_life: p.sky_life.update(dt, p)
 	if p.weather: p.weather.update(dt, Vector3.ZERO)
-	p.sound.update(dt)
+	p.war.fx.heard.clear() # the main screen makes no sound at all
 	if not gone:
 		var go := Vector2(Input.get_axis(&"ui_left", &"ui_right"), 0.0)
 		for x: Array in [[KEY_A, Vector2.LEFT], [KEY_D, Vector2.RIGHT], [KEY_W, Vector2.UP], [KEY_S, Vector2.DOWN]]:

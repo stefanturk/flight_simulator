@@ -148,7 +148,7 @@ func begin(w: Dictionary) -> void:
 	_busy = false
 	if w.kind == "sneak": campaign.say("%s has launched a sneak attack on  %s" % [called(ATTACK), town.title if town else Galaxy.now().title], 9.0)
 	else: campaign.say("%s and %s are at war here.  Follow the crossed swords" % [called(HOLD), called(ATTACK)], 9.0)
-	player.war.fx.heard.append(["siren", player.war.me() + Vector3(0, 0, -400), 0.7])
+	player.war.fx.heard.append(["airraid", player.war.me() + Vector3(0, 0, -400), 0.7])
 
 
 func frame_dir() -> Vector3:

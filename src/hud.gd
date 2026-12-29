@@ -71,6 +71,7 @@ func _battle(s: Vector2, k: float) -> void:
 	for u in war.units:
 		if not u.alive or u.falling >= 0.0: continue
 		var foe := war.hostile(0, u.team)
+		if foe and u.hidden and u != war.mark: continue # behind a mountain you do not see it either; the radar may
 		var far := u.pos.distance_to(war.me())
 		if far > 6500.0: continue
 		var c := _on_screen(u.pos, s)
@@ -102,12 +103,13 @@ func _battle(s: Vector2, k: float) -> void:
 		elif foe and c.x < 0.0 and far < 2600.0 and u.hunting and u.target == null: # someone behind or beside you
 			_edge(u.pos, s, k, Color(col, 0.7), 9.0)
 	# which way to turn: the one you have marked, or else the nearest enemy
-	var next := war.mark if war.mark else war.nearest_foe()
+	var next := war.mark if war.mark else war.nearest_foe(9000.0, true)
+	if next == null: next = war.nearest_foe() # nobody in sight: which way to look
 	if next:
 		var nc := _on_screen(next.pos, s)
 		if nc.x < 0.0 or not Rect2(Vector2.ZERO, s).has_point(nc):
 			_edge(next.pos, s, k, Color(FOE, 0.95), 15.0, 0.28)
-		elif next != war.mark:
+		elif next != war.mark and not next.hidden:
 			draw_arc(nc, 24 * k, 0, TAU, 28, Color(FOE, 0.8), 1.8 * k, true)
 			var gap := next.pos.distance_to(war.me())
 			_text(nc + Vector2(-170 * k, 48 * k), "%s  %.1f km    %s" % [next.spec.say, gap / 1000.0, "get closer to lock" if gap > War.LOCK_FAR else "point at it to lock"], int(17 * k), 0.8, HORIZONTAL_ALIGNMENT_CENTER, 340 * k)

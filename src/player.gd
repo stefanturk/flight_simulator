@@ -92,6 +92,7 @@ var _torn: Wreck
 var _probe_round: Array = []
 var _probe_piece: Array = []
 var _probe_war := 0
+var _probe_sight := 0
 var _probe_land := 0
 var _probe_sky := 0
 var _probe_air := 0
@@ -110,6 +111,8 @@ func _ready() -> void:
 	war.killed.connect(_salvage)
 	guns.war = war
 	sound.war = war
+	sound.world.war = war
+	sound.world.player = self
 	take_gear()
 	_look = flight.basis
 	_start_up = frame.up_dir()
@@ -160,7 +163,7 @@ func _read_keys(dt: float) -> void:
 	# a tap is one roll; keep holding and it keeps rolling
 	var r := _held(KEY_RIGHT) - _held(KEY_LEFT)
 	_roll_held = _roll_held + dt if r != 0.0 else 0.0
-	flight.roll = r if _roll_held > 0.45 and flight.spin_dir == 0.0 else 0.0
+	flight.roll = r if _roll_held > 0.7 and flight.spin_dir == 0.0 else 0.0
 	flight.slide = r
 	if flight.hovering: flight.roll = 0.0
 	flight.faster = _held(KEY_UP) > 0.0
@@ -619,6 +622,7 @@ func _step_rewind(dt: float) -> void:
 	_set_state(_replay[int(k * (_replay.size() - 1))])
 	flight.events.clear()
 	ship.update(dt)
+	war.slid = Vector3.ZERO
 	sound.update(dt)
 	look_yaw = 0.0
 	look_pitch = 0.0
@@ -727,7 +731,9 @@ func _ask_ground() -> void:
 			ask.append(_dir_at(r[0].x + r[1].x * 0.05, r[0].z + r[1].z * 0.05))
 			_probe_round.append(r)
 	_probe_war = ask.size()
-	ask.append_array(PackedVector3Array(war.wanted_probes(PlanetTerrain.PROBES - ask.size())))
+	ask.append_array(PackedVector3Array(war.wanted_probes(PlanetTerrain.PROBES - ask.size() - War.LOOKS - 8)))
+	_probe_sight = ask.size()
+	ask.append_array(war.sight_probes())
 	_probe_sky = ask.size()
 	if sky_life: ask.append_array(PackedVector3Array(sky_life.wanted_probes(mini(7, PlanetTerrain.PROBES - ask.size()))))
 	_probe_air = ask.size()
@@ -751,6 +757,7 @@ func _read_ground() -> void:
 		flight.ground_normal = Vector3(p[0] - p[1], 6.0, p[0] - p[2]).normalized()
 	_cam_ground = p[3]
 	if _probe_war > 0: war.got_probes(p, _probe_war)
+	if _probe_sight > 0: war.got_sight(p, _probe_sight)
 	if landmarks: landmarks.got_probes(p, _probe_land)
 	if sky_life: sky_life.got_probes(p, _probe_sky)
 	if weather: weather.got_probes(p, _probe_air)

@@ -103,13 +103,13 @@ func update(dt: float, p: Player) -> void:
 			police.erase(u)
 			p.war.drop(u)
 			continue
-		if far < (LOSE if flies else 900.0): close = true
+		if far < (LOSE if flies else 900.0) and u.unseen < 1.5: close = true # a mountain between you hides you as well
 		if flies: planes += 1
 		else:
 			low += 1
 			var me := p.frame.dir_to_planet(Vector3(0, p.frame.radius, 0))
 			u.home = [float(me.x), float(me.y), float(me.z)] # they drive to where you are
-	if p.weather and p.weather.murk > 0.4 and close: close = police.any(func(u: Unit) -> bool: return u.alive and u.pos.distance_to(p.war.me()) < 900.0) # they cannot see far in this
+	if p.weather and p.weather.murk > 0.4 and close: close = police.any(func(u: Unit) -> bool: return u.alive and u.unseen < 1.5 and u.pos.distance_to(p.war.me()) < 900.0) # they cannot see far in this
 	_away = 0.0 if close else _away + dt
 	escaping = wanted and _away > 1.5 and _quiet > 1.5
 	if _away > HEAD: heat = maxf(heat - dt / PER_STAR * Hangar.get_of("hide", 1.0), 0.0)
@@ -149,7 +149,6 @@ func _send(p: Player, n: int) -> void:
 	var at := p.war.me() + back.rotated(Vector3.UP, -0.9 + n * 0.45) * 2300.0
 	at.y = maxf(p.flight.altitude, maxf(p.flight.ground, 0.0) + 400.0) + 80.0 * n
 	_lamps(_put(p, "police" if n < 4 else "police_heavy", at, -back), Vector3(-1.4, 1.5, 0.5))
-	p.war.fx.heard.append(["siren", p.war.me() + back * 200.0, 1.0])
 
 
 ## A tank on the ground ahead of you, or a boat, or under water a submarine.

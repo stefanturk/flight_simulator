@@ -164,4 +164,22 @@ func _init() -> void:
 		ok(under and f.mode != Flight.Mode.WRECKED, "into the water, %s %s" % [k, f.wreck_reason])
 	f = Flight.new(); f.ground = -400.0; f.water = 0.0; f.altitude = 5.0; f.vel = Vector3(0, -190, 0); f.basis = Basis.IDENTITY; fly(f, 0.5)
 	ok(f.mode == Flight.Mode.WRECKED, "flat on its belly from high up still breaks it")
+	# S and W do much the same whether you are slow or fast
+	var rates := []
+	for v: float in [65.0, 90.0, 130.0, 200.0, 300.0]:
+		f = Flight.new(); f.altitude = 2500.0; f.throttle = clampf(v / 300.0, 0.2, 1.0); f.vel = Vector3(0, 0, -v); f.pitch = 1.0
+		var nose := f.forward(); var hung := [false]
+		fly(f, 1.0, func(x: Flight) -> void: hung[0] = hung[0] or x.stalled)
+		rates.append(rad_to_deg(nose.angle_to(f.forward())))
+		ok(not hung[0], "S for a second at %.0f km/h: nose up %.0f degrees, path %.0f" % [v * 3.6, rates[-1], rad_to_deg(nose.angle_to(f.vel))])
+	ok(rates.max() < rates.min() * 2.2, "within %.1f times of each other" % (rates.max() / rates.min()))
+	# a tapped roll always ends the right way up
+	for side: float in [-1.0, 1.0]:
+		for tilt: float in [180.0, 150.0, -150.0, 120.0, -120.0, 75.0, -75.0, 20.0]:
+			f = Flight.new(); f.basis = Basis(Vector3.BACK, deg_to_rad(-tilt)); f.free = absf(tilt) > 90.0
+			f.barrel_roll(side); var far := [0.0]; var last := [f.bank()]
+			fly(f, 3.0, func(x: Flight) -> void:
+				far[0] += wrapf(x.bank() - last[0], -PI, PI); last[0] = x.bank())
+			var turned := absf(rad_to_deg(far[0]))
+			ok(f.basis.y.y > 0.93 and (turned < 300.0 if absf(tilt) > 105.0 else turned > 200.0), "roll %s from %.0f degrees: round by %.0f, ends %.0f off level" % ["right" if side > 0 else "left", tilt, turned, absf(rad_to_deg(f.bank()))])
 	print("PASS" if fails == 0 else "%d FAILED" % fails); quit(fails)

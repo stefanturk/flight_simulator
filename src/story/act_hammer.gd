@@ -66,7 +66,7 @@ func _start() -> void:
 	for i in 4: add_near("fighter", hammer.position + Vector3(i * 200.0 - 300.0, 420.0, 0), Vector3.FORWARD).level = 2
 	friends(5, Color(0.30, 0.30, 0.33), Powers.color(2 if Story.ally() == "sunny" else 1))
 	campaign.say("Break the three coolers at the back.  Your friends keep the fighters busy", 8.0)
-	war.fx.heard.append(["siren", campaign.place(town), 1.0])
+	war.fx.heard.append(["airraid", campaign.place(town), 2.4])
 
 
 func rest(dt: float) -> bool:

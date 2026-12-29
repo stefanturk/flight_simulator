@@ -71,8 +71,7 @@ a=t(.7); n=rng.standard_normal(len(a)); save("shield", np.sin(2*np.pi*np.cumsum(
 # a visitor, and the noise a big rubber duck makes
 a=t(2.6); f=np.cumsum(430+170*np.sin(2*np.pi*3.1*a)+60*np.sin(2*np.pi*.7*a))/R; save("saucer",(np.sin(2*np.pi*f)+.4*np.sin(4*np.pi*f+1.2*np.sin(2*np.pi*6*a)))*np.minimum(a*3,1)*np.minimum((2.6-a)*2,1))
 a=t(.55); n=rng.standard_normal(len(a)); f=np.cumsum(np.interp(a,[0,.06,.2,.27,.36,.55],[520,930,840,480,1010,760]))/R; save("quack", np.sign(np.sin(2*np.pi*f))*.35*np.minimum(a*60,1)*np.exp(-np.maximum(a-.3,0)*9)+np.sin(2*np.pi*f)*np.exp(-a*3)+band(n,800,3000)*.25*np.exp(-a*6))
-# ---- civilians: a police siren, a car horn, a balloon bursting
-a=t(2.6); f=np.cumsum(780+330*np.sin(2*np.pi*1.5*a-1.5))/R; save("siren",(np.sin(2*np.pi*f)+.45*np.sin(6*np.pi*f)+.2*np.sin(10*np.pi*f))*np.minimum(a*5,1)*np.minimum((2.6-a)*1.6,1))
+# ---- civilians: a car horn, a balloon bursting
 a=t(.55); save("horn",sum(np.sign(np.sin(2*np.pi*q*a))*.35+np.sin(2*np.pi*q*a)+.5*np.sin(4*np.pi*q*a) for q in (415,523))*np.minimum(a*70,1)*np.minimum((.55-a)*18,1))
 a=t(2.0); n=rng.standard_normal(len(a)); save("burst",band(n,300,7000)*np.exp(-a*40)*6+band(n,250,1500)*np.minimum(a*20,1)*np.exp(-a*2.2)*(1+.6*np.sin(2*np.pi*(17*a+4*a*a)))*1.6)
 # ---- things nobody tells you about
@@ -95,9 +94,8 @@ a=t(1.1); n=rng.standard_normal(len(a)); save("coral",band(crackle(a,60),700,900
 a=t(1.3); n=rng.standard_normal(len(a)); save("spores",low(n,900)*np.exp(-a*12)*5+band(n,1500,9000)*np.minimum(a*12,1)*np.exp(-a*4)*1.1+thump(a,210,70,14,7)*1.3)
 # ---- the laser: whole numbers of waves, so it loops without a click
 a=t(1.0); save("laser",np.sin(2*np.pi*110*a+1.8*np.sin(2*np.pi*220*a))+.6*np.sin(2*np.pi*880*a+2.5*np.sin(2*np.pi*55*a))+.3*np.sin(2*np.pi*1760*a+1.5*np.sin(2*np.pi*13*a))+.22*np.sin(2*np.pi*3520*a)*(1+.6*np.sin(2*np.pi*27*a)),True)
-# ---- a train
+# (the train and the siren are at the end now; this line keeps the random numbers below as they were)
 a=t(2.4); n=rng.standard_normal(len(a)); on=lambda t0,d: np.clip((a-t0)*14,0,1)*np.clip((t0+d-a)*7,0,1)
-save("train",sum((np.sin(2*np.pi*f*a)+.5*np.sin(4*np.pi*f*a)+.3*np.sin(6*np.pi*f*a)+.12*np.sin(10*np.pi*f*a)) for f in (277,330,415,494))*(on(0,.7)+on(.95,1.35))*(1+.03*np.sin(2*np.pi*6*a))+low(n,140)*(.4+.6*np.clip(np.sin(2*np.pi*3.4*a),0,1))*5)
 # ---- three more kinds of weapon
 a=t(.34); n=rng.standard_normal(len(a)); f=np.cumsum(500+1500*np.minimum(a*6,1))/R; save("gun_swarm",band(n,900,7000)*np.minimum(a*50,1)*np.exp(-a*13)*2.2+np.sin(2*np.pi*f)*np.exp(-a*16)*.5)
 a=t(.6); n=rng.standard_normal(len(a)); save("gun_flak",low(n,1100)*np.exp(-a*22)*6+np.sin(2*np.pi*(58*a+10*(1-np.exp(-a*40))))*np.exp(-a*9)*1.6+band(n,1500,6000)*np.exp(-a*60)*2)
@@ -114,3 +112,50 @@ a=t(.34); n=rng.standard_normal(len(a)); f=np.cumsum(np.interp(a,[0,.12,.34],[26
 # ---- a foot as big as a house comes down, and a gun as long as a town goes off
 a=t(3.2); n=rng.standard_normal(len(a)); save("stomp",thump(a,95,27,9,2.6)*3+low(n,190)*np.exp(-a*4)*7+low(n,70)*np.exp(-a*1.5)*12+band(n,300,2600)*np.exp(-a*13)*1.1)
 a=t(6.0); n=rng.standard_normal(len(a)); save("hammer",thump(a,210,24,5,1.1)*3+low(n,420)*np.exp(-a*1.6)*7+low(n,80)*np.exp(-a*.7)*15+band(n,900,7000)*np.exp(-a*7)*2+np.sin(2*np.pi*np.cumsum(700*np.exp(-a*1.3)+60)/R)*np.exp(-a*1.4)*.5)
+# ---- the world around you. All loops: noise filtered this way already joins at the ends, tones get whole numbers of waves
+def whole(f): c=np.cumsum(f)/R; return c*round(c[-1])/c[-1]
+def rich(ph,n,fall): return sum(np.sin(2*np.pi*k*ph)/k**fall for k in range(1,n+1))
+def horn_box(x,lo,hi,peak): # what a loudspeaker or a brass bell lets through
+    q=np.fft.rfftfreq(len(x),1/R)+1e-6; g=1/(1+(lo/q)**4)/(1+(q/hi)**4)*(1+2.2*np.exp(-(np.log(q/peak)/.35)**2)); return np.fft.irfft(np.fft.rfft(x)*g,len(x))
+def echoes(x,l): return x+sum(g*np.roll(x,int(R*d)) for d,g in l)
+def put(x,at,y): # adds y at a time, going round the end
+    i=(int(at*R)+np.arange(len(y)))%len(x); np.add.at(x,i,y)
+a=t(5.2); u=a/5.2; f=640+860*np.where(u<.3,np.sin(np.pi/2*np.clip(u/.3,0,1))**1.3,np.cos(np.pi/2*np.clip((u-.3)/.7,0,1))**1.2)
+save("siren",echoes(horn_box(rich(whole(f),9,.75),520,3600,1500),((.13,.3),(.29,.18),(.47,.1))),True)
+a=t(3.52); f=760+720*(.5-.5*np.cos(2*np.pi*a/.32))**.8
+save("siren_2",echoes(horn_box(rich(whole(f),9,.75),520,3600,1500),((.13,.26),(.29,.14))),True)
+a=t(11.0); r=np.clip(a/3.4,0,1)**.7*np.clip((10.6-a)/4.2,0,1)**.6; ph=np.cumsum(90+360*r)/R
+x=horn_box((rich(ph,7,.9)+.8*rich(ph*1.2,7,.9))*np.clip(r*1.6,0,1),200,2400,700); y=x.copy()
+for d,g in ((.34,.4),(.71,.28),(1.2,.18)): q=int(R*d); y[q:]+=g*x[:-q]
+save("airraid",y*np.minimum((11-a)*2,1))
+a=t(6.2); n=rng.standard_normal(len(a)); x=np.zeros(len(a))
+for t0,d in ((.05,1.35),(1.75,.5),(2.6,1.9)):
+    b=np.maximum(a-t0,0); on=np.minimum(b*11,1)*np.clip((t0+d-a)*6,0,1); bend=1-.045*np.exp(-b*9)-.02*np.clip((a-t0-d+.18)*5,0,1)
+    x+=on*(sum(rich(np.cumsum(f*bend)/R+k*.13,11,.8)*(1+.02*np.sin(2*np.pi*(5+k)*a)) for k,f in enumerate((311.1,370,415.3,493.9,622.3)))+band(n,600,4000)*1.2)
+x=horn_box(x,230,3300,900); y=x.copy()
+for d,g in ((.19,.32),(.43,.24),(.78,.16),(1.24,.1)): q=int(R*d); y[q:]+=g*low(x,2200)[:-q]
+save("train",y)
+P=25/62; a=t(P*8); n=rng.standard_normal(len(a)); x=low(n,110)*9+band(n,140,850)*1.5*(1+.35*np.sin(2*np.pi*a/P))+band(n,2500,7000)*.12*(1+np.sin(2*np.pi*a/(P*8)))
+x+=.35*np.sin(2*np.pi*round(172*P*8)/(P*8)*a)+.2*np.sin(2*np.pi*round(344*P*8)/(P*8)*a)
+for i in range(8): # two axles at each end of every car, over the joints
+    for d,g in ((0,1),(.042,.8),(.15,.95),(.192,.75)):
+        b=t(.16); m=rng.standard_normal(len(b)); put(x,P*i+d,g*rng.uniform(.8,1.15)*(np.sin(2*np.pi*96*b)*np.exp(-b*34)*2.6+band(m,700,3800)*np.exp(-b*75)*3.2+np.sin(2*np.pi*1730*b)*np.exp(-b*60)*.35))
+save("train_run",x,True)
+a=t(4.0); n=rng.standard_normal(len(a)); save("jet",low(n,380)*6+band(n,380,2600)*2.1*(1+.12*np.sin(2*np.pi*6*a))+band(n,2600,9000)*.55+.2*np.sin(2*np.pi*2140*a+.8*np.sin(2*np.pi*3*a))+.13*np.sin(2*np.pi*3215*a+.7*np.sin(2*np.pi*5*a)),True)
+a=t(2.0); n=rng.standard_normal(len(a)); x=low(n,160)*2.2+band(n,300,2200)*.35
+for i in range(44): b=t(.09); put(x,i/22,(1+.3*(i%2)-.25*(i%4==3))*(np.sin(2*np.pi*88*b)*np.exp(-b*38)*.8+band(rng.standard_normal(len(b)),170,1700)*np.exp(-b*50)*4))
+for i in range(16): b=t(.05); put(x,i/8+.02,band(rng.standard_normal(len(b)),1400,4500)*np.exp(-b*90)*.8)
+save("diesel",x,True)
+a=t(2.0); n=rng.standard_normal(len(a)); x=low(n,220)*6+band(n,220,5200)*2.6*(1+.25*np.sin(2*np.pi*31*a))
+for i in range(70): b=t(.02); put(x,rng.uniform(0,2),rng.standard_normal(len(b))*np.exp(-b*260)*rng.uniform(.5,2.2))
+save("rocket",x,True)
+a=t(5.0); n=rng.standard_normal(len(a)); x=low(n,170)*7*(1+.4*np.sin(2*np.pi*.6*a)*np.sin(2*np.pi*1.4*a))+band(n,170,1100)*.8
+for i in range(110): b=t(.03); put(x,rng.uniform(0,5),band(rng.standard_normal(len(b)),900,8000)*np.exp(-b*rng.uniform(150,420))*rng.uniform(.3,2.6)*2)
+save("fire",x,True)
+a=t(12.0); n=rng.standard_normal(len(a)); s=lambda k,p: .5+.5*np.sin(2*np.pi*k*a/12+p); x=low(n,190)*5*(.6+.5*s(3,.4)*s(5,2))+band(n,190,900)*1.5*(.5+.6*s(4,1.1)*s(7,.2))+band(n,900,3500)*.16
+for at,f,d in ((1.3,392,.35),(1.75,392,.2),(6.1,466,.5),(9.4,349,.3)): b=t(d); put(x,at,.10*(rich(f*b,6,.9)+rich(f*1.26*b,6,.9))*np.minimum(b*60,1)*np.minimum((d-b)*25,1))
+save("city",echoes(low(x,2600),((.21,.2),(.5,.12))),True)
+a=t(12.0); n=rng.standard_normal(len(a)); w=lambda k,p: np.clip(np.sin(2*np.pi*k*a/12+p),0,1)**1.5; save("surf",low(n,260)*3.5*(.35+w(2,0)+.6*w(3,2))+band(n,400,5200)*1.7*(.12+w(2,-.45)+.55*w(3,1.5)),True)
+a=t(.85); n=rng.standard_normal(len(a)); x=band(n,250,3800)*np.exp(-a*44)*3+low(n,260)*np.exp(-a*15)*7+thump(a,140,58,30,17)*1.6; y=x.copy()
+for d,g in ((.12,.3),(.27,.17)): q=int(R*d); y[q:]+=g*low(x,1200)[:-q]
+save("gun_them",y)

@@ -251,8 +251,8 @@ func run(dt: float) -> void:
 		if seen and t.dead < 0.0 and middle.distance_to(me) < 900.0:
 			t.honk -= dt
 			if t.honk <= 0.0:
-				t.honk = randf_range(9.0, 20.0)
-				player.war.fx.heard.append(["train", middle, 1.7])
+				t.honk = randf_range(16.0, 38.0)
+				player.war.fx.heard.append(["train", t.at[0] if t.at[0].y > -1e5 else middle, 1.5, func() -> Vector3: return t.at[0] if t.dead < 0.0 and t.at[0].y > -1e5 else Vector3.INF])
 		for k in CARS:
 			var m := t.cars[k]
 			m.visible = seen and gone < 45.0

@@ -18,9 +18,9 @@ var _tick := AudioStreamPlayer.new()
 var _down := AudioStreamPlayer.new()
 var _warn := AudioStreamPlayer.new()
 var _bell := AudioStreamPlayer.new()
-var _far: Array[AudioStreamPlayer] = []
-var _far_n := 0
+var world := WorldSound.new() # everything that is not you
 var war: War
+static var _master := 1.0 # 0 while the main screen shows, then comes up
 
 
 func _ready() -> void:
@@ -68,13 +68,21 @@ func _ready() -> void:
 	_bell.stream = load("res://assets/sounds/bell.wav")
 	_bell.max_polyphony = 4
 	_bell.volume_linear = 0.5
-	for i in 10:
-		var p := AudioStreamPlayer.new()
-		p.bus = &"Outside"
-		add_child(p)
-		_far.append(p)
+	_loud(1.0)
+	add_child(world)
 	for p: AudioStreamPlayer in [_shots, _once, _alarm, _hits, _warn, _bell, _wheels, _tick, _down]:
 		add_child(p)
+
+
+static func _loud(v: float) -> void:
+	_master = v
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.00001)))
+	AudioServer.set_bus_mute(0, v <= 0.0)
+
+
+## The main screen is silent. The first step of a flight brings everything back, gently.
+func hush() -> void:
+	_loud(0.0)
 
 
 var _gun := ""
@@ -134,6 +142,7 @@ func wake() -> void:
 
 
 func rewind() -> void:
+	world.clear()
 	_play("rewind", 0.5)
 
 
@@ -143,23 +152,23 @@ func _play(what: String, loud: float) -> void:
 	_once.play()
 
 
-## Distant explosions and launches, and the lock and missile warnings.
+const NAMES := {"gunfire": "gun_them", "ground": "crash", "huge": "blast_huge"}
+
+## What happened around you this frame, and the lock and missile warnings.
 func _battle(dead: bool) -> void:
 	for h: Array in war.fx.heard:
+		if h[0] == "hit": continue
 		var far := war.me().distance_to(h[1])
-		if h[0] == "hit" or far > 3500.0: continue
-		var loud := clampf(1.0 / (1.0 + far / 260.0), 0.0, 1.0) * float(h[2])
-		var p := _far[_far_n]
-		if p.playing and (loud < 0.2 or h[0] == "gunfire"): continue
-		_far_n = (_far_n + 1) % _far.size()
-		var what: String = {"missile": "missile", "flares": "flares", "splash": "flak", "flak": "flak", "gunfire": "gun", "falling": "falling", "pop": "pop", "collapse": "collapse", "ground": "crash", "huge": "blast_huge", "bomb": "bomb", "bomb_fall": "bomb_fall", "saucer": "saucer", "quack": "quack", "siren": "siren", "horn": "horn", "train": "train", "shield": "shield", "burst": "burst", "whale": "whale", "choir": "choir", "echo": "echo", "yum": "yum", "coral": "coral", "spores": "spores", "radio": "radio", "alarm": "alarm", "whizz": "whizz", "stomp": "stomp", "hammer": "hammer"}.get(h[0], ["explosion", "explosion_2", "explosion_3"].pick_random())
-		if far > 1100.0 and what.begins_with("explosion") or far > 1600.0 and what == "crash": what = "boom_far" # only the low part carries
-		if what == "gun": loud *= 0.35
-		if what == "boom_far": loud *= 2.0
-		p.stream = load("res://assets/sounds/%s.wav" % what)
-		p.pitch_scale = randf_range(0.85, 1.2) * lerpf(1.0, 0.75, clampf(far / 2500.0, 0.0, 1.0))
-		p.volume_linear = minf(loud, 1.0) * 0.8
-		p.play()
+		var loud := float(h[2])
+		var what: String = NAMES.get(h[0], h[0]) if h[0] != "air" else ["explosion", "explosion_2", "explosion_3"].pick_random()
+		if far > 1100.0 and what.begins_with("explosion") or far > 1600.0 and what == "crash": # only the low part carries
+			what = "boom_far"
+			loud *= 2.0
+		if what == "gun_them": loud = minf(loud * 0.5, 0.9)
+		if what == "splash":
+			if loud > 0.7: world.play("flak", h[1], loud)
+			what = ["splash_01", "splash_05", "splash_09"].pick_random()
+		world.play(what, h[1], loud, h[3] if h.size() > 3 else Callable())
 	war.fx.heard.clear()
 	var want := ""
 	if not dead:
@@ -198,7 +207,11 @@ func update(dt: float) -> void:
 	_set_level("roll", clampf(speed / 60.0, 0.0, 0.6) if rolling else 0.0, dt, 12.0)
 	(_loops.roll as AudioStreamPlayer).pitch_scale = 0.6 + clampf(speed / 90.0, 0.0, 1.0) * 0.7
 	_set_level("laser", 0.42 if beam else 0.0, dt, 30.0)
-	if war: _battle(dead)
+	if _master < 1.0: _loud(minf(_master + dt / 1.6, 1.0))
+	if war:
+		_battle(dead)
+		world.air = air
+		world.update(dt, war.slid)
 	for e in flight.events:
 		if e == &"wreck": _play("explosion", 1.0)
 		elif e == &"wing_off": _play("tear", 0.9)

@@ -58,7 +58,7 @@ func update(dt: float) -> String:
 				walker.heart = null
 				walker.pace(0.0))
 			campaign.say("Break its knees.  They glow.  You can fly between the legs", 8.0)
-			war.fx.heard.append(["siren", campaign.place(town), 1.0])
+			war.fx.heard.append(["airraid", campaign.place(town), 2.4])
 		return ""
 	var n := walker.whole()
 	var pace: float = Walker.FAST * [0.0, 0.35, 0.55, 0.8, 1.0][n]

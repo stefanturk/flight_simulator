@@ -357,6 +357,34 @@ func roof(at: Vector3) -> float:
 	return 0.0
 
 
+## Does a building stand between these two places?
+func hides(a: Vector3, b: Vector3) -> bool:
+	for s in sites:
+		if s.node == null or not s.city or s.solids.is_empty(): continue
+		var turn := s.node.basis.transposed()
+		var p := turn * (a - s.node.position)
+		var q := turn * (b - s.node.position)
+		if minf(p.y, q.y) > tallest(s): continue
+		var from := Vector2(p.x, p.z)
+		var way := Vector2(q.x, q.z) - from
+		var len2 := maxf(way.length_squared(), 1.0)
+		var mid := clampf(-from.dot(way) / len2, 0.0, 1.0)
+		var room := s.pad * 1.2
+		var off := (from + way * mid).length()
+		if off > room: continue
+		var half := sqrt((room * room - off * off) / len2) # only the part over the town
+		var k0 := maxf(mid - half, 0.0)
+		var k1 := minf(mid + half, 1.0)
+		for i: int in _near(s, from + way * k0, from + way * k1):
+			var o: Array = s.solids[i]
+			if o[5] >= 0.0: continue # fallen
+			var c := Vector2(o[0], o[1])
+			var k := clampf((c - from).dot(way) / len2, 0.0, 1.0)
+			var y := lerpf(p.y, q.y, k)
+			if y < float(o[3]) and c.distance_to(from + way * k) < float(o[2]) * 0.85 * (1.0 - float(o[9]) * clampf(y / float(o[3]), 0.0, 1.0)): return true
+	return false
+
+
 ## A shot flies from a to b. Did it hit a building? People do not shoot down their own homes.
 func struck(a: Vector3, b: Vector3, much: float, team: int) -> bool:
 	if team == Unit.Team.LOCALS: return false

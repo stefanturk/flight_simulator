@@ -65,6 +65,10 @@ var ask := true # still needs its ground height
 var smoke: Fx.Trail
 var flash := 0.0
 var stunned := 0.0
+var hidden := false # a mountain or a building stands between you
+var unseen := 0.0 # for so many seconds
+var looks := 8 # what the last three looks said, one bit each; 8: nobody has looked yet
+var looked := -1.0 # when the last one was
 var tag := -1 # the same number in both players' games
 var remote := false # the other player's plane
 var copy_at: Array = []
@@ -306,6 +310,10 @@ func restore(s: Array) -> void:
 	alive = true
 	visible = true
 	lock = 0.0
+	looks = 8
+	looked = -1.0
+	hidden = false
+	unseen = 0.0
 
 
 # ------------------------------------------------------------------ moving and aiming

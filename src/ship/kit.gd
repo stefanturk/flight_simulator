@@ -2,6 +2,8 @@ class_name Kit
 extends Node3D
 ## What you bought in towns, bolted to the plane where you can see it: gun turret, steering vanes, armour, field emitters.
 
+const GUN := 0.75 # size of the turret
+
 var ship: Ship
 var turret := Node3D.new()
 var bubble := MeshInstance3D.new()
@@ -34,20 +36,23 @@ func _ready() -> void:
 	# a gun turret on the back, tall enough to see from behind; each level brings more barrels
 	var steel := _paint(Color(0.25, 0.265, 0.28), 0.5, 0.45)
 	var ring := CylinderMesh.new()
-	ring.top_radius = 0.66
-	ring.bottom_radius = 0.80
-	ring.height = 0.34
-	var foot := _put(self, ring, dark, Vector3(0, 0.92, 1.3))
+	ring.top_radius = 0.66 * GUN
+	ring.bottom_radius = 0.80 * GUN
+	ring.height = 0.34 * GUN
+	var foot := _put(self, ring, dark, Vector3(0, 0.75 + 0.17 * GUN, 1.3))
 	add_child(turret)
-	turret.position = Vector3(0, 1.22, 1.3)
+	turret.position = Vector3(0, 0.75 + 0.47 * GUN, 1.3)
+	var gun := Node3D.new() # the turret itself turns, so the size sits one step further in
+	gun.scale = Vector3.ONE * GUN
+	turret.add_child(gun)
 	var ball := SphereMesh.new()
 	ball.radius = 0.60
 	ball.height = 0.98
-	_put(turret, ball, steel, Vector3.ZERO)
+	_put(gun, ball, steel, Vector3.ZERO)
 	var eye := SphereMesh.new()
 	eye.radius = 0.12
 	eye.height = 0.24
-	_put(turret, eye, cyan, Vector3(0, 0.30, -0.44))
+	_put(gun, eye, cyan, Vector3(0, 0.30, -0.44))
 	var guns := []
 	for level in 3:
 		var set_ := []
@@ -57,12 +62,12 @@ func _ready() -> void:
 			tube.top_radius = 0.055
 			tube.bottom_radius = 0.085
 			tube.height = 1.9
-			set_.append(_put(turret, tube, dark, at, Vector3(-PI / 2.0, 0, 0)))
+			set_.append(_put(gun, tube, dark, at, Vector3(-PI / 2.0, 0, 0)))
 			var tip := CylinderMesh.new()
 			tip.top_radius = 0.095
 			tip.bottom_radius = 0.095
 			tip.height = 0.26
-			set_.append(_put(turret, tip, steel, at + Vector3(0, 0, -0.95), Vector3(-PI / 2.0, 0, 0)))
+			set_.append(_put(gun, tip, steel, at + Vector3(0, 0, -0.95), Vector3(-PI / 2.0, 0, 0)))
 		guns.append(set_)
 	_parts["gunner"] = [[turret, foot] + guns[0], guns[1], guns[2]]
 	# steering vanes beside the nose

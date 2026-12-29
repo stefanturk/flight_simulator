@@ -81,6 +81,8 @@ var _p := 0.0
 var _t := 0.0
 var _r := 0.0
 var _rolled := 0.0
+var _goal := TAU # how far this roll goes
+var _over := false # it began upside down
 var _drop_side := 1.0
 var _cooldown := 0.0
 var _clock := 0.0
@@ -98,6 +100,10 @@ func barrel_roll(dir: float) -> void:
 	if spin_dir == 0.0 and mode == Mode.FLY and not stalled:
 		spin_dir = dir
 		_rolled = 0.0
+		# a roll always ends the right way up: from upside down it goes only as far as that
+		var steep := absf(forward().y) > 0.85
+		_over = basis.y.y < -0.25 and not steep
+		_goal = TAU if steep else (fposmod(-dir * bank(), TAU) if _over else TAU - dir * bank())
 		events.append(&"barrel_roll")
 
 
@@ -143,7 +149,7 @@ func step(dt: float, air_density := 1.0) -> void:
 	_cooldown = maxf(_cooldown - dt, 0.0)
 	if mode == Mode.WRECKED:
 		return
-	_p = move_toward(_p, pitch, dt * (12.0 if pitch != 0.0 else 11.0))
+	_p = move_toward(_p, pitch, dt * (lerpf(12.0, 5.5, smoothstep(130.0, 300.0, vel.length())) if pitch != 0.0 else 11.0))
 	_t = move_toward(_t, turn, dt * (6.0 if turn != 0.0 else 7.0))
 	_r = move_toward(_r, roll, dt * 4.0)
 	_engine(dt)
@@ -229,16 +235,19 @@ func _step_air(dt: float, dens: float) -> void:
 	var bite := clampf(sqrt(q) * 1.15, 0.10, 1.0)
 	bite = lerpf(0.55, bite, air)
 	var hurt := smoothstep(0.15, 0.9, damage)
-	# flaps and nozzles help a hard pull or turn; slow, there is nothing for them to push on
-	var more := 1.0 + (maxf(BITE * absf(_p), BITE_TURN * absf(_t)) + (nimble - 1.0) * 1.5 * maxf(absf(_p), absf(_t))) * smoothstep(85.0, 115.0, speed) * air * (1.0 - 0.7 * hurt) * (0.0 if stalled else 1.0)
+	# flaps and nozzles help a hard pull or turn; really slow, there is nothing for them to push on
+	var grip := smoothstep(85.0, 115.0, speed)
+	var more := 1.0 + (maxf(BITE * absf(_p) * smoothstep(50.0, 80.0, speed), BITE_TURN * absf(_t) * grip) + (nimble - 1.0) * 1.5 * maxf(absf(_p), absf(_t)) * grip) * air * (1.0 - 0.7 * hurt) * (0.0 if stalled else 1.0)
 	var hold := bite * (0.3 if stalled else 1.0) * (1.0 - 0.4 * hurt)
 	var fwd := forward()
 	var want := Vector3.ZERO
 	# holding the stick back asks for more g. With speed in hand the ship stops just short of a stall;
 	# only when it is really slow does nothing protect you
-	want.x = _p * nimble * minf(2.2 * hold * more, 21.0 * more * G / maxf(speed, 30.0) if air > 0.5 else 2.0)
+	# the nose keys do much the same at every speed: more help when slow, a calmer hand when fast
+	var even := lerpf(1.4, 1.0, smoothstep(55.0, 110.0, speed)) * lerpf(1.0, 0.58, smoothstep(125.0, 265.0, speed))
+	want.x = _p * nimble * even * minf(2.2 * hold * more, 21.0 * more * G / maxf(speed, 30.0) if air > 0.5 else 2.0)
 	if not stalled and signf(want.x) == signf(alpha):
-		var room := clampf((STALL * (0.98 - 0.42 * hurt) - absf(alpha)) / (STALL * 0.45), 0.0, 1.0)
+		var room := clampf((STALL * (0.98 - 0.42 * hurt) - absf(alpha) - maxf(omega.x * signf(alpha), 0.0) * 0.13 * (1.0 - smoothstep(95.0, 130.0, speed))) / (STALL * 0.45), 0.0, 1.0) # slow, it also looks at where the nose is going
 		want.x *= lerpf(1.0, room, smoothstep(42.0, 56.0, speed) * air)
 	var near := altitude - maxf(ground, water)
 	if want.x < 0.0 and near < 60.0 and speed < 110.0 and basis.y.y > 0.5: want.x *= lerpf(0.22, 1.0, near / 60.0) # gentle hands for landing
@@ -250,9 +259,11 @@ func _step_air(dt: float, dens: float) -> void:
 		want.z = -_r * 4.2 * hold * nimble
 	elif spin_dir != 0.0:
 		want.z = -spin_dir * 4.9 * hold
-		want.x += 0.42 * hold # pulling while rolling is what makes it a barrel and not a drill
+		if not _over: want.x += 0.42 * hold # pulling while rolling is what makes it a barrel and not a drill
 		_rolled += maxf(-omega.z * spin_dir, 0.0) * dt
-		if _rolled > 5.3: spin_dir = 0.0 # let go a little early; momentum does the rest
+		if _rolled > _goal - 0.98: # let go a little early; momentum does the rest
+			spin_dir = 0.0
+			free = false
 	else:
 		var to := 0.0
 		if absf(_t) > 0.05:

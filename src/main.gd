@@ -534,6 +534,7 @@ func _add_player() -> void:
 func _add_title() -> void:
 	title = Title.new()
 	title.player = player
+	player.sound.hush()
 	hud.get_parent().add_child(title)
 	hud.visible = false
 	Weather.forced = "fair"

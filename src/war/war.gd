@@ -23,6 +23,7 @@ class Missile:
 	var wing := false # fired by a wingman
 	var copy := false # fired in the other player's game
 	var torpedo := false # yours, and made for water
+	var land := NAN # height of the ground just ahead of it
 
 signal locals_hit
 signal unmade(u: Unit) # going back in time to before it came
@@ -274,7 +275,7 @@ func end_unit(u: Unit, by: int) -> void:
 				u.falling = 9.0
 				u.smoke = fx.trail(3.0, 6.0, Color(0.05, 0.045, 0.045, 0.9), 2.0)
 				fx.boom("air", u.pos, 0.75)
-				fx.heard.append(["falling", u.pos, 1.0])
+				fx.heard.append(["falling", u.pos, 1.0, func() -> Vector3: return u.pos if is_instance_valid(u) else Vector3.INF])
 			else:
 				_gone(u)
 				fx.boom("air", u.pos, 1.0 if u.kind == "fighter" else 1.9)
@@ -334,6 +335,7 @@ func step(dt: float, moved: Vector3) -> void:
 			if u.falling >= 0.0: _fall(u, dt)
 			else:
 				u.flash = maxf(u.flash - dt * 5.0, 0.0)
+				u.unseen = u.unseen + dt if u.hidden else 0.0
 				if u.remote or (player.net and player.net.guest() and u.tag >= 0):
 					u.follow(frame, b, dt)
 					if u.remote: _show_fire(u, dt)
@@ -607,9 +609,14 @@ func _think_wing(u: Unit, dt: float) -> void:
 	u.rot = u.rot.orthonormalized().slerp(pose, 1.0 - exp(-5.0 * dt)).orthonormalized()
 
 
+## It cannot see you, so it can neither lock on nor shoot at you.
+func blind(u: Unit) -> bool:
+	return u.target == null and u.hidden
+
+
 func _shoot_nose(u: Unit, aim: Vector3, dt: float) -> void:
 	u.wait_gun -= dt
-	if u.wait_gun > 0.0: return
+	if u.wait_gun > 0.0 or blind(u): return
 	if u.burst <= 0:
 		u.burst = 9
 	u.burst -= 1
@@ -627,7 +634,7 @@ func _shoot_turret(u: Unit, dt: float, speed: float, reach: float, every: float,
 	var aim := _lead(from, u.vel, u.target, speed)
 	var off := u.aim_gun(aim.normalized(), dt)
 	u.wait_gun -= dt
-	if aim.length() > reach or off > 0.09 or u.wait_gun > 0.0: return
+	if aim.length() > reach or off > 0.09 or u.wait_gun > 0.0 or blind(u): return
 	if u.burst <= 0: u.burst = 7
 	u.burst -= 1
 	u.wait_gun = every if u.burst > 0 else randf_range(1.0, 2.0)
@@ -638,7 +645,7 @@ func _shoot_turret(u: Unit, dt: float, speed: float, reach: float, every: float,
 func _try_missile(u: Unit, rel: Vector3, far: float, dt: float, every: float) -> void:
 	u.wait_missile -= dt
 	var nose := (-u.rot.z).dot(rel / maxf(far, 1.0))
-	var sees := far > 500.0 and far < 3200.0 and (nose > 0.8 or u.kind != "fighter") and jam <= 0.0
+	var sees := far > 500.0 and far < 3200.0 and (nose > 0.8 or u.kind != "fighter") and jam <= 0.0 and not blind(u)
 	if u.target == null and player.flight.mode == Flight.Mode.WATER: sees = false
 	if not sees or u.wait_missile > 0.0:
 		u.lock = maxf(u.lock - dt * 0.8, 0.0)
@@ -700,7 +707,7 @@ func _flak(u: Unit, dt: float, reach: float, every: float, hard := 22.0, size :=
 	var aim := _lead(from, Vector3.ZERO, u.target, 620.0)
 	var off := u.aim_gun(aim.normalized(), dt, 0.55)
 	u.wait_gun -= dt
-	if aim.length() > reach or aim.length() < 250.0 or off > 0.12 or u.wait_gun > 0.0: return
+	if aim.length() > reach or aim.length() < 250.0 or off > 0.12 or u.wait_gun > 0.0 or blind(u): return
 	u.wait_gun = every * randf_range(0.8, 1.3)
 	var miss := 0.014 / skill
 	var d := (aim.normalized() + Vector3(randfn(0, miss), randfn(0, miss), randfn(0, miss))).normalized()
@@ -749,7 +756,7 @@ func _think_sub(u: Unit, dt: float) -> void:
 	var far := rel.length()
 	if under:
 		u.wait_missile -= dt
-		if far < 750.0 and far > 60.0: u.lock += dt / 2.5 * _veil(u)
+		if far < 750.0 and far > 60.0 and not blind(u): u.lock += dt / 2.5 * _veil(u)
 		if u.lock >= 1.0 and u.wait_missile <= 0.0:
 			u.lock = 0.0
 			u.wait_missile = 8.0 / skill
@@ -870,7 +877,7 @@ func _step_gunner(dt: float) -> void:
 	var best := 750.0 + 100.0 * n
 	var pick: Unit = null
 	for u in units:
-		if not u.alive or u.falling >= 0.0 or u.safe or u.spec.move not in ["air", "friend"] or not hostile(0, u.team): continue
+		if not u.alive or u.falling >= 0.0 or u.safe or u.hidden or u.spec.move not in ["air", "friend"] or not hostile(0, u.team): continue
 		var d := u.pos.distance_to(me())
 		if d < best and player.flight.basis.y.dot((u.pos - me()) / maxf(d, 1.0)) > -0.35: # it cannot shoot through its own plane
 			best = d
@@ -884,7 +891,7 @@ func _step_gunner(dt: float) -> void:
 	if _gun_wait > 0.0 or (-gun.basis.z).angle_to(l) > 0.12 or rounds.size() > 200: return
 	_gun_wait = 0.17 - 0.03 * n
 	var d := (aim + Vector3(randfn(0, 0.009), randfn(0, 0.009), randfn(0, 0.009))).normalized()
-	var from := me() + player.flight.basis * (gun.position + l * 2.1)
+	var from := me() + player.flight.basis * (gun.position + l * 1.6)
 	rounds.append([from, d * 760.0 + player.flight.vel, 0.0, Unit.Team.YOU, 2.0 + n, 0.0, 0.7, "gun"])
 	if clock > _gun_heard:
 		_gun_heard = clock + 0.12
@@ -946,7 +953,7 @@ func launch(from: Vector3, own: Vector3, way: Vector3, team: int, target: Object
 	m.copy = copying
 	if copying and team == Unit.Team.YOU and not at_you: m.hurt = 0.0
 	missiles.append(m)
-	fx.heard.append(["missile", from, 1.0])
+	fx.heard.append(["missile", from, 1.0, func() -> Vector3: return m.pos])
 	return m
 
 
@@ -1055,6 +1062,7 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 		m.node.transform = Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT), m.pos)
 		if not m.wet or fmod(m.age, 0.1) < dt: fx.feed(m.trail, m.pos - way * 1.6, dt)
 		var bang := m.age > m.life
+		var buried := false
 		var close := (m.pos if m.fooled else Geometry3D.get_closest_point_to_segment(goal, a, m.pos)).distance_to(goal)
 		var size := 8.0 if m.at_you else float((m.target as Unit).spec.r) + float((m.target as Unit).spec.half) * 0.6 + 4.0 if m.target else 10.0
 		if close < size and (m.age > 0.35 or not m.at_you):
@@ -1073,11 +1081,15 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 				fx.boom("splash", m.pos, 0.9)
 			else: bang = true
 		if m.wet and m.pos.y > player.flight.water: m.vel.y = minf(m.vel.y, -4.0)
+		# a mountain stops it; close to what it is after, the ground is where it wants to go
+		if m.age > 0.4 and not m.wet and not is_nan(m.land) and far > 90.0 and (m.pos + Vector3(0, frame.radius, 0)).length() - frame.radius < m.land - 2.0:
+			bang = true
+			buried = true
 		if m.age > 0.6 and player.flight.ground > 0.0 and m.pos.length() < 2500.0 and m.pos.y < player.flight.ground - 60.0: bang = true
 		if m.age > 0.4 and (big and big.stops(m.pos) or beast and beast.stops(m.pos) or warden and warden.stops(m.pos)): bang = true
 		if m.age > 0.3 and player.campaign and player.campaign.struck(a, m.pos, m.hurt * 2.2, m.team): bang = true
 		if bang:
-			fx.boom("splash" if m.wet or m.pos.y < 1.0 else "air", m.pos, 0.8)
+			fx.boom("ground" if buried and m.land > 0.0 else ("splash" if m.wet or m.pos.y < 1.0 else "air"), m.pos, 0.8)
 			m.trail.on = false
 			m.node.visible = false
 			_spare.append(m.node)
@@ -1110,6 +1122,8 @@ func _step_mark(dt: float) -> void:
 		var far := rel.length()
 		if far > sight(): continue
 		var off := player.aim.angle_to(rel)
+		if u != mark and u.looks & 8 and not u.remote: continue # not looked at yet, a few frames
+		if u.hidden and (u != mark or u.unseen > 1.2): continue # behind a mountain: out of sight, out of the sight
 		# the one you have stays yours through a hard turn
 		if off > (1.0 if u == mark else 0.55): continue
 		if u == mark and _chosen: # picked with Tab
@@ -1125,7 +1139,7 @@ func _step_mark(dt: float) -> void:
 		_chosen = false
 	if mark:
 		var had := lock
-		lock = minf(lock + dt / (0.45 if Style.has("eye") else 0.9), 1.0)
+		lock = minf(lock + dt / (0.45 if Style.has("eye") else 0.9), 1.0) if not mark.hidden else maxf(lock - dt, 0.0)
 		if had < 1.0 and lock >= 1.0: player.sound.locked()
 
 
@@ -1137,7 +1151,7 @@ func next_mark() -> void:
 		if big and big.you_inside and u.kind != "core": continue
 		if player.flight.mode == Flight.Mode.WATER and u.spec.move in ["air", "friend"]: continue
 		var rel := u.pos - me()
-		if rel.length() < sight() and player.aim.angle_to(rel) < 0.55: list.append([player.aim.angle_to(rel), u])
+		if rel.length() < sight() and not u.hidden and player.aim.angle_to(rel) < 0.55: list.append([player.aim.angle_to(rel), u])
 	if list.size() < 2: return
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	# the least recently chosen comes first, so pressing again visits everyone
@@ -1152,11 +1166,11 @@ func next_mark() -> void:
 	_chosen = true
 
 
-## The nearest enemy, wherever it is.
-func nearest_foe(most := 9000.0) -> Unit:
+## The nearest enemy, wherever it is, or only among those you can see.
+func nearest_foe(most := 9000.0, in_sight := false) -> Unit:
 	var pick: Unit = null
 	for u in units:
-		if not u.alive or u.spec.has("inert") or u.falling >= 0.0 or u.safe or not hostile(Unit.Team.YOU, u.team): continue
+		if not u.alive or u.spec.has("inert") or u.falling >= 0.0 or u.safe or in_sight and u.hidden or not hostile(Unit.Team.YOU, u.team): continue
 		var far := u.pos.distance_to(me())
 		if far < most:
 			most = far
@@ -1192,6 +1206,84 @@ func got_probes(p: PackedFloat32Array, from: int) -> void:
 			var first := is_nan(u.ground)
 			u.ground = p[from + i] if not (u.site is Campaign.Site and (u.site as Campaign.Site).form == "cloud") else (u.site as Campaign.Site).height
 			if first and u.spec.move in ["land", "still"]: u.set_height(frame, u.ground)
+
+
+# ------------------------------------------------------------------ who can see whom
+
+const STEPS := 14 # points along one line
+const LINES := 2 # lines looked along each time
+const SHOTS := 6 # and missiles
+const LOOKS := STEPS * LINES + SHOTS
+var _lines: Array = [] # [unit, height of every point, is any building in the way]
+var _flying: Array[Missile] = []
+var _turn_ := 0
+
+## Points on the straight lines from you to two enemies. Is the ground higher than the line there, a mountain is in the way.
+## They cannot see you then either, so one answer serves both.
+func sight_probes() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	_lines.clear()
+	_flying.clear()
+	if not you_can_be_seen(): return out
+	_turn_ += 1
+	var next: Array[Unit] = []
+	if mark and _turn_ % 2 == 0: next.append(mark)
+	while next.size() < LINES:
+		var pick: Unit = null
+		for u in units: # whoever has waited longest
+			if not u.alive or u.falling >= 0.0 or u in next or u.remote or not hostile(0, u.team): continue
+			if u.pos.length_squared() > 6.4e7: continue
+			if pick == null or u.looked < pick.looked: pick = u
+		if pick == null: break
+		next.append(pick)
+	for u in next: _look_at(u, out)
+	for m in missiles:
+		if _flying.size() == SHOTS: break
+		if m.wet: continue
+		_flying.append(m)
+		out.append(frame.dir_to_planet((m.pos + m.vel * 0.04 + Vector3(0, frame.radius, 0)).normalized()))
+	return out
+
+
+func _look_at(u: Unit, out: PackedVector3Array) -> void:
+	var a := me()
+	var b := u.pos + u.up(frame) * float(u.spec.r) * 0.5
+	var far := a.distance_to(b)
+	u.looked = clock
+	var from := 60.0 / maxf(far, 1.0)
+	var to := 1.0 - 130.0 / maxf(far, 1.0) # the bumps right beside it do not hide it
+	if to <= from: # face to face
+		u.looks = 0
+		u.hidden = false
+		return
+	var high := PackedFloat32Array()
+	var shake := randf() # other points every time, so that a narrow ridge is found as well
+	for i in STEPS:
+		var p := a.lerp(b, lerpf(from, to, (i + shake) / STEPS)) + Vector3(0, frame.radius, 0)
+		var l := p.length()
+		high.append(l - frame.radius)
+		out.append(frame.dir_to_planet(p / l))
+	_lines.append([u, high, player.campaign != null and player.campaign.hides(a, b)])
+
+
+func got_sight(p: PackedFloat32Array, from: int) -> void:
+	var at := from
+	for x: Array in _lines:
+		var high: PackedFloat32Array = x[1]
+		var over := false
+		for i in high.size():
+			if at + i >= p.size(): break
+			var land := p[at + i] if high[0] < 0.0 or high[-1] < -2.0 else maxf(p[at + i], 0.0) # the round sea hides things too
+			if land > high[i] + 10.0: over = true
+		at += high.size()
+		if not is_instance_valid(x[0]): continue
+		var u: Unit = x[0]
+		u.looks = (u.looks << 1 | int(over)) & 7
+		u.hidden = u.looks != 0 or bool(x[2])
+	for i in _flying.size():
+		if at + i < p.size(): _flying[i].land = p[at + i]
+	_lines.clear()
+	_flying.clear()
 
 
 func snapshot() -> Array:

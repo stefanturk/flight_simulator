@@ -116,7 +116,7 @@ func _start() -> void:
 		guns.clear()
 		engine = null)
 	campaign.say("There it is.  Stay down in the canyon, and break its guns", 7.0)
-	war.fx.heard.append(["train", cars[-1].position, 2.0])
+	war.fx.heard.append(["train", cars[-1].position, 1.6, func() -> Vector3: return cars[-1].position if not cars.is_empty() and is_instance_valid(cars[-1]) else Vector3.INF])
 
 
 func _spot(u: float, h: float) -> Array:

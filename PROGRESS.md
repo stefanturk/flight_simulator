@@ -161,3 +161,10 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - That store (`$(getconf DARWIN_USER_CACHE_DIR)local.flight.simulator/com.apple.metal`) stopped taking new entries just under 64 MB, full of old builds, and every start took 50 seconds. One build needs about 27 MB, 36 MB after some jumps. The limit is a guess from what was seen, not documented.
 - The log of every start has "load ... ms" lines per step. `title=saved window=1 timing=1` quits once loaded; `slowload=1` turns the quicker loading off.
 - Godot's Shader Baker needs Apple's metal tools (full Xcode), which are not on this Mac.
+
+## Who sees whom, and what you hear (2026-12-29, evening)
+- `war.sight_probes()` asks the ground height at 14 points on the line to two enemies at a time (the marked one every other time). `unit.hidden` is true while any of the last three looks found ground in the way, or a building stands there now (`campaign.hides`). Hidden enemies get no marker and no lock; they cannot lock on or shoot at you either (`war.blind`), and the police lose you. The radar still shows them. `unit.looks & 8` means nobody has looked yet.
+- Missiles hit the ground on the way (`Missile.land`).
+- `src/ship/world_sound.gd`: every sound that is not your own plane is placed in the world, with loops for sirens, trains, jets, tanks and boats, missiles, fires, towns and the sea. Entries in `fx.heard` may carry a fourth part, a function that gives the place of something moving.
+- The main screen mutes everything (`sound.hush`); the first step of a flight fades it back in.
+- S and W: `even` in `flight.gd` gives more when slow and less when fast. A tapped roll works out how far it is to upright (`_goal`).
