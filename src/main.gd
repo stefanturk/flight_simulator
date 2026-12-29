@@ -167,6 +167,7 @@ func _find_place(kind: String) -> void:
 		c.cities = star.city
 		if star.number > 0 and not star.warden and star.radius > 5000.0:
 			for x: Array in [["cloud", Culture.CLOUD], ["sunken", Culture.SUNKEN], ["peak", Culture.PEAK]]: if star.number in x[1]: c.forms.append(x[0])
+		if opts.has("ward"): Campaign.only_ward = opts.ward
 		await c.find_sites()
 		if opts.has("form"): # or beside a special town
 			for i in c.sites.size(): if c.sites[i].form == opts.form: opts["site"] = str(i)
@@ -195,6 +196,22 @@ func _find_place(kind: String) -> void:
 		player.skyway = Skyway.new()
 		add_child(player.skyway)
 		await player.skyway.setup(c)
+		if opts.has("legs"):
+			for l in player.skyway.links: print("  road %.1f km: " % (l.long / 1000.0), range(0, l.high.size(), maxi(l.high.size() / 24, 1)).map(func(i: int) -> int: return int(l.high[i] - l.land[i])))
+		var rail := Railway.new()
+		add_child(rail)
+		await rail.start(player)
+		player.rail = rail
+		for x in c.sites: if x.kind == "base": print("  %s: runway %d m, %s%s" % [x.title, int(x.run), x.ward if x.ward else "open", ", ring railway" if x.circle else ""])
+		if opts.has("train") and int(opts.train) < rail.trains.size(): # beside a train, for pictures
+			for go in 3:
+				rail.links.map(func(l: Skyway.Link) -> void: l.world.clear())
+				var tr := rail.trains[int(opts.train)]
+				var a := rail.along(tr.link, tr.u)
+				var q: Vector3 = a[0] + a[3] * float(opts.get("side", "40")) - a[1] * tr.way * float(opts.get("back", "120"))
+				frame.advance(q.x, q.z, 0.0)
+				player.flight.altitude = (a[0] as Vector3).y + float(opts.get("rise", "25"))
+			for l in rail.links: print("  railway %.1f km, highest %.0f m over the land, %d%% in tunnels" % [l.long / 1000.0, range(l.high.size()).map(func(i: int) -> float: return l.high[i] - maxf(l.land[i], 0.0)).max(), 100 * range(l.high.size()).filter(func(i: int) -> bool: return l.land[i] > l.high[i] + 3.0).size() / l.high.size()])
 		player.folk = Folk.new()
 		add_child(player.folk)
 		player.folk.setup(player)
@@ -221,9 +238,10 @@ func _find_place(kind: String) -> void:
 			c.update(0.0)
 			for i in range(0, 5): player.fires.light(s, (i * 7 + 3) % s.solids.size())
 		if opts.has("nolife"): # leaves civil life out, to measure what it costs
-			for n: Node3D in [player.folk, player.skyway]: n.queue_free()
+			for n: Node3D in [player.folk, player.skyway, player.rail]: n.queue_free()
 			player.folk = null
 			player.skyway = null
+			player.rail = null
 		if opts.has("road") and player.skyway and not player.skyway.links.is_empty(): # begin over a skyway, for pictures
 			var l := player.skyway.links[0]
 			var q := player.skyway.point(l, int(l.dirs.size() * float(opts.road)))
@@ -372,6 +390,7 @@ func _add_player() -> void:
 	add_child(player)
 	if opts.has("fly"):
 		if opts.has("gun"): player.set_meta("gun", opts.gun)
+		if opts.fly == "train": for k: String in ["train", "back", "side", "rise"]: if opts.has(k): player.set_meta(k, float(opts[k]))
 		player.autopilot = Pilot.get_pilot(opts.fly, player)
 	hud = Hud.new()
 	hud.player = player

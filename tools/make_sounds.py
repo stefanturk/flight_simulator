@@ -95,3 +95,6 @@ a=t(1.1); n=rng.standard_normal(len(a)); save("coral",band(crackle(a,60),700,900
 a=t(1.3); n=rng.standard_normal(len(a)); save("spores",low(n,900)*np.exp(-a*12)*5+band(n,1500,9000)*np.minimum(a*12,1)*np.exp(-a*4)*1.1+thump(a,210,70,14,7)*1.3)
 # ---- the laser: whole numbers of waves, so it loops without a click
 a=t(1.0); save("laser",np.sin(2*np.pi*110*a+1.8*np.sin(2*np.pi*220*a))+.6*np.sin(2*np.pi*880*a+2.5*np.sin(2*np.pi*55*a))+.3*np.sin(2*np.pi*1760*a+1.5*np.sin(2*np.pi*13*a))+.22*np.sin(2*np.pi*3520*a)*(1+.6*np.sin(2*np.pi*27*a)),True)
+# ---- a train
+a=t(2.4); n=rng.standard_normal(len(a)); on=lambda t0,d: np.clip((a-t0)*14,0,1)*np.clip((t0+d-a)*7,0,1)
+save("train",sum((np.sin(2*np.pi*f*a)+.5*np.sin(4*np.pi*f*a)+.3*np.sin(6*np.pi*f*a)+.12*np.sin(10*np.pi*f*a)) for f in (277,330,415,494))*(on(0,.7)+on(.95,1.35))*(1+.03*np.sin(2*np.pi*6*a))+low(n,140)*(.4+.6*np.clip(np.sin(2*np.pi*3.4*a),0,1))*5)

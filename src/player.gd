@@ -71,6 +71,7 @@ var _save_in := 0.0
 var stunts := Stunts.new()
 var surprises: Surprises
 var skyway: Skyway
+var rail: Railway
 var folk: Folk
 var law := Law.new()
 var fires: Fires
@@ -185,8 +186,11 @@ func step(delta: float) -> void:
 	_read_ground()
 	if campaign: campaign.hold(self)
 	if skyway: # the road is your ground while you are over it
-		if skyway.on_it and flight.mode != Flight.Mode.WRECKED and not (campaign and campaign.on_deck): flight.ground = _bare
+		if on_road() and flight.mode != Flight.Mode.WRECKED and not (campaign and campaign.on_deck): flight.ground = _bare
 		skyway.hold(self)
+		if rail:
+			rail.on_it = false
+			if not skyway.on_it: rail.hold(self)
 	flight.water = ocean.get_wave_height(Vector3.ZERO)
 	ship.daylight = clampf(0.12 + sun_height * 5.0, 0.12, 1.0)
 	flight.busy = war.nearest_foe(4500.0) != null
@@ -201,7 +205,7 @@ func step(delta: float) -> void:
 			moved += Vector3(flight.vel.x, 0, flight.vel.z) * dt
 			lap += Vector2(flight.vel.x, flight.vel.z).length() * dt * frame.radius / (frame.radius + flight.altitude)
 			left -= dt
-		if not (skyway and skyway.on_it): _check_trees()
+		if not on_road(): _check_trees()
 		_check_growth(delta)
 		_remember(delta)
 	if &"wing_off" in flight.events and flight.mode != Flight.Mode.WRECKED:
@@ -239,6 +243,7 @@ func step(delta: float) -> void:
 	if outposts: outposts.update(delta)
 	if not course.is_empty() and course_at().length() < 1500.0: course = {}
 	if skyway: skyway.update()
+	if rail: rail.run(delta)
 	if folk: folk.update(delta, self)
 	if lift: lift.update(delta, self)
 	if fires: fires.update(delta, moved)
@@ -367,6 +372,11 @@ func earn(much: int, why := "") -> void:
 	Galaxy.save()
 
 
+## Over a skyway or a railway, which is then your ground.
+func on_road() -> bool:
+	return skyway != null and skyway.on_it or rail != null and rail.on_it
+
+
 ## Where your course leads, in the world around you.
 func course_at() -> Vector3:
 	var r := frame.radius + float(course.height)
@@ -441,7 +451,7 @@ func _check_growth(dt: float) -> void:
 		hurt((3.0 + 0.9 * float(it[1])) * hard, at)
 		if flight.mode == Flight.Mode.WRECKED: flight.wreck_reason = "Hit the reef"
 		return
-	if over > 60.0 or flight.ground < 2.0 or terrain.strange.is_empty() or skyway and skyway.on_it: return
+	if over > 60.0 or flight.ground < 2.0 or terrain.strange.is_empty() or on_road(): return
 	var hit := terrain.hit_strange(flight.basis, flight.altitude, flight.ground, flight.ground_normal)
 	if hit.is_empty(): return
 	if hit.what == "burst": # full of gas that burns well

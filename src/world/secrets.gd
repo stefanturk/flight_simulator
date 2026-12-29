@@ -343,7 +343,12 @@ func _step_slab(dt: float, p: Player) -> void:
 
 func _make_doughnut(rng: RandomNumberGenerator) -> void:
 	var l := player.skyway.links[0]
-	var a := player.skyway.along(l, l.long * rng.randf_range(0.35, 0.65))
+	var spot := l.long * rng.randf_range(0.35, 0.65)
+	for go in 200: # out in the open, not where the road runs through a mountain
+		var i := clampi(int(spot / l.step), 2, l.dirs.size() - 3)
+		if range(-2, 3).all(func(q: int) -> bool: return l.land[i + q] < l.high[i + q] - 3.0): break
+		spot = fposmod(spot + l.step, l.long)
+	var a := player.skyway.along(l, spot)
 	l.world.clear()
 	var f := player.frame
 	var at: Vector3 = a[0] + (a[2] as Vector3) * (RING + DOUGH + 16.0)

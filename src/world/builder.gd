@@ -549,7 +549,7 @@ func heap() -> ArrayMesh:
 ## The landing strip, bent to follow the round ground. Its paint and lamps are drawn by the shader.
 func runway(length: float, wide: float, radius: float) -> ArrayMesh:
 	var s := Shape.new()
-	strip(s, Vector2(0, -length * 0.5), Vector2(0, length * 0.5), wide + 6.0, 0.22, ink(RUNWAY, NONE, 0.0, 0.0), radius)
+	strip(s, Vector2(0, -length * 0.5), Vector2(0, length * 0.5), wide + 6.0, 0.22, ink(RUNWAY, NONE, 0.0, length / 2550.0), radius) # the paint needs to know how long it is
 	return s.done(material)
 
 

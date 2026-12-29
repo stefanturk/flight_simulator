@@ -88,7 +88,7 @@ void fragment() {
 			float pool = exp(-pow((fract(UV.y / 26.0) - 0.5) * 26.0 / 5.0, 2.0)) * smoothstep(6.0, 1.0, x);
 			glow += vec3(1.0, 0.72, 0.42) * col * pool * night * 1.6;
 		} else {
-			float half_ = 17.0, z = min(UV.y, 560.0 - UV.y);
+			float half_ = 17.0, z = min(UV.y, floor(tone * 255.0 + 0.5) * 10.0 - UV.y);
 			line = (1.0 - smoothstep(0.45, 0.5 + px, x)) * step(0.45, fract(UV.y / 36.0)) * step(60.0, z);
 			line = max(line, (1.0 - smoothstep(0.42, 0.47 + px, abs(x - half_ + 1.2))));
 			line = max(line, step(8.0, z) * step(z, 36.0) * step(2.0, x) * step(x, 14.6) * step(0.42, fract(x / 2.1)));

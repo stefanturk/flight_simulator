@@ -526,6 +526,14 @@ func _world(s: Vector2, k: float) -> void:
 			for i in range(0, l.dirs.size(), maxi(l.dirs.size() / 24, 1)):
 				if l.dirs[i].dot(f.up_dir()) > edge: pts.append(view.call([l.dirs[i].x, l.dirs[i].y, l.dirs[i].z], 0.0))
 			if pts.size() > 1: draw_polyline(pts, Color(1, 1, 1, 0.35), 1.4 * k, true)
+	if player.rail:
+		for l in player.rail.links: # railways, dotted
+			var last := Vector2.ZERO
+			for i in range(0, l.dirs.size(), maxi(l.dirs.size() / 60, 1)):
+				var seen: bool = l.dirs[i].dot(f.up_dir()) > edge
+				var p: Vector2 = view.call([l.dirs[i].x, l.dirs[i].y, l.dirs[i].z], 0.0)
+				if seen and last != Vector2.ZERO and i / maxi(l.dirs.size() / 60, 1) % 2: draw_line(last, p, Color(1, 0.85, 0.5, 0.6), 1.6 * k, true)
+				last = p if seen else Vector2.ZERO
 	for m: Dictionary in world_marks:
 		if Vector3(m.dir[0], m.dir[1], m.dir[2]).dot(f.up_dir()) < edge: continue
 		var c: Vector2 = view.call(m.dir, m.height)
@@ -577,6 +585,10 @@ func _radar(k: float, base: float) -> void:
 		for x in player.folk.ships:
 			var q: Vector2 = put.call(x.pos)
 			if x.dead < 0.0 and x.pos.y > -1e5 and q.length() < r: draw_rect(Rect2(c + q - Vector2(3, 1.5) * k, Vector2(6, 3) * k), Color(0.8, 0.85, 0.9, 0.8))
+	if player.rail:
+		for x in player.rail.trains:
+			var q: Vector2 = put.call(x.at[0])
+			if x.dead < 0.0 and x.at[0].y > -1e5 and q.length() < r: draw_rect(Rect2(c + q - Vector2(1.5, 3) * k, Vector2(3, 6) * k), Color(1, 0.85, 0.5, 0.8))
 	for u in player.war.units:
 		if not u.alive or u.falling >= 0.0 or u.spec.has("inert") or u.spec.move == "deep" and level < 2 and player.flight.mode != Flight.Mode.WATER: continue
 		var q: Vector2 = put.call(u.pos)

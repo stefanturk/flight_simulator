@@ -764,7 +764,10 @@ func hits(a: Vector3, b: Vector3, team: int, much: float, wide := 0.0, yours := 
 	if team == Unit.Team.YOU and player.cable and not by_gun and not by_wing and player.cable.struck(a, b, much):
 		fx.boom("hit", b, 1.0)
 		return true
-	if player.skyway and player.skyway.struck(a, b):
+	if team == Unit.Team.YOU and player.rail and not by_gun and not by_wing and player.rail.shot(a, b, much, wide):
+		fx.boom("hit", b, 1.0)
+		return true
+	if player.skyway and player.skyway.struck(a, b) or player.rail and player.rail.struck(a, b):
 		fx.boom("hit", b, 1.0)
 		return true
 	if player.campaign and player.campaign.struck(a, b, much if not by_gun else 0.0, team):

@@ -10,6 +10,13 @@ class Site:
 	var dir := [0.0, 1.0, 0.0]
 	var height := 0.0
 	var pad := 320.0
+	var run := 560.0 # how long the runway is
+	var ward := "" # what guards the town: a wall, a moat or a shield, see wards.gd
+	var circle := false # a railway runs round it
+	var posts: Array[Vector2] = []
+	var dome: MeshInstance3D
+	var dome_up := 0.0
+	var dome_hit := 0.0
 	var state := "new" # new, busy, clear, won, friend
 	var guards: Array[Unit] = []
 	var raiders: Array[Unit] = []
@@ -55,6 +62,8 @@ var docked: Site # the sunken city you have stopped at
 var serpent := false # a leviathan lives here
 var warden := false # nobody lives here but the Warden
 var _hits := 0
+var _told_field := -1e9
+static var only_ward := "" # for pictures: every town gets this one
 var town: Town
 signal site_won(s: Site, friendly: bool)
 
@@ -165,10 +174,32 @@ func find_sites() -> void:
 		if pick and best > -4000.0:
 			pick.title = "The Warden" if pick.kind == "warden" else ("Dreadnought " if pick.kind == "capital" else ("Leviathan " if pick.kind == "beast" else "")) + make_name(rng)
 			sites.append(pick)
+	_vary()
 	var pads := []
 	for s in sites:
 		if s.kind == "base" and s.form != "cloud": pads.append([Vector3(s.dir[0], s.dir[1], s.dir[2]), s.pad, s.height])
 	terrain.set_pads(pads)
+
+
+## Runways of different lengths, and what guards each town. Its own dice, so that places stay where they were.
+func _vary() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = world_seed * 77 + 9
+	var n := 0
+	for s in sites:
+		if s.kind != "base": continue
+		var a := rng.randf()
+		var w := rng.randf()
+		var ring := rng.randf()
+		if s.form == "":
+			s.run = ([900.0, 1200.0, 1500.0, 1800.0] if s.city else [560.0, 700.0, 850.0, 1000.0])[int(a * 4.0)]
+			s.pad = maxf(s.pad, s.run * 0.5 + 30.0)
+			if n > 0 or Galaxy.here != 0: s.ward = "wall" if w < 0.22 else "moat" if w < 0.42 else "shield" if w < 0.66 else ""
+			s.circle = ring < 0.4
+			if only_ward: s.ward = only_ward
+			if s.ward == "moat": s.pad = maxf(s.pad, Wards.edge(s) + Wards.WET + 10.0)
+			elif s.ward == "wall": s.pad = maxf(s.pad, Wards.edge(s) + 10.0)
+		n += 1
 
 
 func _probe(dirs: PackedVector3Array) -> PackedFloat32Array:
@@ -229,8 +260,9 @@ func _build(s: Site) -> void:
 func _runway(s: Site) -> void:
 	var run := MeshInstance3D.new()
 	run.position.y = 0.1 if s.city else 0.0
-	run.mesh = builder.runway(560.0, 34.0, frame.radius)
+	run.mesh = builder.runway(s.run, 34.0, frame.radius)
 	s.node.add_child(run)
+	Wards.build(s, builder, frame.radius)
 
 
 # ------------------------------------------------------------------ buildings that come down
@@ -309,6 +341,15 @@ func struck(a: Vector3, b: Vector3, much: float, team: int) -> bool:
 	if team == Unit.Team.LOCALS: return false
 	for s in sites:
 		if s.node == null or s.solids.is_empty(): continue
+		if s.ward != "" and (b - s.node.position).length_squared() < pow(Wards.field(s) + 300.0, 2.0):
+			var back := s.node.basis.transposed()
+			if Wards.stops(s, self, back * (a - s.node.position), back * (b - s.node.position)):
+				if s.ward == "shield" and team == Unit.Team.YOU:
+					if war.clock - _told_field > 25.0 or war.clock < _told_field:
+						_told_field = war.clock
+						say("The force field stops your shots.  Fly inside it", 5.0)
+					war.fx.heard.append(["shield", b, 1.0])
+				return true
 		var room := s.pad * 1.2
 		if (b - s.node.position).length_squared() > (room + 240.0) * (room + 240.0): continue
 		var turn := s.node.basis.transposed()
@@ -440,6 +481,10 @@ func _check_solids(s: Site) -> void:
 			f.wreck("Hit a floating garden")
 			return
 		if downtown and _lose_flyer(s, downtown.flyer_hit(s, l, l + Vector3(0, 0.01, 0), 6.0)): player.hurt(18.0, war.me() + f.vel.normalized() * 5.0)
+	var bump := Wards.bumps(s, l, frame.radius)
+	if bump != "":
+		f.wreck(bump)
+		return
 	if l.y > tallest(s) or l.y < -20.0 or Vector2(l.x, l.z).length() > s.pad * 1.3: return
 	var here := Vector2(l.x, l.z)
 	for i: int in _near(s, here, here):
@@ -763,6 +808,7 @@ func update(dt: float) -> void:
 			s.node.transform = Transform3D(b * _axes(s), p)
 		if far < s.pad + 600.0: _check_solids(s)
 		if not s.falling.is_empty(): _step_falling(s, dt)
+		if s.dome: Wards.update(s, self, dt)
 		if s.city and s.node: HighCity.update(s, war, dt)
 		for i: int in s.lost.keys(): if war.clock - float(s.lost[i]) > 45.0: _find_flyer(s, i)
 		if s.boss:

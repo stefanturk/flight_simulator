@@ -24,6 +24,11 @@ class Link:
 	var world := {} # the points around you in world space, made new every frame
 	var ups := {}
 
+var half := HALF
+var clear := CLEAR
+var slope := SLOPE
+var calm := 230.0 # metres over which bumps are evened out
+var word := "skyway"
 var frame: PlanetFrame
 var links: Array[Link] = []
 var on_it := false # you are over the road, so it is your ground
@@ -64,12 +69,16 @@ static func gate(c: Campaign, s: Campaign.Site, to: Campaign.Site) -> Array:
 	return [Vector3(p[0], p[1], p[2]), ax.x * side]
 
 
+func _end(c: Campaign, s: Campaign.Site, to: Campaign.Site) -> Array:
+	return gate(c, s, to)
+
+
 func _lay(c: Campaign, a: Campaign.Site, b: Campaign.Site, far: float) -> void:
 	var l := Link.new()
 	l.a = a
 	l.b = b
-	var g0 := gate(c, a, b)
-	var g1 := gate(c, b, a)
+	var g0 := _end(c, a, b)
+	var g1 := _end(c, b, a)
 	var pull := clampf(far * 0.3, 500.0, 4000.0) / frame.radius
 	var fine := PackedVector3Array()
 	var run := PackedFloat32Array([0.0])
@@ -86,28 +95,75 @@ func _lay(c: Campaign, a: Campaign.Site, b: Campaign.Site, far: float) -> void:
 		var want := l.long * i / n
 		while j < 599 and run[j + 1] < want: j += 1
 		l.dirs.append(fine[j].lerp(fine[j + 1], clampf((want - run[j]) / maxf(run[j + 1] - run[j], 1e-3), 0.0, 1.0)).normalized())
-	for i in range(0, n + 1, PlanetTerrain.PROBES):
-		var ask := l.dirs.slice(i, mini(i + PlanetTerrain.PROBES, n + 1))
-		var h := await c._probe(ask)
-		for q in ask.size(): l.land.append(h[q])
-	for i in n + 1:
-		var end := minf(i, n - i) * l.step
-		l.high.append(maxf(l.land[i], 0.0) + minf(CLEAR, 0.35 + end * 0.05))
+	var lift := PackedFloat32Array()
+	for i in n + 1: lift.append(minf(clear, 0.35 + minf(i, n - i) * l.step * 0.05))
+	await _raise(c, l, lift)
 	l.high[0] = a.height + 0.35
 	l.high[n] = b.height + 0.35
-	for i in range(1, n + 1): l.high[i] = maxf(l.high[i], l.high[i - 1] - SLOPE * l.step)
-	for i in range(n - 1, -1, -1): l.high[i] = maxf(l.high[i], l.high[i + 1] - SLOPE * l.step)
-	for go in 4:
-		var old := l.high.duplicate()
-		for i in range(1, n): l.high[i] = maxf((old[i - 1] + old[i] * 2.0 + old[i + 1]) * 0.25, l.land[i] + 3.0 if i > 2 and i < n - 2 else -1e9)
+	_even(l)
 	for i in range(0, n, CHUNK): _chunk(l, i, mini(i + CHUNK, n))
 	links.append(l)
+
+
+## How high it runs: so far above the land.
+func _raise(c: Campaign, l: Link, lift: PackedFloat32Array) -> void:
+	for i in range(0, l.dirs.size(), PlanetTerrain.PROBES):
+		var ask := l.dirs.slice(i, mini(i + PlanetTerrain.PROBES, l.dirs.size()))
+		var h := await c._probe(ask)
+		for q in ask.size(): l.land.append(h[q])
+	for i in l.dirs.size(): l.high.append(maxf(l.land[i], 0.0) + lift[i])
+
+
+## Nothing here can climb steeply: it runs on legs over the valleys and through tunnels under the mountains.
+func _even(l: Link) -> void:
+	var n := l.dirs.size() - 1
+	var wide := maxi(int(calm / l.step), 1)
+	var first := l.high[0]
+	var last := l.high[n]
+	for go in 4: # a wide running mean
+		var sum := PackedFloat64Array([0.0])
+		for i in n + 1: sum.append(sum[-1] + l.high[i])
+		for i in range(1, n):
+			var w := mini(wide, mini(i, n - i))
+			l.high[i] = (sum[i + w + 1] - sum[i - w]) / (2 * w + 1)
+	l.high[0] = first
+	l.high[n] = last
+	var up := l.high.duplicate() # never steeper than allowed: halfway between filling up and cutting down
+	var down := l.high.duplicate()
+	for i in range(1, n + 1):
+		up[i] = maxf(up[i], up[i - 1] - slope * l.step)
+		down[i] = minf(down[i], down[i - 1] + slope * l.step)
+	for i in range(n - 1, -1, -1):
+		up[i] = maxf(up[i], up[i + 1] - slope * l.step)
+		down[i] = minf(down[i], down[i + 1] + slope * l.step)
+	for i in range(1, n):
+		l.high[i] = (up[i] + down[i]) * 0.5
+		var from0 := slope * i * l.step # both ends stay at their towns
+		var from1 := slope * (n - i) * l.step
+		l.high[i] = clampf(clampf(l.high[i], last - from1, last + from1), first - from0, first + from0)
+		if l.land[i] < 3.0: l.high[i] = maxf(l.high[i], 9.0) # over the sea
+		elif l.high[i] > l.land[i] - 9.0: l.high[i] = maxf(l.high[i], l.land[i] + 1.0) # skims the ground, or goes properly under it
 
 
 func _face(s: Builder.Shape, a: Vector3, b: Vector3, d: Vector3, e: Vector3, out: Vector3, col: Color, u0: Vector2, u1: Vector2) -> void:
 	var nm := (b - a).cross(e - a).normalized()
 	if nm.dot(out) >= 0.0: s.quad(a, b, d, e, nm, col, u0, u1)
 	else: s.quad(b, a, e, d, -nm, col, Vector2(u1.x, u0.y), Vector2(u0.x, u1.y))
+
+
+## Across and up, from where to where, which way it faces, what it is made of.
+func _strips(_l: Link, _i: int) -> Array:
+	var stone := Builder.ink(Builder.CONCRETE, 0, 0.0, 0.5)
+	var strip := [ # across and up, from where to where, which way it faces, what it is made of
+		[Vector2(-HALF, 0), Vector2(HALF, 0), Vector2(0, 1), Builder.ink(Builder.STREET)],
+		[Vector2(-3.4, -2.6), Vector2(3.4, -2.6), Vector2(0, -1), stone]]
+	for q: float in [-1.0, 1.0]:
+		strip.append([Vector2(q * HALF, 0), Vector2(q * HALF, 1.0), Vector2(-q, 0), stone])
+		strip.append([Vector2(q * HALF, 1.0), Vector2(q * (HALF + 0.5), 1.0), Vector2(0, 1), Builder.ink(Builder.METAL)])
+		strip.append([Vector2(q * (HALF + 0.5), 1.0), Vector2(q * (HALF + 0.5), -0.8), Vector2(q, 0), stone])
+		strip.append([Vector2(q * (HALF + 0.54), 0.12), Vector2(q * (HALF + 0.54), 0.42), Vector2(q, 0), Builder.ink(Builder.METAL, 0, 1.0)])
+		strip.append([Vector2(q * (HALF + 0.5), -0.8), Vector2(q * 3.4, -2.6), Vector2(q * 0.5, -1), stone])
+	return strip
 
 
 func _chunk(l: Link, i0: int, i1: int) -> void:
@@ -130,19 +186,10 @@ func _chunk(l: Link, i0: int, i1: int) -> void:
 		rights.append(axes.transposed() * t.cross(d).normalized())
 		ups.append(axes.transposed() * d)
 	var s := Builder.Shape.new()
-	var stone := Builder.ink(Builder.CONCRETE, 0, 0.0, 0.5)
-	var strip := [ # across and up, from where to where, which way it faces, what it is made of
-		[Vector2(-HALF, 0), Vector2(HALF, 0), Vector2(0, 1), Builder.ink(Builder.STREET)],
-		[Vector2(-3.4, -2.6), Vector2(3.4, -2.6), Vector2(0, -1), stone]]
-	for q: float in [-1.0, 1.0]:
-		strip.append([Vector2(q * HALF, 0), Vector2(q * HALF, 1.0), Vector2(-q, 0), stone])
-		strip.append([Vector2(q * HALF, 1.0), Vector2(q * (HALF + 0.5), 1.0), Vector2(0, 1), Builder.ink(Builder.METAL)])
-		strip.append([Vector2(q * (HALF + 0.5), 1.0), Vector2(q * (HALF + 0.5), -0.8), Vector2(q, 0), stone])
-		strip.append([Vector2(q * (HALF + 0.54), 0.12), Vector2(q * (HALF + 0.54), 0.42), Vector2(q, 0), Builder.ink(Builder.METAL, 0, 1.0)])
-		strip.append([Vector2(q * (HALF + 0.5), -0.8), Vector2(q * 3.4, -2.6), Vector2(q * 0.5, -1), stone])
 	for k in at.size() - 1:
+		if l.land[i0 + k] > l.high[i0 + k] + 14.0 and l.land[i0 + k + 1] > l.high[i0 + k + 1] + 14.0: continue # deep in a tunnel, where nobody sees it
 		var y0 := (i0 + k) * l.step
-		for x: Array in strip:
+		for x: Array in _strips(l, i0 + k):
 			var p := []
 			for m in 2:
 				for e: int in [0, 1]: p.append(at[k + m] + rights[k + m] * (x[e] as Vector2).x + ups[k + m] * (x[e] as Vector2).y)
@@ -155,6 +202,7 @@ func _chunk(l: Link, i0: int, i1: int) -> void:
 		var tall := l.high[i] - l.land[i]
 		if i % 2 == 1 or tall < 7.0: continue
 		_leg(s, at[k] - ups[k] * 2.6, rights[k], ups[k], tall + 6.0)
+	if s.v.is_empty(): return
 	var n := MeshInstance3D.new()
 	n.mesh = s.done(_b.material)
 	add_child(n)
@@ -170,7 +218,7 @@ func _leg(s: Builder.Shape, top: Vector3, right: Vector3, up: Vector3, tall: flo
 		for i in 4:
 			var a: Vector2 = c[i]
 			var b: Vector2 = c[(i + 1) % 4]
-			var pt := func(q: Vector2, y: float, w: Vector2) -> Vector3: return top + up * y + right * q.x * w.x + fwd * q.y * w.y
+			var pt := func(q: Vector2, y: float, w: Vector2) -> Vector3: return top + up * y + right * q.x * w.x * lerpf(0.35, 1.0, clampf((half - 3.0) / 4.6, 0.0, 1.0)) + fwd * q.y * w.y
 			var m := a + b
 			_face(s, pt.call(a, y0, w0), pt.call(b, y0, w0), pt.call(b, y1, w1), pt.call(a, y1, w1), right * m.x + fwd * m.y, col, Vector2(0, y0), Vector2(w0.x * 2.0, y1))
 	part.call(-1.6, 0.0, Vector2(2.0, 1.5), Vector2(6.4, 1.9))
@@ -225,6 +273,7 @@ func hold(p: Player) -> void:
 		l.near = point(l, l.cursor).distance_to(me)
 		if l.near > 700.0: continue
 		for i in range(maxi(l.cursor - 1, 0), mini(l.cursor + 1, l.dirs.size() - 1)):
+			if l.land[i] > l.high[i] + 1.5 or l.land[i + 1] > l.high[i + 1] + 1.5: continue # in a tunnel
 			var a := point(l, i)
 			var b := point(l, i + 1)
 			var flat := Vector2(b.x - a.x, b.z - a.z)
@@ -236,8 +285,8 @@ func hold(p: Player) -> void:
 			here = l
 			deck = q.y
 			var over := me.y - q.y
-			if absf(across) < HALF + 0.6 and over > -1.2: on_it = true
-			elif absf(across) < HALF + 4.0 and over < -4.0 and l.land[i] < l.high[i] - 9.0: under = true
+			if absf(across) < half + 0.6 and over > -1.2: on_it = true
+			elif absf(across) < half + 4.0 and over < -4.0 and l.land[i] < l.high[i] - 9.0: under = true
 			_touch(p, l, i, t, over, right)
 	if _look <= 0: _look = 40
 	if on_it:
@@ -251,16 +300,16 @@ func _touch(p: Player, l: Link, i: int, t: float, over: float, right: Vector3) -
 	if f.mode == Flight.Mode.WRECKED: return
 	var side := absf(across)
 	if on_it:
-		if f.mode == Flight.Mode.LANDED and side > HALF - 3.2: # the barrier keeps you on the road
+		if f.mode == Flight.Mode.LANDED and side > maxf(half - 3.2, 0.0): # the barrier keeps you on the road
 			var out := right * signf(across)
 			if f.vel.dot(out) > 0.0: f.vel -= out * f.vel.dot(out) * 1.2
-			p.frame.advance(-out.x * (side - HALF + 3.2), -out.z * (side - HALF + 3.2), f.altitude)
+			p.frame.advance(-out.x * (side - maxf(half - 3.2, 0.0)), -out.z * (side - maxf(half - 3.2, 0.0)), f.altitude)
 		return
-	if side < HALF + 3.0 and over < 0.5 and over > -4.5: f.wreck("Hit the skyway")
+	if side < half + 3.0 and over < 0.5 and over > -4.5: f.wreck("Hit the %s" % word)
 	elif over <= -4.5 and side < 4.0:
 		for k in [i, i + 1]:
 			if k % 2 == 1 or l.high[k] - l.land[k] < 7.0: continue
-			if Vector2(point(l, k).x, point(l, k).z).length() < 4.6: f.wreck("Hit a leg of the skyway")
+			if Vector2(point(l, k).x, point(l, k).z).length() < 4.6: f.wreck("Hit a leg of the %s" % word)
 
 
 func update() -> void:
@@ -283,5 +332,5 @@ func struck(a: Vector3, b: Vector3) -> bool:
 			if absf(p.x - b.x) > 130.0 or absf(p.z - b.z) > 130.0: continue
 			var q := Geometry3D.get_closest_points_between_segments(a, b, p, point(l, i + 1))
 			var d := q[0] - q[1]
-			if Vector2(d.x, d.z).length() < HALF and absf(d.y + 1.0) < 1.8: return true
+			if Vector2(d.x, d.z).length() < half and absf(d.y + 1.0) < 1.8: return true
 	return false

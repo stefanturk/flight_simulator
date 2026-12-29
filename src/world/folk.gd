@@ -42,6 +42,7 @@ class Airship:
 	var pos := Vector3.ZERO
 	var rot := Basis.IDENTITY
 	var puff := 0.0
+	var over := 330.0 # above the road, more where that goes through a mountain
 
 const ROAD := 64 # cars on the skyway near you
 const TOWN := 40
@@ -369,7 +370,11 @@ func _step_air(dt: float) -> void:
 		var a := player.skyway.along(x.link, x.u)
 		var fwd: Vector3 = a[1] * x.way
 		var gone := maxf(player.war.clock - x.dead, 0.0) if x.dead >= 0.0 else 0.0
-		x.pos = a[0] + a[2] * (330.0 + 60.0 * sin(x.u * 0.0007) - gone * gone * 1.7) + a[3] * x.way * 90.0
+		var want := 330.0
+		var n0 := int(x.u / x.link.step)
+		for i in range(maxi(n0 - 8, 0), mini(n0 + 9, x.link.land.size())): want = maxf(want, x.link.land[i] - x.link.high[clampi(n0, 0, x.link.high.size() - 1)] + 220.0)
+		x.over = want if dt == 0.0 or not x.node.visible else move_toward(x.over, want, 22.0 * dt)
+		x.pos = a[0] + a[2] * (x.over + 60.0 * sin(x.u * 0.0007) - gone * gone * 1.7) + a[3] * x.way * 90.0
 		x.rot = Basis.looking_at(fwd.rotated(a[3], -minf(gone * 0.05, 0.6) * x.way), a[2])
 		x.node.transform = Transform3D(x.rot, x.pos)
 		var floor_ := maxf(fl.ground, 0.0) - 60.0

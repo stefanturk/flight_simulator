@@ -131,6 +131,7 @@ func step(dt: float, moved: Vector3) -> void:
 		var hit := b.pos.y <= bottom or b.age > 40.0
 		if war.player.campaign and war.player.campaign.struck(a, b.pos, HURT * 3.0, Unit.Team.YOU): hit = true
 		if war.player.skyway and war.player.skyway.struck(a, b.pos): hit = true
+		if war.player.rail and war.player.rail.struck(a, b.pos): hit = true
 		if hit: _burst(b)
 		else: keep.append(b)
 	falling = keep
@@ -160,6 +161,7 @@ func _burst(b: Bomb) -> void:
 				if near < 40.0: war.hurt_unit(u, HURT * 0.6 * (1.0 - 0.7 * near / 40.0), Unit.Team.YOU)
 			if war.player.campaign and not wet: war.player.campaign.struck(c + Vector3(-20, 5, 0), c + Vector3(20, 5, 0), HURT * 0.6, Unit.Team.YOU)
 	if war.player.folk: war.player.folk.blast(b.pos, WIDE)
+	if war.player.rail: war.player.rail.blast(b.pos, WIDE)
 	if war.player.campaign and not wet:
 		for i in 4: war.player.campaign.struck(b.pos + Vector3(0, 4, 0), b.pos + Vector3(0, 4, 0) + Vector3.RIGHT.rotated(Vector3.UP, i * PI / 2.0) * 26.0, HURT, Unit.Team.YOU)
 		if war.player.fires: war.player.fires.spark(b.pos, 85.0)

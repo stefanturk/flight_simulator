@@ -345,6 +345,22 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 				p.flight.altitude = p.flight.ground + 1.0
 				p.flight.vel = Vector3.ZERO
 				p.flight.mode = Flight.Mode.LANDED
+		"train": # beside a train, looking along it, for pictures
+			return func(p: Player) -> void:
+				if p.rail == null or p.rail.trains.is_empty(): return
+				var t: Railway.Train = p.rail.trains[mini(int(p.get_meta("train", 0)), p.rail.trains.size() - 1)]
+				if p.time > 0.06 and p.time < 0.5:
+					for l in p.rail.links: l.world.clear()
+					var a := p.rail.along(t.link, t.u)
+					var way: Vector3 = a[1] * t.way
+					var to: Vector3 = a[0] - way * float(p.get_meta("back", 95.0)) + a[3] * float(p.get_meta("side", 26.0)) + a[2] * float(p.get_meta("rise", 9.0))
+					p.frame.advance(to.x, to.z, p.flight.altitude)
+					for l in p.rail.links: l.world.clear()
+					p.flight.altitude = to.y
+					p.flight.basis = Basis.looking_at(way.slide(Vector3.UP).normalized() - a[3] * 0.12, Vector3.UP)
+					p._look = p.flight.basis
+					p.flight.vel = way * maxf(t.speed, 30.0)
+				_hold(p.flight, p.flight.altitude)
 		"road", "balloon", "airship", "police": # beside civilian life, for pictures
 			return func(p: Player) -> void:
 				var sky := p.skyway
