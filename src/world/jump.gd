@@ -9,6 +9,8 @@ var _mat := ShaderMaterial.new()
 var _name := Label.new()
 var _t := 0.0
 var _out := 0.0
+var _gaps: Array = [] # frozen moments, for switch=1
+var _last := 0
 
 
 static func go(tree: SceneTree, to: Galaxy.Star) -> void:
@@ -41,6 +43,9 @@ func _ready() -> void:
 
 
 func _process(dt: float) -> void:
+	var ms := Time.get_ticks_msec()
+	if _last > 0 and ms - _last > 60: _gaps.append([snappedf(_t, 0.1), ms - _last])
+	_last = ms
 	_t += minf(dt, 0.05)
 	if arrived and _t > 2.6: _out += minf(dt, 0.05)
 	var amount := clampf(_t * 1.6, 0.0, 1.0) * clampf(1.0 - _out * 0.9, 0.0, 1.0)
@@ -54,5 +59,6 @@ func _process(dt: float) -> void:
 		get_tree().paused = false
 		get_tree().reload_current_scene()
 	if _out > 1.2:
+		if OS.get_cmdline_user_args().has("switch=1"): print("  jump took %.1f s, frozen (at s, ms): %s" % [_t, _gaps])
 		now = null
 		queue_free()

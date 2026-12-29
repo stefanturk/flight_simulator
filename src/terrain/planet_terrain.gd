@@ -159,7 +159,10 @@ func setup(p_frame: PlanetFrame) -> void:
 		_roots.append(_make_tile(f, 0, 0.0, 0.0, 1.0))
 
 
+static var _ground := {} # the same for every world: unpacking them again froze each jump for two seconds
+
 func _load_array(kinds: Array, _srgb: bool) -> Texture2DArray:
+	if _ground.has(kinds[0]): return _ground[kinds[0]]
 	var imgs: Array[Image] = []
 	for t in TEXTURES:
 		for k in kinds:
@@ -176,6 +179,7 @@ func _load_array(kinds: Array, _srgb: bool) -> Texture2DArray:
 	assert(imgs.size() == TEXTURES.size(), "missing terrain textures")
 	var arr := Texture2DArray.new()
 	arr.create_from_images(imgs)
+	_ground[kinds[0]] = arr
 	return arr
 
 
