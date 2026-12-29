@@ -71,7 +71,7 @@ func _battle(s: Vector2, k: float) -> void:
 	for u in war.units:
 		if not u.alive or u.falling >= 0.0: continue
 		var foe := war.hostile(0, u.team)
-		if foe and u.hidden and u != war.mark: continue # behind a mountain you do not see it either; the radar may
+		if war.fair(u) and u.hidden and u != war.mark: continue # behind a mountain you do not see it either; the radar may
 		var far := u.pos.distance_to(war.me())
 		if far > 6500.0: continue
 		var c := _on_screen(u.pos, s)
@@ -86,6 +86,10 @@ func _battle(s: Vector2, k: float) -> void:
 				var ready := (war.torpedoes_left if war.wants_torpedo() else war.missiles_left) >= 1.0
 				if war.lock >= 1.0: _text(c + Vector2(-150 * k, r * 1.6 + 20 * k), "LOCKED    Shift  missile" if ready else "LOCKED    reloading", int(20 * k), 0.95 if ready else 0.6, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 				else: _text(c + Vector2(-150 * k, r * 1.6 + 20 * k), "locking", int(17 * k), 0.7, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
+				if u.team >= Unit.Team.HOLD and player.front and player.front.open(): # who it is, and what a hit means
+					var who: int = u.team - Unit.Team.HOLD
+					_text(c + Vector2(r * 1.6, -18 * k), player.front.called(who), int(17 * k), 0.95, HORIZONTAL_ALIGNMENT_LEFT, -1, col)
+					_text(c + Vector2(-220 * k, r * 1.6 + 42 * k), "Hit it to fight for  %s" % player.front.called(1 - who), int(16 * k), 0.8, HORIZONTAL_ALIGNMENT_CENTER, 440 * k, player.front.color(1 - who).lerp(Color.WHITE, 0.55))
 				_text(c + Vector2(r * 1.6, 2 * k), "%s  %.1f km" % [u.title if u.title != "" else String(u.spec.say), far / 1000.0], int(16 * k), 0.85)
 				draw_rect(Rect2(c + Vector2(r * 1.6, 9 * k), Vector2(70 * k, 3 * k)), Color(0, 0, 0, 0.4))
 				draw_rect(Rect2(c + Vector2(r * 1.6, 9 * k), Vector2(70 * k * clampf(u.hp / float(u.spec.hp), 0, 1), 3 * k)), col)
@@ -103,14 +107,14 @@ func _battle(s: Vector2, k: float) -> void:
 		elif foe and c.x < 0.0 and far < 2600.0 and u.hunting and u.target == null: # someone behind or beside you
 			_edge(u.pos, s, k, Color(col, 0.7), 9.0)
 	# which way to turn: the one you have marked, or else the nearest enemy
-	var next := war.mark if war.mark else war.nearest_foe(9000.0, true)
+	var next := war.mark if war.mark else war.nearest_foe(9000.0, true, true)
 	if next == null: next = war.nearest_foe() # nobody in sight: which way to look
 	if next:
 		var nc := _on_screen(next.pos, s)
 		if nc.x < 0.0 or not Rect2(Vector2.ZERO, s).has_point(nc):
 			_edge(next.pos, s, k, Color(FOE, 0.95), 15.0, 0.28)
 		elif next != war.mark and not next.hidden:
-			draw_arc(nc, 24 * k, 0, TAU, 28, Color(FOE, 0.8), 1.8 * k, true)
+			draw_arc(nc, 24 * k, 0, TAU, 28, Color(FOE if war.hostile(0, next.team) else player.front.color(next.team - Unit.Team.HOLD), 0.8), 1.8 * k, true)
 			var gap := next.pos.distance_to(war.me())
 			_text(nc + Vector2(-170 * k, 48 * k), "%s  %.1f km    %s" % [next.spec.say, gap / 1000.0, "get closer to lock" if gap > War.LOCK_FAR else "point at it to lock"], int(17 * k), 0.8, HORIZONTAL_ALIGNMENT_CENTER, 340 * k)
 	for m in war.incoming():
@@ -232,7 +236,7 @@ func _battle(s: Vector2, k: float) -> void:
 				_text(rc + Vector2(-150 * k, -26 * k), "stolen car  %.1f km" % (rp.distance_to(war.me()) / 1000.0), int(17 * k), 0.9, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 			else: _edge(rp, s, k, Color(1, 0.3, 0.25, 0.9), 13.0, 0.31)
 		_compass(cam, s, k)
-		if cam.said_for > 0.0: _text(Vector2(0, s.y * 0.13), cam.said, int(27 * k), 0.95 * clampf(cam.said_for, 0.0, 1.0), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		if cam.said_for > 0.0: _text(Vector2(0, s.y * (0.13 if player.shop.site == null else 0.45)), cam.said, int(27 * k), 0.95 * clampf(cam.said_for, 0.0, 1.0), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	# weapon, its heat, and its quirk for a few seconds
 	var gun := player.guns
 	var gc2 := Color(gun.gear.color[0], gun.gear.color[1], gun.gear.color[2]).lerp(Color.WHITE, 0.35)
@@ -737,7 +741,7 @@ func _draw() -> void:
 		else: _edge(to, s, k, g[2], 15.0, 0.33)
 	if player.jobs and player.jobs.line() != "" and not player.shop.site: _text(Vector2(64 * k, 64 * k), player.jobs.line(), int(22 * k), 0.95, HORIZONTAL_ALIGNMENT_LEFT, -1, Color(1.0, 0.82, 0.3))
 	if player.story and not player.shop.site: _story(s, k)
-	if player.flight.hovering: _text(Vector2(0, s.y * 0.80), "Hovering.   W S  rise and sink     A D  turn     Up  fly on", int(18 * k), 0.8, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	if player.flight.hovering and player.shop.site == null: _text(Vector2(0, s.y * 0.80), "Hovering.   W S  rise and sink     A D  turn     Up  fly on", int(18 * k), 0.8, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if say != "":
 		_text(Vector2(0, s.y - 44 * k), say, int(24 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if player.rewind_hold > 0.08 and player.rewinding <= 0.0: # fills while Delete is held

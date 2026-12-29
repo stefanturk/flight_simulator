@@ -328,7 +328,7 @@ func _closest(from: Vector3, way: Vector3, reach: float, cone: float, but: Array
 	var best: Unit = null
 	var least := 1e9
 	for u in war.units:
-		if not u.alive or u.falling >= 0.0 or u in but or not war.hostile(0, u.team) or u.spec.move == "deep": continue
+		if not u.alive or u.falling >= 0.0 or u in but or not war.fair(u) or u.spec.move == "deep": continue
 		var to := u.pos - from
 		var far := to.length()
 		if far > reach: continue
@@ -373,13 +373,14 @@ func _spark(from: Vector3, aim: Vector3) -> void:
 ## A shell bursts when an enemy is close enough.
 func _pops(at: Vector3) -> bool:
 	var reach := float(gear.burst)
-	if not war.units.any(func(u: Unit) -> bool: return u.alive and u.falling < 0.0 and war.hostile(0, u.team) and u.pos.distance_squared_to(at) < pow(reach * 0.62 + float(u.spec.r), 2.0)): return false
+	if not war.units.any(func(u: Unit) -> bool: return u.alive and u.falling < 0.0 and war.fair(u) and u.pos.distance_squared_to(at) < pow(reach * 0.62 + float(u.spec.r), 2.0)): return false
 	_burst_at(at)
 	return true
 
 
 func _burst_at(at: Vector3) -> void:
 	war.fx.boom("flak", at, 1.5)
+	war.take_side(at, float(gear.burst))
 	for u in war.units.duplicate():
 		if not u.alive or u.falling >= 0.0 or not war.hostile(0, u.team): continue
 		var far := maxf(u.pos.distance_to(at) - float(u.spec.r), 0.0)

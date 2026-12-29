@@ -47,6 +47,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Buildings fall** if you shoot them enough. Bombs bring down even the biggest towers in one to three hits.
 - **Weapons** look and sound different by kind, and Quiet ones really are quiet.
 - **Damage stays.** Light hits make the plane pull to one side and turn slower. Badly hit, the engines cough and lose power. Below about a fifth you are going down: glide to a landing.
+- **Battles between others:** you can lock onto both sides before you join. The sight says who it is and who you would fight for: your first hit decides. Going back in time undoes that too.
 - **Galactic Credits:** everything you shoot down pays. Weapons and abilities are never given away, only sold. Stop in a town that is not your enemy and four offers come up: a weapon, two upgrades, and a pilot or a rumour. A and D choose, Space buys, Up takes off. Shelves change after about half an hour of flying, and after you settle another place.
 - **Prices:** the first two levels of an upgrade are cheap and sold everywhere. Each level costs far more than the one before, and from the third on only the worlds that make it sell it, 30% cheaper than elsewhere. The star map and the cards say where.
 - **Blueprints:** secrets, heists and strange finds show you how something is built. Any great market can then make it for you, for money.

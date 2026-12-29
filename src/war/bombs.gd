@@ -61,7 +61,7 @@ func look() -> void:
 	spot = Vector3(f.vel.x * secs, _floor(), f.vel.z * secs)
 	var best := CATCH
 	for u in war.units:
-		if not u.alive or u.falling >= 0.0 or u.safe or u.spec.move not in ["land", "still", "sea", "deep"] or not war.hostile(0, u.team): continue
+		if not u.alive or u.falling >= 0.0 or u.safe or u.spec.move not in ["land", "still", "sea", "deep"] or not war.fair(u): continue
 		var t := fall_time(here.y - u.pos.y, f.vel.y)
 		var off := Vector2(u.pos.x + u.vel.x * t - f.vel.x * t, u.pos.z + u.vel.z * t - f.vel.z * t).length()
 		if off < minf(best, 60.0 + t * t * 22.0): # low down there is no time to steer
@@ -146,6 +146,7 @@ func _burst(b: Bomb) -> void:
 		war.fx.blaze(b.pos, 20.0, 1.3)
 	war.fx.heard.append(["bomb", b.pos, 2.5])
 	if ducks: war.fx.heard.append(["quack", b.pos, 3.0])
+	war.take_side(b.pos, WIDE, b.goal)
 	war.fx.shake = maxf(war.fx.shake, 0.7 * clampf(1.0 - b.pos.distance_to(war.me()) / 700.0, 0.0, 1.0))
 	for u in war.units.duplicate():
 		if not u.alive or u.falling >= 0.0 or not war.hostile(0, u.team) or u.spec.move == "fixed": continue

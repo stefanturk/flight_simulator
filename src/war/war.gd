@@ -195,6 +195,25 @@ func hostile(a: int, b: int) -> bool:
 	return locals_hostile
 
 
+## You may aim at it: an enemy, or either side of a battle you have not joined yet.
+func fair(u: Unit) -> bool:
+	return hostile(Unit.Team.YOU, u.team) or u.team >= Unit.Team.HOLD and player.front != null and player.front.open()
+
+
+## Something of yours bursts here. If you have not joined the battle yet, whoever is closest to it decides your side.
+func take_side(at: Vector3, reach: float, goal: Unit = null) -> void:
+	if player.front == null or not player.front.open(): return
+	var pick := goal if goal and is_instance_valid(goal) and goal.team >= Unit.Team.HOLD else null
+	for u in units:
+		if pick == goal and goal != null: break
+		if not u.alive or u.falling >= 0.0 or u.team < Unit.Team.HOLD: continue
+		var far := maxf(u.pos.distance_to(at) - float(u.spec.r), 0.0)
+		if far < reach:
+			reach = far
+			pick = u
+	if pick: player.front.shot_at(pick)
+
+
 func you_can_be_seen() -> bool:
 	return player.flight.mode != Flight.Mode.WRECKED and player.rewinding <= 0.0 and not (big and big.you_inside) and not (giant and giant.you_inside)
 
@@ -1115,7 +1134,7 @@ func _step_mark(dt: float) -> void:
 	var best := 1e9
 	var pick: Unit = null
 	for u in units:
-		if not u.alive or u.falling >= 0.0 or u.safe or not hostile(Unit.Team.YOU, u.team): continue
+		if not u.alive or u.falling >= 0.0 or u.safe or not fair(u): continue
 		if big and big.you_inside and u.kind != "core": continue # not through the walls
 		if player.flight.mode == Flight.Mode.WATER and u.spec.move in ["air", "friend"]: continue # nothing you have flies out of the water
 		var rel := u.pos - me()
@@ -1147,7 +1166,7 @@ func _step_mark(dt: float) -> void:
 func next_mark() -> void:
 	var list: Array = []
 	for u in units:
-		if not u.alive or u.falling >= 0.0 or u.safe or not hostile(Unit.Team.YOU, u.team): continue
+		if not u.alive or u.falling >= 0.0 or u.safe or not fair(u): continue
 		if big and big.you_inside and u.kind != "core": continue
 		if player.flight.mode == Flight.Mode.WATER and u.spec.move in ["air", "friend"]: continue
 		var rel := u.pos - me()
@@ -1167,10 +1186,10 @@ func next_mark() -> void:
 
 
 ## The nearest enemy, wherever it is, or only among those you can see.
-func nearest_foe(most := 9000.0, in_sight := false) -> Unit:
+func nearest_foe(most := 9000.0, in_sight := false, any_side := false) -> Unit:
 	var pick: Unit = null
 	for u in units:
-		if not u.alive or u.spec.has("inert") or u.falling >= 0.0 or u.safe or in_sight and u.hidden or not hostile(Unit.Team.YOU, u.team): continue
+		if not u.alive or u.spec.has("inert") or u.falling >= 0.0 or u.safe or in_sight and u.hidden or not (fair(u) if any_side else hostile(Unit.Team.YOU, u.team)): continue
 		var far := u.pos.distance_to(me())
 		if far < most:
 			most = far
@@ -1231,7 +1250,7 @@ func sight_probes() -> PackedVector3Array:
 	while next.size() < LINES:
 		var pick: Unit = null
 		for u in units: # whoever has waited longest
-			if not u.alive or u.falling >= 0.0 or u in next or u.remote or not hostile(0, u.team): continue
+			if not u.alive or u.falling >= 0.0 or u in next or u.remote or not fair(u): continue
 			if u.pos.length_squared() > 6.4e7: continue
 			if pick == null or u.looked < pick.looked: pick = u
 		if pick == null: break

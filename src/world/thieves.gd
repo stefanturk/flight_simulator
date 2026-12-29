@@ -15,6 +15,7 @@ static var purse := {} # who still has how much of yours
 var player: Player
 var unit: Unit = null
 var who := 0
+var behind := 1500.0 # where they come from
 var grab := 0.0
 var loot := 0 # what this one took just now
 var _in := randf_range(420.0, 640.0)
@@ -95,7 +96,7 @@ func come(n := -1) -> void:
 	loot = 0
 	var way := p.flight.vel.slide(Vector3.UP).normalized()
 	if way.length() < 0.5: way = Vector3.FORWARD
-	var at := p.war.me() - way * 1500.0 + way.cross(Vector3.UP) * (500.0 if randf() < 0.5 else -500.0)
+	var at := p.war.me() - way * behind + way.cross(Vector3.UP) * behind * (0.33 if randf() < 0.5 else -0.33)
 	at.y = maxf(at.y + 120.0, maxf(p.flight.ground, 0.0) + 400.0)
 	var d := p.frame.dir_to_planet(at + Vector3(0, p.frame.radius, 0))
 	unit = p.war.add("thief", Unit.Team.RAIDERS, [float(d.x), float(d.y), float(d.z)], way, PAINT, TRIM)
@@ -177,6 +178,8 @@ func update(dt: float) -> void:
 		_flee()
 		return
 	unit.target = null
+	unit.wait_missile = 9.0 # the ray and a few rounds are all they have
+	unit.lock = 0.0
 	unit.hunting = p.war.you_can_be_seen() and not p.resting()
 	var on := far < REACH and unit.unseen < 1.0 and not p.resting()
 	grab = clampf(grab + (dt / (TIME * (2.0 if Goods.has("wallet") else 1.0)) if on else -dt / 12.0), 0.0, 1.0)

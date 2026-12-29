@@ -59,6 +59,25 @@ func _wars() -> void:
 			ok(not p.war.hostile(0, Unit.Team.HOLD) and not p.war.hostile(0, Unit.Team.ATTACK) and p.war.hostile(Unit.Team.HOLD, Unit.Team.ATTACK), "they fight each other and leave you alone")
 			_fly(p, 25.0)
 			ok(not f.over and f.strength(0) > 30.0 and f.strength(1) > 30.0, "it waits for you: %.0f to %.0f after 25 s" % [f.strength(0), f.strength(1)])
+			# not joined yet: both sides can be locked, and the first hit decides
+			for who in 2:
+				var u: Unit = null
+				for x: Unit in f._troops[who]: if x.alive and x.falling < 0.0 and x.spec.move != "deep" and (u == null or x.pos.length() < u.pos.length()): u = x
+				for x in p.war.units: x.safe = x != u
+				u.hidden = false
+				u.looks = 0
+				p.aim = u.pos - p.war.me()
+				p.war.mark = null
+				p.war._step_mark(0.0)
+				ok(p.war.mark == u and f.side == -1, "side %d can be locked before you join (%s, %d m of %d)" % [who, u.kind, u.pos.distance_to(p.war.me()), p.war.sight()])
+				for x in p.war.units: x.safe = false
+				var then := p.war.clock
+				p.war.clock += 0.2
+				p.war.take_side(u.pos, 30.0, u)
+				ok(f.side == 1 - who, "a hit on it joins the other side")
+				p.war.clock = then
+				f.update(0.0)
+				ok(f.side == -1 and f.open(), "and going back in time undoes that")
 			var enemy: Unit
 			for u: Unit in f._troops[1]: if u.alive and u.falling < 0.0: enemy = u
 			p.war.hurt_unit(enemy, 1.0, Unit.Team.YOU)

@@ -23,6 +23,7 @@ var ace: Unit
 var _ace_counted := false
 var _ace_wait := 0.0
 var _was_dead := false
+var _sides: Array = [] # [when, side before, how they liked you], for going back in time
 var _log: Array = [] # [when, side, strength lost]
 var _full := [100.0, 100.0]
 var _troops: Array = [[], []]
@@ -63,6 +64,11 @@ func strength(s: int) -> float:
 
 func against(team: int) -> bool:
 	return not over and side >= 0 and team == Unit.Team.HOLD + 1 - side
+
+
+## You have not picked a side yet.
+func open() -> bool:
+	return side < 0 and not over and not _asleep
 
 
 func fighting() -> bool:
@@ -141,6 +147,7 @@ func begin(w: Dictionary) -> void:
 	_ace_counted = false
 	_ace_wait = 2.0 # the first time they come at once
 	_log.clear()
+	_sides.clear()
 	_betrayed.clear()
 	_full = [65.0, 90.0] if w.kind == "sneak" else [100.0, 100.0]
 	_troops = [[], []]
@@ -210,12 +217,15 @@ func shot_at(u: Unit) -> bool:
 	_betrayed.append(player.war.clock)
 	if _betrayed.size() < 14: return false
 	_betrayed.clear()
+	var liked := Powers.regard.duplicate()
 	if power(side) >= 0: Powers.regard[power(side)] = float(Powers.regard[power(side)]) - 1.0
 	_join(1 - s, true)
+	_sides[-1][2] = liked
 	return true
 
 
 func _join(s: int, turned := false) -> void:
+	_sides.append([player.war.clock, side, Powers.regard.duplicate()])
 	side = s
 	campaign.say("You changed sides.  %s has hired you now" % called(s) if turned else "%s has hired you.  Break  %s" % [called(s), called(1 - s)], 6.0)
 	player.sound.chime(4)
@@ -318,6 +328,10 @@ func update(dt: float) -> void:
 		return
 	var now := player.war.clock
 	while not _log.is_empty() and float(_log[-1][0]) > now + 0.001: _log.pop_back() # gone back in time
+	while not _sides.is_empty() and float(_sides[-1][0]) > now + 0.001:
+		var was: Array = _sides.pop_back()
+		side = was[1]
+		Powers.regard = was[2]
 	for s in 2: _troops[s] = _troops[s].filter(func(u: Unit) -> bool: return is_instance_valid(u) and u in player.war.units)
 	var far := centre().length()
 	if _asleep:

@@ -429,7 +429,10 @@ func _find_place(kind: String) -> void:
 		player.thieves = Thieves.new()
 		add_child(player.thieves)
 		player.thieves.setup(player)
-		if opts.has("thief"): player.thieves._in = 0.3 # for pictures
+		if opts.has("thief"): # for pictures
+			player.thieves._in = 0.3
+			if float(opts.thief) != 1.0: player.thieves.behind = float(opts.thief) # metres; below zero: ahead of you
+			Galaxy.salvage = 1340
 		player.smugglers = Smugglers.new()
 		add_child(player.smugglers)
 		player.smugglers.forced = opts.get("smugglers", "")
@@ -438,6 +441,12 @@ func _find_place(kind: String) -> void:
 			var ps := player.smugglers.place()
 			frame.advance(ps.x + float(opts.get("off", "0")), ps.z + float(opts.get("back", "140")), 0.0)
 			player.flight.altitude = player.smugglers.height + float(opts.get("rise", "10"))
+			if opts.has("trade"): # already stopped beside them; trade=<degrees to turn>
+				player.flight.vel = Vector3.ZERO
+				player.flight.basis = Basis(Vector3.UP, deg_to_rad(float(opts.trade)))
+				player.flight.hover = true
+				player.flight.hovering = true
+				Galaxy.salvage = 1340
 		if opts.has("goods"): Galaxy.goods = Array((opts.goods as String).split(","))
 		mark("surprises, story, secrets")
 		player.sky_life = SkyLife.new()

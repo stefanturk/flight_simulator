@@ -187,6 +187,10 @@ func _add(mesh: Mesh, m: Material, pos: Vector3, turn := Vector3.ZERO, size := V
 	n.position = pos
 	n.rotation = turn
 	n.scale = size
+	var big := mesh.get_aabb().size * size
+	if maxf(big.x, maxf(big.y, big.z)) < 3.5: # small things need no shadow, and nobody sees them from afar
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.visibility_range_end = 1400.0
 	(to if to else _body).add_child(n)
 	return n
 
@@ -226,7 +230,7 @@ static func _sheet(at_: Callable, n: int, m: int) -> ArrayMesh: # a surface over
 
 
 func _lantern(pos: Vector3, tone: Color, r := 0.7) -> void:
-	_add(_ball(r), _mat(tone, 0.5, 1.6), pos).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_add(_ball(r), _mat(tone, 0.5, 0.5), pos).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _sign(text: String, pos: Vector3, turn: float, size: float, tone: Color) -> void:
@@ -264,7 +268,7 @@ func _ship(rng: RandomNumberGenerator) -> void: # bow toward -z, deck at y = 0
 	for i in 5: # warm windows at the back
 		var pane := BoxMesh.new()
 		pane.size = Vector3(1.9, 2.4, 0.3)
-		_add(pane, _mat(Color(1.0, 0.62, 0.22), 0.3, 1.2), Vector3((i - 2) * 2.7, 4.6, 34.7))
+		_add(pane, _mat(Color(0.9, 0.42, 0.10), 0.3, 0.35), Vector3((i - 2) * 2.7, 4.6, 34.7))
 	_sign("DEFINITELY NOT PIRATES", Vector3(0, 0.4, 34.75), 0.0, 1.15, Color(1.0, 0.8, 0.35))
 	var brass := _mat(Color(0.75, 0.48, 0.14), 0.3)
 	brass.metallic = 0.8
@@ -319,7 +323,7 @@ void fragment() {
 		var ring := TorusMesh.new()
 		ring.inner_radius = 5.2
 		ring.outer_radius = 6.4
-		_add(ring, _mat(Color(0.25, 1.0, 0.6), 0.4, 1.8), Vector3(0, -13.5, z)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_add(ring, _mat(Color(0.04, 0.55, 0.26), 0.4, 0.6), Vector3(0, -13.5, z)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# the parrot. It is crooked
 	var bird := Node3D.new()
 	bird.position = Vector3(0, 10.5, -37.5)
@@ -344,7 +348,7 @@ void fragment() {
 
 func _raft(rng: RandomNumberGenerator) -> void:
 	var wood := _wood()
-	var tones := [Color(0.75, 0.10, 0.06), Color(0.95, 0.62, 0.08), Color(0.05, 0.38, 0.42), Color(0.42, 0.10, 0.50), Color(0.10, 0.42, 0.14), Color(0.85, 0.25, 0.45)]
+	var tones := [Color(0.42, 0.09, 0.06), Color(0.62, 0.38, 0.10), Color(0.07, 0.25, 0.28), Color(0.25, 0.10, 0.28), Color(0.12, 0.26, 0.11), Color(0.50, 0.20, 0.25)]
 	for i in 15: # planks, doors, half a hangar, whatever floats
 		var a := i * 2.4
 		var d := 7.6 * sqrt(i)
@@ -364,8 +368,8 @@ func _raft(rng: RandomNumberGenerator) -> void:
 		var table := BoxMesh.new()
 		table.size = Vector3(5.4, 1.5, 1.4)
 		_add(table, wood, Vector3(0, 0.8, 1.6), Vector3.ZERO, Vector3.ONE, stall)
-		for k in 7: _add(_ball(), _mat(Color.from_hsv(rng.randf(), 0.75, 0.8), 0.4), Vector3(-2.2 + k * 0.72, 1.9, 1.6 + rng.randf_range(-0.3, 0.3)), Vector3.ZERO, Vector3.ONE * rng.randf_range(0.24, 0.42), stall)
-		var lamp := _add(_ball(0.5), _mat(tone.lerp(Color(1, 0.8, 0.5), 0.5), 0.4, 1.8), Vector3(0, 4.2, 2.6), Vector3.ZERO, Vector3.ONE, stall)
+		for k in 7: _add(_ball(), _mat(Color.from_hsv(rng.randf(), 0.65, 0.45), 0.4), Vector3(-2.2 + k * 0.72, 1.9, 1.6 + rng.randf_range(-0.3, 0.3)), Vector3.ZERO, Vector3.ONE * rng.randf_range(0.24, 0.42), stall)
+		var lamp := _add(_ball(0.5), _mat(tone.lerp(Color(1, 0.8, 0.5), 0.5), 0.4, 0.5), Vector3(0, 4.2, 2.6), Vector3.ZERO, Vector3.ONE, stall)
 		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var rope := _mat(Color(0.20, 0.15, 0.09), 0.9)
 	for i in 5: # patched balloons
@@ -391,7 +395,7 @@ void fragment() {
 	BACKLIGHT = c * 0.25;
 }"""
 		patch.set_shader_parameter(&"one", tones[i])
-		patch.set_shader_parameter(&"two", tones[(i + 1) % 6].lerp(Color(0.9, 0.85, 0.7), 0.6))
+		patch.set_shader_parameter(&"two", tones[(i + 1) % 6].lerp(Color(0.62, 0.55, 0.42), 0.7))
 		var bag := _add(_ball(), patch, mid, Vector3(0, i, 0), Vector3(12.5, 15.0, 12.5))
 		_sway.append(bag)
 		for q in 4:
@@ -405,6 +409,10 @@ void fragment() {
 		var b := Vector3(cos(i * 1.05 + 2.1) * 30.0, 9.0, sin(i * 1.05 + 2.1) * 30.0)
 		for k in 9:
 			var v := (k + 0.5) / 9.0
+			var hang := func(x: float) -> Vector3: return a.lerp(b, x) + Vector3(0, 5.7 - sin(x * PI) * 4.0, 0)
+			var one: Vector3 = hang.call(k / 9.0)
+			var two: Vector3 = hang.call((k + 1) / 9.0)
+			_add(_rod(0.05, one.distance_to(two)), rope, (one + two) * 0.5, Basis(Quaternion(Vector3.UP, (two - one).normalized())).get_euler())
 			_lantern(a.lerp(b, v) + Vector3(0, 5.0 - sin(v * PI) * 4.0, 0), [Color(1.0, 0.45, 0.12), Color(1.0, 0.2, 0.25), Color(0.3, 0.9, 0.6), Color(0.5, 0.45, 1.0)][(i + k) % 4], 0.6)
 	for i in 4:
 		var a := i * PI * 0.5
