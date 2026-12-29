@@ -13,6 +13,7 @@ uniform sampler2DArray tex_arm : filter_linear_mipmap_anisotropic, repeat_enable
 uniform float snow_line = 1500.0;
 uniform vec3 flora = vec3(1.0); // each world has its own plants and stone
 uniform vec3 rock_tint = vec3(1.0);
+uniform float dunes = 0.0; // 1 on desert worlds: wind has shaped the open ground
 uniform vec3 peak_at; // the volcano, in the world around you
 uniform mat3 peak_axes;
 uniform float peak_high = 0.0;
@@ -139,7 +140,7 @@ void fragment() {
 	w /= w.x + w.y + w.z;
 
 	float far_k = smoothstep(25.0, 170.0, dist);
-	float calm = smoothstep(350.0, 4500.0, dist) * 0.88;
+	float calm = smoothstep(250.0, 2200.0, dist) * 0.95; // or the repeats of the texture show as stripes on far slopes
 	// large irregular variation (two unrelated scales, periods divide 1024 m)
 	vec2 bu = v_pp.xz + v_pp.y * vec2(0.7, 0.4);
 	float big = texture(tex_arm, vec3(bu / 1024.0, 1.0)).g * 0.6 + texture(tex_arm, vec3(bu.yx / 256.0, 5.0)).g * 0.4;
@@ -189,6 +190,18 @@ void fragment() {
 		g.alb = mix(g.alb, vec3(0.040, 0.055, 0.021) * (0.55 + 0.9 * lc.b), (thick * 0.80 + shrub * 0.55) * open_k);
 		// forest floor, and the forest itself where trees are too far away to draw
 		g.alb = mix(g.alb, vec3(0.034, 0.052, 0.020) * (0.6 + big), wood * mix(0.35, 0.85, smoothstep(1200.0, 3600.0, dist)));
+		if (dunes > 0.0) {
+			float bare_k = dunes * dry_k * (1.0 - thick) * (1.0 - stony) * smoothstep(0.90, 0.97, flat_);
+			if (bare_k > 0.01) {
+				vec2 dq = bu + vec2(big, lc.b) * 34.0;
+				float long_ = dq.x * 0.8 + dq.y * 0.6;
+				float a1 = long_ * TAU / 64.0 + lc.g * 9.0, a2 = (long_ * 0.94 + dq.y * 0.35) * TAU / 2.6 + lc.b * 14.0;
+				float ripple = smoothstep(130.0, 30.0, dist), ridge = smoothstep(5000.0, 1500.0, dist);
+				g.nrm += vec3(0.8, 0.0, 0.6) * (cos(a1) * 0.20 * ridge + cos(a2) * 0.26 * ripple) * bare_k;
+				g.alb *= 1.0 + (sin(a1 + 0.8) * 0.13 * ridge + sin(a2) * 0.10 * ripple) * bare_k;
+			}
+			g.alb = mix(g.alb, vec3(dot(g.alb, vec3(0.35, 0.55, 0.10))) * vec3(1.16, 0.98, 0.80), 0.35 * dunes);
+		}
 		g.alb *= flora;
 		m = grass_k > 0.99 ? g : mix_mat(m, g, grass_k);
 	}

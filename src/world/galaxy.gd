@@ -259,7 +259,7 @@ static func _look(s: Star, rng: RandomNumberGenerator) -> void:
 		"teal":
 			s.air = Vector3(0.40, 1.05, 0.72)
 			s.flora = Vector3(0.45, 1.1, 1.35)
-			s.sea = Vector3(0.30, 0.020, 0.060)
+			s.sea = Vector3(0.28, 0.026, 0.034)
 			words = "Blue-green jungle, thick air"
 		"violet":
 			s.air = Vector3(1.55, 0.55, 0.85)

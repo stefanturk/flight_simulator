@@ -26,6 +26,7 @@ varying float v_woke; // 1 while you fly close by
 varying vec3 v_obj;
 varying vec3 v_tex; // how much each side of the wrapped texture shows
 varying vec2 v_big; // broad patches and spots
+varying vec3 v_loc; // 1 tall, before it is turned
 
 float h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float vn3(vec3 p) {
@@ -52,6 +53,7 @@ void vertex() {
 	mat2 turn = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));
 	vec3 v = VERTEX, nn = NORMAL;
 	v_obj = VERTEX * v_size + id.w * 50.0;
+	v_loc = VERTEX;
 	v_tex = pow(abs(NORMAL), vec3(4.0));
 	v_tex /= v_tex.x + v_tex.y + v_tex.z;
 	v_big = vec2(vn3(v_obj * 0.35), vn3(v_obj * 0.9 + 9.0));
@@ -87,15 +89,27 @@ void fragment() {
 	vec3 skin = mix(flesh, flesh.gbr, (v_rnd - 0.5) * 0.22);
 	skin = mix(skin, second, stripes * 0.45 * smoothstep(0.35, 0.75, 0.5 + 0.5 * sin(v_obj.y * 2.2 + big * 6.0)) * (1.0 - COLOR.r));
 	skin = mix(skin, second, smoothstep(0.55, 0.70, v_big.y + (mid - 0.5) * 0.3) * step(0.35, spots) * spots);
-	skin *= 0.7 + 0.45 * big;
+	skin *= 0.62 + 0.55 * big;
+	// fibres that run out from the stem, like the gills and veins of real plants, finer the closer you are
+	float ang = atan(v_loc.z, v_loc.x) / TAU + 0.5;
+	float out_ = length(v_loc.xz);
+	float px = length(fwidth(v_loc)) / max(out_, 0.02);
+	float vein = 0.5, thread = 0.5;
+	if (out_ > 0.015) {
+		vein = mix(0.5, abs(fract(ang * 34.0 + (big - 0.5) * 0.9) - 0.5) * 2.0, smoothstep(0.10, 0.02, px));
+		thread = mix(0.5, abs(fract(ang * 132.0 + (mid - 0.5) * 1.6) - 0.5) * 2.0, smoothstep(0.028, 0.007, px));
+	}
+	skin *= mix(0.66, 1.16, smoothstep(0.0, 0.55, vein)) * mix(0.80, 1.12, thread);
+	skin = mix(skin, stem * 0.55, 0.55 * smoothstep(0.50, 0.72, big * 0.6 + mid * 0.5) * (1.0 - COLOR.r)); // weathered patches
+	skin = mix(vec3(dot(skin, vec3(0.3, 0.6, 0.1))), skin, 0.80);
 	vec3 col = mix(bark_, skin, body) * mix(1.0, real * (0.45 + 0.55 * real2), 0.75);
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	// skin that is not perfectly smooth
 	vec3 dn = vec3(mid - 0.5, fine - 0.5, big - 0.5) + vec3(real - 1.0, real2 - 1.0, real2 - real) * 0.35;
-	NORMAL = normalize(NORMAL + dn * 0.38);
+	NORMAL = normalize(NORMAL + dn * 0.55);
 	float open_ = COLOR.g;
 	ALBEDO = col * mix(0.55, 1.05, open_);
-	BACKLIGHT = skin * body * thin * 0.55;
+	BACKLIGHT = skin * body * thin * (0.35 + 0.45 * vein);
 	AO = mix(0.4, 1.0, open_);
 	AO_LIGHT_AFFECT = 0.3;
 	ROUGHNESS = mix(0.9, 0.52 + 0.25 * fine, body);

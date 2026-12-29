@@ -149,6 +149,7 @@ func setup(p_frame: PlanetFrame) -> void:
 	material.set_shader_parameter(&"planet_radius", frame.radius)
 	material.set_shader_parameter(&"flora", flora)
 	material.set_shader_parameter(&"rock_tint", rock)
+	material.set_shader_parameter(&"dunes", 1.0 if dry else 0.0)
 	material.set_shader_parameter(&"snow_line", mountain_height * 0.52)
 	material.set_shader_parameter(&"tex_albedo", _load_array(["diff", "col"], true))
 	material.set_shader_parameter(&"tex_normal", _load_array(["nor_gl"], false))
