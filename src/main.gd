@@ -873,6 +873,13 @@ func _unhandled_key_input(e: InputEvent) -> void:
 
 
 var _late := 0.0
+var _ab := [[], []]
+func _set_ab(what: String, off: bool) -> void:
+	PlanetTerrain.skip = what if off else ""
+
+
+var _step_ms := 0.0 # for hitch=1
+var _land_ms := 0.0
 
 ## On a slow or busy Mac: when fewer trees are not enough, draw the 3D picture a little smaller, one time.
 func _ease(dt: float) -> void:
@@ -914,12 +921,16 @@ func _process(delta: float) -> void:
 		pass
 	elif player:
 		# test flights use an even step so every run is the same
+		var t0 := Time.get_ticks_usec()
 		player.step(1.0 / 60.0 if opts.has("shot") else delta)
+		_step_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	else:
 		frame.advance(fwd.x * sp * delta, fwd.z * sp * delta, cam.position.y)
 	ocean.travel_x = frame.travel_x
 	ocean.travel_z = frame.travel_z
+	var t1 := Time.get_ticks_usec()
 	terrain.update(cam)
+	_land_ms = (Time.get_ticks_usec() - t1) / 1000.0
 	# under water the air, clouds, and far shadows cannot be seen, so they are not worked out
 	var under := cam.position.y < -1.5
 	if under != _under:
@@ -1027,6 +1038,24 @@ func _process(delta: float) -> void:
 		return
 	var now := Time.get_ticks_usec()
 	var total := int(opts.get("frames", "400"))
+	if opts.has("ab") and n > 90: # ab=strips: that part is left out every other second, so both ways meet the same load from other apps
+		var off := (n / 60) % 2 == 1
+		if n % 60 > 6: _ab[int(off)].append((now - last_us) / 1000.0)
+		elif n % 60 == 0: _set_ab(opts.ab, off)
+		if n == total - 1:
+			for i in 2:
+				var a: Array = _ab[i]
+				a.sort()
+				var sum := 0.0
+				for x: float in a: sum += x
+				print("ab %s %s: mean %.2f, median %.2f, slowest 10%% %.2f, 3%% %.2f, 1%% %.2f ms (%d frames)" % [opts.ab, "WITHOUT" if i else "with   ", sum / a.size(), a[a.size() / 2], a[int(a.size() * 0.9)], a[int(a.size() * 0.97)], a[int(a.size() * 0.99)], a.size()])
+	if opts.has("hitch") and n > 60: # hitch=1: what each slow frame was busy with
+		var took := (now - last_us) / 1000.0
+		if took > 22.0:
+			var rid := get_viewport().get_viewport_rid()
+			print("hitch %d %.0f ms: flying %.1f, land %.1f, trees %.1f, drawing setup %.1f + %.1f, graphics chip %.1f, tiles waiting %d, pipelines %d" % [n, took, _step_ms, _land_ms, terrain.trees_ms,
+				RenderingServer.viewport_get_measured_render_time_cpu(rid), RenderingServer.get_frame_setup_time_cpu(), RenderingServer.viewport_get_measured_render_time_gpu(rid), terrain.pending,
+				Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)])
 	if n > total / 2:
 		times.append((now - last_us) / 1000.0)
 	last_us = now

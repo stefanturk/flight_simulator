@@ -6,7 +6,8 @@ extends Node3D
 const TidewaterRD := preload("res://addons/tidewater/core/tidewater_rd.gd")
 const LAYERS := 1100
 const RES := 131
-const PER_FRAME := 20
+const PER_FRAME := 20 # tiles, while a world loads
+const STRIPS := [[0, 5], [5, 4], [9, 4], [13, 4]] # a tile is made in four strips of rows (of 8), so no single frame is slow
 const PERIOD := 1024.0
 const TEXTURES := ["rock_face_03", "aerial_rocks_02", "coast_sand_01", "forrest_ground_01", "snow_field_aerial", "rocky_terrain_02", "brown_mud_leaves_01"]
 const FACES := [
@@ -70,6 +71,7 @@ var forests := true
 
 var _roots: Array[Tile] = []
 var _queue: Array = []
+var _making: Array = [] # tiles under way: [tile, its numbers, next strip]
 var _free_layers: Array[int] = []
 var _free_nodes: Array[MeshInstance3D] = []
 var _mesh: ArrayMesh
@@ -663,10 +665,12 @@ func update(cam: Camera3D) -> void:
 		t.node.transform = Transform3D(b, frame.to_world(t.c[0], t.c[1], t.c[2]))
 	visible_tiles = _shown.size()
 	_queue.sort_custom(func(a: Array, c: Array) -> bool: return a[0] < c[0])
-	pending = _queue.size()
-	var jobs: Array = []
+	pending = _queue.size() + _making.size()
+	# strips this frame: few while flying, everything while the world is still empty
+	var budget := 2 if pending <= 8 else (4 if pending <= 20 else (8 if pending <= 40 else PER_FRAME * STRIPS.size()))
+	if skip.contains("strips"): budget = PER_FRAME * STRIPS.size() # the old way, to compare
 	for q in _queue:
-		if jobs.size() >= PER_FRAME:
+		if _making.size() * STRIPS.size() >= budget + STRIPS.size() - 1:
 			break
 		if _free_layers.is_empty():
 			_evict()
@@ -674,8 +678,17 @@ func update(cam: Camera3D) -> void:
 				break
 		var t: Tile = q[1]
 		t.layer = _free_layers.pop_back()
-		t.ready_frame = _frame_no + 1
-		jobs.append(_push(t))
+		t.ready_frame = 1 << 60 # not before its last strip
+		_making.append([t, _push(t), 0])
+	var jobs: Array = []
+	while budget > 0 and not _making.is_empty():
+		var m: Array = _making[0]
+		jobs.append([m[1], m[2]])
+		m[2] += 1
+		budget -= 1
+		if m[2] == STRIPS.size():
+			(m[0] as Tile).ready_frame = _frame_no + 1
+			_making.pop_front()
 	if not jobs.is_empty():
 		RenderingServer.call_on_render_thread(_rt_generate.bind(jobs))
 
@@ -792,6 +805,7 @@ func _push(t: Tile, extra := -1.0) -> PackedByteArray:
 	var dv: Vector3 = f[2] * (t.half * 2.0 / 128.0)
 	var a := PackedFloat32Array([o.x, o.y, o.z, frame.radius, du.x, du.y, du.z, t.layer, dv.x, dv.y, dv.z, seed_value])
 	a.append_array(PackedFloat32Array(_shape(t.size / 128.0 if extra < 0.0 else extra))) # listing trees: are there strange ones?
+	a.append_array(PackedFloat32Array([0, 0, 0, 0]))
 	return a.to_byte_array()
 
 
@@ -884,12 +898,17 @@ func _rt_generate(jobs: Array) -> void:
 	if _pipe.size() < 4:
 		return
 	for v in [&"height", &"normal"]:
+		var work := jobs if v == &"height" else jobs.filter(func(j: Array) -> bool: return j[1] == STRIPS.size() - 1)
+		if work.is_empty(): continue
 		var l := _rd.compute_list_begin()
 		_rd.compute_list_bind_compute_pipeline(l, _pipe[v])
 		_rd.compute_list_bind_uniform_set(l, _sets[v], 0)
-		for j: PackedByteArray in jobs:
-			_rd.compute_list_set_push_constant(l, j, j.size())
-			_rd.compute_list_dispatch(l, 17, 17, 1)
+		for j: Array in work:
+			var data: PackedByteArray = j[0].duplicate()
+			var strip: Array = STRIPS[j[1]] if v == &"height" else [0, 17]
+			data.encode_float(64, strip[0] * 8.0)
+			_rd.compute_list_set_push_constant(l, data, data.size())
+			_rd.compute_list_dispatch(l, 17, strip[1], 1)
 		_rd.compute_list_end()
 
 
@@ -914,9 +933,11 @@ func _rt_trees(push: PackedByteArray, t: Tile) -> void:
 		RenderingServer.call_on_render_thread(func() -> void: rd.free_rid(buf)))
 
 
+var trees_ms := 0.0 # how long the last list took, for hitch=1
 func _got_trees(t: Tile, data: PackedByteArray) -> void:
 	if t.layer < 0:
 		return
+	var t0 := Time.get_ticks_usec()
 	var count := mini(data.decode_u32(0), TREE_TRIES)
 	var all := data.slice(64, 64 + count * 64).to_float32_array()
 	t.rock_list = PackedFloat32Array()
@@ -970,6 +991,8 @@ func _got_trees(t: Tile, data: PackedByteArray) -> void:
 	t.reef.clear()
 	for k in 4:
 		t.reef.append(_tree_set(_reef_mesh[k], kinds[k]) if not kinds[k].is_empty() else null)
+	trees_ms = (Time.get_ticks_usec() - t0) / 1000.0
+	if trees_ms > 3.0 and OS.get_cmdline_user_args().has("hitch=1"): print("list of trees took %.1f ms" % trees_ms)
 
 
 func _rt_probe(data: PackedByteArray) -> void:
@@ -978,7 +1001,7 @@ func _rt_probe(data: PackedByteArray) -> void:
 		return
 	_rd.buffer_update(_probe_in, 0, data.size(), data)
 	var pc := PackedFloat32Array([0, 0, 0, frame.radius, 0, 0, 0, 0, 0, 0, 0, seed_value])
-	pc.append_array(PackedFloat32Array(_shape(_finest_texel())))
+	pc.append_array(PackedFloat32Array(_shape(_finest_texel()) + [0, 0, 0, 0]))
 	var b := pc.to_byte_array()
 	var l := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(l, _pipe[&"probe"])

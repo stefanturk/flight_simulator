@@ -17,6 +17,7 @@ layout(push_constant, std430) uniform Push {
 	vec4 du; // cube-space step per texel along u, w = layer
 	vec4 dv; // cube-space step per texel along v, w = seed
 	vec4 shape; // continent wavelength, mountain height, sea bias, texel size (m)
+	vec4 strip; // x = first row of this strip, for making a tile over several frames
 } pc;
 
 #if defined(PASS_TREES)
@@ -171,7 +172,7 @@ layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0, r32f) uniform restrict writeonly image2DArray out_h;
 layout(set = 0, binding = 1, rgba16f) uniform restrict writeonly image2DArray out_n;
 void main() {
-	ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+	ivec2 px = ivec2(gl_GlobalInvocationID.xy) + ivec2(0, int(pc.strip.x));
 	if (px.x >= RES || px.y >= RES) return;
 	vec2 g = vec2(px - 1);
 	vec3 dir = normalize(pc.origin.xyz + pc.du.xyz * g.x + pc.dv.xyz * g.y);
