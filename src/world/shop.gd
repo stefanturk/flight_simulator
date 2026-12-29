@@ -1,7 +1,8 @@
 class_name Shop
 extends RefCounted
-## Four offers in every town that will have you. Stop there and they come up: A and D choose, Space buys, Up flies on.
-## You pay with salvage from what you shoot down. A town has new offers after you settle another place.
+## Offers in every town that will have you. Stop there and they come up: A and D choose, W and S change shelf, Space buys, Up flies on.
+## You pay with salvage from what you shoot down. Small towns have four offers and the paint of their world, and new ones
+## after you settle another place. Great markets (see style.gd) sell every upgrade, more weapons, and what no other place has.
 
 const UPGRADES := {
 	"armour": {"name": "Armour plates", "say": "Hits hurt 12% less", "cost": 90},
@@ -16,7 +17,7 @@ const MOST := 4 # of each upgrade, unless it says otherwise
 
 var site: Campaign.Site = null
 var pick := 0
-var offers: Array = [] # [{what, name, say, cost, sold}]
+var offers: Array = [] # [{what, name, say, cost, sold, shelf}]
 var note := ""
 
 
@@ -62,6 +63,50 @@ static func make(title: String) -> Array:
 	return out
 
 
+const SHELVES := ["Offers", "Weapons and crew", "Upgrades", "Looks"]
+
+## Everything on sale here, shelf by shelf.
+static func stock(s: Campaign.Site) -> Array:
+	var out := []
+	var star := Galaxy.here
+	if not Style.is_market(s):
+		out = make(s.title)
+		for o: Dictionary in out: o.shelf = 0
+	else:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(s.title) + stage() * 977
+		var past: Array = Galaxy.bought.get("%s %d" % [s.title, stage()], [])
+		var kinds := {}
+		for i in 60: # three weapons that work differently
+			if kinds.size() == 3: break
+			var g := Gear.weapon(rng.randi() % 1000000, 3 + Galaxy.done.size())
+			if kinds.has(g.family): continue
+			kinds[g.family] = true
+			out.append({"what": "weapon", "gear": g, "name": g.name, "say": String(g.note), "cost": 110 + 12 * mini(Galaxy.done.size(), 10) + rng.randi_range(0, 4) * 10, "shelf": 1})
+		if Galaxy.wing.size() < Galaxy.MOST_WING: out.append({"what": "pilot", "name": "A pilot for hire", "say": "Flies with you, and gets better with every kill", "cost": 160 + 80 * Galaxy.wing.size(), "shelf": 1})
+		var tip := rumour(rng)
+		if tip != "": out.append({"what": "rumour", "name": "A rumour", "say": "Somebody saw something strange, and will say where", "tip": tip, "cost": 25, "shelf": 1})
+		for o: Dictionary in out:
+			o.id = "%s %s" % [o.what, o.name]
+			o.sold = past.has(o.id)
+		if star < Galaxy.COUNT and Style.great(star):
+			var part := Style.part_of(star)
+			out.append({"what": "part", "part": part, "name": Style.PARTS[part].name, "say": String(Style.PARTS[part].say), "cost": Style.PARTS[part].cost, "sold": Style.has(part), "shelf": 2, "rare": true})
+		for u: String in UPGRADES:
+			var n := int(Galaxy.upgrades.get(u, 0))
+			var full := n >= int(UPGRADES[u].get("most", MOST))
+			out.append({"what": u, "name": "%s %d" % [UPGRADES[u].name, n if full else n + 1], "say": UPGRADES[u].say, "cost": int(UPGRADES[u].cost) * (n + 1), "sold": full, "shelf": 2})
+	if star < Galaxy.COUNT:
+		var p := Style.paint(star)
+		out.append({"what": "paint", "name": p.name, "say": p.say, "cost": 60, "sold": star in Galaxy.paints, "shelf": 3, "rare": true})
+		if Style.is_market(s) and Style.glow_of(star) >= 0:
+			var g := Style.glow_of(star)
+			out.append({"what": "glow", "number": g, "name": "%s engines" % Style.GLOWS[g][0], "say": "Colours the flame and the glow behind you", "cost": 80, "sold": g in Galaxy.glows, "shelf": 3, "rare": true})
+	if not Galaxy.paints.is_empty(): out.append({"what": "repaint", "name": "Change paint", "say": "Now:  %s" % Style.paint_name(), "cost": 0, "sold": false, "shelf": 3})
+	if not Galaxy.glows.is_empty(): out.append({"what": "reglow", "name": "Change engines", "say": "Now:  %s" % Style.glow_name(), "cost": 0, "sold": false, "shelf": 3})
+	return out
+
+
 ## Where something hidden is that you have not found, or "".
 static func rumour(rng: RandomNumberGenerator) -> String:
 	var known := []
@@ -72,6 +117,8 @@ static func rumour(rng: RandomNumberGenerator) -> String:
 		if s.hollow and not t.has("Hollow"): known.append("The moon of %s is hollow, and something shines inside" % s.title)
 		if s.gates and not t.has("Gates"): known.append("Nine old gates still stand at %s" % s.title)
 		if s.odd != "" and not t.has("Odd"): known.append("Someone lost something very silly at %s" % s.title)
+		var part := Style.part_of(s.number)
+		if part != "" and not Style.has(part): known.append("The great market at %s sells  %s:  %s" % [s.title, Style.PARTS[part].name, String(Style.PARTS[part].say).to_lower()])
 		if s.city > 0 and not Galaxy.done.has(s.number): known.append("The towers of %s reach the clouds" % s.title)
 	return "" if known.is_empty() else String(known[rng.randi() % known.size()])
 
@@ -86,12 +133,34 @@ func update(p: Player) -> void:
 	site = here
 	note = ""
 	if site:
-		offers = make(site.title)
+		offers = stock(site)
 		pick = 0
 
 
+func shelf() -> Array: # the numbers of the offers beside the chosen one
+	return range(offers.size()).filter(func(i: int) -> bool: return offers[i].shelf == offers[pick].shelf)
+
+
+func shelves() -> Array:
+	var out := []
+	for o: Dictionary in offers:
+		if not o.shelf in out: out.append(o.shelf)
+	return out
+
+
 func move(by: int) -> void:
-	pick = posmod(pick + by, offers.size())
+	var row := shelf()
+	pick = row[posmod(row.find(pick) + by, row.size())]
+	note = ""
+
+
+func turn(by: int) -> void:
+	var all := shelves()
+	var to: int = all[posmod(all.find(offers[pick].shelf) + by, all.size())]
+	for i in offers.size():
+		if offers[i].shelf == to:
+			pick = i
+			break
 	note = ""
 
 
@@ -113,15 +182,36 @@ func buy(p: Player) -> bool:
 			if called == "": return false
 			note = "%s will take off with you" % called
 		"rumour": note = o.tip
+		"part":
+			Galaxy.parts.append(o.part)
+			note = "Fitted"
+		"paint":
+			Galaxy.paints.append(Galaxy.here)
+			Galaxy.look.paint = Galaxy.here
+			note = "It suits you"
+		"glow":
+			Galaxy.glows.append(int(o.number))
+			Galaxy.look.glow = int(o.number)
+			note = "Give it full power to see it"
+		"repaint":
+			Style.next_paint()
+			note = Style.paint_name()
+		"reglow":
+			Style.next_glow()
+			note = Style.glow_name()
 		_:
 			Galaxy.upgrades[o.what] = int(Galaxy.upgrades.get(o.what, 0)) + 1
 			note = "Fitted"
 	Galaxy.salvage -= int(o.cost)
-	o.sold = true
+	o.sold = not o.what in ["repaint", "reglow"]
 	var key := "%s %d" % [site.title, stage()]
 	for k: String in Galaxy.bought.keys(): # older offers are gone for good
 		if not k.ends_with(" %d" % stage()): Galaxy.bought.erase(k)
-	(Galaxy.bought.get_or_add(key, []) as Array).append(float(pick))
+	if o.has("id"): (Galaxy.bought.get_or_add(key, []) as Array).append(o.id)
+	elif o.shelf == 0: (Galaxy.bought.get_or_add(key, []) as Array).append(float(pick))
 	p.take_gear()
+	if o.shelf >= 2: # the next level comes out, and new looks can be changed at once
+		offers = stock(site)
+		pick = mini(pick, offers.size() - 1)
 	Galaxy.save()
 	return true

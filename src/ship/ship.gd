@@ -19,6 +19,9 @@ var _spray: GPUParticles3D
 var _lamp: SpotLight3D
 var _lamp_on := 0.0
 var kit := Kit.new()
+var _skins: Array = [] # [material, Hull or Accent]
+var _tint := Color(1, 1, 1)
+var _rainbow := false
 var daylight := 1.0
 var _smoke: GPUParticles3D
 var _spray_mat: ParticleProcessMaterial
@@ -46,6 +49,7 @@ func _ready() -> void:
 				sm.set_shader_parameter(&"paint", Color(0.62, 0.16, 0.04))
 				sm.set_shader_parameter(&"two_tone", 0.0)
 			m.material_override = sm
+			_skins.append([sm, kind])
 		elif kind == "Glow":
 			m.material_override = _glow
 			var pl := MeshInstance3D.new()
@@ -96,10 +100,35 @@ func _ready() -> void:
 	add_child(_lamp)
 	kit.ship = self
 	add_child(kit)
+	wear()
 	_make_spray()
 	_smoke = Wreck.puffs(60, 1.3, [[0.0, Color(1.0, 0.5, 0.2, 0.8)], [0.15, Color(0.06, 0.05, 0.05, 0.75)], [1.0, Color(0.2, 0.2, 0.2, 0)]], 0.0, 0.7, 5.0, Vector2(0, 2), 180.0, Vector3(0, 2, 0), false)
 	_smoke.emitting = false
 	add_child(_smoke)
+
+
+## Puts on the paint and engine colour you chose in a shop.
+func wear() -> void:
+	var n := int(Galaxy.look.get("paint", -1))
+	var p := Style.paint(n) if n >= 0 else {}
+	for s: Array in _skins:
+		var m: ShaderMaterial = s[0]
+		m.set_shader_parameter(&"pattern", p.get("pattern", 0))
+		if p.is_empty(): continue
+		var c: Array = p.colours
+		if s[1] == "Accent": c = [c[1], c[1], c[1]]
+		for i in 3: m.set_shader_parameter(["c1", "c2", "c3"][i], Color(String(c[i])))
+		m.set_shader_parameter(&"finish", p.finish)
+	var g := int(Galaxy.look.get("glow", -1))
+	_rainbow = g >= 0 and Style.GLOWS[g][1] == ""
+	_shine(Color(0.12, 0.35, 1.0) if g < 0 or _rainbow else Color(String(Style.GLOWS[g][1])))
+	_tint = Color.WHITE if g < 0 else _tint
+
+
+func _shine(c: Color) -> void:
+	for pl in _plumes: pl.material_override.set_shader_parameter(&"tint", Vector3(c.r, c.g, c.b))
+	_light.light_color = c.lerp(Color.WHITE, 0.25)
+	_tint = c.lerp(Color.WHITE, 0.45)
 
 
 func _make_spray() -> void:
@@ -185,6 +214,7 @@ func update(dt: float) -> void:
 	_heat = lerpf(_heat, 0.4 + power * 9.0, 1.0 - exp(-9.0 * dt))
 	_glow.set_shader_parameter(&"heat", _heat)
 	_light.light_energy = _heat * 0.5
+	if _rainbow: _shine(Color.from_hsv(fmod(Time.get_ticks_msec() / 2500.0, 1.0), 0.9, 1.0))
 	for pl in _plumes:
 		var length := lerpf(pl.scale.y, 0.5 + power * 6.5, 1.0 - exp(-10.0 * dt))
 		pl.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2.0) * Basis.from_scale(Vector3(1, length, 1)), Vector3(pl.get_meta(&"x"), 0.02, 6.5 + length * 0.5))
@@ -228,9 +258,9 @@ func _update_trails(dt: float) -> void:
 			var pt: Array = tr[k]
 			var a: float = maxf(pt[1], 0.0) * pt[2] * 0.5 * daylight
 			var wdt: float = 0.05 + (1.0 - pt[1]) * 0.35
-			_trail_mesh.surface_set_color(Color(1, 1, 1, a))
+			_trail_mesh.surface_set_color(Color(_tint, a))
 			_trail_mesh.surface_add_vertex(pt[0] + basis.y * wdt)
-			_trail_mesh.surface_set_color(Color(1, 1, 1, a))
+			_trail_mesh.surface_set_color(Color(_tint, a))
 			_trail_mesh.surface_add_vertex(pt[0] - basis.y * wdt)
 		_trail_mesh.surface_end()
 

@@ -222,7 +222,7 @@ func _compass(cam: Campaign, s: Vector2, k: float) -> void:
 	var list := [] # [place, sign, name, colour]
 	for x in cam.sites:
 		var mine: bool = x.state in ["won", "friend"]
-		list.append([cam.place(x), "town" if x.kind == "base" else "fleet", x.title, PAL if mine else Color(1, 0.86, 0.5), 0.55 if mine else 1.0])
+		list.append([cam.place(x), "market" if Style.is_market(x) else ("town" if x.kind == "base" else "fleet"), x.title + ("  great market" if Style.is_market(x) else ""), PAL if mine else Color(1, 0.86, 0.5), 0.55 if mine else 1.0])
 	var old: Dictionary = Galaxy.taken.get(Galaxy.here, {})
 	if player.halo and not old.has("Halo"): list.append([player.halo.position, "?", "Something huge", SECRET, 1.0])
 	if player.hollow and not old.has("Hollow"): list.append([player.hollow.position, "?", "A strange moon", SECRET, 1.0])
@@ -250,6 +250,8 @@ func _compass(cam: Campaign, s: Vector2, k: float) -> void:
 		var tone := Color(e[3], float(e[4]) * (0.35 if edge else 1.0))
 		match e[1]:
 			"town": draw_colored_polygon(PackedVector2Array([c + Vector2(-6, 6) * k, c + Vector2(-6, -2) * k, c + Vector2(0, -8) * k, c + Vector2(6, -2) * k, c + Vector2(6, 6) * k]), tone)
+			"market": # two roofs: there is more to buy
+				for q: float in [-6.0, 6.0]: draw_colored_polygon(PackedVector2Array([c + Vector2(q - 5, 6) * k, c + Vector2(q - 5, -3) * k, c + Vector2(q, -9) * k, c + Vector2(q + 5, -3) * k, c + Vector2(q + 5, 6) * k]), tone)
 			"fleet": draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7) * k, c + Vector2(7, 0) * k, c + Vector2(0, 7) * k, c + Vector2(-7, 0) * k]), tone)
 			_: _sign(c, k, tone)
 		if absf(off) < closest:
@@ -282,25 +284,41 @@ func _edge(p: Vector3, s: Vector2, k: float, col: Color, size_px: float, ring :=
 ## Four cards while you stand in a town.
 func _shop(s: Vector2, k: float) -> void:
 	var shop := player.shop
-	var w := 376.0 * k
+	var row := shop.shelf()
+	var shown := mini(row.size(), 5)
+	var first := clampi(row.find(shop.pick) - 2, 0, row.size() - shown)
+	var gap := 20.0 * k
+	var w := minf(376.0 * k, (s.x - 130.0 * k - gap * 4.0) / 5.0)
 	var h := 176.0 * k
-	var gap := 22.0 * k
-	var x0 := (s.x - w * shop.offers.size() - gap * (shop.offers.size() - 1)) * 0.5
+	var x0 := (s.x - w * shown - gap * (shown - 1)) * 0.5
 	var y := s.y * 0.17
-	_text(Vector2(0, y - 26 * k), "%s        %d salvage" % [shop.site.title, Galaxy.salvage], int(27 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
-	for i in shop.offers.size():
-		var o: Dictionary = shop.offers[i]
-		var on := i == shop.pick
+	var all := shop.shelves()
+	draw_rect(Rect2(0, y - 98 * k, s.x, h + 168 * k), Color(0.01, 0.015, 0.03, 0.42))
+	_text(Vector2(0, y - 60 * k), "%s%s        %d salvage" % [shop.site.title, "  great market" if Style.is_market(shop.site) else "", Galaxy.salvage], int(27 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	for i in all.size(): # the shelves, W and S go between them
+		var here: bool = all[i] == shop.offers[shop.pick].shelf
+		_text(Vector2(s.x * 0.5 + (i - all.size() * 0.5) * 250 * k, y - 20 * k), Shop.SHELVES[all[i]], int(20 * k), 0.95 if here else 0.4, HORIZONTAL_ALIGNMENT_CENTER, 250 * k)
+		if here: draw_rect(Rect2(s.x * 0.5 + (i - all.size() * 0.5 + 0.5) * 250 * k - 40 * k, y - 13 * k, 80 * k, 2 * k), Color(1, 1, 1, 0.9))
+	if first > 0: _text(Vector2(x0 - 44 * k, y + h * 0.55), "<", int(34 * k), 0.9)
+	if first + shown < row.size(): _text(Vector2(x0 + shown * (w + gap) + 2 * k, y + h * 0.55), ">", int(34 * k), 0.9)
+	for i in shown:
+		var number: int = row[first + i]
+		var o: Dictionary = shop.offers[number]
+		var on := number == shop.pick
 		var r := Rect2(x0 + i * (w + gap), y, w, h)
 		var a := 0.4 if o.sold else 1.0
-		draw_rect(r, Color(0.02, 0.03, 0.05, 0.72 if on else 0.48))
+		draw_rect(r, Color(0.02, 0.03, 0.05, 0.86 if on else 0.70))
 		draw_rect(r, Color(1, 1, 1, 0.95 if on else 0.16), false, (2.4 if on else 1.0) * k)
 		var line := {"weapon": Color(1.0, 0.62, 0.25), "pilot": Color(0.3, 0.8, 1.0), "rumour": Color(0.8, 0.6, 1.0)}.get(o.what, Color(0.45, 1.0, 0.6)) as Color
+		if o.has("rare"): line = Color(1.0, 0.82, 0.25)
 		draw_rect(Rect2(r.position, Vector2(w, 4 * k)), Color(line, a))
-		_text(r.position + Vector2(20, 48) * k, o.name, int(25 * k), 0.95 * a)
-		draw_multiline_string(_font, r.position + Vector2(20, 80) * k, o.say, HORIZONTAL_ALIGNMENT_LEFT, w - 40 * k, int(17 * k), 2, Color(1, 1, 1, 0.72 * a))
+		_text(r.position + Vector2(18, 46) * k, o.name, int((25 if String(o.name).length() < 24 else 20) * k), 0.95 * a)
+		draw_multiline_string(_font, r.position + Vector2(18, 78) * k, o.say, HORIZONTAL_ALIGNMENT_LEFT, w - 36 * k, int(17 * k), 2, Color(1, 1, 1, 0.72 * a))
+		if o.has("rare") and not o.sold: _text(r.position + Vector2(0, 154 * k), "only here" if o.what == "paint" else "rare", int(16 * k), 0.75, HORIZONTAL_ALIGNMENT_RIGHT, w - 18 * k)
+		if o.what == "paint": # what it looks like
+			for q in 3: draw_rect(Rect2(r.end.x - (104 - q * 29) * k, r.position.y + 112 * k, 26 * k, 14 * k), Color(String(Style.paint(Galaxy.here).colours[q])))
 		var poor := Galaxy.salvage < int(o.cost)
-		_text(r.position + Vector2(20, 154) * k, "Yours" if o.sold else "%d salvage" % int(o.cost), int(20 * k), (0.5 if poor else 0.95) * a)
+		_text(r.position + Vector2(18, 154) * k, "Yours" if o.sold else ("Free" if int(o.cost) == 0 else "%d salvage" % int(o.cost)), int(20 * k), (0.5 if poor else 0.95) * a)
 	if shop.note != "": _text(Vector2(0, y + h + 40 * k), shop.note, int(22 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 
 
@@ -341,11 +359,15 @@ func _map(s: Vector2, k: float) -> void:
 	var how := "Enter  jump        Arrows  choose        M  close"
 	if map_pick == Galaxy.here: how = "You are here        Arrows  choose        M  close"
 	elif not map_pick in Galaxy.now().links: how = "Too far for one jump        Arrows  choose        M  close"
-	_text(Vector2(0, s.y * 0.88 + 68 * k), how, int(17 * k), 0.6, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	_text(Vector2(0, s.y * 0.88 + 60 * k), Style.known_for(map_pick), int(18 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x, Color(1.0, 0.82, 0.35))
+	_text(Vector2(0, s.y * 0.88 + 92 * k), how, int(17 * k), 0.6, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	_text(Vector2(64 * k, 64 * k), "%d of %d worlds settled" % [Galaxy.done.size(), Galaxy.COUNT + int(Galaxy.unveiled())] + ("" if Galaxy.keys() == 0 else "        Keys  %d of %d" % [mini(Galaxy.keys(), Galaxy.KEYS), Galaxy.KEYS]), int(20 * k), 0.8)
 	for i in Galaxy.abilities.size():
 		var a: Dictionary = Gear.ABILITIES[Galaxy.abilities[i]]
 		_text(Vector2(64 * k, (98 + i * 28) * k), "%s:  %s" % [a.name, a.say], int(16 * k), 0.65)
+	for i in Galaxy.parts.size():
+		var a: Dictionary = Style.PARTS[Galaxy.parts[i]]
+		_text(Vector2(64 * k, (106 + (Galaxy.abilities.size() + i) * 28) * k), "%s:  %s" % [a.name, a.say], int(16 * k), 0.8, HORIZONTAL_ALIGNMENT_LEFT, -1, Color(1.0, 0.82, 0.35))
 	for i in Galaxy.wing.size():
 		_text(Vector2(s.x - 464 * k, (64 + i * 28) * k), "Wingman  %s     rank %d,  %d kills" % [Galaxy.wing[i].name, Galaxy.rank(i) + 1, int(Galaxy.wing[i].kills)], int(17 * k), 0.75, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k)
 	_text(Vector2(s.x - 464 * k, (64 + Galaxy.wing.size() * 28) * k), "%d salvage" % Galaxy.salvage, int(17 * k), 0.75, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k)
@@ -400,9 +422,9 @@ func _draw() -> void:
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * f.fuel, bar.size.y)), c)
 	var say := ""
 	if f.mode == Flight.Mode.LANDED:
-		say = "A / D  choose        Space  buy        Up arrow  take off        Down arrow  back up" if player.shop.site else ("Backing up.  A / D  turn" if f.backing else "Landed.  Up arrow  take off        Down arrow  back up")
+		say = "A / D  choose        W / S  shelf        Space  buy        Up arrow  take off        Down arrow  back up" if player.shop.site else ("Backing up.  A / D  turn" if f.backing else "Landed.  Up arrow  take off        Down arrow  back up")
 	elif player.campaign and player.campaign.docked:
-		say = "A / D  choose        Space  buy        Up arrow  leave the dock" if player.shop.site else "Docked.   Up arrow  leave"
+		say = "A / D  choose        W / S  shelf        Space  buy        Up arrow  leave the dock" if player.shop.site else "Docked.   Up arrow  leave"
 	elif f.cruising:
 		say = "Cruise"
 	elif f.gear_down and f.altitude - f.ground < 170.0 and player.rewinding <= 0.0: # talks you down

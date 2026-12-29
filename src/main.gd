@@ -182,7 +182,14 @@ func _find_place(kind: String) -> void:
 		if opts.has("kit"): player.take_gear()
 		if opts.has("shop"): # stand in the first town with something to spend, for pictures
 			Galaxy.salvage = 140
-			c.sites[0].state = "friend"
+			for s in c.sites: s.state = "friend"
+			if opts.has("paint"):
+				Galaxy.paints = [int(opts.paint)]
+				Galaxy.look.paint = int(opts.paint)
+			if opts.has("glow"):
+				Galaxy.glows = [int(opts.glow)]
+				Galaxy.look.glow = int(opts.glow)
+			player.take_gear()
 		for s in c.sites: print("  %s %s %.1f km away, %.0f m up" % [s.kind, s.title, c.place(s).length() / 1000.0, s.height])
 		player.campaign = c
 		player.skyway = Skyway.new()

@@ -71,6 +71,10 @@ static var _body_mesh: Mesh
 
 const SEE := 7000.0
 const LOCK_FAR := 4500.0
+
+static func sight() -> float:
+	return LOCK_FAR * (1.6 if Style.has("eye") else 1.0)
+
 const MOST_ATTACKERS := 2
 
 
@@ -567,7 +571,7 @@ func _try_missile(u: Unit, rel: Vector3, far: float, dt: float, every: float) ->
 	if not sees or u.wait_missile > 0.0:
 		u.lock = maxf(u.lock - dt * 0.8, 0.0)
 		return
-	u.lock += dt / 2.6
+	u.lock += dt / 2.6 * (0.5 if u.target == null and Style.has("cloak") else 1.0)
 	if u.lock >= 1.0:
 		u.lock = 0.0
 		u.wait_missile = every * randf_range(0.8, 1.5) / skill
@@ -672,7 +676,7 @@ func _think_sub(u: Unit, dt: float) -> void:
 	var far := rel.length()
 	if under:
 		u.wait_missile -= dt
-		if far < 750.0 and far > 60.0: u.lock += dt / 2.5
+		if far < 750.0 and far > 60.0: u.lock += dt / 2.5 * (0.5 if u.target == null and Style.has("cloak") else 1.0)
 		if u.lock >= 1.0 and u.wait_missile <= 0.0:
 			u.lock = 0.0
 			u.wait_missile = 8.0 / skill
@@ -887,6 +891,7 @@ func _shoot_missile() -> void:
 		m.top = maxf(150.0, f.vel.length() + 80.0)
 		m.agile = 3.0
 		m.hurt = 115.0
+	if Style.has("warhead"): m.hurt *= 1.6
 	if player.net: player.net.missile(m)
 
 
@@ -1013,14 +1018,14 @@ func _step_mark(dt: float) -> void:
 		if big and big.you_inside and u.kind != "core": continue # not through the walls
 		var rel := u.pos - me()
 		var far := rel.length()
-		if far > LOCK_FAR: continue
+		if far > sight(): continue
 		var off := player.aim.angle_to(rel)
 		# the one you have stays yours through a hard turn
 		if off > (1.0 if u == mark else 0.55): continue
 		if u == mark and _chosen: # picked with Tab
 			pick = u
 			break
-		var score := off * 2.2 + far / LOCK_FAR - (0.35 if u == mark else 0.0) - (1.5 if u.kind == "core" else 0.0) - (0.25 if u.spec.move == "air" else 0.0)
+		var score := off * 2.2 + far / sight() - (0.35 if u == mark else 0.0) - (1.5 if u.kind == "core" else 0.0) - (0.25 if u.spec.move == "air" else 0.0)
 		if score < best:
 			best = score
 			pick = u
@@ -1030,7 +1035,7 @@ func _step_mark(dt: float) -> void:
 		_chosen = false
 	if mark:
 		var had := lock
-		lock = minf(lock + dt / 0.9, 1.0)
+		lock = minf(lock + dt / (0.45 if Style.has("eye") else 0.9), 1.0)
 		if had < 1.0 and lock >= 1.0: player.sound.locked()
 
 
@@ -1041,7 +1046,7 @@ func next_mark() -> void:
 		if not u.alive or u.falling >= 0.0 or u.safe or not hostile(Unit.Team.YOU, u.team): continue
 		if big and big.you_inside and u.kind != "core": continue
 		var rel := u.pos - me()
-		if rel.length() < LOCK_FAR and player.aim.angle_to(rel) < 0.55: list.append([player.aim.angle_to(rel), u])
+		if rel.length() < sight() and player.aim.angle_to(rel) < 0.55: list.append([player.aim.angle_to(rel), u])
 	if list.size() < 2: return
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	# the least recently chosen comes first, so pressing again visits everyone

@@ -51,6 +51,10 @@ static var wing: Array = [] # [{name, kills}], pilots who fly with you
 const MOST_WING := 3
 static var salvage := 0 # from what you shoot down; towns take it as payment
 static var upgrades := {} # armour, engine, loader -> how many
+static var parts: Array = [] # rare parts, see style.gd
+static var paints: Array = [] # worlds whose paint you own
+static var glows: Array = [] # engine colours you own
+static var look := {"paint": -1, "glow": -1} # what you wear; -1 is as built
 static var bought := {} # which offers a town has already sold you
 
 
@@ -274,6 +278,10 @@ static func start() -> void:
 	salvage = int(d.get("salvage", 0))
 	upgrades = d.get("upgrades", {})
 	bought = d.get("bought", {})
+	parts = d.get("parts", [])
+	paints = (d.get("paints", []) as Array).map(func(x: Variant) -> int: return int(x))
+	glows = (d.get("glows", []) as Array).map(func(x: Variant) -> int: return int(x))
+	look = d.get("look", {"paint": -1, "glow": -1})
 	unveil()
 
 
@@ -288,7 +296,7 @@ static func save() -> void:
 	# write beside it first, so a crash can never leave half a save
 	var f := FileAccess.open(FILE + ".new", FileAccess.WRITE)
 	if f == null: return
-	f.store_string(JSON.stringify({"here": home_star if home_star >= 0 else here, "done": done, "taken": taken, "weapons": weapons, "using": using, "abilities": abilities, "wing": wing, "salvage": salvage, "upgrades": upgrades, "bought": bought}))
+	f.store_string(JSON.stringify({"here": home_star if home_star >= 0 else here, "done": done, "taken": taken, "weapons": weapons, "using": using, "abilities": abilities, "wing": wing, "salvage": salvage, "upgrades": upgrades, "bought": bought, "parts": parts, "paints": paints, "glows": glows, "look": look}))
 	f.close()
 	DirAccess.rename_absolute(FILE + ".new", FILE)
 

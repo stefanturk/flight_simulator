@@ -43,6 +43,9 @@ var slower := false
 # state for camera, sound, and effects
 var mode := Mode.FLY
 var throttle := 0.55
+var fuel_rate := 1.0 # rare parts, see style.gd
+var star_drive := false
+var fins := false
 var sweep := 0.0 # 0 open, 1 folded: the wings fold by themselves with speed
 var fuel := 1.0
 var boosting := false
@@ -93,7 +96,7 @@ func barrel_roll(dir: float) -> void:
 
 
 func cruise_limit() -> float:
-	return clampf((altitude - 1500.0) / 13500.0, 0.0, 1.0) * 5000.0
+	return clampf((altitude - (900.0 if star_drive else 1500.0)) / 13500.0, 0.0, 1.0) * (7500.0 if star_drive else 5000.0)
 
 
 func wreck(why: String) -> void:
@@ -163,7 +166,7 @@ func _engine(dt: float) -> void:
 		fuel = maxf(fuel - dt / burn_time, 0.0)
 		if fuel == 0.0: events.append(&"boost_empty")
 	elif not faster or cruising:
-		fuel = minf(fuel + dt / 6.0, 1.0)
+		fuel = minf(fuel + dt / 6.0 * fuel_rate, 1.0)
 	warp = move_toward(warp, 1.0 if cruising else 0.0, dt * (0.5 if cruising else 1.2))
 	var over := altitude - maxf(ground, water)
 	var out := mode == Mode.LANDED or mode == Mode.FLY and ground > water - 0.5 and over < (170.0 if not gear_down else 220.0) and vel.length() < (118.0 if not gear_down else 135.0)
@@ -336,7 +339,7 @@ func _step_water(dt: float) -> void:
 	_rotate(dt)
 	var fwd := forward()
 	var depth := water - altitude
-	var acc := fwd * (4.0 + (throttle * 30.0 + (58.0 if boosting else 0.0)) * power)
+	var acc := fwd * (4.0 + (throttle * 30.0 + (58.0 if boosting else 0.0)) * power * (1.7 if fins else 1.0))
 	acc += Vector3.UP * minf(1.5 + depth * 0.03, 4.0) # still wants back up, gently, so you can explore
 	acc -= vel * (0.32 + speed * 0.0042 + (0.7 if braking else 0.0))
 	vel += acc * dt

@@ -56,6 +56,7 @@ var _cam_ground := -1e9
 var _start_up := Vector3.UP
 var _roll_held := 0.0
 var _watch := Vector3.ZERO
+var guarded := false # the Guardian part has been used since you last landed
 const REWIND_HOLD := 1.0
 var rewind_hold := 0.0 # 0 to 1 while Delete is held; -1 once used, until it is let go
 var shop := Shop.new()
@@ -120,9 +121,11 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if not k.pressed or k.echo or autopilot.is_valid():
 		return
 	if secrets: secrets.key(k.physical_keycode)
-	if shop.site and k.physical_keycode in [KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+	if shop.site and k.physical_keycode in [KEY_A, KEY_D, KEY_W, KEY_S, KEY_LEFT, KEY_RIGHT, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 		if k.physical_keycode in [KEY_A, KEY_LEFT]: shop.move(-1)
 		elif k.physical_keycode in [KEY_D, KEY_RIGHT]: shop.move(1)
+		elif k.physical_keycode == KEY_W: shop.turn(-1)
+		elif k.physical_keycode == KEY_S: shop.turn(1)
 		elif shop.buy(self): sound.chime(5)
 		return
 	match k.physical_keycode:
@@ -154,6 +157,7 @@ func _read_keys(dt: float) -> void:
 	guns.firing = _held(KEY_SPACE) > 0.0
 	if shop.site: # the same keys choose and buy here
 		flight.turn = 0.0
+		flight.pitch = 0.0
 		guns.firing = false
 	# hold Delete for a second to go back in time; letting go cancels, and each time needs a new press
 	if _held(KEY_BACKSPACE) + _held(KEY_DELETE) == 0.0: rewind_hold = 0.0
@@ -218,6 +222,7 @@ func step(delta: float) -> void:
 	# damage stays until you land, unless you have earned Mender
 	if _safe_for > 6.0 and Galaxy.has("mender"): repair(delta * 1.2)
 	if flight.mode == Flight.Mode.LANDED and flight.vel.length() < 4.0: repair(delta * 4.0, 60.0) # a patch in the field, no more
+	if flight.mode == Flight.Mode.LANDED or campaign and campaign.docked: guarded = false
 	flight.damage = clampf(1.0 - hull / 100.0, 0.0, 1.0)
 	_trail_smoke(delta)
 	if wreck: wreck.update(delta, moved)
@@ -251,7 +256,7 @@ func step(delta: float) -> void:
 	if storm: storm.update(delta, moved)
 	# the cannons swivel a little: near the lead mark, they shoot at it
 	var shoot := aim
-	guns.power = 1.0 + (1.0 - hull / 100.0) * 0.9 if Galaxy.has("spite") else 1.0
+	guns.power = (1.0 + (1.0 - hull / 100.0) * 0.9 if Galaxy.has("spite") else 1.0) * (1.2 if Style.has("hot") else 1.0)
 	if war.mark:
 		var lead := war.lead_for(war.mark)
 		if lead.length() < 1900.0 and aim.angle_to(lead) < 0.13: shoot = lead.normalized()
@@ -284,7 +289,12 @@ func take_gear() -> void:
 	flight.can_sling = Galaxy.has("sling")
 	flight.nimble = 1.0 + 0.12 * int(Galaxy.upgrades.get("nimble", 0))
 	field_most = 22.0 * int(Galaxy.upgrades.get("shield", 0))
-	if ship.is_inside_tree(): ship.kit.fit()
+	if ship.is_inside_tree():
+		ship.kit.fit()
+		ship.wear()
+	flight.fuel_rate = 3.0 if Style.has("feed") else 1.0
+	flight.star_drive = Style.has("star")
+	flight.fins = Style.has("fins")
 	flight.tuned = 1.0 + 0.08 * int(Galaxy.upgrades.get("engine", 0))
 
 
@@ -326,6 +336,12 @@ func _salvage(u: Unit, by_you: bool) -> void:
 	if not by_you or u.team == Unit.Team.POLICE or u.has_meta(&"paid") or not war.hostile(0, u.team): return
 	u.set_meta(&"paid", true)
 	var much := Shop.worth(float(u.spec.hp)) if u.kind != "gold" else Surprises.GOLD_PAY
+	if Style.has("magnet"): much = int(much * 1.5)
+	if Style.has("scoop"):
+		war.missiles_left = minf(war.missiles_left + 1.0, War.carry())
+		war.bombs.left = minf(war.bombs.left + 1.0, War.carry())
+		war.flares_left = minf(war.flares_left + 1.0, War.carry())
+	if Style.has("welder"): repair(8.0)
 	earn(much)
 
 
@@ -366,6 +382,12 @@ func hurt(much: float, from: Vector3) -> void:
 	hit_from = from
 	_shake = maxf(_shake, minf(0.12 + much * 0.018, 0.9))
 	sound.hit(much)
+	if hull <= 0.0 and Style.has("guardian") and not guarded:
+		guarded = true
+		hull = 25.0
+		ship.kit.flash(from - war.me())
+		sound.field()
+		if campaign: campaign.say("The Guardian saved you.  Land to wake it again", 5.0)
 	if hull <= 0.0:
 		hull = 0.0
 		flight.wreck("Shot down")
@@ -501,6 +523,7 @@ func rewind() -> void:
 		from -= 1
 	_replay = _history.slice(from)
 	_history = _history.slice(0, from + 1)
+	guarded = false
 	_clear_wreck()
 	war.clear_shots()
 	rewinding = REWIND_SHOW
