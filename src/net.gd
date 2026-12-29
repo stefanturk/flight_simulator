@@ -8,6 +8,7 @@ const CALL := 47810 # the port for "is anybody there?"
 const PLAY := 47811
 const HELLO := "FLTSIM1"
 
+const ON := false # playing with a friend is put away for now: true brings back the N key and its help
 static var now: Net # the one real link; tests make their own
 
 var state := "off" # off, looking, linked

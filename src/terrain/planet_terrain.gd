@@ -1054,8 +1054,12 @@ func _exit_tree() -> void:
 	_rock_material.set_shader_parameter(&"heights", null)
 	for rm in _reef_mat:
 		rm.set_shader_parameter(&"heights", null)
+	var rd := _rd # this node may be gone when the graphics side gets to it, so it must not be asked
+	var sets := _sets
+	var kept := [_h_tex, _n_tex, _c_tex, _probe_in, _probe_out, _pads]
+	var shaders := _shader
 	RenderingServer.call_on_render_thread(func() -> void:
-		for v in _sets: _rd.free_rid(_sets[v])
-		for r in [_h_tex, _n_tex, _c_tex, _probe_in, _probe_out, _pads]:
-			if r.is_valid(): _rd.free_rid(r)
-		for v in _shader: _rd.free_rid(_shader[v]))
+		for v in sets: rd.free_rid(sets[v])
+		for r: RID in kept:
+			if r.is_valid(): rd.free_rid(r)
+		for v in shaders: rd.free_rid(shaders[v]))

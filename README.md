@@ -15,10 +15,9 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 | Q | Next target (Tab too) |
 | E | Next weapon (G too) |
 | M | Map of the world you are on: arrows turn it, Enter sets a course. M again shows the stars: arrows choose, Enter jumps |
-| N | Fly with a friend on the same wifi |
 | Delete, held for a second | Go back in time about 9 seconds. Your damage goes back to what it was, and anything you bought since is refunded |
 | Enter | Start over after a crash |
-| Esc | Pause and show more keys: T time of day, I flip up and down, H hide the display |
+| Esc | Pause and show more keys: T time of day, I flip up and down, H hide the display. Enter goes to the main screen |
 
 - **Stall:** too slow, or pulling too hard, and the wing lets go. Let go of S, add power, wait for speed.
 - **Land:** slow to about 300 km/h over flat, open ground and tap W to sink gently. The wheels come out by themselves and the bottom line talks you down. Up takes off. Stopped, let go of Down and press it again to back up; A and D turn.
@@ -57,7 +56,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Repairs:** land in any town that is not your enemy (the green cross shows the nearest one). A full repair takes up to 20 seconds, and includes a new wing. Landing on open ground only patches you up to 60%. Nothing repairs you in the air, except the Mender ability.
 - **Parked, you are left alone** unless you shoot.
 - **Lost wing:** the plane leans that way. Steer against it and land.
-- **Upgrades you can see:** a turret that shoots close planes by itself, a force field, steering vanes, armour plates.
+- **Upgrades you can see:** a turret on your back that shoots close planes by itself (more barrels with each level), a force field, steering vanes, armour plates.
 - **More salvage:** beating raid waves (20, 30, 40), settling a place (60, bosses 150), secrets (100), all nine gates (150), and stunts: through arches, bones and between towers, under giant trees, very low, low and upside down. Stunts in a row multiply up to 5 times.
 - **Mayhem is free:** hurt anybody, people on the pavement too, and you get at least one star. No fines, ever. The more you do, the more police come: planes, then tanks on land and boats at sea. Get about 2 km away from them and stay out of sight: the stars go one by one, in 10 to 40 seconds depending on how many there are. Stopping in a town hides you too. If they bring you down you are WASTED, and any crash clears your stars.
 - **One thing at a time:** raids, wars, the police and pilots who come looking for you wait for each other, and after each there is a minute and a half of peace.
@@ -84,13 +83,11 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Volcanoes:** some worlds have one, Home too. Hot air lifts you, burning rocks fly when it erupts, a bomb in the crater wakes it, and diving into the crater and out again pays 80 the first time.
 - **Surprises:** a golden raider that runs from you, and others you can find yourself.
 
-## With a friend
-1. Send them `build/Flight Simulator.zip` (they need a Mac with an Apple chip). They unzip it and open the app. macOS blocks it the first time, because it is not from the App Store:
-   System Settings > Privacy & Security > Open Anyway.
-2. Both join the same wifi, start the game and press **N**. If macOS asks about devices on the local network, allow it.
-3. You meet in one of your two worlds and share its battles. **N** again switches to a duel, and back. **Esc, then N** leaves.
+## Main screen
+Your plane stands on the runway at Home exactly as it is now, with everything you bolted on. W A S D look around it. **Continue** takes off, or jumps to the world you were on. **New game** asks first, because there is only one save. The game saves by itself; Esc, then Enter, comes back here.
 
-Wingmen stay home while a friend is with you, and Delete takes only you back in time. Guest wifi often blocks this; use a normal one.
+## Playing with a friend (put away for now)
+It still works but is switched off. Set `ON := true` in `src/net.gd` and build again: N then finds a friend on the same wifi, N again switches to a duel, and Esc, then N, leaves.
 
 In the air Command + Q picks a target instead of quitting: press Esc first, then Command + Q.
 macOS opens Spotlight on Command + Space. If that gets in the way while you fire, use / for flares.
@@ -99,7 +96,7 @@ macOS opens Spotlight on Command + Space. If that gets in the way while you fire
 - **Never run more than one copy of the game at once.** It most likely crashed the Mac's graphics driver twice (2026-12-28). `tools/try.sh` and `tools/shot.sh` refuse to start a second copy.
 - Tests without graphics: `tools/battles.sh`, and `TEST=test_campaign`, `test_heist`, `test_galaxy`, `test_flight`, `test_capital`, `test_wing`, `test_halo`, `test_hollow`, `test_leviathan`, `test_gates`, `test_warden`, `test_storm`, `test_extras` or `test_net` before it; `TEST=all` runs every one
 - Build the app: `godot --headless --path . --export-release Mac`
-- Checks in the real game: `godot --path . -- shot=x keys=1 at=sea alt=3000`, `crash=1`, `lap=8`, `switch=1`, `trial=12`; `friend=1` adds a pretend friend
+- Checks in the real game: `godot --path . -- shot=x keys=1 at=sea alt=3000`, `crash=1`, `lap=8`, `switch=1`, `title=saved menu=1`, `trial=12`; `friend=1` adds a pretend friend
 - Pictures: `tools/shot.sh "shot=name at=coast fly=reef alt=-60"`; manoeuvres are in `src/pilot.gd`
 - What each part costs: `godot --path . -- shot=x profile=1 at=coast fly=level alt=350`
 - Rebuild the ship: `blender -b --factory-startup -P tools/build_ship.py`; sounds: `python3 tools/make_sounds.py`

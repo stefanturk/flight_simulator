@@ -31,20 +31,40 @@ func _ready() -> void:
 	var cyan := StandardMaterial3D.new()
 	cyan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	cyan.albedo_color = Color(0.10, 0.34, 0.62)
-	# a ball turret behind the cockpit
+	# a gun turret on the back, tall enough to see from behind; each level brings more barrels
+	var steel := _paint(Color(0.25, 0.265, 0.28), 0.5, 0.45)
+	var ring := CylinderMesh.new()
+	ring.top_radius = 0.66
+	ring.bottom_radius = 0.80
+	ring.height = 0.34
+	var foot := _put(self, ring, dark, Vector3(0, 0.92, 1.3))
 	add_child(turret)
-	turret.position = Vector3(0, 0.98, 1.1)
+	turret.position = Vector3(0, 1.22, 1.3)
 	var ball := SphereMesh.new()
-	ball.radius = 0.34
-	ball.height = 0.62
-	_put(turret, ball, grey, Vector3.ZERO)
-	for x: float in [-0.13, 0.13]:
-		var tube := CylinderMesh.new()
-		tube.top_radius = 0.035
-		tube.bottom_radius = 0.05
-		tube.height = 1.25
-		_put(turret, tube, dark, Vector3(x, 0.06, -0.75), Vector3(-PI / 2.0, 0, 0))
-	_parts["gunner"] = [[turret], [], []]
+	ball.radius = 0.60
+	ball.height = 0.98
+	_put(turret, ball, steel, Vector3.ZERO)
+	var eye := SphereMesh.new()
+	eye.radius = 0.12
+	eye.height = 0.24
+	_put(turret, eye, cyan, Vector3(0, 0.30, -0.44))
+	var guns := []
+	for level in 3:
+		var set_ := []
+		for x: float in [-1.0, 1.0]:
+			var at := Vector3(x * [0.24, 0.50, 0.50][level], [0.06, 0.20, -0.10][level], -1.05)
+			var tube := CylinderMesh.new()
+			tube.top_radius = 0.055
+			tube.bottom_radius = 0.085
+			tube.height = 1.9
+			set_.append(_put(turret, tube, dark, at, Vector3(-PI / 2.0, 0, 0)))
+			var tip := CylinderMesh.new()
+			tip.top_radius = 0.095
+			tip.bottom_radius = 0.095
+			tip.height = 0.26
+			set_.append(_put(turret, tip, steel, at + Vector3(0, 0, -0.95), Vector3(-PI / 2.0, 0, 0)))
+		guns.append(set_)
+	_parts["gunner"] = [[turret, foot] + guns[0], guns[1], guns[2]]
 	# steering vanes beside the nose
 	var vanes := []
 	for i in 3:

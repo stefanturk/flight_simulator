@@ -42,6 +42,8 @@ static var stars: Array[Star] = []
 static var here := 0
 static var home_star := -1 # your own place, while you visit a friend's world
 static var keep := false # true only when a person is playing
+static var hold := false # the main screen is showing: nothing is written
+static var pretend := false # for tests: act as if there were a save
 static var done := {} # star number -> "friend" or "won"
 static var taken := {} # star number -> {site title: "friend" or "won"}
 static var weapons: Array = [Gear.FIRST]
@@ -329,8 +331,40 @@ static func _numbers(d: Dictionary) -> Dictionary: # JSON turns the star numbers
 	return o
 
 
+static func saved() -> bool:
+	return pretend or keep and FileAccess.file_exists(FILE)
+
+
+## Back to the very beginning. Call save() to write it down.
+static func reset() -> void:
+	here = 0
+	home_star = -1
+	done = {}
+	taken = {}
+	weapons = [Gear.FIRST]
+	using = 0
+	carried = [0]
+	abilities = []
+	wing = []
+	salvage = 0
+	upgrades = {}
+	parts = []
+	paints = []
+	glows = []
+	look = {"paint": -1, "glow": -1}
+	jobs_done = 0
+	planes = []
+	razed = {}
+	bought = {}
+	pretend = false
+	Rival.tale = {}
+	Powers.clear()
+	stars.clear() # the hidden world goes back into hiding
+	make()
+
+
 static func save() -> void:
-	if not keep: return
+	if not keep or hold: return
 	# write beside it first, so a crash can never leave half a save
 	var f := FileAccess.open(FILE + ".new", FileAccess.WRITE)
 	if f == null: return

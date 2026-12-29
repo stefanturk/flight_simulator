@@ -882,7 +882,7 @@ func _step_gunner(dt: float) -> void:
 	if _gun_wait > 0.0 or (-gun.basis.z).angle_to(l) > 0.12 or rounds.size() > 200: return
 	_gun_wait = 0.17 - 0.03 * n
 	var d := (aim + Vector3(randfn(0, 0.009), randfn(0, 0.009), randfn(0, 0.009))).normalized()
-	var from := me() + player.flight.basis * (gun.position + l * 1.4)
+	var from := me() + player.flight.basis * (gun.position + l * 2.1)
 	rounds.append([from, d * 760.0 + player.flight.vel, 0.0, Unit.Team.YOU, 2.0 + n, 0.0, 0.7, "gun"])
 	if clock > _gun_heard:
 		_gun_heard = clock + 0.12

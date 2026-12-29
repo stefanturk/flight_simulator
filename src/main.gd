@@ -21,6 +21,10 @@ var player: Player
 var hud: Hud
 var placing := false
 var _cover: ColorRect
+var title: Title # the main screen, when it shows
+var _off := -1.0 # seconds since the plane began to take off by itself
+var _from := Transform3D() # where the main screen's camera was
+var _from_fov := 46.0
 var _sunny := 11.0 # sunlight on a fine day
 ## Kept between restarts of the scene, when you pick another planet size.
 var star: Galaxy.Star
@@ -34,6 +38,17 @@ func _ready() -> void:
 	Galaxy.make()
 	if opts.is_empty() and not Galaxy.keep: Galaxy.start()
 	if opts.has("star") and Jump.now == null: Galaxy.here = int(opts.star)
+	if opts.has("title") and not opts.has("at"): opts["at"] = "coast"
+	var titled := (opts.is_empty() or opts.has("title")) and Jump.now == null
+	if titled: # everything begins at Home, whatever world you were on
+		Galaxy.hold = true
+		if opts.has("title") and not Title.straight:
+			Galaxy.pretend = opts.title == "saved"
+			Galaxy.salvage = 340
+			Galaxy.upgrades = {"gunner": int(opts.get("guns", "3")), "nimble": 2, "armour": 3, "shield": 2}
+			if opts.has("plane"): Galaxy.look.plane = opts.plane
+		Title.back_to = Galaxy.here
+		Galaxy.here = 0
 	star = Galaxy.now()
 	frame.radius = float(opts.get("r", str(star.radius)))
 	cam = Camera3D.new()
@@ -104,8 +119,9 @@ func _ready() -> void:
 	frame.advance(deg_to_rad(float(opts.get("east", "0"))) * frame.radius, 0.0, 0.0)
 	frame.advance(0.0, deg_to_rad(float(opts.get("south", "0"))) * frame.radius, 0.0)
 	sun_planet = frame.dir_to_planet(sun_planet)
-	if not opts.has("shot") or opts.has("fly") or opts.has("keys") or opts.has("crash"):
+	if not opts.has("shot") or opts.has("title") or opts.has("fly") or opts.has("keys") or opts.has("crash"):
 		_add_player()
+	if titled: _add_title()
 	if opts.has("at") or not opts.has("shot"):
 		placing = true
 		_find_place(opts.get("at", "coast"))
@@ -365,6 +381,7 @@ func _find_place(kind: String) -> void:
 			var q := frame.to_world(player.volcano.at[0], player.volcano.at[1], player.volcano.at[2])
 			frame.advance(q.x, q.z + float(opts.volcano), 0.0)
 		if opts.has("erupt"): player.volcano.fury = 60.0
+	if title: title.park(player.campaign)
 	terrain.hold = false
 	sun_planet = frame.dir_to_planet(TidewaterSky.sun_direction_from_time(sky.time_of_day))
 	# measure the ground here before flying: the last answers were about other places
@@ -377,6 +394,7 @@ func _find_place(kind: String) -> void:
 	if player:
 		player.placed()
 		player.flight.altitude = maxf(player.flight.altitude, terrain.get_probes()[0] + float(opts.get("over", "60")))
+		if title: title.stand()
 		player.ready_to_fly()
 		if player.campaign:
 			if Net.now == null:
@@ -398,6 +416,12 @@ func _find_place(kind: String) -> void:
 		await player.warm_up()
 	placing = false
 	n = 0
+	if title:
+		title.loading = false
+		if Title.straight: # a new game: no menu, straight down the runway
+			Title.straight = false
+			title.gone = true
+			_picked("Go")
 	if Jump.now: Jump.now.arrived = true
 
 
@@ -443,6 +467,74 @@ func _add_player() -> void:
 		win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 		win.content_scale_size = Vector2i(1920, 1080)
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if not opts.has("window") else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+## The main screen: your plane on the runway at Home, and what to do next.
+func _add_title() -> void:
+	title = Title.new()
+	title.player = player
+	hud.get_parent().add_child(title)
+	hud.visible = false
+	Weather.forced = "fair"
+	opts["weather"] = "fair"
+	player.set_process_unhandled_key_input(false)
+	title.chosen.connect(_picked)
+
+
+func _picked(what: String) -> void:
+	match what:
+		"Quit": get_tree().quit()
+		"New game" when Galaxy.saved():
+			Galaxy.reset()
+			Galaxy.hold = false
+			Galaxy.save()
+			Title.straight = true
+			_again()
+		"Continue" when Title.back_to != 0: # at lightspeed to where you were
+			Galaxy.hold = false
+			Galaxy.here = Title.back_to
+			Weather.forced = ""
+			Jump.go(get_tree(), Galaxy.now())
+		_:
+			Galaxy.hold = false
+			Galaxy.save()
+			_from = cam.transform
+			_from_fov = cam.fov
+			_off = 0.0
+			title.leave()
+			player.autopilot = func(_p: Player) -> void: pass
+			player.campaign.said_for = 0.0
+			player.war.fx.heard.clear()
+
+
+## Loads everything once more, behind a black screen.
+func _again() -> void:
+	_cover.visible = true
+	_cover.color.a = 1.0
+	get_tree().paused = false
+	get_tree().reload_current_scene.call_deferred()
+
+
+## You leave the runway by yourself; then the plane is yours.
+func _step_off(dt: float) -> void:
+	_off += dt
+	if not player.autopilot.is_valid(): return
+	var free := Title.take_off(player, _off)
+	player.step(dt)
+	var k := smoothstep(0.0, 2.6, _off)
+	cam.transform = _from.interpolate_with(cam.transform, k)
+	cam.position.y += sin(k * PI) * 3.5 # over the plane, not through it
+	cam.fov = lerpf(_from_fov, cam.fov, k)
+	if not free: return
+	player.autopilot = Callable()
+	player.set_process_unhandled_key_input(true)
+	player.ready_to_fly()
+	hud.visible = true
+	hud.help = 14.0
+	Weather.forced = ""
+	title.queue_free()
+	title = null
+	_off = -1.0
 
 
 ## war=<what>: puts a small fight around the ship. duel, air, base, sea, or show (a line-up for pictures).
@@ -684,6 +776,56 @@ func _crash_check() -> void:
 		get_tree().quit(1)
 
 
+## menu=1 with title=saved: chooses with real keys: asks before a new game, then takes off, then really starts over.
+static var _menus := 0
+func _menu_check() -> void:
+	var f := player.flight
+	var tap := func(code: Key) -> void:
+		_key(code, true)
+		_key(code, false)
+	var check := func(good: bool, what: String) -> void:
+		_keys_fail += 0 if good else 1
+		print(("ok    " if good else "FAIL  ") + what)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	player.process_mode = Node.PROCESS_MODE_PAUSABLE
+	if _menus == 1: # the scene was loaded again for a new game
+		if n == 30: check.call(title != null and title.gone and Galaxy.salvage == 0 and Galaxy.upgrades.is_empty() and not Galaxy.saved(), "a new game starts from nothing")
+		if n == 700:
+			check.call(title == null and f.mode == Flight.Mode.FLY and hud.visible, "and is in the air, %.0f m up" % (f.altitude - f.ground))
+			print("PASS menu" if _keys_fail == 0 else "FAIL menu")
+			get_tree().quit(_keys_fail)
+		return
+	match n:
+		20: check.call(f.mode == Flight.Mode.LANDED and not hud.visible and title.items().size() == 3, "%s stands on the runway at %s, %.0f m from the middle" % [Hangar.title(Hangar.now()), star.title, player.campaign.place(title._town).length()])
+		25: tap.call(KEY_DOWN)
+		30: tap.call(KEY_ENTER)
+		35: check.call(title.asking and title.pick == 0, "a new game asks first, and No is chosen")
+		40: tap.call(KEY_ENTER)
+		45: check.call(not title.asking and not title.gone, "Enter keeps the save")
+		50: _key(KEY_D, true)
+		51: set_meta(&"turn", title._turn)
+		80:
+			_key(KEY_D, false)
+			check.call(title._turn > float(get_meta(&"turn")) + 0.3, "D walks around the plane")
+			tap.call(KEY_ENTER)
+		700:
+			check.call(title == null and f.mode == Flight.Mode.FLY and hud.visible and not player.autopilot.is_valid() and player.hull == 100.0, "Continue takes off: %.0f m up at %.0f m/s" % [f.altitude - f.ground, f.vel.length()])
+			_key(KEY_S, true)
+		740:
+			check.call(f.forward().y > 0.2, "and the plane is yours")
+			_key(KEY_S, false)
+			tap.call(KEY_ESCAPE)
+			tap.call(KEY_ENTER)
+			_menus = 0
+			get_tree().root.set_meta(&"menu_again", true)
+	if n == 10 and get_tree().root.has_meta(&"menu_again"): # back from the pause screen: now start over
+		check.call(title != null and not title.gone, "Esc, Enter goes back to the main screen")
+		title.asking = true
+		title.pick = 1
+		_menus = 1
+		tap.call(KEY_ENTER)
+
+
 ## profile=1: switches one part off at a time while flying and prints what each one costs.
 const PARTS := ["all", "clouds", "air", "sun shadows", "sea", "land", "ship", "underwater pass", "reflection sky", "sea waves", "trees", "town", "town shadows", "town walls", "town ground", "half pixels", "everything", "all again"]
 func _profile() -> void:
@@ -858,7 +1000,7 @@ func _draw_world() -> void:
 ## Command drops flares and Q picks a target, so Command + Q in the air is almost never meant to quit.
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_WM_CLOSE_REQUEST: return
-	if player and not opts.has("shot") and not get_tree().paused and not placing and Input.is_physical_key_pressed(KEY_META):
+	if player and title == null and not opts.has("shot") and not get_tree().paused and not placing and Input.is_physical_key_pressed(KEY_META):
 		player.war.next_mark()
 		player.campaign.say("To quit:  Esc, then Command + Q", 5.0)
 		return
@@ -867,13 +1009,21 @@ func _notification(what: int) -> void:
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
-	if player == null or opts.has("shot") and not opts.has("keys") and not opts.has("switch") or not k.pressed or k.echo:
+	if title:
+		if k.pressed and not k.echo: title.key(k.physical_keycode)
+		return
+	if player == null or opts.has("shot") and not opts.has("keys") and not opts.has("switch") and not opts.has("menu") or not k.pressed or k.echo:
 		return
 	if hud.map_open:
 		_map_key(k.physical_keycode)
 		return
 	match k.physical_keycode:
-		KEY_N: _net_key()
+		KEY_N when Net.ON: _net_key()
+		KEY_ENTER, KEY_KP_ENTER when get_tree().paused: # to the main screen; everything is saved already
+			if placing or Jump.now: return
+			Galaxy.save()
+			if Galaxy.keep: Galaxy.start() # as the save has it: a plane from an unfinished heist goes back
+			_again()
 		KEY_M:
 			if placing or Jump.now: return
 			hud.map_open = true
@@ -944,6 +1094,9 @@ func _process(delta: float) -> void:
 	var fwd := -cam.global_basis.z
 	if placing:
 		pass
+	elif title:
+		if _off >= 0.0: _step_off(1.0 / 60.0 if opts.has("shot") else delta)
+		else: title.step(delta)
 	elif player:
 		# test flights use an even step so every run is the same
 		var t0 := Time.get_ticks_usec()
@@ -1008,6 +1161,9 @@ func _process(delta: float) -> void:
 		for i in 5: Powers.tick()
 		hud.map_open = true
 		if Powers.flagship >= 0: hud.map_pick = Powers.flagship
+	if title and n == int(opts.get("go", "-1")): # for pictures of the take-off
+		title.gone = true
+		_picked("Continue")
 	if n == 60 and opts.has("shelf"):
 		for i in player.shop.offers.size():
 			if player.shop.offers[i].shelf == int(opts.shelf):
@@ -1061,6 +1217,9 @@ func _process(delta: float) -> void:
 		return
 	if opts.has("crash"):
 		_crash_check()
+		return
+	if opts.has("menu"):
+		_menu_check()
 		return
 	if opts.has("profile"):
 		_profile()
