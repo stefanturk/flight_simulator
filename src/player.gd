@@ -73,6 +73,7 @@ var surprises: Surprises
 var rival: Rival
 var thieves: Thieves
 var smugglers: Smugglers
+var orbit: Orbit
 var trinkets: Trinkets
 var story: Story
 var volcano: Volcano
@@ -281,6 +282,7 @@ func step(delta: float) -> void:
 	if rival: rival.update(delta)
 	if thieves: thieves.update(delta)
 	if smugglers: smugglers.update(delta)
+	if orbit: orbit.update(delta)
 	if trinkets: trinkets.update(delta)
 	if story: story.update(delta)
 	if volcano: volcano.update(delta)
@@ -423,7 +425,7 @@ func _exit_tree() -> void:
 
 ## Parked and not shooting: nobody aims at you.
 func resting() -> bool:
-	if (campaign and campaign.docked or smugglers and smugglers.trading) and time - _shot_at > 8.0: return true
+	if (campaign and campaign.docked or smugglers and smugglers.trading or orbit and orbit.trading) and time - _shot_at > 8.0: return true
 	return flight.mode == Flight.Mode.LANDED and flight.vel.length() < 14.0 and time - _shot_at > 8.0
 
 

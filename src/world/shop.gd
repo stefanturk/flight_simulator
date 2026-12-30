@@ -223,6 +223,8 @@ static func rumour(rng: RandomNumberGenerator) -> String:
 		if s.halo and not t.has("Halo"): known.append("There is a ring you can fly through at %s" % s.title)
 		if s.hollow and not t.has("Hollow"): known.append("The moon of %s is hollow, and something shines inside" % s.title)
 		if s.gates and not t.has("Gates"): known.append("Nine old gates still stand at %s" % s.title)
+		if Orbit.FOES.has(s.number) and not Galaxy.razed.get(s.number, {}).has(Orbit.NUMBER): known.append("The raiders keep  %s  in orbit over %s.  Whoever brings it down gets %d credits" % [Orbit.FOES[s.number][1], s.title, Orbit.PAY[Orbit.FOES[s.number][0]]])
+		if s.number in Orbit.HARBOURS and s.number != Galaxy.here: known.append("%s has a harbour above the clouds.  Fly up, stop beside it, and trade" % s.title)
 		if s.odd != "" and not t.has("Odd"): known.append("Someone lost something very silly at %s" % s.title)
 		var part := Style.part_of(s.number)
 		if part != "" and not Style.has(part): known.append("The great market at %s sells  %s:  %s" % [s.title, Style.PARTS[part].name, String(Style.PARTS[part].say).to_lower()])
@@ -241,6 +243,7 @@ func update(p: Player) -> void:
 		for s in p.campaign.sites:
 			if p.campaign.mends(s) and not (p.jobs and p.jobs.heist and p.jobs.heist.shut(s)) and (p.campaign.docked == s if s.form == "sunken" or p.campaign.docked else true) and (p.campaign.place(s) - p.war.me()).length() < s.pad * 1.25: here = s
 	if p.smugglers and p.smugglers.trading and p.flight.vel.length() < 7.0 and not p.flight.faster: here = p.smugglers.site
+	if p.orbit and p.orbit.trading and p.flight.vel.length() < 7.0 and not p.flight.faster: here = p.orbit.site
 	if here == site: return
 	site = here
 	note = ""

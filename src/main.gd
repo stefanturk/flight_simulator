@@ -447,6 +447,13 @@ func _find_place(kind: String) -> void:
 				player.flight.hover = true
 				player.flight.hovering = true
 				Galaxy.salvage = 1340
+		player.orbit = Orbit.new()
+		Orbit.forced = opts.get("orbit", "")
+		add_child(player.orbit)
+		player.orbit.setup(player)
+		if opts.has("orbit") or opts.has("harbour"): # begin beside it: ox, oy, oz from its middle; look=1 faces it
+			player.orbit.bring(Vector3(float(opts.get("ox", "0")), float(opts.get("oy", "300")), float(opts.get("oz", "2600"))), 0.0 if opts.has("look") else 130.0, opts.has("harbour"))
+		mark("in orbit")
 		if opts.has("goods"): Galaxy.goods = Array((opts.goods as String).split(","))
 		mark("surprises, story, secrets")
 		player.sky_life = SkyLife.new()

@@ -306,6 +306,9 @@ func places(cam: Campaign) -> Array:
 	if player.gorge: list.append([player.gorge.place(6), "?", "The long canyon", Color(1.0, 0.7, 0.45), 0.8])
 	if player.volcano: list.append([player.volcano.position, "?", "Volcano", Color(1.0, 0.5, 0.2), 0.8])
 	if player.smugglers and player.smugglers.open(): list.append([player.smugglers.place(), "?", "Black sails" if player.smugglers.kind == "ship" else "A market on no map", SECRET, 1.0])
+	if player.orbit:
+		if player.orbit.whole(): list.append([player.orbit.place(), "fleet", "%s,  in orbit" % player.orbit.title, FOE, 1.0])
+		if player.orbit.harbour: list.append([player.orbit.harbour.where.origin, "market", player.orbit.site.title, Color(1, 0.86, 0.5), 1.0])
 	if player.outposts:
 		for x in player.outposts.posts: if not x.gone: list.append([player.outposts.place(x), x.kind, Outposts.NAMES[x.kind], FOE, 0.9])
 	return list
@@ -695,6 +698,8 @@ func _draw() -> void:
 		say = "A / D  choose        W / S  shelf        Space  buy        Up arrow  leave the dock" if player.shop.site else "Docked.   Up arrow  leave"
 	elif player.smugglers and player.smugglers.near:
 		say = "A / D  choose        Space  buy        Up arrow  fly on" if player.shop.site else "Hold the down arrow to stop and trade"
+	elif player.orbit and player.orbit.near:
+		say = "A / D  choose        W / S  shelf        Space  buy        Up arrow  fly on" if player.shop.site else "Hold the down arrow to stop and trade"
 	elif f.cruising:
 		say = "Cruise"
 	elif f.gear_down and f.altitude - f.ground < 170.0 and player.rewinding <= 0.0: # talks you down
@@ -732,6 +737,7 @@ func _draw() -> void:
 	if not task.is_empty(): goals.append([task.at, task.name, Color(1.0, 0.82, 0.3, 0.95)])
 	if player.story: for m: Array in player.story.marks(): goals.append([m[0], m[1], Story.GOLD])
 	if player.weather: for m: Array in player.weather.marks(): goals.append([m[0], m[1], Color(0.45, 0.85, 1.0, 0.95)])
+	if player.orbit: for m: Array in player.orbit.marks(): goals.append([m[0], m[1], FOE])
 	for g: Array in goals:
 		var to: Vector3 = g[0]
 		var cc := _on_screen(to, s)
@@ -741,6 +747,7 @@ func _draw() -> void:
 		else: _edge(to, s, k, g[2], 15.0, 0.33)
 	if player.jobs and player.jobs.line() != "" and not player.shop.site: _text(Vector2(64 * k, 64 * k), player.jobs.line(), int(22 * k), 0.95, HORIZONTAL_ALIGNMENT_LEFT, -1, Color(1.0, 0.82, 0.3))
 	if player.story and not player.shop.site: _story(s, k)
+	if player.orbit and player.orbit.line() != "": _text(Vector2(64 * k, 100 * k), player.orbit.line(), int(24 * k), 0.95, HORIZONTAL_ALIGNMENT_LEFT, -1, FOE)
 	if player.flight.hovering and player.shop.site == null: _text(Vector2(0, s.y * 0.80), "Hovering.   W S  rise and sink     A D  turn     Up  fly on", int(18 * k), 0.8, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if say != "":
 		_text(Vector2(0, s.y - 44 * k), say, int(24 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)

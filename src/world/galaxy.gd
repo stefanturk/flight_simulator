@@ -145,6 +145,9 @@ static func make() -> void:
 		if i in Culture.PEAK: stars[i].clue += ", big guns on a mountain"
 		if i in Culture.CAVE: stars[i].clue += ", a mountain with lights inside"
 		if i in Culture.TURTLE: stars[i].clue += ", an island that is never where the charts say"
+	for i in range(1, COUNT):
+		if Orbit.FOES.has(i): stars[i].clue += ", %s in orbit" % Orbit.FOES[i][1]
+		if i in Orbit.HARBOURS: stars[i].clue += ", a harbour above the clouds"
 	stars[18].hour = 17.7
 	stars[27].hour = 6.6
 	# two worlds so small you can lap them in a minute or two

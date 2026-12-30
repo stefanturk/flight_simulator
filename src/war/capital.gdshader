@@ -3,6 +3,7 @@ shader_type spatial;
 uniform vec3 paint : source_color = vec3(0.20, 0.205, 0.22);
 uniform vec3 glow : source_color = vec3(1.0, 0.16, 0.06);
 uniform float inside = 0.0;
+uniform float marks = 0.955; // how rare the painted plates are
 uniform float alarm = 0.0; // the core is about to blow
 varying vec3 v_p;
 varying vec3 v_n;
@@ -30,7 +31,7 @@ void fragment() {
 	float s3 = plates(p, vec2(110.0, 63.0), t3, px);
 	vec3 c = paint * (0.62 + t1 * 0.45 + (t2 - 0.5) * 0.25 + (t3 - 0.5) * 0.35);
 	c *= 1.0 - max(s1 * 0.7, s2 * 0.45);
-	c = mix(c, glow * 0.22, step(0.955, t1) * (1.0 - inside)); // a few painted plates
+	c = mix(c, glow * 0.22, step(marks, t1) * (1.0 - inside)); // a few painted plates
 	ALBEDO = c;
 	METALLIC = 0.35;
 	ROUGHNESS = 0.45 + t2 * 0.25;

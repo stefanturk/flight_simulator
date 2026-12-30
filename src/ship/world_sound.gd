@@ -129,6 +129,10 @@ func sources() -> Dictionary:
 				best = c.position
 				go = -c.basis.z.normalized() * 60.0
 		if best.y > -1e5: out.train_run.append([player.story.act, best, go, 1.0, 0.85])
+	if war.orbit and war.orbit.whole() and war.orbit.body: # it hums from far away
+		var o := war.orbit.place()
+		var near := o.move_toward(me, minf(war.orbit.body.reach * 0.8, maxf(o.distance_to(me) - 60.0, 0.0)))
+		out.diesel.append([war.orbit, near, Vector3.ZERO, 2.4, 0.42])
 	for m in war.missiles:
 		if m.team != Unit.Team.YOU and not m.wet: out.rocket.append([m, m.pos, m.vel, 1.0, 1.0])
 	if player.fires:

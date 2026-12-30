@@ -45,7 +45,7 @@ static func great(star: int) -> bool:
 
 
 static func is_market(s: Campaign.Site) -> bool:
-	return s.kind == "base" and (s.city or s.form != "" or s.capital and Galaxy.here != 0)
+	return s.kind == "harbour" or s.kind == "base" and (s.city or s.form != "" or s.capital and Galaxy.here != 0)
 
 
 static func _place(star: int) -> int: # its number among the worlds that have a great market

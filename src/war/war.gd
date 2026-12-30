@@ -48,6 +48,7 @@ var by_wing := false # this hit came from a wingman, not from you
 var big: Capital # the great ship, when there is one
 var beast: Leviathan # and the great serpent
 var warden: Warden # and the old machine
+var orbit: Orbit # what goes round this world above the clouds
 var giant: Node3D # something enormous from the story: the walker or the Hammer
 
 # what you have locked, for the sight and the missiles
@@ -309,7 +310,7 @@ func end_unit(u: Unit, by: int) -> void:
 		_:
 			_gone(u)
 			fx.boom("ground", u.pos + Vector3(0, 1, 0), 1.25)
-			if not u.kind in ["sac", "seal", "eye", "generator", "core", "knee", "heart", "cooler"]: fx.blaze(u.pos, 24.0)
+			if not u.kind in ["sac", "seal", "eye", "generator", "core", "knee", "heart", "cooler"] and not u.spec.has("orb"): fx.blaze(u.pos, 24.0)
 			if u.kind in ["sac", "seal", "eye", "heart"]: # nothing of these is left hanging in the air
 				killed.emit(u, by == Unit.Team.YOU)
 				return
@@ -577,6 +578,7 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 		fast = float(u.spec.fast) if gap.length() < 2200.0 else 140.0
 		hard = 1.0
 	if big: want += big.shove(u.pos) * 1.6
+	if orbit: want += orbit.shove(u.pos, u.vel) * 1.8
 	# keep apart, and never into the ground
 	for o in units:
 		if o != u and o.alive and o.spec.move == "air":
@@ -629,6 +631,7 @@ func _think_wing(u: Unit, dt: float) -> void:
 	var most := f.vel.length() + clampf(far * 0.6, 12.0, 130.0)
 	want_v = want_v.limit_length(most)
 	if big: want_v += big.shove(u.pos) * 90.0
+	if orbit: want_v += orbit.shove(u.pos, u.vel) * 110.0
 	u.vel = u.vel.lerp(want_v, 1.0 - exp(-(2.2 if far < 300.0 else 1.2) * dt))
 	var way := u.vel.normalized()
 	var near := clampf(1.0 - far / 120.0, 0.0, 1.0)
@@ -721,7 +724,7 @@ func _think_land(u: Unit, dt: float) -> void:
 func _think_fixed(u: Unit, dt: float) -> void:
 	if u.kind in ["sac", "seal", "eye"]: return # carried by the leviathan or the Warden
 	u.vel = u.ride
-	if u.kind in ["generator", "core", "heart", "cooler"] or u.spec.has("inert") or not u.hunting: return
+	if u.kind in ["generator", "core", "heart", "cooler"] or u.spec.has("inert") or u.spec.has("orb") or not u.hunting: return
 	var rel := place_of(u.target) - u.pos
 	if u.kind == "deckgun": _flak(u, dt, 3200.0, 2.8)
 	elif u.kind == "railgun": _flak(u, dt, 2200.0, 2.4, 13.0, 2.2)
@@ -838,7 +841,7 @@ func hits(a: Vector3, b: Vector3, team: int, much: float, wide := 0.0, yours := 
 	if player.campaign and player.campaign.struck(a, b, much if not by_gun else 0.0, team):
 		fx.boom("hit", b, 1.0)
 		return true
-	if big and big.stops(b) or beast and beast.stops(b) or warden and warden.stops(b) or giant and giant.stops(b):
+	if big and big.stops(b) or beast and beast.stops(b) or warden and warden.stops(b) or giant and giant.stops(b) or orbit and orbit.stops(b, team if not by_gun and not by_wing else -1):
 		fx.boom("hit", a, 1.2)
 		return true
 	if blocks.cut(a, b):
@@ -1121,7 +1124,7 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 			bang = true
 			buried = true
 		if m.age > 0.6 and player.flight.ground > 0.0 and m.pos.length() < 2500.0 and m.pos.y < player.flight.ground - 60.0: bang = true
-		if m.age > 0.4 and (big and big.stops(m.pos) or beast and beast.stops(m.pos) or warden and warden.stops(m.pos) or giant and giant.stops(m.pos)): bang = true
+		if m.age > 0.4 and (big and big.stops(m.pos) or beast and beast.stops(m.pos) or warden and warden.stops(m.pos) or giant and giant.stops(m.pos) or orbit and orbit.stops(m.pos, m.team)): bang = true
 		if m.age > 0.3 and player.campaign and player.campaign.struck(a, m.pos, m.hurt * 2.2, m.team):
 			bang = true
 			buried = true
@@ -1332,7 +1335,7 @@ func _look_at(u: Unit, out: PackedVector3Array) -> void:
 		var l := p.length()
 		high.append(l - frame.radius)
 		out.append(frame.dir_to_planet(p / l))
-	_lines.append([u, high, player.campaign != null and player.campaign.hides(a, b) or u.spec.move != "fixed" and blocks.cut(a, b)])
+	_lines.append([u, high, player.campaign != null and player.campaign.hides(a, b) or u.spec.move != "fixed" and blocks.cut(a, b) or orbit and orbit.cut(a, b.move_toward(a, (float(u.spec.r) + 26.0) if u.spec.move == "fixed" else 0.0))])
 
 
 func got_sight(p: PackedFloat32Array, from: int) -> void:
