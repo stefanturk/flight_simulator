@@ -33,7 +33,7 @@ func _initialize() -> void:
 		for i: int in got: if i > 0: Galaxy.done[i] = "friend"
 		for i: int in got: if Orbit.FOES.has(i): Galaxy.razed.get_or_add(i, {})[Orbit.NUMBER] = 1
 		if got.has(26): Galaxy.razed.get_or_add(26, {}).merge({0: 1, 1: 1})
-		Powers.wins = [2, 0, 0]
+		Powers.wins = [2, 1, 1]
 		Powers.regard = [3.0, 0.0, 0.0]
 		for i: int in got:
 			for m: Dictionary in Missions.at(i):

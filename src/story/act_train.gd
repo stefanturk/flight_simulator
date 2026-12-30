@@ -116,7 +116,13 @@ func _start() -> void:
 		guns.clear()
 		engine = null)
 	campaign.say("There it is.  Stay down in the canyon, and break its guns", 7.0)
-	war.fx.heard.append(["train", cars[-1].position, 1.6, func() -> Vector3: return cars[-1].position if not cars.is_empty() and is_instance_valid(cars[-1]) else Vector3.INF])
+	war.fx.heard.append(["train", cars[-1].position, 1.6, _behind(cars[-1])])
+
+
+## Where the last car is, for as long as there is one. Static, so that the sound may outlive the chapter.
+static func _behind(car: Node3D) -> Callable:
+	var which := car.get_instance_id()
+	return func() -> Vector3: return (instance_from_id(which) as Node3D).position if is_instance_id_valid(which) else Vector3.INF
 
 
 func _spot(u: float, h: float) -> Array:

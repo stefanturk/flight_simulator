@@ -135,6 +135,7 @@ const AGAIN := [
 		"steps": [{"do": "pick", "name": "Your passenger", "foes": 2}, {"do": "drop", "who": "your passenger"}],
 		"end": [["juno", "Safe and sound, and only a little green."]]},
 ]
+const REST := 600.0 # seconds played before the same one comes up again
 const TITLES := ["", "knows you", "trusts you", "is a friend", "would fly into a sun for you"]
 
 static var tale := {} # {trust: {who: n}, done: [ids], now: id, step: n}
@@ -202,7 +203,7 @@ func offers() -> Array:
 		var tag := "Pays %d" % int(x.pay)
 		if not (x.opens as Array).is_empty(): tag += ",  opens %s" % Galaxy.stars[x.opens[0]].title
 		out.append({"what": "mission", "id": x.id, "name": "%s:  %s" % [called(x.who), x.name], "say": String(x.talk[0][1]), "cost": 0, "sold": false, "shelf": 5, "tag": tag, "rare": true})
-	var some := AGAIN.filter(func(x: Dictionary) -> bool: return trust(x.who) >= int(x.trust))
+	var some := AGAIN.filter(func(x: Dictionary) -> bool: return trust(x.who) >= int(x.trust) and Galaxy.played - float((tale.get("last", {}) as Dictionary).get(x.id, -1e9)) > REST)
 	if some.is_empty(): return out
 	var y: Dictionary = some[(Shop.era() + Galaxy.here) % some.size()] # another one after a while
 	if y.id != "watch" or player.campaign.sites.any(func(s: Campaign.Site) -> bool: return s.kind == "port"): # no sea, no water
@@ -303,6 +304,7 @@ func _next() -> void:
 		(tale.get_or_add("done", []) as Array).append(m.id)
 		var t: Dictionary = tale.get_or_add("trust", {})
 		t[m.who] = trust(m.who) + 1
+	else: (tale.get_or_add("last", {}) as Dictionary)[m.id] = Galaxy.played
 	_say(m.end)
 	player.earn(pay(m), String(m.name))
 	player.sound.chime(9)

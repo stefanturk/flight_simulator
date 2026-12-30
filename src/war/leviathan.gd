@@ -180,7 +180,7 @@ func stops(b: Vector3) -> bool: return touches(local(b), 0.0)
 
 
 func left() -> int:
-	return sacs.filter(func(u: Unit) -> bool: return is_instance_valid(u) and u.alive).size()
+	return sacs.filter(func(u: Variant) -> bool: return is_instance_valid(u) and u.alive).size()
 
 
 func step(dt: float) -> void:

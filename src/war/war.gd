@@ -298,7 +298,8 @@ func end_unit(u: Unit, by: int) -> void:
 				u.falling = 9.0
 				u.smoke = fx.trail(3.0, 6.0, Color(0.05, 0.045, 0.045, 0.9), 2.0)
 				fx.boom("air", u.pos, 0.75)
-				fx.heard.append(["falling", u.pos, 1.0, func() -> Vector3: return u.pos if is_instance_valid(u) else Vector3.INF])
+				var which := u.get_instance_id() # not the plane itself: it may be gone before the sound is
+				fx.heard.append(["falling", u.pos, 1.0, func() -> Vector3: return (instance_from_id(which) as Unit).pos if is_instance_id_valid(which) else Vector3.INF])
 			else:
 				_gone(u)
 				fx.boom("air", u.pos, 1.0 if u.kind == "fighter" else 1.9)

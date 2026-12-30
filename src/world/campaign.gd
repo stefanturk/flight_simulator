@@ -651,6 +651,13 @@ func _check_solids(s: Site) -> void:
 
 # ------------------------------------------------------------------ defenders and raids
 
+## The great ones wait their turn: until a raid or battle is over, and what lives in the sea also until your story here is done.
+func _waits(s: Site) -> bool:
+	if s.kind in ["base", "port"]: return false
+	var t := trouble("siege")
+	return t in ["raid", "battle"] or s.kind == "beast" and (t == "story" or player.story != null and player.story.fresh())
+
+
 func _wake(s: Site) -> void:
 	s.state = "busy"
 	var rank := sites.find(s)
@@ -753,6 +760,8 @@ func trouble(but := "") -> String:
 
 ## May something come looking for you now? Not during anything else, not during a job, and not right after.
 func calm_enough() -> bool:
+	if player.story and player.story.fresh() or sites.any(func(s: Site) -> bool: return s.kind == "capital" and not s.state in ["won", "friend"] and place(s).length() < 15000.0): return false # that great ship is enough
+	if player.time < ARRIVE and player.story and Story.star() == Galaxy.here: return false # somebody here is about to talk to you
 	return peace >= GAP and trouble() == "" and (player.jobs == null or player.jobs.job.is_empty())
 
 
@@ -831,7 +840,7 @@ func alone_again() -> void:
 
 
 func _stand_down(s: Site) -> void:
-	for u: Unit in s.guards + s.raiders:
+	for u: Variant in s.guards + s.raiders:
 		if is_instance_valid(u) and u in war.units: war.drop(u)
 	s.guards.clear()
 	s.raiders.clear()
@@ -859,7 +868,7 @@ func copy_sites(list: Array, hostile: bool) -> void:
 			_copying = false
 			s.paid = int(x[5]) - 1
 		s.state = x[4]
-		for u: Unit in s.guards + s.raiders:
+		for u: Unit in (s.guards + s.raiders).filter(func(x: Variant) -> bool: return is_instance_valid(x)):
 			if not u.tag in x[7]: # already beaten before you came
 				u.alive = false
 				u.visible = false
@@ -1013,7 +1022,7 @@ func update(dt: float) -> void:
 		if player.net and player.net.guest(): continue # the host runs the fights
 		var alone := far
 		far = minf(far, _friend_far(p))
-		if s.state == "new" and far < reach: _wake(s)
+		if s.state == "new" and far < reach and not _waits(s): _wake(s)
 		if s.state == "new": continue
 		if s.state == "busy" and far > reach * 1.8: # left behind: they stand down until you return
 			_stand_down(s)

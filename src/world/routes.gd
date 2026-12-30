@@ -34,7 +34,7 @@ const WAYS := {
 	12: {"by": "trust", "say": "One of the three powers has to trust you:  win battles for the same side.   Or help Doctor Sol on Lonosk"},
 	3: {"by": "worlds", "n": 3, "say": "Udrath is under guard.   Settle three worlds, or wait until somebody there asks for you"},
 	5: {"by": "orbit", "star": 16, "say": "The Burning Glass over Udkalios watches this lane.   Bring it down"},
-	6: {"by": "battles", "n": 2, "say": "Narviraum opens only to veterans.   Win two battles, anywhere, for anyone"},
+	6: {"by": "battles", "n": 4, "say": "Narviraum opens only to veterans.   Win four battles, anywhere, for anyone"},
 	8: {"by": "mission", "say": "Sesk has a second job for you, on Bramo"},
 	17: {"by": "mission", "say": "Noor is waiting among the ruins on Xetheek"},
 	20: {"by": "mission", "say": "Something set Vesthekaek alight from above.   Varn is there, and wants to know who"},

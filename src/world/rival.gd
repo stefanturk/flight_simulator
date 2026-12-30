@@ -119,8 +119,8 @@ func fell(u: Unit, by_you: bool, cause: String) -> void:
 
 
 func _send_home(list: Array) -> void:
-	for u: Unit in list:
-		if not is_instance_valid(u) or not u.alive: continue
+	for u: Unit in list.filter(func(x: Variant) -> bool: return is_instance_valid(x)):
+		if not u.alive: continue
 		u.leaving = true
 		var way := (u.pos - player.war.me()).slide(Vector3.UP).normalized() * 30000.0
 		var d := player.frame.dir_to_planet(u.pos + way + Vector3(0, player.frame.radius, 0))
@@ -187,7 +187,7 @@ func update(dt: float) -> void:
 
 
 func _leave() -> void:
-	for u: Unit in [unit] + helpers:
+	for u: Variant in [unit] + helpers:
 		if is_instance_valid(u) and u in player.war.units: player.war.drop(u)
 	unit = null
 	helpers.clear()

@@ -55,6 +55,7 @@ func _ready() -> void:
 		var kv := a.split("=")
 		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	Galaxy.make()
+	if opts.has("life"): Playtest.begin() # a robot plays a new game, with a save of its own
 	if opts.is_empty() and not Galaxy.keep: Galaxy.start()
 	if opts.has("star") and Jump.now == null: Galaxy.here = int(opts.star)
 	Routes.forced = int(opts.get("grade", "0"))
@@ -705,18 +706,36 @@ func _test_war(what: String) -> void:
 	w.killed.connect(func(u: Unit, mine: bool) -> void: print("  %.1f s: %s down%s" % [w.clock, u.kind, " (by you)" if mine else ""]))
 
 
+## life=<seconds>: see playtest.gd.
+func _live() -> void:
+	if Jump.now: return
+	if n == 1:
+		player.autopilot = Playtest.drive
+		_draw_little()
+	for i in 10:
+		if Jump.now: return
+		player.step(1.0 / 60.0)
+		Playtest.step(self, player)
+
+
+func _draw_little() -> void:
+	Engine.max_fps = 0
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	get_viewport().scaling_3d_scale = 0.25
+	air.enabled = false
+	terrain.forests = false
+	ocean.visible = false
+	sky._get_light().shadow_enabled = false
+	sky.shadows = false
+
+
 ## battle=<seconds>: the test pilot fights as fast as the computer can work it out, then reports.
 func _battle_check() -> void:
 	var w := player.war
 	var t0 := Time.get_ticks_usec()
 	if n == 1: # nobody is watching: draw as little as possible
-		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-		get_viewport().scaling_3d_scale = 0.25
-		air.enabled = false
-		terrain.forests = false
-		ocean.visible = false
-		sky._get_light().shadow_enabled = false
-		sky.shadows = false
+		_draw_little()
 	if n % 100 == 0 and opts.has("log"):
 		for u in w.alive():
 			print("    %s team %d %s hunting %s after %s: %.0f m away, %.0f up, ground %.0f, speed %.0f, lock %.1f gun %.1f missile %.1f" % [u.kind, u.team, u.mood, u.hunting, u.target, u.pos.distance_to(w.me()), u.height, u.ground, u.vel.length(), u.lock, u.wait_gun, u.wait_missile])
@@ -1485,6 +1504,9 @@ func _process(delta: float) -> void:
 			sky._get_environment().ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 			sky._get_environment().reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 		"noshadow": sky.shadows = false
+	if opts.has("life"):
+		if player: _live()
+		return
 	if opts.has("battle"):
 		_battle_check()
 		return

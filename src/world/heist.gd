@@ -330,7 +330,8 @@ func _rob_town(dt: float, me: Vector3) -> void:
 	var far := player.campaign.place(job.to).distance_to(me)
 	if not alarm and far < EYES:
 		var high := f.altitude - maxf(f.ground, 0.0)
-		seen = clampf(seen + (dt / 2.6 if high > hidden_below() else -dt / 4.0), 0.0, 1.0)
+		var briefed := player.story == null or player.story.now.is_empty() and player.story.queue.is_empty() # nobody sees you while you are still being told what to do
+		seen = clampf(seen + (dt / 2.6 if high > hidden_below() and briefed else -dt / 4.0), 0.0, 1.0)
 		if seen >= 1.0:
 			player.campaign.say("They have seen you.  The alarm is on, but the loot is still there", 5.0)
 			_sound_alarm()

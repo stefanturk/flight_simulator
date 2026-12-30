@@ -96,7 +96,7 @@ func _wake(x: Post) -> void:
 
 
 func _sleep(x: Post) -> void:
-	for u: Unit in [x.unit] + x.guards:
+	for u: Variant in [x.unit] + x.guards: # some may be gone already
 		if is_instance_valid(u) and u in player.war.units: player.war.drop(u)
 	x.unit = null
 	x.spin = null

@@ -73,6 +73,7 @@ func left() -> float:
 
 
 func _heat_up(p: Player, much: float, paid: int, undo: Callable) -> void:
+	if p.warming: return
 	if p.time - _pardon < 6.0 and p._shot_at < _pardon: # what still falls and burns from before you started again
 		if paid != 0 or undo.is_valid(): _log.append([p.war.clock, paid, 0.0, undo])
 		return
@@ -85,7 +86,13 @@ func _heat_up(p: Player, much: float, paid: int, undo: Callable) -> void:
 		wanted = true
 		_more = 1.5
 		_more_low = 4.0
-		p.campaign.say("The police are after you.  Outrun them, or hide in a town" if p.campaign.trouble("police") == "" else "The police saw that, but they have their hands full", 6.0)
+		p.campaign.say("The police are after you.  Outrun them, or hide in a town" if not _busy(p) else "The police saw that, but they have their hands full", 6.0)
+
+
+## Something else is going on, and they stay out of it. A robbery is no excuse, not even for the story.
+func _busy(p: Player) -> bool:
+	var t: String = p.campaign.trouble("police")
+	return t != "" and not (t == "story" and p.jobs != null and p.jobs.heist != null)
 
 
 func update(dt: float, p: Player) -> void:
@@ -95,7 +102,7 @@ func update(dt: float, p: Player) -> void:
 		heat = maxf(heat - float(x[2]), 0.0)
 		if (x[3] as Callable).is_valid(): (x[3] as Callable).call()
 	if _log.size() > 90: _log = _log.slice(30)
-	police = police.filter(func(u: Unit) -> bool: return is_instance_valid(u) and u in p.war.units)
+	police = police.filter(func(u: Variant) -> bool: return is_instance_valid(u) and u in p.war.units)
 	_quiet += dt
 	var close := false
 	var planes := 0
@@ -138,7 +145,7 @@ func update(dt: float, p: Player) -> void:
 	_more_low -= dt
 	if not p.flight.mode in [Flight.Mode.FLY, Flight.Mode.WATER] or p.flight.warp > 0.0: return
 	if _quiet > 12.0 or _away > HEAD and not police.is_empty(): return # they have lost the trail: nobody new comes
-	if p.campaign.trouble("police") != "": return # one thing at a time
+	if _busy(p): return # one thing at a time
 	var n := stars()
 	if _more <= 0.0 and planes < int(PLANES[n]) and not sunken:
 		_more = 7.0 if planes == 0 else 1.5

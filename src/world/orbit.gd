@@ -537,7 +537,7 @@ func _giant(dt: float) -> void:
 	_root.visible = far < 70000.0
 	if not awake:
 		if _beam: _beam.visible = false
-		if far < WAKE and player.flight.mode == Flight.Mode.FLY and not player.campaign.trouble("orbit") in ["battle", "story", "raid"]: _wake()
+		if far < WAKE and player.flight.mode == Flight.Mode.FLY and not player.campaign.trouble("orbit") in ["battle", "story", "raid"] and not (player.story and player.story.fresh()): _wake()
 		return
 	if far > 14000.0:
 		_sleep()
@@ -599,8 +599,8 @@ func _shine(dt: float, n: int) -> void:
 func _break() -> void:
 	broke_at = war.clock
 	if _beam: _beam.visible = false
-	for u: Unit in _units: if up(u): war._gone(u)
-	for u: Unit in _brood: u.leaving = true
+	for u: Variant in _units: if up(u): war._gone(u)
+	for u: Variant in _brood: if is_instance_valid(u): u.leaving = true
 	player.campaign.say({"wheel": "It is tearing itself apart.  GET CLEAR", "carrier": "It cannot hold its height.  GET CLEAR", "mirror": "The light swings back onto its own maker.  GET CLEAR"}[kind], 7.0)
 	(Galaxy.razed.get_or_add(Galaxy.here, {}) as Dictionary)[NUMBER] = Powers.day
 	Galaxy.save()

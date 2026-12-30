@@ -293,7 +293,7 @@ func _end(winner: int) -> void:
 		player.earn(30, "Paid for trying")
 		campaign.say("%s won.  You will get another chance" % who, 8.0)
 	for s in 2:
-		for u: Unit in _troops[s]:
+		for u: Unit in _troops[s].filter(func(x: Variant) -> bool: return is_instance_valid(x)):
 			u.leaving = true
 			u.home = Unit.spot(player.frame, dir, 0.0, 14000.0 * (1.0 if s == HOLD else -1.0), height + 900.0)
 	Powers.tick()
@@ -301,7 +301,7 @@ func _end(winner: int) -> void:
 
 func _clear_troops() -> void:
 	for s in 2:
-		for u: Unit in _troops[s]: if is_instance_valid(u) and u in player.war.units: player.war.drop(u)
+		for u: Variant in _troops[s]: if is_instance_valid(u) and u in player.war.units: player.war.drop(u)
 		_troops[s] = []
 	ace = null
 
@@ -332,7 +332,7 @@ func update(dt: float) -> void:
 		var was: Array = _sides.pop_back()
 		side = was[1]
 		Powers.regard = was[2]
-	for s in 2: _troops[s] = _troops[s].filter(func(u: Unit) -> bool: return is_instance_valid(u) and u in player.war.units)
+	for s in 2: _troops[s] = _troops[s].filter(func(u: Variant) -> bool: return is_instance_valid(u) and u in player.war.units)
 	var far := centre().length()
 	if _asleep:
 		if far < 9500.0 and not waiting():

@@ -44,6 +44,7 @@ var now_for := 0.0
 var said_for := 0.0
 var hint := 0.0 # seconds that the way to the next act stays on screen
 var _wait := 10.0
+var _asked := -1e9
 var past: Array[Act] = [] # what is left lying about, until you have flown away
 
 
@@ -98,6 +99,11 @@ func hush() -> void:
 
 func busy() -> bool:
 	return act != null and act.busy()
+
+
+## Somebody has only just asked for your help here: nothing new begins for a while, so you can see to it.
+func fresh() -> bool:
+	return act != null and act.ready_ and player.time - _asked < 240.0
 
 
 ## Nothing else is going on.
@@ -161,7 +167,9 @@ func begin() -> void:
 	act.campaign = player.campaign
 	act.frame = player.frame
 	add_child(act)
-	say(Lines.open(id))
+	_asked = player.time
+	if int(tale.get("heard", -1)) != number(): say(Lines.open(id)) # not all over again when you try once more
+	tale.heard = number()
 	await act.begin()
 	if act: act.ready_ = true
 

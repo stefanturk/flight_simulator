@@ -197,17 +197,23 @@ func line() -> String:
 		"douse": return "Skim the sea to fill up,  then Option over the fire" if player.fires.tank < 0.35 else "Tank full.   Option over the fire"
 		"pick": return "Enemies!   Shoot them down first" if left() > 0 else "Land or hover beside the beacon"
 		"drop": return "Take %s to %s, and land" % [what.who, town.title]
-		"scan": return "%d of %d read" % [got.count(true), got.size()] if near_for <= 0.0 else "Reading  %d%%" % int(near_for / 2.5 * 100.0)
+		"scan": return ("Fly close to it" if got.size() == 1 else "Fly close to each      %d of %d read" % [got.count(true), got.size()]).replace("      ", ".   ") if near_for <= 0.0 else "Reading  %d%%" % int(near_for / 2.5 * 100.0)
 		"dive": return "Dive to it, and stay close" if near_for <= 0.0 else "Listening  %d%%" % int(near_for / 4.0 * 100.0)
-		"down": return "%d left" % left() if stage == 1 else "They are close"
+		"down": return "%d left" % left() if stage == 1 else _held("They are close")
 		"giant": return "Bring down what is in orbit"
-		"race": return "Get ready"
+		"race": return _held("Get ready")
 		"storm": return "Fly into the tornado" if near_for <= 0.0 else "Measuring  %d%%" % int(near_for / 5.0 * 100.0)
 		"high": return "Climb to %.1f km.   You are at %.1f" % [_top() / 1000.0, player.flight.altitude / 1000.0] if near_for <= 0.0 else "Measuring  %d%%" % int(near_for / 3.0 * 100.0)
 		"guard":
-			if stage == 0: return "It takes off soon"
+			if stage == 0: return _held("It takes off soon")
 			return "Stay with it" if left() == 0 else "Keep them off it!   %d left" % left()
 	return ""
+
+
+## What has to happen before this step can begin.
+func _held(else_: String) -> String:
+	if campaign.trouble("story") != "": return "Not while there is other trouble.   Finish it, or fly away from it"
+	return "Take off first" if player.flight.mode != Flight.Mode.FLY else else_
 
 
 func _ambush(many: int, ace := "") -> void:

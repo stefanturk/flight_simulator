@@ -91,5 +91,33 @@ func _story() -> void:
 	p.law.forget(p)
 	_fly(p, 0.2)
 	ok(p.front.fighting() and c.trouble() == "battle" and not c.calm_enough(), "until all that is over (%s)" % c.trouble())
+	# practice shots behind the loading screen, and somebody who has just asked for your help
+	c._stand_down(s)
+	p.law.forget(p)
+	p.law._pardon = -99.0
+	p.warming = true
+	p.law.harm(p)
+	ok(not p.law.wanted, "practice shots before you have started bring no police")
+	p.warming = false
+	p.front.over = true
+	c.peace = 1e9
+	p.time = maxf(p.time, Campaign.ARRIVE + 1.0)
+	ok(c.calm_enough(), "all is calm (%s)" % c.trouble())
+	p.story = Story.new()
+	p.story.player = p
+	p.story.act = Act.new()
+	p.story.act.ready_ = true
+	p.story._asked = p.time
+	ok(not c.calm_enough(), "nothing begins right after somebody has asked for help")
+	p.story._asked = p.time - 300.0
+	ok(c.calm_enough(), "but later it may")
+	var gone := Unit.new()
+	var posts := Outposts.new()
+	posts.player = p
+	var post := Outposts.Post.new()
+	post.guards.append(gone)
+	gone.free()
+	posts._sleep(post)
+	ok(post.guards.is_empty(), "guards that are gone already are cleared away")
 	print("FAIL" if fails else "PASS")
 	quit(fails)

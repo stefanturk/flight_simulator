@@ -8,6 +8,7 @@ const BASE := 120.0
 const DIVE_PAY := 80
 
 var player: Player
+var _heard := false # once is enough
 var at := [] # planet space, on the sphere
 var high := 0.0
 var fury := 0.0 # seconds of eruption left
@@ -92,7 +93,9 @@ func lava() -> float:
 
 func wake(why := "") -> void:
 	if fury <= 0.0:
-		player.campaign.say(why if why != "" else "The volcano is erupting", 6.0)
+		if why != "" or not _heard and position.length() < 14000.0:
+			player.campaign.say(why if why != "" else "The volcano is erupting", 6.0)
+			_heard = true
 		player.war.fx.heard.append(["huge", position + _up() * lava() * 0.2, 5.0])
 	fury = 26.0
 	_bombs_in = 0.0

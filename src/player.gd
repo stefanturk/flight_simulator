@@ -695,7 +695,10 @@ func ready_to_fly() -> void:
 
 
 ## Shows every effect once behind the black start screen, so nothing stutters the first time.
+var warming := false # practice shots behind the loading screen: nobody rings the police
+
 func warm_up() -> void:
+	warming = true
 	ship.update(0.0)
 	var w := Wreck.from_ship(ship, Vector3.ZERO, Vector3.ZERO, flight.ground, flight.water)
 	add_child(w)
@@ -728,6 +731,7 @@ func warm_up() -> void:
 	guns.rounds.clear()
 	guns.update(0.0, Transform3D(flight.basis, ship.position), aim, Vector3.ZERO, -1e9, -1e9)
 	w.queue_free()
+	warming = false
 
 
 ## Angle from the starting point, in degrees (0 again after a full lap).

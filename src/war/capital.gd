@@ -358,7 +358,7 @@ func _blow(l: Vector3) -> void:
 	_blasts = 0
 	fx.boom("huge", position + basis * Vector3(0, 20, CORE_Z))
 	_ring_node.visible = true
-	for u: Unit in site.raiders:
+	for u: Variant in site.raiders:
 		if is_instance_valid(u) and u.alive and u.spec.move == "fixed": war._gone(u)
 		if is_instance_valid(u) and u.spec.move == "fixed":
 			u.visible = false

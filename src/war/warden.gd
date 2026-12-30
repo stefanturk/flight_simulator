@@ -126,7 +126,7 @@ func heat(k: int) -> float:
 
 
 func unbroken() -> int:
-	return seals.filter(func(u: Unit) -> bool: return is_instance_valid(u) and u.alive).size()
+	return seals.filter(func(u: Variant) -> bool: return is_instance_valid(u) and u.alive).size()
 
 
 func _place() -> void:

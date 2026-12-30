@@ -85,5 +85,5 @@ func update(_dt: float) -> String:
 			story.say([["tam", "Good shooting. Now fly low over what is left. I want to see who built it."]])
 		2:
 			var d := world(spot) - war.me()
-			if Vector2(d.x, d.z).length() < 90.0 and absf(d.y) < 150.0 and player.flight.mode != Flight.Mode.WRECKED: return "done"
+			if Vector2(d.x, d.z).length() < 140.0 and absf(d.y) < 150.0 and player.flight.mode != Flight.Mode.WRECKED: return "done"
 	return ""
