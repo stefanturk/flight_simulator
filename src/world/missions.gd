@@ -120,6 +120,21 @@ const LIST := [
 		"steps": [{"do": "down", "foes": 3, "ace": "Harrow the hunter"}, {"do": "dive", "name": "Where it sleeps"}],
 		"end": [["fenn", "It sang. You heard it too, I can tell. It skims the waves without a sound, you know. Watch it, and learn."]], "gift": "skim"},
 ]
+## These come up again and again, on any world, once somebody knows you.
+const AGAIN := [
+	{"id": "watch", "who": "varn", "trust": 1, "name": "Fire Watch", "opens": [], "pay": 90,
+		"talk": [["varn", "Another roof, another town. You know the work. Water from the sea, then over the flames."]],
+		"steps": [{"do": "douse", "n": 5}],
+		"end": [["varn", "Out. Well done. Go and dry your wings."]]},
+	{"id": "fare", "who": "juno", "trust": 1, "name": "A passenger", "opens": [], "pay": 80,
+		"talk": [["juno", "Somebody is stuck out in the open with a beacon and no ship. I know how that feels. Would you?"]],
+		"steps": [{"do": "pick", "name": "Your passenger"}, {"do": "drop", "who": "your passenger"}],
+		"end": [["juno", "They say that you fly like you are being chased. I said that you usually are."]]},
+	{"id": "fare2", "who": "juno", "trust": 2, "name": "A passenger in trouble", "opens": [], "pay": 150,
+		"talk": [["juno", "This one has company. Somebody does not want them picked up. So naturally I thought of you."]],
+		"steps": [{"do": "pick", "name": "Your passenger", "foes": 2}, {"do": "drop", "who": "your passenger"}],
+		"end": [["juno", "Safe and sound, and only a little green."]]},
+]
 const TITLES := ["", "knows you", "trusts you", "is a friend", "would fly into a sun for you"]
 
 static var tale := {} # {trust: {who: n}, done: [ids], now: id, step: n}
@@ -136,7 +151,7 @@ func setup(p: Player) -> void:
 
 
 static func find(id: String) -> Dictionary:
-	for m: Dictionary in LIST: if m.id == id: return m
+	for m: Dictionary in LIST + AGAIN: if m.id == id: return m
 	return {}
 
 
@@ -171,7 +186,7 @@ static func now_step() -> Dictionary:
 
 ## The world where the mission goes on, or -1.
 static func star() -> int:
-	return -1 if current().is_empty() else int(now_step().get("star", current().star))
+	return -1 if current().is_empty() else int(now_step().get("star", current().get("star", tale.get("where", Galaxy.here))))
 
 
 static func called(who: String) -> String:
@@ -187,12 +202,23 @@ func offers() -> Array:
 		var tag := "Pays %d" % int(x.pay)
 		if not (x.opens as Array).is_empty(): tag += ",  opens %s" % Galaxy.stars[x.opens[0]].title
 		out.append({"what": "mission", "id": x.id, "name": "%s:  %s" % [called(x.who), x.name], "say": String(x.talk[0][1]), "cost": 0, "sold": false, "shelf": 5, "tag": tag, "rare": true})
+	var some := AGAIN.filter(func(x: Dictionary) -> bool: return trust(x.who) >= int(x.trust))
+	if some.is_empty(): return out
+	var y: Dictionary = some[(Shop.era() + Galaxy.here) % some.size()] # another one after a while
+	if y.id != "watch" or player.campaign.sites.any(func(s: Campaign.Site) -> bool: return s.kind == "port"): # no sea, no water
+		out.append({"what": "mission", "id": y.id, "name": "%s:  %s" % [called(y.who), y.name], "say": String(y.talk[0][1]), "cost": 0, "sold": false, "shelf": 5, "tag": "Pays %d" % pay(y)})
 	return out
+
+
+static func pay(m: Dictionary) -> int:
+	return int(m.pay) * (1 if m.has("star") else (1 + Routes.grade()) / 2)
 
 
 func take(id: String) -> void:
 	tale.now = id
 	tale.step = 0
+	tale.where = Galaxy.here
+	tale.turn = int(tale.get("turn", 0)) + 1
 	_say(find(id).talk)
 	_clear()
 	_wait = 1.0
@@ -256,7 +282,7 @@ func _begin() -> void:
 	step.campaign = player.campaign
 	step.frame = player.frame
 	step.what = now_step()
-	step.id = "%s %d" % [current().id, int(tale.step)]
+	step.id = "%s %d" % [current().id, int(tale.step)] + ("" if current().has("star") else " %d" % int(tale.get("turn", 0))) # somewhere else each time
 	add_child(step)
 	var mine := step
 	await mine.begin()
@@ -273,11 +299,12 @@ func _next() -> void:
 		Galaxy.save()
 		return
 	tale.now = ""
-	(tale.get_or_add("done", []) as Array).append(m.id)
-	var t: Dictionary = tale.get_or_add("trust", {})
-	t[m.who] = trust(m.who) + 1
+	if m.has("star"):
+		(tale.get_or_add("done", []) as Array).append(m.id)
+		var t: Dictionary = tale.get_or_add("trust", {})
+		t[m.who] = trust(m.who) + 1
 	_say(m.end)
-	player.earn(int(m.pay), String(m.name))
+	player.earn(pay(m), String(m.name))
 	player.sound.chime(9)
 	for s: int in m.opens: Routes.open(s)
 	if m.has("gift"): player.campaign.say(gift(m.gift), 11.0)

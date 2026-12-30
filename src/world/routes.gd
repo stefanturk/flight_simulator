@@ -45,6 +45,7 @@ const WAYS := {
 	13: {"by": "story", "say": "No lane leads into the core.   Something there has been asleep for a very long time"},
 }
 static var opened: Array = [] # the worlds you have opened
+static var forced := 0 # grade=N, for tests
 static var news: Array = [] # opened just now, to be told
 
 
@@ -54,7 +55,7 @@ static func ring(star: int) -> int:
 
 ## How hard this world is, from 1 on the rim to 4 in the core. Tests that keep no game are always on the rim.
 static func grade() -> int:
-	return maxi(ring(Galaxy.here), 1) if Galaxy.keep else 1
+	return forced if forced > 0 else maxi(ring(Galaxy.here), 1) if Galaxy.keep else 1
 
 
 static func is_open(star: int) -> bool:

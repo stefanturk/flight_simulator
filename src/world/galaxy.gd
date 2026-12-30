@@ -120,9 +120,9 @@ static func make() -> void:
 		stars[i].storm = true
 		stars[i].clouds = 0.74
 		stars[i].clue += ", storms that never end"
-	# great cities: a whole world of them one jump from home, and downtowns on a few others
-	for i: int in [18, 3, 14, 23, 27, 9]:
-		stars[i].city = 3 if i in [18, 27] else 1
+	# great cities: a downtown here and there on the way in, and near the core whole worlds of them
+	for i: int in [18, 3, 14, 23, 27, 9, 11]:
+		stars[i].city = 3 if i in [27, 23, 11] else 1
 		stars[i].clue += ", a world of glass towers" if stars[i].city > 1 else ", a city that never sleeps"
 	for i in range(1, COUNT):
 		if i in [7, 25]: continue

@@ -57,6 +57,7 @@ func _ready() -> void:
 	Galaxy.make()
 	if opts.is_empty() and not Galaxy.keep: Galaxy.start()
 	if opts.has("star") and Jump.now == null: Galaxy.here = int(opts.star)
+	Routes.forced = int(opts.get("grade", "0"))
 	if opts.has("act"): # act=N: that act of the story begins at once, for pictures and tests
 		Story.tale = {"act": int(opts.act), "ally": opts.get("ally", "sunny")}
 		Story.forced = Story.ACTS[int(opts.act)].id

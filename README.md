@@ -46,7 +46,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Two worlds hide something that nobody can explain.**
 - **Abilities** need no buttons. Some great markets teach one each; the star map says which. Graze: rounds that just miss you reload missiles and flares. Skim: fly very low and the afterburner refills. Sling: dive to charge the yellow bar, pull level to be thrown forward.
 - **Birds, and the manta rays in the sea,** are harmless, but a ray is solid and will bump you.
-- **Great cities:** six worlds have a downtown with skyscrapers. Quikan and Vesthekaek have three each; Udrath, Logaek, Zeran and Orliek have one.
+- **Great cities:** seven worlds have a downtown with skyscrapers. The farther in you go, the more of them: Quikan, Logaek, Orliek and Udrath have one, Vesthekaek, Zeran and Murishuth three.
 - **Buildings fall** if you shoot them enough. Bombs bring down even the biggest towers in one to three hits.
 - **Weapons** look and sound different by kind, and Quiet ones really are quiet.
 - **Damage stays.** Light hits make the plane pull to one side and turn slower. Badly hit, the engines cough and lose power. Below about a fifth you are going down: glide to a landing.

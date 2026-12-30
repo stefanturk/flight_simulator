@@ -11,7 +11,7 @@ func _start(id: String, at_step := 0) -> void:
 	var it := Missions.find(id)
 	Missions.tale.now = ""
 	Missions.tale.step = 0
-	Galaxy.here = int((it.steps[at_step] as Dictionary).get("star", it.star))
+	Galaxy.here = int((it.steps[at_step] as Dictionary).get("star", it.get("star", 5)))
 	var w: Array = await _world(7, 60.0)
 	p = w[0]
 	c = w[1]
@@ -82,7 +82,7 @@ func _initialize() -> void:
 	Galaxy.make()
 	Routes.opened = []
 	Missions.tale = {}
-	for x: Dictionary in Missions.LIST:
+	for x: Dictionary in Missions.LIST + Missions.AGAIN:
 		for l: Array in x.talk + x.end: if not Story.WHO.has(l[0]) or String(l[1]).length() > 190: ok(false, "a line in %s: %s" % [x.id, l])
 	# ---- a town on fire
 	await _start("varn1")
@@ -96,6 +96,21 @@ func _initialize() -> void:
 	_tick(0.3)
 	_is_over("varn1")
 	ok(Missions.trust("varn") == 1 and Galaxy.salvage >= 120, "Varn knows you, and paid")
+	ok(m.offers().is_empty(), "no Fire Watch without a sea to fill up from")
+	var port := Campaign.Site.new()
+	port.kind = "port"
+	c.sites.append(port)
+	var board := m.offers().filter(func(x: Dictionary) -> bool: return x.get("id", "") == "watch")
+	ok(board.size() == 1, "from now on there is always work for the Fire Watch")
+	await _start("watch")
+	_go(p, c, m.step.town, 900.0)
+	p.flight.altitude = m.step.town.height + 400.0
+	c.update(0.1)
+	_tick(0.3)
+	var had := Galaxy.salvage
+	for f: Fires.Fire in p.fires.fires.duplicate(): p.fires.douse(p.fires._place(f))
+	_tick(0.3)
+	ok(Missions.current().is_empty() and Galaxy.salvage > had and Missions.trust("varn") == 1 and not Missions.over("watch"), "put out on another world, and it will come again")
 	# ---- what lit it
 	await _start("varn2", 1)
 	_go_mark()
