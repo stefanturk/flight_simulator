@@ -10,6 +10,8 @@ const GAS := 420
 var cam := Camera3D.new()
 var turn := 0.0
 var tilt := 0.62
+var _looked := -1
+var _swing := Vector2.ZERO # still to turn
 var far := 1.15
 var at := Vector3.ZERO # what you look at
 var pick := 0
@@ -235,12 +237,35 @@ func open(star: int) -> void:
 	tilt = 0.50
 	far = 2.4 # and it glides in
 	_far_to = 0.86
+	_looked = -1
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	step(0.0)
 
 
 func shut() -> void:
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+## How far to swing round, so that no other world stands in front of the one you picked.
+func _clear_view() -> Vector2:
+	var p := Galaxy.stars[pick].pos
+	var mid := p.lerp(Vector3.ZERO, smoothstep(0.4, 2.2, _far_to))
+	var best := 1e9
+	var out := Vector2.ZERO
+	for a: float in [0.0, 0.15, -0.15, 0.3, -0.3, 0.5, -0.5, 0.8, -0.8, 1.2, -1.2]:
+		for b: float in [0.0, 0.2, -0.2, 0.4]:
+			var t := clampf(tilt + b, -1.35, 1.45)
+			var from := mid + (Basis(Vector3.UP, turn + a) * Basis(Vector3.RIGHT, -t)).z * _far_to
+			var cost := absf(a) + absf(b) * 1.2
+			for s in Galaxy.stars:
+				if s.number == pick or s.links.is_empty(): continue
+				var near := Geometry3D.get_closest_point_to_segment(s.pos, from, p)
+				var room := size_of(s) * 1.25 + size_of(Galaxy.stars[pick]) * clampf(from.distance_to(s.pos) / maxf(from.distance_to(p), 0.01), 0.0, 1.0)
+				if near.distance_to(s.pos) < room and from.distance_to(s.pos) < from.distance_to(p): cost += 5.0
+			if cost < best - 0.001:
+				best = cost
+				out = Vector2(a, t - tilt)
+	return out
 
 
 ## go: how the arrow keys are held; near: W and S, or the wheel.
@@ -250,6 +275,13 @@ func step(dt: float, go := Vector2.ZERO, near := 0.0) -> void:
 	tilt = clampf(tilt + go.y * 1.1 * dt, -1.35, 1.45)
 	_far_to = clampf(_far_to * exp(near * dt * 1.6), 0.16, 2.8)
 	var k := 1.0 - exp(-5.0 * dt)
+	if pick != _looked:
+		_looked = pick
+		_swing = _clear_view()
+	if go != Vector2.ZERO: _swing = Vector2.ZERO
+	turn += _swing.x * k
+	tilt += _swing.y * k
+	_swing *= 1.0 - k
 	far = lerpf(far, _far_to, k)
 	at = at.lerp(Galaxy.stars[pick].pos.lerp(Vector3.ZERO, smoothstep(0.4, 2.2, _far_to)), k)
 	var b := Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, -tilt)

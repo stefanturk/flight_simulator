@@ -815,8 +815,23 @@ func _switch_check() -> void:
 		get_tree().create_timer(0.5, true).timeout.connect(func() -> void:
 			print("ok    map open" if hud.map_open else "FAIL  map")
 			print("ok    no weather or its sounds on the map" if player.weather and not player.weather.visible and _still_heard().is_empty() else "FAIL  heard on the map: %s" % [_still_heard()])
-			hud.map_pick = star.links[_hops % star.links.size()]
-			_key(KEY_ENTER, true); _key(KEY_ENTER, false))
+			var turned := hud.star_map.turn
+			_key(KEY_LEFT, true)
+			await get_tree().create_timer(0.3, true).timeout
+			_key(KEY_LEFT, false)
+			print("ok    the arrows turn the galaxy" if absf(hud.star_map.turn - turned) > 0.05 else "FAIL  the arrows do nothing")
+			var goals := star.links.filter(func(i: int) -> bool: return i != Galaxy.here and i < Galaxy.COUNT)
+			var to: int = goals[_hops % goals.size()]
+			for i in 2: # the first click picks, the second jumps
+				_look_at_star(to) if i == 1 and hud.map_pick != to else null
+				await get_tree().create_timer(1.2, true).timeout
+				var e := InputEventMouseButton.new()
+				e.button_index = MOUSE_BUTTON_LEFT
+				e.pressed = true
+				e.position = hud.star_map.spot(to, hud.get_viewport_rect().size)[0]
+				get_viewport().push_input(e, true) # as the mouse does it
+				if i == 0: print("ok    a click picks %s" % Galaxy.stars[to].title if hud.map_pick == to else "note  the click at %s hit %d, not %s (%d)" % [e.position, hud.star_map.under(e.position, hud.get_viewport_rect().size), Galaxy.stars[to].title, to])
+			if not Jump.now: print("FAIL  the second click does not jump: picked %d, open %s, %d jumps, map open %s" % [hud.map_pick, Routes.is_open(to), Galaxy.hops(to), hud.map_open]))
 
 
 ## trial=<seconds>: plays exactly like a person would (full screen, screen sync, sound), then reports.
@@ -1109,8 +1124,8 @@ func _map_key(code: Key) -> void:
 				hud.map_open = false
 				get_tree().paused = false
 		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN when hud.map_world: pass # held keys, see _step_world
-		KEY_A: _look_at_star(hud.star_map.beside(-1.0, hud.size))
-		KEY_D: _look_at_star(hud.star_map.beside(1.0, hud.size))
+		KEY_A: _look_at_star(hud.star_map.beside(-1.0, hud.get_viewport_rect().size))
+		KEY_D: _look_at_star(hud.star_map.beside(1.0, hud.get_viewport_rect().size))
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE: _go_to_star()
 
 
@@ -1155,7 +1170,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		MOUSE_BUTTON_WHEEL_UP: hud.star_map.zoom(0.93)
 		MOUSE_BUTTON_WHEEL_DOWN: hud.star_map.zoom(1.075)
 		MOUSE_BUTTON_LEFT:
-			var s: int = hud.star_map.under(b.position, hud.size)
+			var s: int = hud.star_map.under(b.position, hud.get_viewport_rect().size)
 			if s < 0: return
 			if s == hud.map_pick: _go_to_star()
 			else: _look_at_star(s)

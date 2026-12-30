@@ -10,7 +10,7 @@ var _font: Font = SystemFont.new()
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	(_font as SystemFont).font_names = PackedStringArray(["Avenir Next", "Helvetica Neue"])
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -446,10 +446,16 @@ func _map(s: Vector2, k: float) -> void:
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 260.0)
 	var goal := Story.star()
 	var errand := Missions.star()
+	var order: Array = [] # the picked one first, then the nearest: they get their names, whoever is behind them does not
 	for st in Galaxy.stars:
 		if st.links.is_empty(): continue # nobody knows about it yet
 		var x := star_map.spot(st.number, s)
-		if x.is_empty(): continue
+		if not x.is_empty(): order.append([1e9 if st.number == map_pick else float(x[1]), st, x])
+	order.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var full: Array[Rect2] = []
+	for o: Array in order:
+		var st: Galaxy.Star = o[1]
+		var x: Array = o[2]
 		var c: Vector2 = x[0]
 		var r := maxf(x[1], 5.0 * k)
 		if not Rect2(Vector2.ZERO, s).grow(60 * k).has_point(c): continue
@@ -459,6 +465,12 @@ func _map(s: Vector2, k: float) -> void:
 		if Galaxy.done.has(st.number): draw_arc(c, r + 5 * k, 0, TAU, 40, PAL if Galaxy.done[st.number] == "friend" else Color(1, 0.86, 0.5), 2.0 * k, true)
 		if not open: _lock(c + Vector2(0, -r - 14 * k), k * (1.2 if known else 0.8), Color(SHUT, 1.0 if known else 0.3))
 		var name_ := st.title if known else "?"
+		var words := Rect2(c + Vector2(-62 * k, r + 8 * k), Vector2(124, 40) * k)
+		var caller: bool = open and errand < 0 and not Missions.at(st.number).is_empty()
+		if full.any(func(q: Rect2) -> bool: return q.intersects(words)): # no room for words: only a sign that somebody wants you
+			if caller or st.number in [goal, errand]: draw_circle(c + Vector2(-r - 7 * k, -r) , 4.5 * k, Story.GOLD if st.number == goal else Color(0.45, 1.0, 0.8))
+			continue
+		full.append(words)
 		_text(c + Vector2(-110 * k, r + 24 * k), name_, int((19 if mine else 15) * k), 1.0 if mine else (0.85 if open else (0.6 if known else 0.3)), HORIZONTAL_ALIGNMENT_CENTER, 220 * k, Color(0.5, 1.0, 0.8) if st.number == Galaxy.here else Color.WHITE)
 		_y = c.y + r + 44 * k
 		var tag := func(t: String, tone: Color) -> void:
@@ -468,7 +480,7 @@ func _map(s: Vector2, k: float) -> void:
 			draw_arc(c, r + (13.0 + 4.0 * pulse) * k, 0, TAU, 40, Story.GOLD, 2.6 * k, true)
 			tag.call("story", Story.GOLD)
 		if st.number == errand: tag.call("%s's mission" % Missions.called(Missions.current().who), Color(0.45, 1.0, 0.8))
-		elif open and errand < 0 and not Missions.at(st.number).is_empty(): tag.call(Missions.called(Missions.at(st.number)[0].who) + " needs a pilot", Color(0.45, 1.0, 0.8))
+		elif caller: tag.call(Missions.called(Missions.at(st.number)[0].who) + " needs a pilot", Color(0.45, 1.0, 0.8))
 		if not Powers.war_at(st.number).is_empty(): _swords(c + Vector2(r + 20 * k, -r), k * 1.4, Color(1.0, 0.36, 0.26))
 		if Powers.deals.has(st.number) and open: tag.call("double pay" if Powers.deals[st.number].kind == "double" else "half price", Color(0.45, 1.0, 0.6))
 		if st.number == Powers.flagship: tag.call("dreadnought", Color(1.0, 0.45, 0.3))
@@ -509,11 +521,14 @@ func _map(s: Vector2, k: float) -> void:
 	_text(Vector2(0, 40 * k), "Arrows  look around        W / S  closer, farther        A / D or click  choose        M  close", int(17 * k), 0.6, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	# you
 	var l := 48.0 * k
+	var know := Story.WHO.keys().filter(func(w: String) -> bool: return Missions.trust(w) > 0)
+	var deep := 84.0 + 25.0 * know.size() + 22.0 * (Galaxy.abilities.size() + Galaxy.parts.size() + Galaxy.goods.size())
+	draw_rect(Rect2(l - 18 * k, 56 * k, (330.0 if Galaxy.abilities.is_empty() else 640.0) * k, deep * k), Color(0.01, 0.016, 0.035, 0.5))
+	draw_rect(Rect2(s.x - 350 * k, 56 * k, 320 * k, (134.0 + 24.0 * Galaxy.wing.size()) * k), Color(0.01, 0.016, 0.035, 0.5))
 	_text(Vector2(l, 84 * k), "%d of %d worlds open" % [range(Galaxy.COUNT).filter(func(i: int) -> bool: return Routes.is_open(i)).size(), Galaxy.COUNT], int(20 * k), 0.9)
 	_text(Vector2(l, 112 * k), "%d settled" % Galaxy.done.size() + ("" if Galaxy.keys() == 0 else "        Keys  %d of %d" % [mini(Galaxy.keys(), Galaxy.KEYS), Galaxy.KEYS]), int(17 * k), 0.7)
 	var yy := 148.0
-	for w: String in ["varn", "juno", "sesk", "noor", "rook"]:
-		if Missions.trust(w) == 0: continue
+	for w: String in know:
 		_text(Vector2(l, yy * k), "%s %s" % [Missions.called(w), Missions.TITLES[mini(Missions.trust(w), 4)]], int(16 * k), 0.85, HORIZONTAL_ALIGNMENT_LEFT, -1, Color(String(Story.WHO[w][1])))
 		yy += 25.0
 	yy += 8.0
