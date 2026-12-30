@@ -149,19 +149,6 @@ func _orb(s: Galaxy.Star) -> void:
 	n.scale = Vector3.ONE * size_of(s)
 	add_child(n)
 	_orbs.append(n)
-	if s.halo:
-		var t := TorusMesh.new()
-		t.inner_radius = 1.55
-		t.outer_radius = 1.68
-		t.ring_segments = 6
-		var gold := StandardMaterial3D.new()
-		gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		gold.albedo_color = Color(0.8, 0.72, 0.55)
-		t.material = gold
-		var r := MeshInstance3D.new()
-		r.mesh = t
-		r.rotation = Vector3(0.5, 0, 0.35)
-		n.add_child(r)
 	var glow := MeshInstance3D.new() # a haze in the colour of whoever owns it
 	glow.mesh = _quad()
 	glow.position = s.pos

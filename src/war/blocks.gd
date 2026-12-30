@@ -40,7 +40,6 @@ func gather() -> void:
 	if p.gates and not p.gates._rings.is_empty():
 		for i in Gates.COUNT:
 			_add(b * p.gates.axes[i], p.frame.to_world(p.gates.at[i][0], p.gates.at[i][1], p.gates.at[i][2]), Gates.OUT + 5.0, me, _gate.bind(i))
-	if p.halo: _add(b * p.halo.axes, p.frame.to_world(p.halo.at[0] * (p.frame.radius + p.halo.height), p.halo.at[1] * (p.frame.radius + p.halo.height), p.halo.at[2] * (p.frame.radius + p.halo.height)), Halo.R + 600.0, me, _walk.bind(45.0, func(l: Vector3) -> bool: return Halo.solid(l)))
 	if p.hollow: _add(b * p.hollow.axes, p.frame.to_world(p.hollow.at[0] * (p.frame.radius + p.hollow.height), p.hollow.at[1] * (p.frame.radius + p.hollow.height), p.hollow.at[2] * (p.frame.radius + p.hollow.height)), 4000.0, me, _walk.bind(40.0, func(l: Vector3) -> bool: return p.hollow.solid(l)))
 	if p.lift: _add(b * p.lift.axes, p.frame.to_world(p.lift.at[0], p.lift.at[1], p.lift.at[2]), SpaceLift.HIGH, me, _pole.bind(Vector3(0, -5, 0), Vector3(0, SpaceLift.HIGH - 160.0, 0), 5.0))
 	if p.gorge:

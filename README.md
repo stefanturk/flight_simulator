@@ -37,7 +37,6 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Diving:** point the nose where you are going, or hold W near the surface, and you go in. Shallow and level you skip like a stone. A belly-flop hurts; only a huge one, or more than 1,500 km/h, breaks the plane.
 - **Leviathans:** three worlds have a serpent half a kilometre long that leaps out of the sea. Burst the six glowing sacs on its back, in the air or under water. Keep moving when it spits.
 - **In orbit:** giant ships and harbours circle some worlds above the clouds. The harbours trade. The others shoot, and coming down they are hard to miss.
-- **Halos:** five worlds have a ring 12 km across. Fly through the light at its heart to find out something.
 - **Hollow moons:** six worlds have one in the sky. In one end, out of the other, and touch the crystal on the way.
 - **Old gates:** seven worlds, Home included, have nine stone rings in the sky. Start at a pillar of light and fly through all nine, never more than 9 seconds apart. Each course gives a key. Five keys show you something.
 - **Weather:** it changes every few minutes: rain, storms, fog, snow, dust and falling stars, depending on the world. Bad weather hides you a little. A tornado carries you up and pays if you ride it; the afterburner breaks you out. Fly over a fallen star stone to collect it.

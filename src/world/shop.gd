@@ -220,7 +220,6 @@ static func rumour(rng: RandomNumberGenerator) -> String:
 	for s in Galaxy.stars:
 		if s.links.is_empty(): continue
 		var t: Dictionary = Galaxy.taken.get(s.number, {})
-		if s.halo and not t.has("Halo"): known.append("There is a ring you can fly through at %s" % s.title)
 		if s.hollow and not t.has("Hollow"): known.append("The moon of %s is hollow, and something shines inside" % s.title)
 		if s.gates and not t.has("Gates"): known.append("Nine old gates still stand at %s" % s.title)
 		if Orbit.FOES.has(s.number) and not Galaxy.razed.get(s.number, {}).has(Orbit.NUMBER): known.append("The raiders keep  %s  in orbit over %s.  Whoever brings it down gets %d credits" % [Orbit.FOES[s.number][1], s.title, Orbit.PAY[Orbit.FOES[s.number][0]]])

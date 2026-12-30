@@ -303,7 +303,6 @@ func places(cam: Campaign) -> Array:
 		list.append([cam.place(x), "market" if Style.is_market(x) else ("town" if x.kind == "base" else "fleet"), x.title + ("  capital" if x.capital else "") + ("  great market" if Style.is_market(x) else ""), PAL if mine else Color(1, 0.86, 0.5), 0.55 if mine else 1.0])
 	if player.front and not player.front.over: list.append([player.front.centre(), "war", "Battle", FOE, 1.0])
 	var old: Dictionary = Galaxy.taken.get(Galaxy.here, {})
-	if player.halo and not old.has("Halo"): list.append([player.halo.position, "?", "Something huge", SECRET, 1.0])
 	if player.hollow and not old.has("Hollow"): list.append([player.hollow.position, "?", "A strange moon", SECRET, 1.0])
 	if player.gates and not player.gates.open and not player.gates._rings.is_empty(): list.append([player.gates._rings[0].position, "?", "Old stones", SECRET, 1.0])
 	if player.lift and not player.lift.reached: list.append([player.lift.position, "?", "A cable into the sky", SECRET, 1.0])

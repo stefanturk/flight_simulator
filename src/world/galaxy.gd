@@ -25,7 +25,6 @@ class Star:
 	var hour := 16.0
 	var hostile := false
 	var boss := false
-	var halo := false
 	var hollow := false
 	var serpent := false
 	var gates := false
@@ -93,13 +92,8 @@ static func make() -> void:
 	for l: Array in Routes.LANES: _link(stars[l[0]], stars[l[1]])
 	stars[13].boss = true
 	stars[13].clue += ", and something enormous in the sky"
-	# great rings: one next to home, and a few more far apart
-	for s: Star in [stars[1]] + stars.filter(func(x: Star) -> bool: return x.number % 6 == 5 and x.radius > 23000.0 and not x.boss):
-		if s.halo: continue
-		s.halo = true
-		s.clue += ", a ring too big to be natural"
 	# hollow moons: one within reach of home, and a few more
-	for s: Star in [stars[2]] + stars.filter(func(x: Star) -> bool: return x.number % 6 == 2 and x.number > 0 and not x.halo and not x.boss):
+	for s: Star in [stars[2]] + stars.filter(func(x: Star) -> bool: return x.number % 6 == 2 and x.number > 0 and not x.boss):
 		if s.hollow: continue
 		s.hollow = true
 		s.clue += ", a small moon with a hole in it"
@@ -137,7 +131,7 @@ static func make() -> void:
 	stars[18].hour = 17.7
 	stars[27].hour = 6.6
 	# two worlds so small you can lap them in a minute or two
-	var plain := stars.filter(func(s: Star) -> bool: return s.number > 0 and not (s.boss or s.halo or s.hollow or s.serpent or s.gates or s.storm or s.city > 0 or s.odd != ""))
+	var plain := stars.filter(func(s: Star) -> bool: return s.number > 0 and not (s.boss or s.number == 1 or s.number % 6 == 5 and s.radius > 23000.0 or s.hollow or s.serpent or s.gates or s.storm or s.city > 0 or s.odd != ""))
 	plain.sort_custom(func(a: Star, b: Star) -> bool: return a.radius < b.radius or (a.radius == b.radius and a.number < b.number))
 	for s: Star in plain.slice(0, 2):
 		s.radius = 3000.0

@@ -340,14 +340,6 @@ func _find_place(kind: String) -> void:
 			player.landmarks = Landmarks.new()
 			add_child(player.landmarks)
 			player.landmarks.setup(c, star)
-		if star.halo:
-			player.halo = Halo.new()
-			add_child(player.halo)
-			player.halo.setup(frame, star)
-			player.halo.reached.connect(func() -> void:
-				Galaxy.won_site("Halo", true)
-				player.earn(200, "The halo")
-				c.say("Old writing on the halo:  how to build the  %s.   Great markets can read it" % Galaxy.learn({"gear": Gear.weapon(hash("Halo") + star.number, 7), "cost": 280}), 11.0))
 		if star.hollow:
 			player.hollow = Hollow.new()
 			add_child(player.hollow)
@@ -379,7 +371,7 @@ func _find_place(kind: String) -> void:
 				var called := Galaxy.found_odd(star.odd)
 				player.earn(150, "A find")
 				c.say("It lets you close, and shows you a drawing of the  %s.   Great markets can build it" % called, 11.0))
-		mark("landmarks, halo, gates")
+		mark("landmarks, gates")
 		player.outposts = Outposts.new()
 		add_child(player.outposts)
 		await player.outposts.setup(player)
@@ -1509,6 +1501,8 @@ func _process(delta: float) -> void:
 	if placing:
 		return
 	n += 1
+	if player and n == 5 and opts.has("burn"): # for pictures: scorch marks on the ground ahead
+		for i in 4: player.war.fx.boom("ground", Vector3(i * 22.0 - 33.0, maxf(player.flight.ground, 1.0), -90.0 - i * 30.0), 1.0 + i * 0.5)
 	if hud and not hud.map_open and n >= 60 and opts.has("stars"): # for pictures: the star map, a shelf of the shop, the ring course, hovering
 		for i in 5: Powers.tick()
 		hud.map_open = true

@@ -80,7 +80,7 @@ func park(c: Campaign) -> void:
 ## Things that only find their place while you fly would stand right on top of the plane.
 func _hide(on: bool) -> void:
 	var p := player
-	for x: Node in [p.gates, p.halo, p.hollow, p.oddity, p.outposts, p.secrets, p.surprises, p.cable, p.fires, p.front]:
+	for x: Node in [p.gates, p.hollow, p.oddity, p.outposts, p.secrets, p.surprises, p.cable, p.fires, p.front]:
 		if is_instance_valid(x) and x is Node3D: (x as Node3D).visible = not on
 
 

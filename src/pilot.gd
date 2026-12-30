@@ -187,21 +187,6 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 					var ahead := (-p._look.z).slide(Vector3.UP).normalized().rotated(Vector3.UP, sin(p.time * 2.3) * 0.45)
 					p.storm.strike(ahead * (1300.0 + 1500.0 * absf(sin(p.time * 5.0))))
 				_hold(p.flight, h3 if h3 < 1300.0 else 400.0)
-		"halo_far", "halo_near": # pictures of the great ring
-			var set_ := [false]
-			return func(p: Player) -> void:
-				if not set_[0] and p.halo:
-					set_[0] = true
-					for i in 4:
-						p.halo.update(0.0, p)
-						var t := p.halo.position + p.halo.basis * (Vector3(900, -1500, 9000) if what == "halo_far" else Vector3(0, -300, 1500))
-						p.frame.advance(t.x, t.z, 0.0)
-						p.flight.altitude = maxf(t.y, 500.0)
-					p.halo.update(0.0, p)
-					p.flight.basis = Basis.looking_at((-p.halo.basis.z).slide(Vector3.UP).normalized())
-					p.flight.vel = -p.flight.basis.z * 130.0
-					p._look = p.flight.basis
-				_hold(p.flight, p.flight.altitude)
 		"see_birds", "see_rays": # flies toward the nearest flock, for pictures
 			return func(p: Player) -> void:
 				var best: SkyLife.Group = null

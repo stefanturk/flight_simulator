@@ -13,7 +13,6 @@ var campaign: Campaign
 var net: Net
 var landmarks: Landmarks
 var sky_life: SkyLife
-var halo: Halo
 var hollow: Hollow
 var gates: Gates
 var oddity: Oddity
@@ -295,7 +294,6 @@ func step(delta: float) -> void:
 		flight.narrow = gorge.deep
 	if secrets: secrets.update(delta, self)
 	if sky_life: sky_life.update(delta, self)
-	if halo: halo.update(delta, self)
 	if hollow: hollow.update(delta, self)
 	if gates: gates.update(delta, self)
 	if oddity: oddity.update(delta, self)

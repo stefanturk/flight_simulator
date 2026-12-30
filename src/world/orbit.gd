@@ -125,7 +125,7 @@ func _way(rng: RandomNumberGenerator, over: Array, h: float, speed: float, off: 
 	var best := -1e12
 	var pick: Round
 	var big := []
-	for x: Node3D in [player.halo, player.hollow]: if x: big.append([x.at, frame.radius + float(x.height), 4300.0 if x == player.hollow else 3000.0])
+	if player.hollow: big.append([player.hollow.at, frame.radius + float(player.hollow.height), 4300.0])
 	if player.lift: big.append([[player.lift.at[0] / frame.radius, player.lift.at[1] / frame.radius, player.lift.at[2] / frame.radius], frame.radius + h, 1800.0])
 	for b in boats: big.append([null, b, 2200.0])
 	off = minf(off, frame.radius * 0.9)
