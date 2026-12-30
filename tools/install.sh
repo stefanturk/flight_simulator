@@ -21,6 +21,9 @@ codesign -v "build/$app" || exit 1
 rm -rf "$to.new"; ditto "build/$app" "$to.new" && codesign -v "$to.new" || exit 1
 rm -rf "$to"; mv "$to.new" "$to" && touch "$to" && echo "installed: $to" || exit 1
 
+# The starts below open the game. They are meant to be hidden, but Stefan saw them on 2026-12-29, so they only run with STARTS=1.
+[ -z "$STARTS" ] && { echo "not started: the first start may be slow"; exit 0; }
+
 # macOS turns the game's graphics programs into chip code when they are first used, and keeps the result per app.
 # That store stops keeping new ones when it is full (seen stuck just under 64 MB, after dozens of builds: 50 seconds
 # at every start). So it is emptied in good time, and filled here, hidden, instead of while you wait.

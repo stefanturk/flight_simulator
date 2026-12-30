@@ -24,6 +24,8 @@ trap 'exit 130' INT TERM
 # run_one <seconds allowed> <output file> <command...>: waits, and stops it on an error or when time is up
 run_one() {
   local most=$1 out=$2; shift 2
+  # Windows meant to be hidden were seen on 2026-12-29: nothing that draws may start unless WINDOWS=1 (only when Stefan agrees)
+  if [ -z "$WINDOWS" ] && [[ " $* " != *" --headless "* ]]; then echo "REFUSED: this would open a window (WINDOWS=1 allows it)" | tee "$out"; return 1; fi
   if [ "$1" = godot ] && [ -f "$QUIET" ]; then
     shift; DYLD_INSERT_LIBRARIES="$QUIET" "$(which godot)" --audio-driver Dummy --position 9000,9000 "$@" > "$out" 2>&1 & GAME_PID=$!
   elif [ -f "$QUIET" ] && [[ "$1" == *"Flight Simulator.app"* ]]; then
