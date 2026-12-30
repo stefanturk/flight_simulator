@@ -6,6 +6,7 @@ var player: Player
 var world_name := ""
 var help := 14.0
 var paused := false
+var asking := false # paused, and Enter was pressed: really to the main screen?
 var _font: Font = SystemFont.new()
 
 
@@ -209,7 +210,7 @@ func _battle(s: Vector2, k: float) -> void:
 			else: _edge(hp, s, k, Color(PAL, 0.9), 12.0, 0.33)
 	if player.net and player.net.state != "off":
 		var line := "Looking for a friend on this wifi.  Press N on the other Mac too" if player.net.state == "looking" else ("Duel" if player.net.duel else "Flying together")
-		_text(Vector2(s.x - 764 * k, 54 * k), line, int(18 * k), 0.8, HORIZONTAL_ALIGNMENT_RIGHT, 700 * k)
+		_text(Vector2(s.x - 764 * k, 94 * k), line, int(18 * k), 0.8, HORIZONTAL_ALIGNMENT_RIGHT, 700 * k)
 	if cam:
 		var g := cam.goal()
 		if g:
@@ -735,6 +736,7 @@ func _draw() -> void:
 			draw_arc(c0, 9 * k, 0, TAU, 28, Color(1, 1, 1, 0.55), 1.6 * k, true)
 			draw_circle(c0, 1.6 * k, Color(1, 1, 1, 0.8))
 	if player.rewinding <= 0.0: _battle(s, k)
+	if player.shop.site == null: _text(Vector2(s.x - 464 * k, 64 * k), "%s Galactic Credits" % money(Galaxy.salvage), int(22 * k), 0.95, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k, Color(1.0, 0.86, 0.5)) # a shop shows them itself
 	if player.shop.site: _shop(s, k)
 	if help <= 0.0 and not paused and player.campaign: _radar(k, base)
 	var goals := []
@@ -767,7 +769,7 @@ func _draw() -> void:
 	var a := 0.92 if paused else clampf(help / 2.0, 0.0, 1.0) * 0.92
 	if a > 0.01:
 		var lines := [
-			["W / S", "nose down / up"], ["A / D", "turn"], ["Up / Down", "faster / slower,  keep holding Up for afterburner"], ["Left / Right", "roll"], ["Space", "fire"], ["Shift", "missile:  point at an enemy, wait for LOCKED"], ["Option", "guided bomb,  or water after skimming the sea"], ["Command", "flares  (or /)"], ["Q", "next target"], ["E", "next weapon"], ["M", "planet map,  M again for the stars"], ["Delete", "hold for a second to go back in time"]]
+			["W / S", "nose down / up"], ["A / D", "turn"], ["Up / Down", "faster / slower,  keep holding Up for afterburner"], ["Left / Right", "roll"], ["Space", "fire"], ["Shift", "missile:  point at an enemy, wait for LOCKED"], ["Option", "guided bomb,  or water after skimming the sea"], ["Command", "flares"], ["Q", "next target"], ["E", "next weapon"], ["M", "planet map,  M again for the stars"], ["Delete", "hold for a second to go back in time"]]
 		if Net.ON: lines.append(["N", "fly with a friend on this wifi (paused: leave)"])
 		if paused:
 			lines.append_array([["T", "time of day"], ["H", "hide the display"], ["Enter", "main screen (your game is saved)"], ["Esc", "back to flying"]])
@@ -777,3 +779,8 @@ func _draw() -> void:
 		for i in lines.size():
 			_text(Vector2(left, y + (22 + i * 36) * k), lines[i][0], int(21 * k), a)
 			_text(Vector2(left + 140 * k, y + (22 + i * 36) * k), lines[i][1], int(21 * k), a * 0.75)
+	if asking:
+		draw_rect(Rect2(Vector2.ZERO, s), Color(0.0, 0.0, 0.0, 0.55))
+		_text(Vector2(0, s.y * 0.46), "Back to the main screen?", int(44 * k), 1.0, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_text(Vector2(0, s.y * 0.46 + 44 * k), "Your game is saved", int(22 * k), 0.75, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_text(Vector2(0, s.y * 0.46 + 104 * k), "Enter  yes        Esc  no", int(26 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)

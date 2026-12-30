@@ -22,11 +22,11 @@ layout(push_constant, std430) uniform Push {
 } pc;
 
 #if defined(PASS_TREES)
-layout(set = 1, binding = 1, std430) restrict readonly buffer Pads { vec4 pads[48]; vec4 gorge[98]; }; // direction, radius | height; then the canyon: middle, reach | count | points, floor
+layout(set = 1, binding = 1, std430) restrict readonly buffer Pads { vec4 pads[96]; vec4 gorge[98]; }; // direction, radius | height; then the canyon: middle, reach | count | points, floor
 #else
-layout(set = 0, binding = 2, std430) restrict readonly buffer Pads { vec4 pads[48]; vec4 gorge[98]; };
+layout(set = 0, binding = 2, std430) restrict readonly buffer Pads { vec4 pads[96]; vec4 gorge[98]; };
 #endif
-const int PAD_COUNT = 24;
+const int PAD_COUNT = 48;
 
 const int RES = 131; // 129 samples plus a border of 1
 

@@ -15,6 +15,19 @@ var travel_z := 0.0
 
 
 ## Moves the frame by a horizontal world offset flown at the given altitude.
+## Straight to a place on the planet, however far round it is.
+func go_to(dir: Array) -> void:
+	for i in 2: # the second time only takes away the last centimetres
+		var d := dir_to_world(Vector3(dir[0], dir[1], dir[2])).normalized()
+		var flat := Vector2(d.x, d.z)
+		var turn := atan2(flat.length(), d.y)
+		if flat.length() < 1e-7:
+			if d.y > 0.0: return
+			flat = Vector2(1, 0)
+		flat = flat.normalized() * turn * radius
+		advance(flat.x, flat.y, 0.0)
+
+
 func advance(dx: float, dz: float, altitude: float) -> void:
 	var d := sqrt(dx * dx + dz * dz)
 	if d < 1e-9:

@@ -295,7 +295,7 @@ func _step_twister(dt: float) -> void:
 	var me := player.war.me()
 	var far := Vector2(me.x - at.x, me.z - at.z).length()
 	if not _roar.playing: _roar.play()
-	_roar.volume_linear = clampf(1.0 - far / 2600.0, 0.0, 1.0) ** 2 * 0.8 * grown
+	_roar.volume_linear = clampf(1.0 - far / 2600.0, 0.0, 1.0) ** 2 * 0.8 * grown * (0.0 if player.parked else 1.0)
 	# ---- what it does to you
 	var f := player.flight
 	var high := storm.base * 1.12

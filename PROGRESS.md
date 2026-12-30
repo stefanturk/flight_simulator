@@ -205,3 +205,9 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - A lambda in GDScript copies local numbers. Counting inside one needs an array.
 - Something overridden that contains `await` cannot be called without it: start it in a function of its own (act_steps.gd `_start`).
 - Pictures: `stars=1 pick=N turn= tilt= zoom= career=16,9`, `mission=<id> step=N near=<metres>`, `act=0..10`, `meet=odd|ring|drowned|visitor|gold`.
+
+## Smaller worlds, and time that stops (2026-12-29)
+- Worlds are at most 40 km in radius. `find_sites()` places extra towns in bands to the far side (`Site.remote`, not needed to settle a world). More towns need more level ground: `PADS` is 48 and must match `PAD_COUNT` and `pads[96]` in terrain_gen.glsl; test_layout checks it.
+- `frame.go_to(dir)` jumps to any place in one step. One `advance()` to a far place misses, for the ground is round.
+- `player.parked`: a shop is open. `war.rest()` replaces `war.step()`, the clock and `Galaxy.played` stand still, `sound.still` silences the world. test_parked.
+- Slow starts with "timeout waiting for fence" came from other programs keeping the graphics chip busy (System Settings > Login Items was open and took a third of it). The previous version did it too. Check `ioreg -r -c IOAccelerator -d 1 | grep Utilization` with the game closed before looking for a fault here.

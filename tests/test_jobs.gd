@@ -74,6 +74,8 @@ func _initialize() -> void:
 	# a raid: the squadron flies there, and the job pays once the target falls
 	_go(p, c, c.sites[0], 0.0)
 	p.flight.altitude = 500.0
+	Campaign.CALM = 1e9 # during a job no raid comes
+	for x: Campaign.Site in c.sites: c._stand_down(x)
 	_fly(p, 0.2)
 	j.take(kinds.raid)
 	var goal := p.outposts.place(kinds.raid.post)

@@ -171,6 +171,7 @@ func _burst(b: Bomb) -> void:
 			if war.player.campaign and not wet: war.player.campaign.struck(c + Vector3(-20, 5, 0), c + Vector3(20, 5, 0), HURT * 0.6, Unit.Team.YOU)
 	if war.player.folk: war.player.folk.blast(b.pos, WIDE)
 	if war.player.rail: war.player.rail.blast(b.pos, WIDE)
+	if war.player.cable: war.player.cable.blast(b.pos, WIDE)
 	if war.player.campaign and not wet:
 		for i in 4: war.player.campaign.struck(b.pos + Vector3(0, 4, 0), b.pos + Vector3(0, 4, 0) + Vector3.RIGHT.rotated(Vector3.UP, i * PI / 2.0) * 26.0, HURT, Unit.Team.YOU)
 		if war.player.fires: war.player.fires.spark(b.pos, 85.0)

@@ -23,6 +23,8 @@ class Missile:
 	var wing := false # fired by a wingman
 	var copy := false # fired in the other player's game
 	var torpedo := false # yours, and made for water
+	var slip := Vector3.ZERO # how far beside you a badly aimed one goes
+	var seen := false # it has had you in front of it
 	var land := NAN # height of the ground just ahead of it
 
 signal locals_hit
@@ -336,6 +338,33 @@ func _scatter(u: Unit) -> void:
 
 
 var slid := Vector3.ZERO # how far the world moved under us this frame
+func _reload(dt: float) -> void:
+	missiles_left = minf(missiles_left + dt / 7.0 * quick("missile"), carry("missile"))
+	torpedoes_left = minf(torpedoes_left + dt / 7.0 * quick("torpedo"), carry("torpedo"))
+	flares_left = minf(flares_left + dt / 6.0 * quick("flare"), carry("flare"))
+
+
+## You are parked at a shop. The clock stands still; only smoke drifts off, and your racks fill up.
+func rest(dt: float, moved: Vector3) -> void:
+	slid = moved
+	locking = 0.0
+	_reload(dt)
+	fx.update(dt, moved, player.cam.position)
+
+
+## Whatever was on its way to you has lost you, and nobody shoots again at once.
+func shake_off() -> void:
+	for m in missiles:
+		if m.at_you and not m.fooled:
+			m.fooled = true
+			m.bait = m.pos + m.vel * 9.0
+	rounds = rounds.filter(func(r: Array) -> bool: return not hostile(r[3], Unit.Team.YOU))
+	for u in units:
+		u.lock = 0.0
+		u.wait_missile = maxf(u.wait_missile, 5.0)
+		u.wait_gun = maxf(u.wait_gun, 2.5)
+
+
 func step(dt: float, moved: Vector3) -> void:
 	slid = moved
 	clock += dt
@@ -345,9 +374,7 @@ func step(dt: float, moved: Vector3) -> void:
 	kill_mark = maxf(kill_mark - dt * 1.6, 0.0)
 	streak_for = maxf(streak_for - dt, 0.0)
 	if streak_for == 0.0: streak = 0
-	missiles_left = minf(missiles_left + dt / 7.0 * quick("missile"), carry("missile"))
-	torpedoes_left = minf(torpedoes_left + dt / 7.0 * quick("torpedo"), carry("torpedo"))
-	flares_left = minf(flares_left + dt / 6.0 * quick("flare"), carry("flare"))
+	_reload(dt)
 	var b := frame.basis()
 	var back := b.transposed()
 	var attackers := 0
@@ -643,6 +670,11 @@ func _think_wing(u: Unit, dt: float) -> void:
 
 
 ## It cannot see you, so it can neither lock on nor shoot at you.
+## Against you they aim worse than against each other.
+func _shaky(u: Unit) -> float:
+	return 1.5 if u.target == null and u.team != Unit.Team.YOU else 1.0
+
+
 func blind(u: Unit) -> bool:
 	return u.target == null and u.hidden
 
@@ -656,7 +688,7 @@ func _shoot_nose(u: Unit, aim: Vector3, dt: float) -> void:
 	u.wait_gun = 0.095 if u.burst > 0 else randf_range(0.7, 1.6)
 	u.side = u.side
 	_side = -_side
-	var miss := 0.011 / skill if u.team != Unit.Team.YOU else 0.007 / (1.0 + u.level * 0.2)
+	var miss := 0.011 / skill * _shaky(u) if u.team != Unit.Team.YOU else 0.007 / (1.0 + u.level * 0.2)
 	var d := (aim + Vector3(randfn(0, miss), randfn(0, miss), randfn(0, miss))).normalized()
 	_fire(u.pos + u.rot * Vector3(1.5 * _side, -0.24, -4.0), d * 720.0 + u.vel, u.team, 4.0 if u.team != Unit.Team.YOU else 6.0 + u.level, 0.0, 1.0)
 
@@ -671,7 +703,7 @@ func _shoot_turret(u: Unit, dt: float, speed: float, reach: float, every: float,
 	if u.burst <= 0: u.burst = 7
 	u.burst -= 1
 	u.wait_gun = every if u.burst > 0 else randf_range(1.0, 2.0)
-	var miss := 0.009 / skill
+	var miss := 0.009 / skill * _shaky(u)
 	_fire(from, (aim.normalized() + Vector3(randfn(0, miss), randfn(0, miss), randfn(0, miss))).normalized() * speed + u.vel, u.team, hurt, 0.0, 1.2)
 
 
@@ -721,6 +753,8 @@ func _think_land(u: Unit, dt: float) -> void:
 		"siege": _flak(u, dt, 6500.0, 3.4, 40.0, 6.5) # you see these shells coming, and should
 
 
+const TRAIN_CLOSE := 480.0
+
 ## Guns bolted to the great ship.
 func _think_fixed(u: Unit, dt: float) -> void:
 	if u.kind in ["sac", "seal", "eye"]: return # carried by the leviathan or the Warden
@@ -728,10 +762,13 @@ func _think_fixed(u: Unit, dt: float) -> void:
 	if u.kind in ["generator", "core", "heart", "cooler"] or u.spec.has("inert") or u.spec.has("orb") or not u.hunting: return
 	var rel := place_of(u.target) - u.pos
 	if u.kind == "deckgun": _flak(u, dt, 3200.0, 2.8)
-	elif u.kind == "railgun": _flak(u, dt, 2200.0, 2.4, 13.0, 2.2)
+	elif u.kind == "railgun": # the armoured train: a shot now and then, and in earnest only when you are right behind it
+		var close := rel.length() < TRAIN_CLOSE
+		if close: u.wait_gun = minf(u.wait_gun, 2.8)
+		_flak(u, dt, 1300.0, 2.6 if close else 7.5, 9.0, 2.2)
 	else:
 		u.aim_gun((rel + Vector3(0, rel.length() * 0.12, 0)).normalized(), dt, 0.9)
-		_try_missile(u, rel, rel.length(), dt, 14.0)
+		_try_missile(u, rel, rel.length(), dt, 14.0 if u.kind != "raillauncher" else 26.0)
 
 
 ## Big guns: shells timed to burst where you are going to be.
@@ -742,7 +779,7 @@ func _flak(u: Unit, dt: float, reach: float, every: float, hard := 22.0, size :=
 	u.wait_gun -= dt
 	if aim.length() > reach or aim.length() < 250.0 or off > 0.12 or u.wait_gun > 0.0 or blind(u): return
 	u.wait_gun = every * randf_range(0.8, 1.3)
-	var miss := 0.014 / skill
+	var miss := 0.014 / skill * _shaky(u)
 	var d := (aim.normalized() + Vector3(randfn(0, miss), randfn(0, miss), randfn(0, miss))).normalized()
 	_fire(from, d * 620.0, u.team, hard, aim.length() / 620.0 * randf_range(0.95, 1.03), size)
 	fx.boom("flak", from, size * 0.23)
@@ -830,7 +867,7 @@ func hits(a: Vector3, b: Vector3, team: int, much: float, wide := 0.0, yours := 
 	if team == Unit.Team.YOU and player.folk and not by_gun and not by_wing and player.folk.struck(a, b, much, wide):
 		fx.boom("hit", b, 1.0)
 		return true
-	if team == Unit.Team.YOU and player.cable and not by_gun and not by_wing and player.cable.struck(a, b, much):
+	if team == Unit.Team.YOU and player.cable and not by_gun and not by_wing and player.cable.struck(a, b):
 		fx.boom("hit", b, 1.0)
 		return true
 	if team == Unit.Team.YOU and player.rail and not by_gun and not by_wing and player.rail.shot(a, b, much, wide):
@@ -842,7 +879,7 @@ func hits(a: Vector3, b: Vector3, team: int, much: float, wide := 0.0, yours := 
 	if player.campaign and player.campaign.struck(a, b, much if not by_gun else 0.0, team):
 		fx.boom("hit", b, 1.0)
 		return true
-	if big and big.stops(b) or beast and beast.stops(b) or warden and warden.stops(b) or giant and giant.stops(b) or orbit and orbit.stops(b, team if not by_gun and not by_wing else -1):
+	if big and big.stops(b) or beast and beast.stops(b) or warden and warden.stops(b) or giant and giant.stops(b) or orbit and orbit.stops(b, team if not by_gun and not by_wing else -1, much):
 		fx.boom("hit", a, 1.2)
 		return true
 	if blocks.cut(a, b):
@@ -987,6 +1024,9 @@ func launch(from: Vector3, own: Vector3, way: Vector3, team: int, target: Object
 		m.top = maxf(700.0, own.length() + 330.0) # always leaves your own plane behind
 		m.push = 420.0
 		m.hurt = 70.0
+	if at_you:
+		m.agile = randf_range(0.7, 0.95)
+		if randf() < 0.25 and not copying: m.slip = Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)).normalized() * randf_range(16.0, 30.0)
 	m.node = _missile_node()
 	m.trail = fx.trail(0.8, 4.6, Color(0.82, 0.82, 0.84, 0.8), 3.0, 5.0)
 	m.copy = copying
@@ -1085,6 +1125,16 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 			gv = player.flight.vel if m.at_you else (m.target as Unit).vel
 		else: m.bait -= moved
 		var rel := goal - m.pos
+		if m.at_you and not m.fooled:
+			var off := m.vel.angle_to(rel)
+			if off < 0.5: m.seen = true
+			elif m.seen and off > 1.15: # you turned inside it: it does not come round again
+				m.fooled = true
+				m.bait = m.pos + m.vel * 9.0
+				goal = m.bait
+				gv = Vector3.ZERO
+				rel = goal - m.pos
+			if not m.fooled: rel += m.slip
 		var far := rel.length()
 		var speed := move_toward(m.vel.length(), m.top, (m.push if not m.wet else 90.0 if m.team == Unit.Team.YOU else 40.0) * dt)
 		var tgo := clampf(far / maxf(speed - gv.dot(rel / maxf(far, 1.0)), 60.0), 0.0, 6.0)

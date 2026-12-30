@@ -26,7 +26,7 @@ func _folk() -> void:
 	folk.setup(p)
 	folk._stolen_in = 1e9
 	var towns := c.sites.filter(func(s: Campaign.Site) -> bool: return s.kind == "base")
-	ok(sky.links.size() == towns.size() - 1, "%d towns, %d skyways" % [towns.size(), sky.links.size()])
+	ok(sky.links.size() >= 2 and sky.links.all(func(x: Skyway.Link) -> bool: return x.long < Skyway.LONGEST * 1.3), "%d towns, %d skyways" % [towns.size(), sky.links.size()])
 	var l := sky.links[0]
 	var steep := 0.0
 	var low := 1e9
@@ -86,6 +86,38 @@ func _folk() -> void:
 	one.u = l.cursor * l.step - 160.0
 	for i in 60 * 9: p.step(1.0 / 60.0)
 	ok(one.now < 0.1 and one.dead < 0.0 and one.pos.distance_to(p.war.me()) > 6.0, "cars stop behind you: %.0f m away, %.1f m/s" % [one.pos.distance_to(p.war.me()), one.now])
+	# from both sides, fast, in both lanes: they all stop, and in a row
+	for i in 12:
+		var car := folk.cars[i]
+		car.dead = -1.0
+		car.way = 1.0 if i % 2 else -1.0
+		car.lane = 1.9 if i % 4 < 2 else 5.0
+		car.now = 45.0
+		car.u = l.cursor * l.step - car.way * (150.0 + 25.0 * i)
+	var closest := 1e9
+	for i in 60 * 20:
+		p.step(1.0 / 60.0)
+		for j in 12: closest = minf(closest, folk.cars[j].pos.distance_to(p.war.me()))
+	var tight := 1e9
+	for i in 12: for j in i: if folk.cars[i].way == folk.cars[j].way and folk.cars[i].lane == folk.cars[j].lane: tight = minf(tight, folk.cars[i].pos.distance_to(folk.cars[j].pos))
+	for i in 12: if folk.cars[i].now >= 0.5: print("      still rolling: car %d way %.0f lane %.1f now %.1f gap %s, %.0f m away, dead %.1f" % [i, folk.cars[i].way, folk.cars[i].lane, folk.cars[i].now, folk._gaps.get(folk.cars[i]), folk.cars[i].pos.distance_to(p.war.me()), folk.cars[i].dead])
+	ok(closest > 7.0 and range(12).all(func(i: int) -> bool: return folk.cars[i].now < 0.5), "twelve cars all stop, the nearest %.0f m from you" % closest)
+	ok(tight > 4.0, "one behind the other, %.0f m apart" % tight)
+	# too late to stop: it hits you, and you feel it
+	for i in 12: folk.cars[i].u = l.long * 0.02
+	p.step(1.0 / 60.0)
+	one.way = 1.0
+	one.lane = 1.9
+	one.now = 45.0
+	one.pos = Vector3(0, -1e6, 0)
+	var spot := l.cursor * l.step
+	for i in range(-60, 61): if (sky.along(l, l.cursor * l.step + i)[0] as Vector3).distance_to(p.war.me()) < (sky.along(l, spot)[0] as Vector3).distance_to(p.war.me()): spot = l.cursor * l.step + i
+	one.u = spot - 14.0
+	var from := [p.frame.up_dir()]
+	var whole := p.hull
+	for i in 60 * 3: p.step(1.0 / 60.0)
+	var moved_ := (from[0] as Vector3).angle_to(p.frame.up_dir()) * p.frame.radius
+	ok(moved_ > 0.8 and moved_ < 25.0 and p.hull < whole, "a car that comes too late shoves you %.1f m, hull %.0f to %.0f" % [moved_, whole, p.hull])
 	# hitting people
 	p.autopilot = func(x: Player) -> void: x.flight.faster = false
 	Galaxy.salvage = 100
@@ -107,7 +139,10 @@ func _folk() -> void:
 	b.pos = Vector3(0, 500, -300)
 	b.node.visible = true
 	Galaxy.salvage = 200
-	folk.struck(Vector3(0, 508, -260), Vector3(0, 508, -300), 50.0)
+	ok(not folk.struck(Vector3(30, 508, -260), Vector3(30, 508, -340), 0.1), "a near miss is a miss")
+	p.war.fx.heard.clear()
+	folk.struck(Vector3(0, 495, -260), Vector3(0, 495, -300), 0.1) # the basket, with the weakest shot there is
+	ok(p.war.fx.heard.any(func(x: Array) -> bool: return x[0] == "air"), "and it explodes")
 	ok(b.dead >= 0.0 and Galaxy.salvage == 200, "a balloon bursts for free")
 	var a := folk.ships[0]
 	a.pos = Vector3(0, 900, -600)
@@ -117,7 +152,7 @@ func _folk() -> void:
 	while a.dead < 0.0 and shots < 500:
 		shots += 1
 		folk.struck(Vector3(60, 900, -600), Vector3(0, 900, -600), 5.0)
-	ok(shots > 40 and p.law.stars() >= 2, "an airship takes %d rounds: %d stars" % [shots, p.law.stars()])
+	ok(shots > 10 and shots < 30 and p.law.stars() >= 2, "an airship takes %d rounds: %d stars" % [shots, p.law.stars()])
 	# the police
 	p.flight.mode = Flight.Mode.FLY
 	p.flight.altitude = 1500.0
@@ -185,7 +220,7 @@ func _law_ways(p: Player, c: Campaign, t: Campaign.Site) -> void:
 	for x in folk.town_cars: if x.foot and x.dead < 0.0: walker = x
 	folk._cells_at = -1
 	folk.struck(walker.pos + Vector3(0, 20, 0), walker.pos - Vector3(0, 2, 0), 0.1)
-	ok(walker.dead < 0.0 and p.law.stars() == 1, "a scratch on somebody walking: %d star" % p.law.stars())
+	ok(walker.dead >= 0.0 and p.law.stars() == 1, "a scratch on somebody walking: %d star" % p.law.stars())
 	for want: Array in [[60.0, false, "police_tank"], [-60.0, false, "police_boat"], [-60.0, true, "police_sub"]]:
 		p.law.police.clear()
 		p.flight.ground = want[0]

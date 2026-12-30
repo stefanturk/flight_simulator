@@ -14,7 +14,6 @@ class Car:
 	var u := 0.0 # metres along
 	var from := Vector2i.ZERO # in a town: from one corner to the next
 	var to := Vector2i.ZERO
-	var hp := 10.0
 	var dead := -1.0 # when it was hit
 	var pos := Vector3.ZERO # world
 	var rot := Basis.IDENTITY
@@ -27,8 +26,10 @@ class Balloon:
 	var r := 200.0
 	var phase := 0.0
 	var pace := 0.01
-	var hp := 14.0
 	var dead := -1.0
+	var high := 200.0 # above the town: how far it can fall
+	var puff := 0.0
+	var landed := false
 	var pos := Vector3.ZERO
 	var site: Campaign.Site
 
@@ -37,7 +38,7 @@ class Airship:
 	var u := 0.0
 	var way := 1.0
 	var node: MeshInstance3D
-	var hp := 320.0
+	var hp := SHIP_HP
 	var dead := -1.0
 	var pos := Vector3.ZERO
 	var rot := Basis.IDENTITY
@@ -50,6 +51,7 @@ const TRUCKS := 22
 const WALKERS := 110
 const FAR := 2300.0
 const GONE := 26.0 # seconds until a wrecked car is replaced
+const SHIP_HP := 90.0 # a good burst; everything smaller goes up at the first hit
 const SHIP_LONG := 74.0
 const SHIP_WIDE := 17.0
 
@@ -74,6 +76,8 @@ var _red: MeshInstance3D
 var _rng := RandomNumberGenerator.new()
 var _balloon_mat := ShaderMaterial.new()
 var _ship_mat := ShaderMaterial.new()
+var _loud := 0 # cars that blew up in this very moment
+var _loud_at := -1.0
 
 
 func setup(p: Player) -> void:
@@ -102,7 +106,6 @@ func setup(p: Player) -> void:
 		var c := Car.new()
 		c.slot = i
 		c.truck = true
-		c.hp = 22.0
 		c.speed = _rng.randf_range(20.0, 25.0) if i < 16 else _rng.randf_range(8.0, 11.0)
 		if i < 16: cars.append(c)
 		else: town_cars.append(c)
@@ -118,7 +121,6 @@ func setup(p: Player) -> void:
 		var c := Car.new()
 		c.slot = i
 		c.foot = true
-		c.hp = 1.0
 		c.speed = _rng.randf_range(1.1, 1.9)
 		c.lane = 1.0 if i % 2 else -1.0
 		_pm.set_instance_transform(i, NOWHERE)
@@ -198,7 +200,8 @@ func _make_balloons() -> void:
 			var a := _rng.randf() * TAU
 			var d := _rng.randf_range(520.0, 1500.0) + maxf(s.pad - 300.0, 0.0)
 			if absf(sin(a)) > 0.86: a += 0.8 # not in the way of the runway
-			x.home = Unit.spot(player.frame, s.dir, cos(a) * d, sin(a) * d, s.height + _rng.randf_range(130.0, 430.0))
+			x.high = _rng.randf_range(130.0, 430.0)
+			x.home = Unit.spot(player.frame, s.dir, cos(a) * d, sin(a) * d, s.height + x.high)
 			x.r = _rng.randf_range(60.0, 160.0)
 			x.phase = _rng.randf() * TAU
 			x.pace = _rng.randf_range(0.006, 0.014) * (1.0 if _rng.randf() < 0.5 else -1.0)
@@ -345,9 +348,18 @@ func _step_air(dt: float) -> void:
 			continue
 		x.pos = w + Vector3(cos(x.phase) * x.r, sin(x.phase * 5.0) * 12.0, sin(x.phase) * x.r)
 		var gone := player.war.clock - x.dead if x.dead >= 0.0 else 0.0
-		x.node.visible = gone < 14.0
-		var limp := smoothstep(0.0, 2.5, gone)
-		x.pos.y -= maxf(gone - 0.4, 0.0) * lerpf(4.0, 26.0, limp)
+		x.node.visible = gone < 14.0 and not x.landed
+		var limp := smoothstep(0.0, 0.7, gone) # the blast leaves a burning rag and the basket
+		var fell := minf(4.0 * gone * gone, 34.0 * gone)
+		x.pos.y -= fell
+		if x.dead >= 0.0 and x.node.visible and dt > 0.0:
+			x.puff -= dt
+			if x.puff <= 0.0:
+				x.puff = 0.16
+				player.war.fx.fireball(x.pos + Vector3(0, 6, 0), _rng.randf_range(3.5, 6.0), 1, 1.0, 1.4, 6.0)
+			if fell > x.high - 4.0: # and that comes down too
+				x.landed = true
+				player.war.fx.boom("ground", x.pos, 0.6)
 		x.node.position = x.pos
 		x.node.basis = Basis(Vector3(sin(gone * 5.0) * 0.5, 1, cos(gone * 4.0) * 0.4).normalized() if gone > 0.0 else Vector3.UP, x.phase * 3.0 + gone * 2.0) * Basis.from_scale(Vector3(1.0 - limp * 0.72, 1.0 + limp * 0.12, 1.0 - limp * 0.55))
 		if x.dead < 0.0 and fl.mode == Flight.Mode.FLY and me.distance_to(x.pos + Vector3(0, 9, 0)) < 12.0:
@@ -356,10 +368,10 @@ func _step_air(dt: float) -> void:
 	for x in ships:
 		if x.dead > player.war.clock:
 			x.dead = -1.0
-			x.hp = 320.0
+			x.hp = SHIP_HP
 		if x.dead >= 0.0 and player.war.clock - x.dead > 240.0: # another one sets out
 			x.dead = -1.0
-			x.hp = 320.0
+			x.hp = SHIP_HP
 			x.u = 0.0
 			x.way = 1.0
 		if x.dead < 0.0: x.u += x.way * 24.0 * dt
@@ -395,11 +407,16 @@ func _step_air(dt: float) -> void:
 
 func _back(x: Balloon) -> void:
 	x.dead = -1.0
-	x.hp = 14.0
+	x.landed = false
 
 
 func _pop(x: Balloon, yours := true) -> void:
 	x.dead = player.war.clock
+	x.landed = false
+	x.puff = 0.0
+	var at := x.pos + Vector3(0, 7, 0)
+	player.war.fx.boom("air", at, 1.25)
+	player.war.fx.fireball(at, 11.0, 3, 1.4, 1.8, 10.0)
 	player.war.fx.heard.append(["burst", x.pos, 1.6])
 	if yours: player.law.did(player, "balloon", _back.bind(x), x.site)
 
@@ -410,7 +427,7 @@ func _down(x: Airship) -> void:
 	player.war.fx.boom("huge", x.pos, 0.55)
 	player.law.did(player, "airship", func() -> void:
 		x.dead = -1.0
-		x.hp = 320.0)
+		x.hp = SHIP_HP)
 
 
 # ------------------------------------------------------------------ cars
@@ -432,6 +449,8 @@ func _step_road(dt: float) -> void:
 	var mid := l.cursor * l.step
 	var me := player.war.me()
 	var slow := player.flight.mode == Flight.Mode.LANDED and sky.on_it # you are standing on the road
+	_gaps.clear()
+	if slow: _mind_you(me)
 	for c in cars: _drive(c, l, mid, me, slow, dt)
 	if stolen:
 		_stolen_for += dt
@@ -443,6 +462,43 @@ func _step_road(dt: float) -> void:
 			_end_stolen()
 
 
+const BRAKE := 26.0
+var _gaps := {} # car -> metres it may still roll, while you stand on the road
+
+## You are standing on the road: every car on its way to you stops short, one behind the other.
+func _mind_you(me: Vector3) -> void:
+	var rows := {}
+	var all: Array = cars.duplicate()
+	if stolen: all.append(stolen)
+	for c: Car in all:
+		if c.dead >= 0.0 or c.pos.y < -1e5: continue
+		var to := me - c.pos
+		if to.length_squared() > 90000.0: continue
+		var gap := to.dot(-c.rot.z)
+		if gap > 0.0: rows.get_or_add([c.way, c.lane], []).append([gap, c])
+	for row: Array in rows.values():
+		row.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		var stop := 11.0
+		for x: Array in row:
+			_gaps[x[1]] = float(x[0]) - stop
+			stop = maxf(float(x[0]), stop) + 7.0 + (5.0 if (x[1] as Car).truck else 0.0)
+
+
+## A car rolls into you while you stand or roll slowly: it shoves you along.
+func _shove(c: Car, me: Vector3) -> void:
+	var f := player.flight
+	if c.dead >= 0.0 or c.now < 2.0 or f.mode != Flight.Mode.LANDED or f.vel.length() > 9.0: return
+	var l := f.basis.transposed() * (c.pos - me)
+	if absf(l.x) > 5.0 or absf(l.z) > 7.5 or absf(l.y) > 4.0 or (me - c.pos).dot(-c.rot.z) < 0.0: return
+	var hard := c.now * (0.6 if c.truck else 0.35)
+	f.shove += (-c.rot.z * hard).slide(f.ground_normal).limit_length(16.0)
+	f.shove_turn += clampf(l.x * 0.05, -0.3, 0.3) * hard * 0.1 * (1.0 if l.z < 0.0 else -1.0)
+	player.hurt(minf(c.now * 0.6, 12.0), c.pos)
+	player.war.fx.boom("hit", (c.pos + me) * 0.5 + c.rot.y, 1.4)
+	player.war.fx.heard.append(["crash", c.pos, 0.5])
+	c.now = 0.0
+
+
 func _drive(c: Car, l: Skyway.Link, mid: float, me: Vector3, slow: bool, dt: float) -> void:
 	if c.dead > player.war.clock: c.dead = -1.0 # gone back to before you hit it
 	var gone := player.war.clock - c.dead if c.dead >= 0.0 else 0.0
@@ -450,21 +506,21 @@ func _drive(c: Car, l: Skyway.Link, mid: float, me: Vector3, slow: bool, dt: flo
 		var end := FAR if c.u < mid else -FAR
 		if gone > GONE: end = FAR * (1.0 if _rng.randf() < 0.5 else -1.0)
 		c.dead = -1.0
-		c.hp = 22.0 if c.truck else 10.0
 		c.u = mid + end + _rng.randf_range(-35.0, 35.0)
 		c.way = 1.0 if _rng.randf() < 0.5 else -1.0
 		c.lane = 1.9 if _rng.randf() < 0.45 and not c.truck else 5.0
 		gone = 0.0
 	if c.dead < 0.0:
 		var want := c.speed * (1.25 if c.lane < 3.0 else 1.0)
-		if slow:
-			var gap := (l.cursor * l.step - c.u) * c.way
-			if gap > -4.0 and gap < 75.0:
-				want = 0.0
+		if slow and _gaps.has(c):
+			var gap: float = _gaps[c]
+			var most := sqrt(2.0 * BRAKE * maxf(gap, 0.0))
+			if most < want:
+				want = most
 				if gap < 45.0 and _honk <= 0.0:
 					_honk = _rng.randf_range(0.7, 2.5)
 					player.war.fx.heard.append(["horn", c.pos, 1.3])
-		c.now = move_toward(c.now, want, (30.0 if want < c.now else 6.0) * dt)
+		c.now = move_toward(c.now, want, (BRAKE * 1.8 if want < c.now else 6.0) * dt)
 		c.u += c.way * c.now * dt
 	if c.u < 1.0 or c.u > l.long - 1.0:
 		_hide(c)
@@ -474,6 +530,7 @@ func _drive(c: Car, l: Skyway.Link, mid: float, me: Vector3, slow: bool, dt: flo
 	var a := player.skyway.along(l, c.u)
 	_place(c, a[0] + a[3] * c.way * c.lane, a[1] * c.way, a[2], gone)
 	_bump(c, me)
+	if slow: _shove(c, me)
 
 
 ## Where it stands now, tumbling through the air if it was hit.
@@ -510,7 +567,11 @@ func _crash(c: Car) -> void:
 	var fx := player.war.fx
 	if c.foot: fx.boom("hit", c.pos + Vector3.UP, 0.7) # over they go
 	else:
-		fx.boom("pop", c.pos + Vector3.UP, 1.5 if c.truck else 1.1)
+		if _loud_at != player.war.clock: _loud = 0
+		_loud_at = player.war.clock
+		_loud += 1
+		if _loud < 4: fx.boom("ground", c.pos + Vector3.UP, 1.05 if c.truck else 0.7)
+		else: fx.boom("pop", c.pos + Vector3.UP, 1.5 if c.truck else 1.1) # a whole street at once: the small kind will do
 		fx.blaze(c.pos, 9.0, 0.5)
 	if c.stolen:
 		player.war.refill()
@@ -518,12 +579,7 @@ func _crash(c: Car) -> void:
 		player.campaign.say("Got it.  The police filled up your missiles, bombs and afterburner", 6.0)
 		return
 	player.law.did(player, "person" if c.foot else "truck" if c.truck else "car", func() -> void:
-		c.dead = -1.0
-		c.hp = _whole(c), _town if c in town_cars else null)
-
-
-static func _whole(c: Car) -> float:
-	return 1.0 if c.foot else 22.0 if c.truck else 10.0
+		c.dead = -1.0, _town if c in town_cars else null)
 
 
 # in the towns: corners of the streets, and from each to the next
@@ -575,16 +631,18 @@ func _step_town(dt: float) -> void:
 	var me := player.war.me()
 	var t := s.node.transform
 	var fear := 3.2 if player.law.wanted or player.campaign.raid() else 1.0 # they run
+	var parked := player.flight.mode == Flight.Mode.LANDED
 	for c in town_cars:
 		if c.dead > player.war.clock: c.dead = -1.0
 		var gone := player.war.clock - c.dead if c.dead >= 0.0 else 0.0
 		if gone > GONE:
 			c.dead = -1.0
-			c.hp = _whole(c)
 		var a := _corner(s, c.from)
 		var b := _corner(s, c.to)
 		var long := a.distance_to(b)
-		if c.dead < 0.0: c.u += c.speed * (fear if c.foot else 1.0) * dt
+		var to := me - c.pos
+		var waits := parked and to.length_squared() < 256.0 and to.dot(-c.rot.z) > 0.0 # not through your plane
+		if c.dead < 0.0 and not waits: c.u += c.speed * (fear if c.foot else 1.0) * dt
 		if c.u > long:
 			c.u -= long
 			var next: Array = _grid[c.to]
@@ -615,7 +673,6 @@ func steal() -> void:
 	_stolen_for = 0.0
 	stolen = Car.new()
 	stolen.stolen = true
-	stolen.hp = 26.0
 	stolen.speed = 58.0
 	stolen.now = 58.0
 	stolen.lane = 0.4
@@ -666,17 +723,17 @@ func struck(a: Vector3, b: Vector3, much: float, wide := 0.0) -> bool:
 			if c.dead >= 0.0: continue
 			var mid := c.pos + Vector3.UP
 			if Geometry3D.get_closest_point_to_segment(mid, a, b).distance_to(mid) < (4.6 if c.truck else 2.2 if c.foot else 3.0) + wide * 0.5:
-				c.hp -= much
 				if not c.stolen: player.law.harm(player)
-				if c.hp <= 0.0: _crash(c)
+				_crash(c)
 				return true
 	for x in balloons:
 		if x.dead >= 0.0 or not x.node.visible: continue
-		var mid := x.pos + Vector3(0, 8.0, 0)
-		if (mid - b).length_squared() < 10000.0 and Geometry3D.get_closest_point_to_segment(mid, a, b).distance_to(mid) < 9.0:
-			x.hp -= much
+		var mid := x.pos + Vector3(0, 9.0, 0)
+		if (mid - b).length_squared() > 40000.0: continue
+		var rope := Geometry3D.get_closest_points_between_segments(a, b, x.pos + Vector3(0, -5.0, 0), mid) # the basket counts as well
+		if Geometry3D.get_closest_point_to_segment(mid, a, b).distance_to(mid) < 9.5 + wide * 0.5 or rope[0].distance_to(rope[1]) < 2.5 + wide * 0.5:
 			player.law.harm(player)
-			if x.hp <= 0.0: _pop(x)
+			_pop(x)
 			return true
 	for x in ships:
 		if x.dead >= 0.0 or not x.node.visible or (x.pos - b).length_squared() > 40000.0: continue
@@ -697,6 +754,7 @@ func blast(at: Vector3, wide: float) -> void:
 		for c: Car in list:
 			if c.dead < 0.0 and c.pos.y > -1e5 and c.pos.distance_to(at) < wide * 0.6: _crash(c)
 	for x in balloons: if x.dead < 0.0 and x.node.visible and x.pos.distance_to(at) < wide: _pop(x)
+	for x in ships: if x.dead < 0.0 and x.node.visible and x.pos.distance_to(at) < wide + SHIP_WIDE: _down(x)
 
 
 func update(dt: float, p: Player) -> void:

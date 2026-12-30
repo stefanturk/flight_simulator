@@ -71,6 +71,16 @@ func _city() -> void:
 	ok(float(o[5]) < 0.0 and m.at(mid, 0.0) == k, "going back in time stands it up again")
 	ok(m.around(mid, 200.0).size() > 0, "fire finds its neighbours")
 	p.war.clock = clock + 5.0
+	# the flying cars
+	var gone := 0
+	for i in range(0, 1500, 50):
+		var car := m.transform * m.flyer(i)
+		var up_ := (m.transform.basis * m.flyer(i)).normalized()
+		if c.struck(car + up_ * 3.0, car - up_ * 3.0, 1.0, Unit.Team.YOU) and m._lost.has(i): gone += 1
+	ok(gone >= 27, "%d of 30 flying cars blow up when shot" % gone)
+	t0 = Time.get_ticks_usec()
+	for i in 1000: m.flyer_hit(mid + out * 2.0, mid + out * 2.2, 6.5)
+	print("      looking for one takes %.3f ms" % ((Time.get_ticks_usec() - t0) / 1e6))
 	p.flight.mode = Flight.Mode.FLY
 	m.bump(p.flight, m.transform * mid)
 	ok(p.flight.mode == Flight.Mode.WRECKED, "flying into it ends badly")

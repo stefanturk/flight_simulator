@@ -39,7 +39,7 @@ func _places() -> void:
 	await c.find_sites()
 	var names := c.sites.map(func(s: Campaign.Site) -> String: return s.title)
 	ok(names.slice(0, old.size()) == old, "the older towns keep their names and places")
-	var s: Campaign.Site = c.sites[-1]
+	var s: Campaign.Site = c.sites.filter(func(x: Campaign.Site) -> bool: return x.form == "cloud")[0]
 	ok(s.form == "cloud" and s.height > 1400.0, "%s floats %.0f m up" % [s.title, s.height])
 	p.war.locals_hostile = false
 	_go(p, c, s, 0.0)
@@ -80,11 +80,13 @@ func _places() -> void:
 	var ok_all := true
 	for k in way._mm.instance_count: if not way.cabin(k).is_finite(): ok_all = false
 	var cab := way.transform * (way.cabin(2) - Vector3(0, Cableway.HANG + 1.0, 0))
-	way.struck(cab + Vector3(0, 30, 0), cab - Vector3(0, 1, 0), 50.0)
+	way.struck(cab + Vector3(0, 30, 0), cab - Vector3(0, 1, 0))
 	ok(ok_all and way.dead.has(2) and p.law.stars() == 1, "%d cable cars; shooting one down is worth a star" % way._mm.instance_count)
 	p.war.clock -= 1.0
 	p.law.update(0.0, p)
 	ok(not way.dead.has(2), "going back in time hangs it up again")
+	way.blast(way.transform * way.cabin(3), 40.0)
+	ok(way.dead.has(3), "a bomb takes one down too")
 	# under the sea
 	var w2: Array = await _world(500, -90.0)
 	p = w2[0]

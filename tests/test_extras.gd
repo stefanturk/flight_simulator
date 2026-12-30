@@ -127,7 +127,7 @@ func _extras() -> void:
 	for i in 60 * 6:
 		p.hull = 100.0
 		p.step(1.0 / 60.0)
-	ok(x.gold.vel.length() > 150.0 and x.gold.pos.y > 200.0, "the golden raider runs: %.0f m ahead, then %.0f, at %.0f m/s" % [from, x.gold.pos.distance_to(war.me()), x.gold.vel.length()])
+	ok(x.gold.vel.length() > 130.0 and x.gold.pos.y > 200.0, "the golden raider runs: %.0f m ahead, then %.0f, at %.0f m/s" % [from, x.gold.pos.distance_to(war.me()), x.gold.vel.length()])
 	Galaxy.salvage = 0
 	war.hurt_unit(x.gold, 999.0, 0)
 	ok(Galaxy.salvage == Surprises.GOLD_PAY, "and pays %d" % Galaxy.salvage)

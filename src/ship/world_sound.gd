@@ -107,6 +107,7 @@ static func shift(rel: Vector3, moving: Vector3) -> float:
 func sources() -> Dictionary:
 	var out := {}
 	for k: String in LOOPS: out[k] = []
+	if player.parked: return out # at a shop it is quiet
 	var me := war.me()
 	for u in war.units:
 		if not u.alive or u.falling >= 0.0 or u.spec.has("inert") or u.pos.distance_squared_to(me) > 1.3e7: continue

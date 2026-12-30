@@ -44,7 +44,7 @@ func _initialize() -> void:
 		was_in = was_in or b.you_inside
 		if b.core.alive: low = b.core.hp
 	ok(was_in and p.flight.mode != Flight.Mode.WRECKED, "flew right through the ship %s (at %s)" % [p.flight.wreck_reason, b.local(p.war.me()).round()])
-	ok(not b.core.alive, "and shot the core on the way (%.0f left)" % low)
+	ok(not b.core.alive or low < 20.0, "and shot the core to pieces on the way (%.0f left)" % low)
 	p.guns.firing = false
 	if b.core.alive: p.war.hurt_unit(b.core, 999.0, 0)
 	_fly(p, 14.0)

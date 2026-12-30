@@ -156,6 +156,10 @@ const NAMES := {"gunfire": "gun_them", "ground": "crash", "huge": "blast_huge"}
 
 ## What happened around you this frame, and the lock and missile warnings.
 func _battle(dead: bool) -> void:
+	if still:
+		war.fx.heard.clear()
+		_warn.stop()
+		return
 	for h: Array in war.fx.heard:
 		if h[0] == "hit": continue
 		var far := war.me().distance_to(h[1])
@@ -180,7 +184,13 @@ func _battle(dead: bool) -> void:
 		_warn.play()
 
 
+var still := false: # parked at a shop: only the shop itself makes a sound
+	set(v):
+		if v and not still: world.clear()
+		still = v
+
 func _set_level(k: String, v: float, dt: float, rate := 5.0) -> void:
+	if still: v = 0.0
 	_level[k] = lerpf(_level[k], v, 1.0 - exp(-rate * dt))
 	(_loops[k] as AudioStreamPlayer).volume_linear = _level[k]
 

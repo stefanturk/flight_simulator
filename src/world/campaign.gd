@@ -37,6 +37,7 @@ class Site:
 	var lots := {} # in a city: which building stands on which plot
 	var city := false
 	var visiting := false # here for a while; the world can be settled without it
+	var remote := false # round the other side; the world can be settled without it too
 	var form := "" # "", peak, cloud or sunken: where this town stands
 	var paid := 0 # waves already paid for
 	var bridges: Array[Dictionary] = [] # over a city, see high_city.gd
@@ -118,7 +119,7 @@ static func make_name(rng: RandomNumberGenerator) -> String:
 func find_sites() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = world_seed * 101
-	var k := clampf(frame.radius / 100000.0, 0.16, 1.0)
+	var k := clampf(frame.radius / 40000.0, 0.16, 1.0)
 	var here := [frame.ey[0], frame.ey[1], frame.ey[2]]
 	# kind, nearest and farthest distance (km)
 	var plans := [["base", 4.5, 8.0], ["port", 5.0, 14.0], ["base", 13.0, 26.0], ["sky", 12.0, 24.0], ["base", 26.0, 46.0]]
@@ -132,6 +133,9 @@ func find_sites() -> void:
 	if great: plans.append(["capital", 9.0, 17.0])
 	if serpent: plans.append(["beast", 6.0, 20.0])
 	for f in forms: plans.append([f, 9.0, 24.0]) # always last, so the older places stay where they were
+	if not warden and Galaxy.here != Metro.STAR and frame.radius > 6000.0: # and more on the way round to the far side
+		var half := PI * frame.radius / 1000.0 / k
+		for x: Array in ([[0.42, 0.6], [0.6, 0.8], [0.8, 0.98]] if frame.radius > 15000.0 else [[0.5, 0.7], [0.75, 0.98]]): plans.append(["base", half * x[0], half * x[1], true])
 	if visited: plans.append(["capital", 9.0, 17.0])
 	for plan: Array in plans:
 		var best := -1e9
@@ -144,9 +148,9 @@ func find_sites() -> void:
 			for i in 16:
 				var a := rng.randf_range(-0.9, 0.9) if sites.is_empty() else rng.randf() * TAU
 				var d := rng.randf_range(plan[1], plan[2]) * 1000.0 * k
-				var p := Unit.spot(frame, here, 0, 0, 0)
-				var ahead := Vector3(sin(a) * d, 0, -cos(a) * d)
-				for j in 3: p[j] += frame.ex[j] * ahead.x + frame.ez[j] * ahead.z
+				var p := [0.0, 0.0, 0.0]
+				var turn := d / frame.radius # along the round ground, as far as the other side
+				for j in 3: p[j] = here[j] * cos(turn) + (frame.ex[j] * sin(a) - frame.ez[j] * cos(a)) * sin(turn)
 				PlanetFrame._normalize(p)
 				spots.append(p)
 				for o: Vector2 in [Vector2.ZERO, Vector2(300, 0), Vector2(-300, 0), Vector2(0, 300), Vector2(0, -300), Vector2(150, 150)]:
@@ -193,6 +197,7 @@ func find_sites() -> void:
 		if pick and best > -4000.0:
 			pick.title = "The Warden" if pick.kind == "warden" else ("Dreadnought " if pick.kind == "capital" else ("Leviathan " if pick.kind == "beast" else "")) + make_name(rng)
 			pick.visiting = visited and plan == plans[-1]
+			pick.remote = plan.size() > 3
 			sites.append(pick)
 	await Layout.choose(self)
 	_vary()
@@ -985,8 +990,9 @@ func _on_locals_hit() -> void:
 		say("You attacked them.  This world is now against you", 8.0)
 
 
-func update(dt: float) -> void:
-	said_for = maxf(said_for - dt, 0.0)
+func update(real: float) -> void:
+	said_for = maxf(said_for - real, 0.0)
+	var dt := 0.0 if player.parked else real # no raids and no battles while you are in a shop
 	peace = 0.0 if trouble() != "" else peace + dt
 	_step_wing(dt)
 	var sun_up := player.sun_height
@@ -995,14 +1001,14 @@ func update(dt: float) -> void:
 		if player.flight.mode != Flight.Mode.WRECKED: metro.bump(player.flight, war.me())
 		if not metro.town.falling.is_empty(): _step_falling(metro.town, dt)
 	builder.material.set_shader_parameter(&"night", smoothstep(0.16, -0.06, sun_up))
-	if downtown: downtown.update(dt, smoothstep(0.30, 0.0, sun_up))
+	if downtown: downtown.update(real, smoothstep(0.30, 0.0, sun_up))
 	culture.mat.set_shader_parameter(&"night", smoothstep(0.16, -0.06, sun_up))
 	var b := frame.basis()
 	docked = null
 	player.law.sunken = false
 	for s in sites:
 		var p := place(s)
-		if s.form == "sunken": _dock(s, p, dt)
+		if s.form == "sunken": _dock(s, p, real)
 		var far := (p - war.me()).length()
 		if far < NEAR * 1.5 and s.node == null: _build(s)
 		if s.node:
@@ -1010,14 +1016,14 @@ func update(dt: float) -> void:
 			s.node.transform = Transform3D(b * _axes(s), p)
 		if far < s.pad + (900.0 if s.wonder else 600.0): _check_solids(s)
 		if not s.falling.is_empty(): _step_falling(s, dt)
-		if s.wonder and far < 9000.0: s.wonder.step(dt)
+		if s.wonder and far < 9000.0: s.wonder.step(real)
 		if s.dome: Wards.update(s, self, dt)
 		if s.city and s.node: HighCity.update(s, war, dt)
 		for i: int in s.lost.keys(): if war.clock - float(s.lost[i]) > 45.0: _find_flyer(s, i)
 		if s.boss:
 			s.boss.transform = Transform3D(b * _axes(s), p)
 			if dt > 0.0: s.boss.step(dt)
-		if far < s.pad * 1.25 and mends(s) and (docked == s or player.flight.mode == Flight.Mode.LANDED and s.form != "sunken") and player.flight.vel.length() < 12.0: player.repair(dt * 5.0) # nothing left to 100 takes 20 seconds
+		if far < s.pad * 1.25 and mends(s) and (docked == s or player.flight.mode == Flight.Mode.LANDED and s.form != "sunken") and player.flight.vel.length() < 12.0: player.repair(real * 5.0) # nothing left to 100 takes 20 seconds
 		if s.state == "won" or s.state == "friend": continue
 		if player.net and player.net.guest(): continue # the host runs the fights
 		var alone := far

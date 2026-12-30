@@ -104,7 +104,7 @@ var _probe_mutex := Mutex.new()
 var _probe_result := PackedFloat32Array()
 
 const PROBES := 96
-const PADS := 24
+const PADS := 48
 const TREE_REACH := 3800.0
 var tree_reach := 2300.0 # drawn in when a scene is too heavy, see tune_trees
 const TREE_NEAR := 350.0

@@ -140,7 +140,7 @@ func update(dt: float, moved: Vector3) -> void:
 			_voice_n = (_voice_n + 1) % _voice.size()
 			v.volume_linear = float(_thunder[i][1]) * 0.9
 			v.pitch_scale = randf_range(0.8, 1.15)
-			v.play()
+			if not player.parked: v.play()
 			_thunder.remove_at(i)
 	# rain falls below the clouds, not under water or in space
 	var cam := player.cam.position
@@ -157,7 +157,7 @@ func update(dt: float, moved: Vector3) -> void:
 	_mat.set_shader_parameter(&"thick", {"snow": 2.5, "dust": 1.3}.get(falls, 1.0))
 	_mat.set_shader_parameter(&"much", wet)
 	_mat.set_shader_parameter(&"tone", {"snow": Color(1.7, 1.75, 1.85), "dust": Color(0.62, 0.45, 0.28)}.get(falls, Color(0.88, 0.95, 1.08)) * ((daylight.x + daylight.y + daylight.z) / 3.0 + 0.05) * (4.2 + flash * 4.0))
-	_patter.volume_linear = lerpf(_patter.volume_linear, 0.14 * wet if falls == "rain" else 0.0, 1.0 - exp(-3.0 * dt))
+	_patter.volume_linear = lerpf(_patter.volume_linear, 0.14 * wet if falls == "rain" and not player.parked else 0.0, 1.0 - exp(-3.0 * dt))
 	if bolts < 0.3: return
 	_wait -= dt
 	if _wait <= 0.0:

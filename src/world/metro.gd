@@ -20,6 +20,10 @@ var _cars: ShaderMaterial
 var _street: ShaderMaterial
 var _water: ShaderMaterial
 var _noise := FastNoiseLite.new()
+var _fleet: MultiMesh
+var _paths: Array = [] # of each flying car: [its side of the cube, Color(line, height, start, speed)]
+var _lines := {} # which of them use a street: Vector2i(side, line) -> [numbers]
+var _lost := {}
 
 
 static func dir(f: int, u: float, v: float) -> Vector3: # u, v in blocks
@@ -247,13 +251,18 @@ func _traffic(rng: RandomNumberGenerator) -> void:
 	mm.mesh = body
 	mm.instance_count = 1500
 	for i in mm.instance_count:
-		var x: Array = FACES[rng.randi() % 6]
+		var side := rng.randi() % 6
+		var x: Array = FACES[side]
 		var flip := rng.randf() < 0.5
 		var a: Vector3 = x[2] if flip else x[1]
 		var b := a.cross(x[0]) # right-handed, or the cars would be inside out
 		mm.set_instance_transform(i, Transform3D(Basis(a, x[0], b), Vector3.ZERO))
 		mm.set_instance_color(i, Color(0, 0, 0))
-		mm.set_instance_custom_data(i, Color((rng.randi_range(1, N - 1) / float(N) - 0.5) * PI * 0.5, 26.0 + 34.0 * (rng.randi() % 7), rng.randf(), (1.0 if rng.randf() < 0.5 else -1.0) * rng.randf_range(32.0, 58.0)))
+		var line := rng.randi_range(1, N - 1)
+		_paths.append([Basis(a, x[0], b), Color((line / float(N) - 0.5) * PI * 0.5, 26.0 + 34.0 * (rng.randi() % 7), rng.randf(), (1.0 if rng.randf() < 0.5 else -1.0) * rng.randf_range(32.0, 58.0))])
+		mm.set_instance_custom_data(i, _paths[i][1])
+		_lines.get_or_add(Vector2i(side * 2 + int(flip), line), []).append(i)
+	_fleet = mm
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.custom_aabb = AABB(Vector3.ONE * -(r + 400.0), Vector3.ONE * (r + 400.0) * 2.0)
@@ -304,10 +313,51 @@ func hides(a: Vector3, b: Vector3) -> bool:
 	return false
 
 
+## Where a flying car is now. The same sum as in the shader above.
+func flyer(i: int) -> Vector3:
+	var d: Color = _paths[i][1]
+	var s := fposmod(d.b + c.downtown.clock * d.a / (1.5708 * r), 1.0) * 2.0 - 1.0
+	var up := Vector3(tan(d.r), 1.0, tan(s * 0.7854)).normalized()
+	var ahead := (Vector3.BACK - up * up.z).normalized()
+	return (_paths[i][0] as Basis) * (up * (r + d.g) + up.cross(ahead) * signf(d.a) * 6.0)
+
+
+## The flying car within reach of the line from a to b, or -1.
+func flyer_hit(a: Vector3, b: Vector3, room: float) -> int:
+	var mid := (a + b) * 0.5
+	if mid.length() - r > 300.0: return -1
+	for side in 12:
+		var x: Array = FACES[side / 2]
+		var u: Vector3 = x[2] if side % 2 else x[1]
+		var k := mid.dot(x[0])
+		if k < 0.4 * mid.length() or absf(mid.dot(u)) > k * 1.05: continue
+		for i: int in _lines.get(Vector2i(side, roundi((atan(mid.dot(u) / k) / (PI * 0.5) + 0.5) * N)), []):
+			if _lost.has(i): continue
+			var at_ := flyer(i)
+			if Geometry3D.get_closest_point_to_segment(at_, a, b).distance_to(at_) < room: return i
+	return -1
+
+
+func _lose_flyer(i: int) -> void:
+	var at_ := transform * flyer(i)
+	_lost[i] = true
+	_fleet.set_instance_transform(i, Folk.NOWHERE)
+	c.war.fx.boom("air", at_, 0.7)
+	c.war.fx.rubble(at_, 0.6)
+	c.player.law.did(c.player, "flyer", func() -> void:
+		_lost.erase(i)
+		_fleet.set_instance_transform(i, Transform3D(_paths[i][0], Vector3.ZERO)))
+
+
 func struck(a: Vector3, b: Vector3, much: float, team: int) -> bool:
 	var p := _local(a)
 	var q := _local(b)
 	if minf(p.length(), q.length()) - r > 760.0: return false
+	if team == Unit.Team.YOU and much > 0.0:
+		var car := flyer_hit(p, q, 6.5)
+		if car >= 0:
+			_lose_flyer(car)
+			return true
 	var n := mini(int(p.distance_to(q) / 14.0) + 1, 60)
 	for i in n + 1:
 		var k := at(p.lerp(q, i / float(n)), 0.0)
@@ -319,6 +369,10 @@ func struck(a: Vector3, b: Vector3, much: float, team: int) -> bool:
 
 
 func bump(f: Flight, me: Vector3) -> void:
+	var car := flyer_hit(_local(me), _local(me) + Vector3(0, 0.01, 0), 6.0)
+	if car >= 0:
+		_lose_flyer(car)
+		c.player.hurt(18.0, me + f.vel.normalized() * 5.0)
 	if at(_local(me), 2.5) < 0: return
 	if f.mode == Flight.Mode.LANDED and f.vel.length() < 12.0: f.vel = Vector3.ZERO
 	else: f.wreck("Hit a building")

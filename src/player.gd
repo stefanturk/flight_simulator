@@ -149,7 +149,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_LEFT when not flight.hovering: flight.barrel_roll(-1.0)
 		KEY_RIGHT when not flight.hovering: flight.barrel_roll(1.0)
 		KEY_SHIFT: war.fire_missile()
-		KEY_META, KEY_SLASH: war.drop_flares() # Command; / too, because macOS keeps Command + Space for itself
+		KEY_META: war.drop_flares()
 		KEY_ALT: if not (fires and fires.drop()): war.bombs.drop()
 		KEY_E, KEY_G: next_weapon()
 		KEY_Q, KEY_TAB: war.next_mark()
@@ -194,7 +194,8 @@ func step(delta: float) -> void:
 		if secrets: secrets.update(delta, self)
 		return
 	time += delta
-	Galaxy.played += delta
+	_wait_or_go()
+	if not parked: Galaxy.played += delta
 	if autopilot.is_valid():
 		autopilot.call(self)
 	else:
@@ -258,17 +259,18 @@ func step(delta: float) -> void:
 	var still := flight.vel if flight.mode != Flight.Mode.WRECKED else Vector3.ZERO
 	var look := _look * Basis(Vector3.UP, look_yaw) * Basis(Vector3.RIGHT, look_pitch)
 	aim = (flight.basis if absf(look_yaw) + absf(look_pitch) < 0.02 else look) * Vector3.FORWARD
-	war.step(delta, moved)
+	if parked: war.rest(delta, moved)
+	else: war.step(delta, moved)
 	if campaign: campaign.update(delta)
-	if front: front.update(delta)
-	if outposts: outposts.update(delta)
+	if front and not parked: front.update(delta)
+	if outposts and not parked: outposts.update(delta)
 	if jobs: jobs.update(delta)
 	if not course.is_empty() and course_at().length() < 1500.0: course = {}
 	if skyway: skyway.update()
 	if rail: rail.run(delta)
 	if folk: folk.update(delta, self)
 	if lift: lift.update(delta, self)
-	if fires: fires.update(delta, moved)
+	if fires and not parked: fires.update(delta, moved)
 	if cable: cable.update(delta)
 	law.update(delta, self)
 	shop.update(self)
@@ -279,15 +281,15 @@ func step(delta: float) -> void:
 		s.mat.set_shader_parameter(&"wash", Vector4(0, flight.altitude, 0, windy))
 		s.mat.set_shader_parameter(&"night", smoothstep(0.12, -0.05, sun_height))
 	stunts.update(delta, self)
-	if surprises: surprises.update(delta, self)
-	if rival: rival.update(delta)
-	if thieves: thieves.update(delta)
+	if surprises and not parked: surprises.update(delta, self)
+	if rival and not parked: rival.update(delta)
+	if thieves and not parked: thieves.update(delta)
 	if smugglers: smugglers.update(delta)
-	if orbit: orbit.update(delta)
-	if trinkets: trinkets.update(delta)
+	if orbit: orbit.update(delta if not parked or orbit.trading else 0.0)
+	if trinkets and not parked: trinkets.update(delta)
 	if story: story.update(delta)
 	if missions: missions.update(delta)
-	if volcano: volcano.update(delta)
+	if volcano and not parked: volcano.update(delta)
 	if gorge:
 		gorge.update()
 		flight.narrow = gorge.deep
@@ -423,6 +425,16 @@ func _slow_down() -> void:
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
+
+
+var parked := false # stopped at a shop: nothing happens to you, and nothing is heard, until you leave
+
+func _wait_or_go() -> void:
+	var now := shop.site != null and not (net and net.linked()) and flight.mode != Flight.Mode.WRECKED
+	if now == parked: return
+	parked = now
+	sound.still = now
+	if now: war.shake_off()
 
 
 ## Parked and not shooting: nobody aims at you.
@@ -669,8 +681,7 @@ func start_over() -> void:
 	if missions and missions.step: missions.step.crashed()
 	_clear_wreck()
 	war.clear_shots()
-	_start[16] = war.snapshot() # what you have beaten stays beaten
-	_set_state(_start)
+	_set_state(_near_here()) # with what you have beaten still beaten
 	hull = 100.0
 	flight.damage = 0.0
 	flight.pull = 0.0
@@ -679,6 +690,43 @@ func start_over() -> void:
 	_history.clear()
 	look_yaw = 0.0
 	look_pitch = 0.0
+
+
+const BACK_OFF := 2500.0
+
+## Where a new start begins: a little before the place you went down, high and level, pointing the way you were going.
+func _near_here() -> Array:
+	var s := _state()
+	var land := maxf(maxf(flight.ground, flight.water), 0.0)
+	var way := flight.forward()
+	for h: Array in _history.slice(-300): land = maxf(land, h[14]) # the highest ground of the last seconds
+	if not _history.is_empty(): way = -(_history[-1][5] as Basis).z
+	way = way.slide(Vector3.UP)
+	way = way.normalized() if way.length() > 0.1 else Vector3.FORWARD
+	var off := -way * minf(BACK_OFF, frame.radius * 0.3)
+	var high := clampf(flight.altitude, land + 900.0, land + 3000.0)
+	for go in 12: # not inside a tower, a stone or a great ship
+		var at := war.me() + off
+		at.y = high
+		var top := war.blocks.roof(at)
+		if campaign: top = maxf(top, land + campaign.roof(at))
+		if high < top + 250.0: high = top + 300.0
+		elif orbit and orbit.fills(at, 150.0): high += 350.0
+		else: break
+	var f := PlanetFrame.new()
+	f.radius = frame.radius
+	f.ex = s[0]; f.ey = s[1]; f.ez = s[2]
+	f.advance(off.x, off.z, 0.0)
+	s[0] = f.ex; s[1] = f.ey; s[2] = f.ez
+	s[5] = Basis.looking_at(way, Vector3.UP)
+	s[6] = way * 150.0
+	s[7] = high
+	s[11] = Flight.Mode.FLY
+	s[13] = s[5]
+	s[14] = land
+	s[15] = Vector3.UP
+	s[19] = 0.0
+	return s
 
 
 ## Called when the game has moved the planet to a new starting place.

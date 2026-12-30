@@ -25,7 +25,7 @@ var _t := 0.0
 
 
 static func size_of(s: Galaxy.Star) -> float:
-	return 0.011 + 0.017 * sqrt(s.radius / 100000.0)
+	return 0.011 + 0.017 * sqrt(s.radius / 40000.0)
 
 
 func _init() -> void:

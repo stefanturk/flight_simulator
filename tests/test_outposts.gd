@@ -72,7 +72,8 @@ func _initialize() -> void:
 	for n in o.posts.size():
 		var x := o.posts[n]
 		var q := o.place(x)
-		p.frame.advance(q.x, q.z + 900.0, 0.0)
+		p.frame.go_to(x.dir)
+		p.frame.advance(0.0, 900.0, 0.0)
 		p.flight.altitude = x.height + 500.0
 		p.flight.vel = Vector3(0, 0, -130)
 		_fly(p, 1.0)

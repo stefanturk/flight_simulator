@@ -19,7 +19,7 @@ class Train:
 	var burst := 0
 	var home: Campaign.Site # for one that runs in a circle
 
-const HP := 170.0
+const HP := 90.0
 const CARS := 7
 const GAP := 25.0
 const BACK_AFTER := 80.0
@@ -53,7 +53,7 @@ func start(p: Player) -> void:
 			var d := c._apart(towns[i].dir, towns[j].dir)
 			# rather between two towns that no road joins
 			if p.skyway and p.skyway.links.any(func(l: Link) -> bool: return l.a in [towns[i], towns[j]] and l.b in [towns[i], towns[j]]): d += 40000.0
-			if d > 2500.0 and d < best:
+			if d > 2500.0 and d < minf(best, Skyway.LONGEST + 40000.0) and c._apart(towns[i].dir, towns[j].dir) < Skyway.LONGEST:
 				best = d
 				pair = [towns[i], towns[j]]
 	if not pair.is_empty(): await _lay(c, pair[0], pair[1], c._apart(pair[0].dir, pair[1].dir))

@@ -28,6 +28,9 @@ func _shapes() -> void:
 		var cap := towns.filter(func(s: Campaign.Site) -> bool: return s.capital)
 		caps += int(cap.size() == 1)
 		if cap.size() == 1: for s: Campaign.Site in towns: if s != cap[0] and Layout.size(s) > Layout.size(cap[0]) * 1.001: ok(false, "%s: %s is bigger than the capital" % [star.title, s.title])
+		var far := 0.0
+		for s: Campaign.Site in towns: far = maxf(far, rad_to_deg(Vector3(s.dir[0], s.dir[1], s.dir[2]).angle_to(p.frame.up_dir())))
+		if star.radius > 6000.0 and not star.kind == "ocean" and not c.warden: ok(far > 80.0 and towns.size() >= 4, "%s: %d towns, the farthest %.0f degrees round the planet" % [star.title, towns.size(), far])
 		var pads := 0
 		for s: Campaign.Site in towns:
 			if s.form == "": pads += Layout.pads(s, c._margin(s)).size()

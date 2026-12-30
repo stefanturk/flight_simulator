@@ -78,6 +78,11 @@ var _held_brake := false
 var events: Array[StringName] = []
 
 var _p := 0.0
+var shove := Vector3.ZERO # something on the ground pushes the plane along
+var shove_turn := 0.0
+var _calm := 1.0 # 0 just after W or S, 1 when the ship may level itself again
+var _rise := 1.0 # 0 as the wheels leave the ground, 1 once the climb has settled
+var _rise_from := 0.0
 var _t := 0.0
 var _r := 0.0
 var _rolled := 0.0
@@ -149,7 +154,11 @@ func step(dt: float, air_density := 1.0) -> void:
 	_cooldown = maxf(_cooldown - dt, 0.0)
 	if mode == Mode.WRECKED:
 		return
-	_p = move_toward(_p, pitch, dt * (lerpf(12.0, 5.5, smoothstep(130.0, 300.0, vel.length())) if pitch != 0.0 else 11.0))
+	# the nose has weight, most of all when slow: there W and S take a second to reach full strength, at speed a third of that
+	var brisk := lerpf(1.0, 3.2, smoothstep(110.0, 240.0, vel.length()))
+	var building := pitch != 0.0 and _p * pitch >= 0.0 and absf(pitch) > absf(_p)
+	_p = move_toward(_p, pitch if _p * pitch >= 0.0 else 0.0, dt * ((0.45 + 1.5 * absf(_p)) * brisk if building else 4.0 * minf(brisk, 1.8)))
+	_calm = 0.0 if absf(_p) > 0.05 else minf(_calm + dt / 1.2, 1.0)
 	_t = move_toward(_t, turn, dt * (6.0 if turn != 0.0 else 7.0))
 	_r = move_toward(_r, roll, dt * 4.0)
 	_engine(dt)
@@ -173,6 +182,7 @@ func step(dt: float, air_density := 1.0) -> void:
 	elif hovering: _step_hover(dt)
 	else:
 		_step_air(dt, maxf(air_density, 0.0))
+		if _rise < 1.0: _lift_off(dt)
 	altitude += vel.y * dt
 	_touch(in_water)
 
@@ -289,7 +299,7 @@ func _step_air(dt: float, dens: float) -> void:
 	if not stalled and spin_dir == 0.0 and absf(_r) < 0.05 and absf(_p) < 0.05 and absf(fwd.y) < 0.3:
 		# hands off it holds its height, upside down too
 		var fall := 13.0 * smoothstep(0.68, 0.9, damage) # too torn to stay up
-		want.x += clampf((-fall - vel.y) / maxf(speed, 30.0), -0.25, 0.25) * 1.5 * hold * air * clampf(basis.y.y * 3.0, -1.0, 1.0)
+		want.x += clampf((-fall - vel.y) / maxf(speed, 30.0), -0.25, 0.25) * 1.5 * hold * air * clampf(basis.y.y * 3.0, -1.0, 1.0) * smoothstep(0.0, 1.0, _calm)
 	# the tail turns the nose into the wind
 	var vane := maxf(clampf(q, 0.0, 1.0), 0.45) * air
 	want.y -= beta * 2.2 * vane
@@ -460,8 +470,18 @@ func _touch(was_in_water: bool) -> void:
 			wreck("Hit the sea floor" if mode == Mode.WATER else ("Landed too hard" if into < 25.0 and speed < 110.0 else "Hit the ground"))
 
 
+## The nose comes up and the climb builds over a second, instead of all in one moment.
+func _lift_off(dt: float) -> void:
+	var before := smoothstep(0.0, 1.0, _rise)
+	_rise = minf(_rise + dt, 1.0)
+	var now := smoothstep(0.0, 1.0, _rise)
+	basis = (Basis(basis.x, deg_to_rad(9.0) * (now - before)) * basis).orthonormalized()
+	vel.y = maxf(vel.y, _rise_from + lerpf(3.5, 8.0, now))
+
+
 func _step_landed(dt: float) -> void:
 	warp = 0.0
+	_rise = 1.0
 	stalled = false
 	stall_warning = false
 	spin_dir = 0.0
@@ -477,7 +497,7 @@ func _step_landed(dt: float) -> void:
 	basis = basis.slerp(Basis.looking_at(fwd, ground_normal), 1.0 - exp(-7.0 * dt)).orthonormalized()
 	# the engines idle on touchdown; ask for power to roll again
 	if not faster: throttle = move_toward(throttle, 0.0, dt * 0.9)
-	var along := vel.dot(fwd)
+	var along := (vel - shove).dot(fwd)
 	along += (throttle * 26.0 if faster else 0.0) * dt
 	# stopped: let go of the brake and press it again to roll backward
 	if along > 0.5 and slower: _held_brake = true
@@ -485,13 +505,19 @@ func _step_landed(dt: float) -> void:
 	backing = slower and not _held_brake
 	if backing: along = move_toward(along, -7.0, 5.0 * dt)
 	else: along = move_toward(along, 0.0, (3.0 + (16.0 if slower else 0.0) + (4.0 if not faster else 0.0)) * dt)
-	vel = fwd * along
+	shove = shove.move_toward(Vector3.ZERO, 14.0 * dt).slide(ground_normal)
+	shove_turn = move_toward(shove_turn, 0.0, 0.8 * dt)
+	if shove_turn != 0.0: basis = (Basis(ground_normal, shove_turn * dt) * basis).orthonormalized()
+	vel = fwd * along + shove
 	altitude = ground + 1.0
 	if ground_normal.y < 0.7 and along > 30.0:
 		wreck("Hit the ground")
 	elif along > 66.0 and (_p > 0.2 or along > 82.0):
 		mode = Mode.FLY
 		altitude += 0.6
-		basis = (Basis(basis.x, deg_to_rad(9.0)) * basis).orthonormalized()
-		vel += Vector3.UP * 7.0
+		_p = 0.0 # S held along the runway starts to count from here
+		_calm = 0.0
+		_rise = 0.0
+		_rise_from = vel.y
+		vel.y += 3.5
 		events.append(&"takeoff")

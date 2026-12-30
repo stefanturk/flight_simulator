@@ -4,20 +4,20 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 
 | Key | Does |
 |---|---|
-| W / S | Nose down / nose up |
+| W / S | Nose down / nose up. It builds up while you hold it: about a second at low speed, much quicker when fast |
 | A / D | Turn left / right |
 | Up / Down | Faster / slower. Hold Up at full power for the afterburner, Down at zero power for the brakes |
 | Left / Right | Roll: tap for one roll, hold to keep rolling |
 | Space | Fire |
 | Shift | Homing missile. Point the white circle near an enemy, wait for LOCKED (about a second), then press Shift. Under water it is a torpedo |
 | Option | Guided bomb: it steers itself onto the marked tank, gun or boat below you. With water aboard and a fire near, it drops the water |
-| Command, or / | Flares, against missiles |
+| Command | Flares, against missiles |
 | Q | Next target (Tab too) |
 | E | Next weapon (G too) |
 | M | Map of the world you are on: arrows turn it, Enter sets a course. M again shows the galaxy: arrows look around it, W and S (or the wheel) move closer and farther, A and D or a click choose a world, Enter or a second click jumps there |
 | Delete, held for a second | Go back in time about 9 seconds. Your damage goes back to what it was, and anything you bought since is refunded |
 | Enter | Start over after a crash. Clears your stars, and costs a little (the screen says how much). Going back in time is always free |
-| Esc | Pause and show more keys: T time of day, H hide the display. Enter goes to the main screen |
+| Esc | Pause and show more keys: T time of day, H hide the display. Enter asks whether you want to go back to the main screen: Enter again goes, Esc stays |
 
 - **Stall:** too slow, or pulling too hard, and the wing lets go. Let go of S, add power, wait for speed.
 - **Land:** slow to about 300 km/h over flat, open ground and tap W to sink gently. The wheels come out by themselves and the bottom line talks you down. Up takes off. Stopped, let go of Down and press it again to back up; A and D turn.
@@ -62,7 +62,8 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Three weapons fly with you.** The others wait in town: stop in any town that sells to you and open the shelf *Your weapons*. The one you choose takes the place of the one you are using.
 - **Your plane:** put your own paint together for free on the shelf *Your plane*: pattern, three colours and finish. There are also 28 paints, 7 engine colours and 12 rare parts to find. Changing between the ones you own is free in any town.
 - **Repairs:** land in any town that is not your enemy (the green cross shows the nearest one). A full repair takes up to 20 seconds, and includes a new wing. Landing on open ground only patches you up to 60%. Nothing repairs you in the air, except the Mender ability.
-- **Parked, you are left alone** unless you shoot.
+- **Parked at a shop, time stands still:** no raids, no police, no noise. Repairs and refills go on.
+- **On a highway** cars stop behind you. One that is too close to stop gives your plane a shove.
 - **Lost wing:** the plane leans that way. Steer against it and land.
 - **Upgrades you can see:** a turret on your back that shoots close planes by itself (more barrels with each level), a force field, steering vanes, armour plates.
 - **More credits:** beating raid waves (20, 30, 40), settling a place (110, bosses 220), a whole world (250), secrets (150 to 200), all nine gates (150), and stunts: through arches, bones and between towers, under giant trees, very low, low and upside down. Stunts in a row multiply up to 5 times.
@@ -76,6 +77,8 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Strange plants:** every world but Home has two kinds of its own. The soft ones burst and fill your afterburner. The rest are solid, and so is coral.
 - **Capitals:** the biggest town of every world, with a palace and the longest runway. The map marks it.
 - **Twin cities:** two halves with water between them. Fly under the bridges, or bring them down.
+- **Towns all the way round:** most worlds have towns as far as the other side. The world map (M) shows them all.
+- **Balloons, airships, cars, flying cars, cable cars and liners** all blow up when hit. That is mayhem, so expect stars.
 - **Small worlds:** a few planets you can lap in a minute or two. One of them, Narmois, is a single city all the way round.
 - **Green cities:** on some worlds trees grow on every roof. And a few towns are stranger than that: read the notes on the star map.
 - **Skyways:** raised roads join the towns. Follow one to find the next town, fly under it, or land on it.

@@ -16,7 +16,6 @@ var clock := 0.0
 var dead := {} # cabin -> when it was hit
 var near := false
 var _mm := MultiMesh.new()
-var _hp := {}
 
 
 ## Finds the way down, then builds it. False if this mountain has no valley.
@@ -142,7 +141,6 @@ func update(dt: float) -> void:
 	for k in _mm.instance_count:
 		if dead.has(k) and (now < float(dead[k]) or now - float(dead[k]) > 40.0):
 			dead.erase(k)
-			_hp.erase(k)
 		var p := cabin(k)
 		var gone := now - float(dead[k]) if dead.has(k) else 0.0
 		if gone > 7.0:
@@ -163,15 +161,14 @@ func update(dt: float) -> void:
 func _hit(k: int) -> void:
 	dead[k] = player.war.clock
 	var at := transform * (cabin(k) - Vector3(0, HANG, 0))
-	player.war.fx.boom("pop", at, 1.8)
+	player.war.fx.boom("air", at, 0.8)
 	player.war.fx.heard.append(["burst", at, 1.0])
 	player.law.did(player, "cabin", func() -> void:
-		dead.erase(k)
-		_hp.erase(k), site)
+		dead.erase(k), site)
 
 
 ## Your shot from a to b.
-func struck(a: Vector3, b: Vector3, much: float) -> bool:
+func struck(a: Vector3, b: Vector3) -> bool:
 	if not near: return false
 	var back := transform.affine_inverse()
 	var p := back * a
@@ -180,8 +177,14 @@ func struck(a: Vector3, b: Vector3, much: float) -> bool:
 		if dead.has(k): continue
 		var c := cabin(k) - Vector3(0, HANG + 1.0, 0)
 		if c.distance_squared_to(q) > 6400.0 or Geometry3D.get_closest_point_to_segment(c, p, q).distance_to(c) > 3.2: continue
-		_hp[k] = float(_hp.get(k, 18.0)) - much
 		player.law.harm(player)
-		if _hp[k] <= 0.0: _hit(k)
+		_hit(k)
 		return true
 	return false
+
+
+## A bomb went off here.
+func blast(at: Vector3, wide: float) -> void:
+	if not near: return
+	var p := transform.affine_inverse() * at
+	for k in _mm.instance_count: if not dead.has(k) and cabin(k).distance_to(p) < wide * 0.7: _hit(k)

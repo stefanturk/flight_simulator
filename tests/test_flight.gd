@@ -114,7 +114,7 @@ func _init() -> void:
 	# agility: pulling and turning at an ordinary speed, without stalling
 	f = Flight.new(); f.pitch = 1.0; var way0 := f.vel.normalized(); var most_a := [0.0, false, 0.0]
 	fly(f, 2.0, func(x: Flight) -> void: most_a[0] = maxf(most_a[0], x.g_load); most_a[1] = most_a[1] or x.stalled)
-	ok(rad_to_deg(way0.angle_to(f.vel)) > 80.0 and not most_a[1], "S bends the path %.0f degrees in 2 s, %.1f g, no stall" % [rad_to_deg(way0.angle_to(f.vel)), most_a[0]])
+	ok(rad_to_deg(way0.angle_to(f.vel)) > 65.0 and not most_a[1], "S bends the path %.0f degrees in 2 s, %.1f g, no stall" % [rad_to_deg(way0.angle_to(f.vel)), most_a[0]])
 	f = Flight.new(); h0 = heading(f); f.turn = 1.0; fly(f, 4.0)
 	went = fposmod(heading(f) - h0, 360.0)
 	ok(went > 75.0 and went < 150.0 and absf(f.altitude - 1500.0) < 120.0, "D turns %.0f degrees in 4 s, height change %.0f m" % [went, f.altitude - 1500.0])
@@ -167,12 +167,28 @@ func _init() -> void:
 	# S and W do much the same whether you are slow or fast
 	var rates := []
 	for v: float in [65.0, 90.0, 130.0, 200.0, 300.0]:
-		f = Flight.new(); f.altitude = 2500.0; f.throttle = clampf(v / 300.0, 0.2, 1.0); f.vel = Vector3(0, 0, -v); f.pitch = 1.0
+		f = Flight.new(); f.altitude = 2500.0; f.throttle = clampf(v / 300.0, 0.2, 1.0); f.vel = Vector3(0, 0, -v); f.pitch = 1.0; f._p = 1.0
 		var nose := f.forward(); var hung := [false]
 		fly(f, 1.0, func(x: Flight) -> void: hung[0] = hung[0] or x.stalled)
 		rates.append(rad_to_deg(nose.angle_to(f.forward())))
 		ok(not hung[0], "S for a second at %.0f km/h: nose up %.0f degrees, path %.0f" % [v * 3.6, rates[-1], rad_to_deg(nose.angle_to(f.vel))])
 	ok(rates.max() < rates.min() * 2.2, "within %.1f times of each other" % (rates.max() / rates.min()))
+	# W and S have weight: a gentle start, full strength after about a second
+	for key: float in [1.0, -1.0]:
+		f = Flight.new(); f.altitude = 3000.0; f.vel = Vector3(0, 0, -100); f.pitch = key; var builds := []
+		for part in 5: fly(f, 0.25); builds.append(absf(f._p))
+		ok(builds[0] < 0.25 and builds[1] < 0.5 and builds[2] < 0.8 and builds[3] > 0.9, "%s builds up: %s" % ["S" if key > 0.0 else "W", str(builds.map(func(x: float) -> float: return snappedf(x, 0.01)))])
+		f.pitch = 0.0; fly(f, 0.3); ok(f._p == 0.0, "and lets go in a third of a second")
+		f = Flight.new(); f.altitude = 3000.0; f.throttle = 1.0; f.vel = Vector3(0, 0, -260); f.pitch = key; fly(f, 0.15); var early := absf(f._p); fly(f, 0.25)
+		ok(early < 0.6 and absf(f._p) > 0.95, "at speed it answers much sooner: %.2f, then %.2f" % [early, absf(f._p)])
+	# taking off with S held: no jump in where the nose points or how fast it turns
+	f = Flight.new(); f.ground = 0.0; f.water = -50.0; f.altitude = 1.0; f.mode = Flight.Mode.LANDED; f.vel = Vector3(0, 0, -50); f.faster = true; f.throttle = 1.0; f.pitch = 1.0
+	var jolt := [0.0, 0.0, f.forward(), 0.0, 0]
+	fly(f, 5.0, func(x: Flight) -> void:
+		x.pitch = 1.0 if x.forward().y < 0.35 else 0.0
+		var by: float = rad_to_deg((jolt[2] as Vector3).angle_to(x.forward())) * 60.0
+		jolt[0] = maxf(jolt[0], by); jolt[1] = maxf(jolt[1], absf(by - jolt[3])); jolt[3] = by; jolt[2] = x.forward())
+	ok(f.mode == Flight.Mode.FLY and f.altitude > 60.0 and f.events.count(&"takeoff") == 1 and jolt[1] < 12.0, "takeoff is smooth: turns at most %.0f degrees a second, biggest jolt %.1f, %.0f m up" % [jolt[0], jolt[1], f.altitude])
 	# a tapped roll always ends the right way up
 	for side: float in [-1.0, 1.0]:
 		for tilt: float in [180.0, 150.0, -150.0, 120.0, -120.0, 75.0, -75.0, 20.0]:

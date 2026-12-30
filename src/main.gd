@@ -242,6 +242,7 @@ func _find_place(kind: String) -> void:
 			for i in c.sites.size(): if c.sites[i].form == opts.form: opts["site"] = str(i)
 		if opts.has("site"): # begin beside a stronghold, for pictures and tests
 			var s: Campaign.Site = c.sites[int(opts.site)]
+			frame.go_to(s.dir)
 			var at := c.place(s)
 			frame.advance(at.x, at.z + float(opts.get("back", "1500")), 0.0)
 			at = c.place(s) # once more from close by, where the round ground no longer matters
@@ -510,6 +511,7 @@ func _find_place(kind: String) -> void:
 		if opts.has("erupt"): player.volcano.fury = 60.0
 	mark("sky life, wars")
 	if title: title.park(player.campaign)
+	elif player and player.campaign and Galaxy.keep and not opts.has("at") and not opts.has("site"): _over_a_city(player.campaign)
 	terrain.hold = false
 	sun_planet = frame.dir_to_planet(TidewaterSky.sun_direction_from_time(sky.time_of_day))
 	# measure the ground here before flying: the last answers were about other places
@@ -601,6 +603,21 @@ func _add_player() -> void:
 		win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 		win.content_scale_size = Vector2i(1920, 1080)
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if not opts.has("window") else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+## You arrive with a big city ahead of you: one of the three biggest, another one each time.
+func _over_a_city(c: Campaign) -> void:
+	var towns := c.sites.filter(func(s: Campaign.Site) -> bool: return s.kind == "base" and not s.form in ["sunken", "cave"])
+	if towns.is_empty(): return
+	towns.sort_custom(func(a: Campaign.Site, b: Campaign.Site) -> bool: return Layout.size(a) > Layout.size(b))
+	var luck := RandomNumberGenerator.new()
+	luck.randomize()
+	var s: Campaign.Site = towns[luck.randi() % mini(towns.size(), 3)]
+	var back := minf(Layout.bound(s) + (6000.0 if player.war.locals_hostile else 2600.0), frame.radius * 0.5) # out of reach of their guns, if they mind you
+	frame.go_to(s.dir)
+	frame.advance(0.0, back, 0.0)
+	player.flight.altitude = maxf(player.flight.altitude, s.height + 900.0)
+	print("  arriving at %s" % s.title)
 
 
 ## The main screen: your plane on the runway at Home, and what to do next.
@@ -979,7 +996,7 @@ func _crash_check() -> void:
 			if _crash_n == 290:
 				_key(KEY_ENTER, true); _key(KEY_ENTER, false)
 			if _crash_n == 320:
-				var good := f.mode == Flight.Mode.FLY and player.wreck == null and player.away() < 1.0
+				var good := f.mode == Flight.Mode.FLY and player.wreck == null and player.away() < 8.0 and player.hull == 100.0
 				print(("ok    " if good else "FAIL  ") + "started over at %.0f m" % f.altitude)
 				_keys_fail += 0 if good else 1
 				print("PASS crash" if _keys_fail == 0 else "FAIL crash")
@@ -1029,10 +1046,17 @@ func _menu_check() -> void:
 			_key(KEY_S, false)
 			tap.call(KEY_ESCAPE)
 			tap.call(KEY_ENTER)
+			await get_tree().create_timer(0.3).timeout # while paused no frames are counted
+			check.call(hud.asking and get_tree().paused, "paused, Enter asks first")
+			tap.call(KEY_ESCAPE)
+			await get_tree().create_timer(0.3).timeout
+			check.call(not hud.asking and hud.paused and get_tree().paused, "Esc goes back to the pause screen")
+			tap.call(KEY_ENTER)
+			tap.call(KEY_ENTER)
 			_menus = 0
 			get_tree().root.set_meta(&"menu_again", true)
 	if n == 10 and get_tree().root.has_meta(&"menu_again"): # back from the pause screen: now start over
-		check.call(title != null and not title.gone, "Esc, Enter goes back to the main screen")
+		check.call(title != null and not title.gone, "and Enter twice goes to the main screen")
 		title.asking = true
 		title.pick = 1
 		_menus = 1
@@ -1091,7 +1115,7 @@ func _site_won(s: Campaign.Site, friendly: bool, c: Campaign) -> void:
 		Powers.flagship = -1
 		Powers.flag_until = Powers.day + 3
 		player.earn(Powers.FLAG_PAY, "Dreadnought sunk")
-	if c.sites.all(func(x: Campaign.Site) -> bool: return x.visiting or x.state in ["won", "friend"]) and Galaxy.won_world(friendly):
+	if c.sites.all(func(x: Campaign.Site) -> bool: return x.visiting or x.remote or x.state in ["won", "friend"]) and Galaxy.won_world(friendly):
 		if friendly and joins == "": joins = Galaxy.new_pilot()
 		player.earn(250, "%s is yours" % star.title if not friendly else "%s is your friend" % star.title)
 		c.say("%s is %s.   Every shop here sells to you for less now%s" % [star.title, "your ally" if friendly else "conquered", ".      %s joins you" % joins if joins != "" else ""], 13.0)
@@ -1302,13 +1326,16 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if hud.map_open:
 		_map_key(k.physical_keycode)
 		return
-	match k.physical_keycode:
-		KEY_N when Net.ON: _net_key()
-		KEY_ENTER, KEY_KP_ENTER when get_tree().paused: # to the main screen; everything is saved already
-			if placing or Jump.now: return
-			Galaxy.save()
+	if hud.asking: # really to the main screen?
+		if k.physical_keycode == KEY_ESCAPE: hud.asking = false
+		elif k.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] and not placing and Jump.now == null:
+			Galaxy.save() # everything is saved already
 			if Galaxy.keep: Galaxy.start() # as the save has it: a plane from an unfinished heist goes back
 			_again()
+		return
+	match k.physical_keycode:
+		KEY_N when Net.ON: _net_key()
+		KEY_ENTER, KEY_KP_ENTER when get_tree().paused: hud.asking = true
 		KEY_M:
 			if placing or Jump.now: return
 			hud.map_open = true

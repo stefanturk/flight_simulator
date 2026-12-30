@@ -23,7 +23,7 @@ var _told := false
 
 
 static func wanted(star: Galaxy.Star) -> bool:
-	return star.radius > 30000.0 and not star.warden and (star.number == 0 or star.kind == "ember" or star.number % 4 == 1)
+	return star.radius > 23000.0 and not star.warden and (star.number == 0 or star.kind == "ember" or star.number % 4 == 1)
 
 
 ## Picks a place on land, far from every town, and tells the ground about it. Call before any ground is made.

@@ -41,6 +41,12 @@ class Boat:
 	var body: Orbital
 	var node: Node3D
 	var where := Transform3D.IDENTITY
+	var hp := BOAT_HP
+	var dead := -1.0
+	var puff := 0.0
+
+const BOAT_HP := 420.0 # the liners and freighters; the harbour stands
+const BOAT_BACK := 300.0
 
 var player: Player
 var war: War
@@ -82,7 +88,7 @@ func setup(p: Player) -> void:
 	frame = p.frame
 	war.orbit = self
 	var star := Galaxy.here
-	var towns := p.campaign.sites.filter(func(s: Campaign.Site) -> bool: return s.kind == "base" and s.form != "sunken")
+	var towns := p.campaign.sites.filter(func(s: Campaign.Site) -> bool: return s.kind == "base" and s.form != "sunken" and not s.remote)
 	if p.campaign.warden or towns.is_empty(): return
 	var k := AirEffect.scale_height(frame.radius) / 4619.0
 	var rng := RandomNumberGenerator.new()
@@ -506,7 +512,8 @@ func _mount() -> void:
 func update(dt: float) -> void:
 	for b in boats:
 		b.where = b.way.place(frame, war.clock)
-		b.node.visible = b.where.origin.length() < 60000.0
+		if b.dead >= 0.0: _breaking(b, dt)
+		b.node.visible = b.where.origin.length() < 60000.0 and (b.dead < 0.0 or war.clock - b.dead < 9.0)
 		b.node.transform = b.where
 		for x in b.body.pieces: if x.spin != 0.0: x.node.basis = x.home.basis * Basis(Vector3.BACK, war.clock * x.spin)
 	if harbour: _trade(dt)
@@ -514,7 +521,7 @@ func update(dt: float) -> void:
 	if player.flight.mode == Flight.Mode.WRECKED or player.rewinding > 0.0 or player.flight.altitude < 500.0: return
 	var me := war.me()
 	for b in boats:
-		if b.where.origin.distance_to(me) < b.body.reach + 20.0 and b.body.at(b.where, me, 2.5): player.flight.wreck("Hit the harbour" if b == harbour else "Hit a ship as long as a street")
+		if b.dead < 0.0 and b.where.origin.distance_to(me) < b.body.reach + 20.0 and b.body.at(b.where, me, 2.5): player.flight.wreck("Hit the harbour" if b == harbour else "Hit a ship as long as a street")
 	if body and body.at(where, me, 2.5): player.flight.wreck("Hit %s" % title)
 
 
@@ -688,20 +695,53 @@ func _trade(dt: float) -> void:
 func _all() -> Array:
 	var out := []
 	if body and _root.visible: out.append([body, where])
-	for b in boats: out.append([b.body, b.where])
+	for b in boats: if b.dead < 0.0: out.append([b.body, b.where])
 	return out
 
 
 ## A round of this team is here: did it hit something up here?
-func stops(b: Vector3, team := -1) -> bool:
+func stops(b: Vector3, team := -1, much := 0.0) -> bool:
 	if body and body.at(where, b): return true
 	for x in boats:
-		if x.where.origin.distance_to(b) < x.body.reach and x.body.at(x.where, b):
+		if x.dead < 0.0 and x.where.origin.distance_to(b) < x.body.reach and x.body.at(x.where, b):
 			if team == Unit.Team.YOU and absf(war.clock - _harmed) > 4.0:
 				_harmed = war.clock
 				player.law.harm(player)
+			if team == Unit.Team.YOU and x != harbour:
+				x.hp -= much
+				if x.hp <= 0.0: _lose(x, b)
 			return true
 	return false
+
+
+## A liner or freighter is shot to pieces.
+func _lose(x: Boat, at: Vector3) -> void:
+	x.dead = war.clock
+	x.puff = 0.0
+	war.fx.boom("huge", at, 0.9)
+	player.law.did(player, "liner", _mend.bind(x))
+
+
+func _mend(x: Boat) -> void:
+	x.dead = -1.0
+	x.hp = BOAT_HP
+
+
+## It rolls over and sinks out of its lane, burning from end to end, and then the rest goes.
+func _breaking(x: Boat, dt: float) -> void:
+	var t := war.clock - x.dead
+	if t < 0.0 or t > BOAT_BACK:
+		_mend(x)
+		return
+	if t > 9.0: return
+	x.where.origin -= x.where.basis.y * t * t * 5.0
+	x.where.basis = x.where.basis * Basis.from_euler(Vector3(-t * 0.035, 0, t * 0.05))
+	x.puff -= dt
+	if x.puff > 0.0 or dt <= 0.0: return
+	x.puff = 0.22 if t < 8.4 else 9.0
+	var long := x.body.reach
+	if t < 8.4: war.fx.boom("air", x.where * Vector3(randf_range(-0.08, 0.08) * long, randf_range(-0.05, 0.05) * long, randf_range(-0.8, 0.8) * long), randf_range(1.5, 3.2))
+	else: for i in 3: war.fx.boom("huge", x.where * Vector3(0, 0, (i - 1) * 0.55 * long), 1.0)
 
 
 func cut(a: Vector3, b: Vector3) -> bool:
@@ -709,6 +749,11 @@ func cut(a: Vector3, b: Vector3) -> bool:
 		var t: Transform3D = x[1]
 		if Blocks._close(a, b, t.origin, (x[0] as Orbital).reach) and (x[0] as Orbital).cut(t, a, b): return true
 	return false
+
+
+## Is there a ship within this far of a place?
+func fills(p: Vector3, room: float) -> bool:
+	return _all().any(func(x: Array) -> bool: return (x[1] as Transform3D).origin.distance_to(p) < (x[0] as Orbital).reach + room and (x[0] as Orbital).at(x[1], p, room) != null)
 
 
 ## Which way a plane should turn to stay clear, or zero.
@@ -727,6 +772,8 @@ func shove(p: Vector3, v: Vector3) -> Vector3:
 
 ## For pictures and tests: puts you at a place beside the giant (or the harbour), flying along with it.
 func bring(at: Vector3, speed := 130.0, to_harbour := false) -> void:
+	var under := frame.dir_to_planet(((harbour.way if to_harbour else ring).place(frame, war.clock).origin + Vector3(0, frame.radius, 0)).normalized())
+	frame.go_to([under.x, under.y, under.z])
 	for i in 5:
 		var t := (harbour.way if to_harbour else ring).place(frame, war.clock)
 		var w := t * at

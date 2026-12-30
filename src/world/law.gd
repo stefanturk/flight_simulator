@@ -3,9 +3,9 @@ extends RefCounted
 ## Mayhem is free fun: hurting anybody brings stars and the police, and only costs money if they catch you and you start over. The more you do, the more of them come.
 ## At war with that world the same things also pay. Going back in time takes it all back.
 
-const LOOT := {"person": 1, "car": 4, "truck": 9, "flyer": 5, "balloon": 8, "airship": 60, "train": 45, "building": 8, "bridge": 12, "cabin": 10, "police": 10}
-const SAY := {"person": "soldier", "car": "car", "truck": "truck", "flyer": "flying car", "balloon": "balloon", "airship": "cargo airship", "train": "train", "building": "building", "bridge": "sky bridge", "cabin": "cable car", "police": "police"}
-const HEAT := {"person": 0.12, "car": 0.3, "truck": 0.3, "flyer": 0.3, "balloon": 0.3, "airship": 1.2, "train": 1.2, "building": 0.6, "bridge": 0.6, "cabin": 0.3, "police": 0.45}
+const LOOT := {"person": 1, "car": 4, "truck": 9, "flyer": 5, "balloon": 8, "airship": 60, "liner": 120, "train": 45, "building": 8, "bridge": 12, "cabin": 10, "police": 10}
+const SAY := {"person": "soldier", "car": "car", "truck": "truck", "flyer": "flying car", "balloon": "balloon", "airship": "cargo airship", "liner": "cargo ship", "train": "train", "building": "building", "bridge": "sky bridge", "cabin": "cable car", "police": "police"}
+const HEAT := {"person": 0.12, "car": 0.3, "truck": 0.3, "flyer": 0.3, "balloon": 0.3, "airship": 1.2, "liner": 1.6, "train": 1.2, "building": 0.6, "bridge": 0.6, "cabin": 0.3, "police": 0.45}
 const PLANES := [0, 1, 2, 3, 4, 6] # by stars
 const GROUND := [0, 0, 1, 2, 3, 4] # tanks where there is land below you, boats where there is sea
 const MOST := 5.3

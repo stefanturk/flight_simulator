@@ -66,6 +66,18 @@ func _money() -> void:
 	p.flight.mode = Flight.Mode.WRECKED
 	p.start_over()
 	ok(Galaxy.salvage == 980 and p.flight.mode == Flight.Mode.FLY, "the tow truck takes 20")
+	# far from where you began, you start again near where you went down
+	var up0 := p.frame.up_dir()
+	p.frame.advance(0.0, -30000.0, 0.0)
+	p.flight.altitude = 700.0
+	p.flight.basis = Basis(Vector3.UP, 0.7) * Basis(Vector3.RIGHT, -1.2)
+	for i in 5: p._remember(0.06)
+	var fell := p.frame.up_dir()
+	p.flight.mode = Flight.Mode.WRECKED
+	p.start_over()
+	var gap := fell.angle_to(p.frame.up_dir()) * p.frame.radius
+	ok(gap > 1000.0 and gap < 3000.0 and up0.angle_to(p.frame.up_dir()) * p.frame.radius > 20000.0, "you start again %.0f m from where you went down" % gap)
+	ok(p.flight.mode == Flight.Mode.FLY and p.flight.altitude >= 900.0 and p.flight.basis.y.y > 0.99 and p.flight.vel.length() > 100.0 and p.hull == 100.0, "high, level and whole")
 	_thief(p)
 	await _smugglers(p, c)
 	print("PASS" if fails == 0 else "FAIL")
@@ -142,7 +154,11 @@ func _smugglers(p: Player, c: Campaign) -> void:
 		await m.setup(p)
 		ok(m.open() and m.height > 400.0, "%s, %d m up" % [m.site.title, int(m.height)])
 		var at := m.place()
-		p.frame.advance(at.x + 60.0, at.z, 0.0)
+		for i in 3: # closer each time, for the ground is round
+			at = m.place()
+			p.frame.advance(at.x + 60.0, at.z, 0.0)
+		for x_: Campaign.Site in p.campaign.sites: p.campaign._stand_down(x_)
+		print("ok    now: raid %s, %.0f m from it" % [p.campaign.raid() != null, m.place().distance_to(p.war.me())])
 		p.flight.mode = Flight.Mode.FLY
 		p.flight.altitude = m.height + 12.0
 		p.flight.vel = Vector3(0, 0, -20)

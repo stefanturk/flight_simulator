@@ -12,10 +12,10 @@ func _place(n: int, form: String, level: float) -> Array:
 	c.sites.clear()
 	c.forms = [form]
 	await c.find_sites()
-	w.append(c.sites[-1])
+	w.append(c.sites.filter(func(x: Campaign.Site) -> bool: return x.form == form)[0])
 	w[0].war.locals_hostile = false
-	_go(w[0], c, c.sites[-1], 0.0)
-	w[0].flight.altitude = c.sites[-1].height + 60.0
+	_go(w[0], c, c.sites.filter(func(x: Campaign.Site) -> bool: return x.form == form)[0], 0.0)
+	w[0].flight.altitude = c.sites.filter(func(x: Campaign.Site) -> bool: return x.form == form)[0].height + 60.0
 	c.update(0.0)
 	return w
 

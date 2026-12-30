@@ -24,6 +24,8 @@ class Link:
 	var world := {} # the points around you in world space, made new every frame
 	var ups := {}
 
+const LONGEST := 45000.0 # towns farther apart than this have no road between them
+
 var half := HALF
 var clear := CLEAR
 var slope := SLOPE
@@ -57,7 +59,7 @@ func setup(c: Campaign) -> void:
 					pair = [a, b]
 		towns.erase(pair[1])
 		linked.append(pair[1])
-		if best > 2500.0: await _lay(c, pair[0], pair[1], best)
+		if best > 2500.0 and best < LONGEST: await _lay(c, pair[0], pair[1], best)
 
 
 ## Where the road leaves a town: the end of a real street, on the side of the other town.

@@ -196,6 +196,9 @@ func _market(p: Player, s: Campaign.Site) -> void:
 	ok(with > 15, "%d worlds have a great market" % with)
 	var was := Galaxy.here
 	Galaxy.here = 18
+	_land(p, p.campaign, s)
+	for x: Campaign.Site in p.campaign.sites: p.campaign._stand_down(x)
+	s.state = "friend"
 	s.form = "cloud"
 	Galaxy.upgrades = {}
 	p.flight.faster = true

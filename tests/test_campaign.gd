@@ -10,7 +10,7 @@ func ok(c: bool, what: String) -> void:
 func _world(seed_: int, level: float, great := false, radius := 0.0) -> Array:
 	var p := Player.new()
 	p.frame = PlanetFrame.new()
-	if radius > 0.0: p.frame.radius = radius
+	p.frame.radius = radius if radius > 0.0 else 40000.0 # as big as worlds get
 	var land := W.FlatGround.new()
 	land.level = level
 	land.mountain_height = 2600.0
@@ -34,8 +34,8 @@ func _world(seed_: int, level: float, great := false, radius := 0.0) -> Array:
 	return [p, c, land]
 
 func _go(p: Player, c: Campaign, s: Campaign.Site, back: float) -> void:
-	var at := c.place(s)
-	p.frame.advance(at.x, at.z + back, 0.0)
+	p.frame.go_to(s.dir)
+	p.frame.advance(0.0, back, 0.0)
 	p.flight.vel = Vector3(0, 0, -130)
 	p.flight.mode = Flight.Mode.FLY
 	p.hull = 1e6

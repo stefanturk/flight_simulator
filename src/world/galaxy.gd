@@ -94,7 +94,7 @@ static func make() -> void:
 	stars[13].boss = true
 	stars[13].clue += ", and something enormous in the sky"
 	# great rings: one next to home, and a few more far apart
-	for s: Star in [stars[1]] + stars.filter(func(x: Star) -> bool: return x.number % 6 == 5 and x.radius > 30000.0 and not x.boss):
+	for s: Star in [stars[1]] + stars.filter(func(x: Star) -> bool: return x.number % 6 == 5 and x.radius > 23000.0 and not x.boss):
 		if s.halo: continue
 		s.halo = true
 		s.clue += ", a ring too big to be natural"
@@ -145,7 +145,7 @@ static func make() -> void:
 		s.sea_bias = 0.12
 		s.peaks = 1.3
 		s.clue = s.clue.replace(", a small moon", "") + ", an asteroid barely bigger than its towns"
-	for x: Array in [[15, 8000.0], [19, 12000.0], [8, 18000.0], [24, 20000.0]]: # and a few more small ones
+	for x: Array in [[15, 8000.0], [19, 9000.0], [8, 12000.0], [24, 16000.0]]: # and a few more small ones
 		stars[x[0]].radius = x[1]
 		stars[x[0]].clue += ", a small planet"
 	var all := stars[Metro.STAR] # one of the smallest is a single city
@@ -236,10 +236,11 @@ static func jump_range() -> int:
 
 static func _look(s: Star, rng: RandomNumberGenerator) -> void:
 	if s.number == 0:
+		s.radius = 40000.0
 		s.clue = "Green hills and warm seas"
 		return
 	s.kind = ["green", "amber", "teal", "violet", "pale", "ember", "ocean"][rng.randi() % 7]
-	s.radius = [10000.0, 40000.0, 70000.0, 100000.0, 100000.0][rng.randi() % 5]
+	s.radius = [10000.0, 24000.0, 32000.0, 40000.0, 40000.0][rng.randi() % 5]
 	s.clouds = rng.randf_range(0.30, 0.60)
 	s.hour = clampf(rng.randf_range(7.5, 17.4), 8.2, 16.7) # low sun is beautiful, no sun is only dark
 	s.peaks = rng.randf_range(0.7, 1.5)
