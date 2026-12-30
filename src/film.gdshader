@@ -8,6 +8,10 @@ uniform float rush = 0.0; // 0 to 1, how much the edges streak
 uniform float wet = 0.0;
 uniform vec4 waves[4]; // place, radius, strength
 uniform float aspect = 1.7778;
+uniform vec3 mood_shade = vec3(0.95, 1.0, 1.075); // every world has its own light, see mood() in film.gd
+uniform vec3 mood_light = vec3(1.035, 1.005, 0.955);
+uniform float mood_rich = 1.0;
+uniform float mood_curve = 0.30;
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -39,9 +43,9 @@ void fragment() {
 
 	// light: a gentle S curve, blue in the shade, warm in the light, and nothing burns out to flat white
 	float l = lum(col);
-	col = mix(col, col * col * (3.0 - 2.0 * col), 0.30);
-	col = mix(vec3(lum(col)), col, 1.10 - 0.10 * l);
-	col *= mix(vec3(0.95, 1.0, 1.075), vec3(1.035, 1.005, 0.955), smoothstep(0.12, 0.75, l));
+	col = mix(col, col * col * (3.0 - 2.0 * col), mood_curve);
+	col = mix(vec3(lum(col)), col, (1.10 - 0.10 * l) * mood_rich);
+	col *= mix(mood_shade, mood_light, smoothstep(0.12, 0.75, l));
 	col += vec3(0.0, 0.004, 0.011) * (1.0 - smoothstep(0.0, 0.25, l));
 	col = min(col, vec3(0.80) + 0.19 * (1.0 - exp(-max(col - 0.80, 0.0) * 5.3)));
 

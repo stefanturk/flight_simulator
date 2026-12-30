@@ -111,6 +111,8 @@ func _ready() -> void:
 		film = Film.new()
 		add_child(film)
 		Film.glow(sky._get_environment())
+		if not opts.has("nomood"): film.mood(star.kind)
+		if not opts.has("nocorners"): Film.corners(sky._get_environment())
 	var sl := sky._get_light()
 	sl.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sl.directional_shadow_max_distance = float(opts.get("shadow", "7000"))
@@ -514,6 +516,7 @@ func _find_place(kind: String) -> void:
 	elif player and player.campaign and Galaxy.keep and not opts.has("at") and not opts.has("site"): _over_a_city(player.campaign)
 	terrain.hold = false
 	sun_planet = frame.dir_to_planet(TidewaterSky.sun_direction_from_time(sky.time_of_day))
+	if not opts.has("noheavens"): _fill_sky()
 	# measure the ground here before flying: the last answers were about other places
 	while terrain._probe_busy:
 		await get_tree().process_frame
@@ -618,6 +621,31 @@ func _over_a_city(c: Campaign) -> void:
 	frame.advance(0.0, back, 0.0)
 	player.flight.altitude = maxf(player.flight.altitude, s.height + 900.0)
 	print("  arriving at %s" % s.title)
+
+
+var heavens: Heavens
+var _lights := 0.0 # how strong the northern lights are on the night side
+const GAS := [["3f62d8", "c8436a"], ["2aa7b8", "7a3fd0"], ["d8742c", "7a2f9c"], ["48b86a", "2f58c8"], ["c23f8f", "e0a040"], ["6a4fe0", "38c0d0"], ["d04a38", "e0b060"]]
+
+## Neighbour worlds, coloured gas, and lights in the night: a sky of its own for every world.
+func _fill_sky() -> void:
+	heavens = Heavens.new()
+	add_child(heavens)
+	heavens.setup(star, frame, TidewaterSky.sun_direction_from_time(sky.time_of_day))
+	var m: ShaderMaterial = sky._sky_material
+	if m == null: return
+	var g: Array = GAS[(star.number * 3 + 1) % GAS.size()]
+	m.set_shader_parameter(&"gas_a", Color(String(g[0])))
+	m.set_shader_parameter(&"gas_b", Color(String(g[1])))
+	m.set_shader_parameter(&"gas_seed", star.number * 2.37)
+	m.set_shader_parameter(&"gas_amount", 1.5 if star.number == Galaxy.SECRET else 0.5 + 0.2 * Routes.ring(star.number))
+	if star.number % 3 != 1: _lights = 1.0
+	if star.kind in ["violet", "ember"]:
+		m.set_shader_parameter(&"aurora_low", Color("ff4a6a"))
+		m.set_shader_parameter(&"aurora_high", Color("7a3aff"))
+	elif star.kind in ["amber", "ocean"]:
+		m.set_shader_parameter(&"aurora_low", Color("30e0d0"))
+		m.set_shader_parameter(&"aurora_high", Color("3a5aff"))
 
 
 ## The main screen: your plane on the runway at Home, and what to do next.
@@ -1468,6 +1496,12 @@ func _process(delta: float) -> void:
 	env.ambient_light_energy = 1.0
 	if sky._sky_material:
 		sky._sky_material.set_shader_parameter(&"star_basis", frame.basis().transposed())
+		var dark := smoothstep(-0.04, -0.20, sun.y)
+		sky._sky_material.set_shader_parameter(&"aurora", _lights * dark)
+		sky._sky_material.set_shader_parameter(&"falling", dark)
+	if heavens:
+		heavens.visible = not (hud and hud.map_world)
+		heavens.step(sun, _sunny, cam.global_position)
 	if player == null and not placing:
 		terrain.request_probes(PackedVector3Array([frame.up_dir()]))
 	if _cover and not placing:

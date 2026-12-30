@@ -23,6 +23,7 @@ var _mesh := ImmediateMesh.new()
 var _lights: Array[OmniLight3D] = []
 var _light_n := 0
 var shake := 0.0 # how hard the last blasts shook you, read by the camera
+var burns: Array = [] # [place, size], what burnt the ground, read by scorch.gd
 var bangs: Array = [] # [place, size], read by the film for its shock waves
 var _balls: Array[MeshInstance3D] = []
 var _ball: Array = [] # for each ball: [age, life, size at the end, drift, delay], or empty
@@ -189,6 +190,7 @@ func boom(kind: String, at: Vector3, size := 1.0, turn := 0.0) -> void:
 		"ground": fireball(at + Vector3.UP * 2.0 * size, 11.0 * size, 5, 0.9, 3.0, 9.0)
 		"huge": fireball(at, 85.0 * size, 4, 1.0, 4.5, 8.0)
 		"pop": fireball(at, 6.0 * size, 2, 1.0, 1.3)
+	if kind == "ground" and burns.size() < 24: burns.append([at, size])
 	if kind in ["air", "ground", "huge", "pop"]:
 		var hard: float = size * {"huge": 6.0, "pop": 0.3}.get(kind, 1.0)
 		shake = maxf(shake, minf(hard * 90.0 / maxf(at.distance_to(ear), 25.0), 1.6))

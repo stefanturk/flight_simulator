@@ -34,6 +34,7 @@ signal killed(u: Unit, by_you: bool)
 var player: Player
 var frame: PlanetFrame
 var fx := Fx.new()
+var scorch := Scorch.new()
 var bombs := Bombs.new()
 var by_gun := false # this hit came from your own turret
 var _gun_wait := 0.0
@@ -120,6 +121,7 @@ var blocks := Blocks.new(self)
 func _ready() -> void:
 	frame = player.frame
 	add_child(fx)
+	add_child(scorch)
 	bombs.war = self
 	add_child(bombs)
 	var box := BoxMesh.new()
@@ -350,6 +352,9 @@ func rest(dt: float, moved: Vector3) -> void:
 	locking = 0.0
 	_reload(dt)
 	fx.update(dt, moved, player.cam.position)
+	for x: Array in fx.burns: scorch.add(frame, x[0], x[1], clock)
+	fx.burns.clear()
+	scorch.update(frame, clock)
 
 
 ## Whatever was on its way to you has lost you, and nobody shoots again at once.
@@ -422,6 +427,9 @@ func step(dt: float, moved: Vector3) -> void:
 	_bump(dt)
 	fx.pyres(units.filter(func(u: Unit) -> bool: return u.alive and u.falling >= 0.0 and u.spec.move == "air" and u.pos.length() < 5000.0).map(func(u: Unit) -> Array: return [u.pos, u.vel.normalized(), 1.0 if u.kind == "fighter" else 1.8]))
 	fx.update(dt, moved, player.cam.position)
+	for x: Array in fx.burns: scorch.add(frame, x[0], x[1], clock)
+	fx.burns.clear()
+	scorch.update(frame, clock)
 	# forget the long dead
 	for i in range(units.size() - 1, -1, -1):
 		var u := units[i]

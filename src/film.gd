@@ -17,6 +17,33 @@ func _ready() -> void:
 	add_child(r)
 
 
+const MOODS := { # shade, light, how rich, how hard
+	"green": [Vector3(0.95, 1.0, 1.075), Vector3(1.035, 1.005, 0.955), 1.0, 0.30],
+	"amber": [Vector3(0.96, 1.0, 1.05), Vector3(1.075, 1.0, 0.90), 1.02, 0.36],
+	"teal": [Vector3(0.90, 1.02, 1.08), Vector3(1.03, 1.01, 0.93), 1.05, 0.28],
+	"violet": [Vector3(0.99, 0.95, 1.12), Vector3(1.05, 0.985, 0.97), 1.04, 0.28],
+	"pale": [Vector3(0.95, 1.0, 1.07), Vector3(1.02, 1.01, 0.985), 0.86, 0.46],
+	"ember": [Vector3(0.93, 0.98, 1.10), Vector3(1.09, 0.985, 0.90), 1.06, 0.38],
+	"ocean": [Vector3(0.92, 1.01, 1.09), Vector3(1.03, 1.01, 0.96), 1.08, 0.26],
+	"quiet": [Vector3(0.96, 0.95, 1.10), Vector3(1.01, 0.99, 1.0), 0.76, 0.44]}
+
+## The colours of this world: what the shade leans to, what the light leans to.
+func mood(kind: String) -> void:
+	var m: Array = MOODS.get(kind, MOODS.green)
+	for i in 4: _m.set_shader_parameter([&"mood_shade", &"mood_light", &"mood_rich", &"mood_curve"][i], m[i])
+
+
+## Soft shade where things meet: walls and ground, rocks, trees, the wings and the hull.
+static func corners(env: Environment) -> void:
+	env.ssao_enabled = true
+	env.ssao_radius = 3.0
+	env.ssao_intensity = 2.2
+	env.ssao_power = 1.4
+	env.ssao_detail = 0.4
+	env.ssao_light_affect = 0.12
+	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_LOW, true, 0.5, 2, 350.0, 1400.0)
+
+
 ## Bright things bleed light. Set once on the world's environment.
 static func glow(env: Environment) -> void:
 	env.glow_enabled = true
