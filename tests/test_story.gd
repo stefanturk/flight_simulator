@@ -258,6 +258,28 @@ func _initialize() -> void:
 	var guns := Galaxy.plans.size()
 	_tick(45.0)
 	_over(7)
-	ok(Story.over() and Story.star() == -1 and Galaxy.plans.size() == guns + 1, "the story is over, and you got the drawings of %s" % Galaxy.plans[-1].gear.name)
+	ok(Story.number() == 8 and Galaxy.plans.size() == guns + 1, "you got the drawings of %s, and something has answered" % Galaxy.plans[-1].gear.name)
+	# ---- 11: the thing in the core (9 and 10 are in test_missions)
+	await _start(10)
+	_at(Vector3.ZERO, 1500.0)
+	_tick(0.2)
+	ok(st.act.stage == 1, "with the great ship gone the ground begins to move")
+	_tick(10.0)
+	ok(st.act.stage == 2 and p.war.warden == st.act.it and st.act.it.unbroken() == 6, "it wakes, with six seals")
+	ok(st.act.pals.size() == 6, "and everybody came: %d" % st.act.pals.size())
+	for n in 6:
+		for u: Unit in st.act.it.seals:
+			if st.act.up(u):
+				_kill(u)
+				break
+		_tick(0.3)
+	ok(st.act.it.unbroken() == 0, "the eye is open: %s" % st.act.line())
+	for i in 40:
+		if st.act == null or st.act.it == null or st.act.it.fade >= 0.0: break
+		p.war.hurt_unit(st.act.it.eye, 100.0, Unit.Team.YOU)
+		_tick(0.5)
+	_tick(30.0)
+	_over(10)
+	ok(Story.over() and Story.star() == -1, "and that is the end of the story")
 	print("PASS" if fails == 0 else "FAIL  %d" % fails)
 	quit(fails)

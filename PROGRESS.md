@@ -187,7 +187,7 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - shop.gd: `price()` with `STEEP`, `native()` and `made_at()` (which world makes what), `taught()` (abilities), `season()` (stock changes every 1800 s of `Galaxy.played`, each town at its own moment).
 - `player.toll()` is the price of starting over, `law.caught` the stars at the moment of the crash. `start_over()` also clears the undo lists of the shop and the thieves, so a later rewind cannot refund.
 - thieves.gd, smugglers.gd, goods.gd, trinkets.gd. SPOILERS: Stefan finds the goods himself.
-- Pictures: `smugglers=ship|market` begins beside them, `thief=1` brings a thief at once, `goods=gnome,moustache` puts goods on.
+- Pictures: `smugglers=ship|market` begins beside them, `thief=1` brings a thief at once, `goods=idol,mask` puts goods on.
 - Installing the version of that evening: one hidden start crashed in the engine's drawing step and the next hung until its time limit, both with empty logs. Six starts afterwards were fine. Cause unknown.
 
 ## Solid things and the robot player (2026-12-29, late)
@@ -196,3 +196,12 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - `War._bump()`: flying into other machines. Bombs measure the ground below themselves (`Bomb.ask`).
 - Bug found by the robot: `_read_ground()` skipped an answer equal to the last one. On the city planet, which is level, no enemy ever got its ground height or could be locked. `terrain.answers` counts the answers now.
 - `fly=play` + `watch=war`: see README. Oddities noted in the second after a crash come from going back in time, before new heights arrive.
+
+## The galaxy, missions and the tone (2026-12-29)
+- Tone: ruins, alien ships, technology. No gags. relic.gd builds dead ships and rings of old metal (relic.gdshader).
+- routes.gd: `SPOTS` (ring, angle, distance, height) and `LANES` place the worlds, `WAYS` says what opens each. `Routes.grade()` (1 to 4) sets how hard and how well paid a world is. With `Galaxy.keep` false everything is open.
+- missions.gd: `LIST` of missions, `Missions.tale` is what is saved. errand.gd does one step: douse, pick, drop, scan, dive, down, giant, steal, race, storm, high, guard. The story acts echo and seal use the same steps (act_steps.gd). On hostile worlds the character calls you, because you cannot land there.
+- star_map.gd is a 3D scene in its own SubViewport; hud.gd `_map()` writes the labels over it. The world behind it is not drawn while it is open.
+- A lambda in GDScript copies local numbers. Counting inside one needs an array.
+- Something overridden that contains `await` cannot be called without it: start it in a function of its own (act_steps.gd `_start`).
+- Pictures: `stars=1 pick=N turn= tilt= zoom= career=16,9`, `mission=<id> step=N near=<metres>`, `act=0..10`, `meet=odd|ring|drowned|visitor|gold`.

@@ -1,9 +1,9 @@
 class_name Thieves
 extends Node3D
-## Now and then somebody comes for your wallet. They hook a ray onto you and reel the money in; shoot them, or get out of its reach.
+## Now and then somebody comes for your money. They hook a ray onto you and reel the money in; shoot them, or get out of its reach.
 ## Whoever gets away keeps it, and brings it along the next time, so it can always be won back.
 
-const WHO := [["Sticky Pete", "\"Hold still, this will not hurt.  Your wallet might\""], ["Auntie Grabby", "\"Come here, dear.  Let me hold that for you\""], ["The Magpie", "\"Ooh.  Shiny\""], ["Honest Bob", "\"Free inspection of your savings!\""], ["Lady Pockets", "\"Nothing personal.  Well.  Personal savings\""]]
+const WHO := [["Pale Pete", "\"Hold still.  This only hurts your account\""], ["Mother Hook", "\"You carry too much.  Let me help\""], ["The Magpie", "\"I saw it shine from orbit\""], ["Low Tide", "\"Customs inspection.  Unofficial\""], ["Lady Null", "\"Nothing personal.  I never even learned your name\""]]
 const REACH := 700.0
 const TIME := 15.0 # seconds on the hook until they have it
 const LEAST := 60 # below this you are not worth robbing

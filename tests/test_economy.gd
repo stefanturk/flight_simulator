@@ -43,10 +43,10 @@ func _money() -> void:
 	ok(int(Shop.stock(s).filter(func(o: Dictionary) -> bool: return o.what == "part")[0].cost) < int(Style.PARTS[Style.part_of(18)].cost), "a friendly world sells for less")
 	Galaxy.done = {}
 	Galaxy.upgrades = {}
-	Galaxy.learn({"gear": Gear.FOUND.disco.duplicate(), "cost": 340})
+	Galaxy.learn({"gear": Gear.FOUND.orb.duplicate(), "cost": 340})
 	Galaxy.learn({"plane": "wasp", "cost": 450})
 	var stock := Shop.stock(s)
-	ok(stock.any(func(o: Dictionary) -> bool: return o.name == "Disco Ray") and stock.any(func(o: Dictionary) -> bool: return o.what == "hull"), "blueprints are for sale in great markets")
+	ok(stock.any(func(o: Dictionary) -> bool: return o.name == "Spectrum Ray") and stock.any(func(o: Dictionary) -> bool: return o.what == "hull"), "blueprints are for sale in great markets")
 	s.form = ""
 	Galaxy.here = 0
 	# starting over
@@ -99,7 +99,7 @@ func _thief(p: Player) -> void:
 		t.unit.unseen = 0.0
 		p.war.clock += 0.1
 		t.update(0.1)
-	ok(Galaxy.salvage == 900 and int(Thieves.purse["Honest Bob"]) == 100 and t.unit.leaving, "then a tenth is gone, and so is Bob")
+	ok(Galaxy.salvage == 900 and int(Thieves.purse["Low Tide"]) == 100 and t.unit.leaving, "then a tenth is gone, and so is Bob")
 	p.war.clock = before
 	t.update(0.0)
 	ok(Galaxy.salvage == 1000 and Thieves.purse.is_empty() and not t.unit.leaving, "going back in time undoes it")
@@ -181,10 +181,10 @@ func _smugglers(p: Player, c: Campaign) -> void:
 	Galaxy.egg = 0.0
 	Galaxy.played = Trinkets.HATCH - 5.0
 	x.update(0.02)
-	ok(x.pip == null, "the egg is still an egg")
+	ok(x.pip == null, "the pod is still closed")
 	Galaxy.played += 10.0
 	for i in 120: x.update(0.02)
-	ok(x.pip != null and x._pip_at.length() < 20.0 and x._worn.size() == 2, "something hatched, and stays close: %.0f m" % x._pip_at.length())
+	ok(x.pip != null and x._pip_at.length() < 20.0 and x._worn.size() == 2, "something came out, and stays close: %.0f m" % x._pip_at.length())
 	x.fell(p.war.me())
 	Galaxy.goods = []
 	x.update(0.02)

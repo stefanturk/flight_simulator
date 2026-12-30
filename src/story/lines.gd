@@ -41,6 +41,19 @@ static func open(id: String) -> Array:
 			["sand", "It must breathe out between shots. Break the three coolers on its back, and the barrel stays open. Then fly up inside it."]] + _by_ally(
 			[["sunny", "Every smuggler who owes me a favour is on the way. That is a lot of smugglers."]],
 			[["brakk", "The Pact is coming. All of it. For once, on the right side."]])
+		"echo": return [
+			["sand", "I have been lying awake. I designed the barrel, the coolers, the ribs. I never designed the heart. They brought it to me in a box."],
+			["noor", "And I know the writing on that box. Noor, by the way. I read stones. They dug it up on Xenokaos."],
+			["sand", "Will you take one more flight for me? I need to know what I switched on."]]
+		"seal": return [
+			["noor", "The pieces were locked away from each other so that nobody could put them together. The last lock is under this ocean."],
+			["oren", "This is Oren. Yes, I walked away from the storm. Listen, all of you. The raiders have a ship in the core. They were never raiders. They are its servants, and they are nearly done."],
+			["sand", "If they get in first, it wakes on their terms. If we get in first..."],
+			["noor", "Then at least there is somebody there to say no."]]
+		"sleeper": return [
+			["noor", "This is it. The oldest place there is. Every lane in the galaxy was built to lead away from here."],
+			["brakk", "The Pact is with you."], ["sunny", "The Sails, too. Do not look so surprised, General."],
+			["tam", "And one old man with a radio. Go on, pilot. Finish it."]]
 	return []
 
 
@@ -77,5 +90,20 @@ static func close(id: String) -> Array:
 			["sand", "I am going to build bridges from now on. Only bridges."]] + _by_ally(
 			[["sunny", "Best worst idea we ever had. Look in your hold, I left you something."]],
 			[["brakk", "The Pact does not give medals to hired guns. So I am giving you a gun."]]) + [
-			["tam", "The kettle's on, pilot. Go wherever you like. But come home sometimes."]]
+			["tam", "The kettle's on, pilot. Go wherever you like. But come home sometimes."],
+			["sand", "Pilot? When the heart broke, something answered it. From very far away. From the core."]]
+		"echo": return [
+			["noor", "The builders did not vanish. They fought something, and they won, and then they ran and closed the doors behind them."],
+			["sand", "And the Concord opened one, to have a bigger gun."],
+			["noor", "The next piece is on Quithesk. All ocean. Beside the core. I will meet you there."]]
+		"seal": return [
+			["noor", "A new light on the star map, right in the middle. It has not been there since before we had stars to count."],
+			["oren", "I sent people to die for a machine that I did not understand. I cannot ask you to forgive that. I can only tell you that their great ship is weakest from behind."],
+			["tam", "Get everything you can buy, pilot. Then go."]]
+		"sleeper": return [
+			["noor", "It is quiet. Not asleep. Quiet."],
+			["sand", "All that light, and it only ever wanted to be put back together. We should have asked it why."],
+			["brakk", "We should have shot it sooner. But well flown."],
+			["sunny", "They are singing your name in ports I am not even allowed into."],
+			["tam", "The kettle has been on for nine hours, pilot. Come home."]]
 	return []

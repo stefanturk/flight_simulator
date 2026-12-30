@@ -658,7 +658,7 @@ func _wake(s: Site) -> void:
 		var mine := team == Unit.Team.LOCALS
 		var u := war.add(kind, team, _spot(s, x, z, up), Vector3(randf() - 0.5, 0, randf() - 0.5), paint if mine else RAIDER, accent if mine else RAIDER_GLOW)
 		u.site = s
-		u.level = 1 + rank
+		u.level = 1 + (rank if Routes.grade() == 1 else rank / 2 + Routes.grade() - 1)
 		(s.guards if mine else s.raiders).append(u)
 		return u
 	match s.kind:
@@ -741,6 +741,7 @@ func trouble(but := "") -> String:
 	if but != "thief" and p.thieves and p.thieves.here(): return "thief"
 	if but != "gold" and p.surprises and is_instance_valid(p.surprises.gold): return "gold"
 	if but != "story" and p.story and p.story.busy(): return "story"
+	if but != "story" and p.missions and p.missions.busy(): return "story"
 	if but != "orbit" and p.orbit and p.orbit.fighting(): return "orbit"
 	if but != "siege":
 		var robbing: bool = p.jobs != null and p.jobs.heist != null
@@ -764,7 +765,7 @@ func hush() -> void:
 func _pay_wave(s: Site, n: int) -> void:
 	if s.paid >= n or _copying: return
 	s.paid = n
-	player.earn(10 + 10 * n, "Wave %d beaten" % n)
+	player.earn((10 + 10 * n) * (1 + Routes.grade()) / 2, "Wave %d beaten" % n)
 
 
 var _copying := false
@@ -779,7 +780,7 @@ func _raid(s: Site) -> void:
 	s.wave += 1
 	s.next_wave = BREATH * (1.6 if _crippled("dish") else 1.0)
 	if s.wave > 1: _pay_wave(s, s.wave - 1)
-	var many := maxi(mini(1 + s.wave + rank / 2, 5) - int(_crippled("depot")), 1)
+	var many := maxi(mini(1 + s.wave + rank / 2 + Routes.grade() / 3, 4 + Routes.grade()) - int(_crippled("depot")), 1)
 	var from := Vector3(0, 0, -3000).rotated(Vector3.UP, (s.wave - 1) * 2.1)
 	var across := from.cross(Vector3.UP).normalized()
 	for i in many:

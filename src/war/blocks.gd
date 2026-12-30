@@ -52,7 +52,7 @@ func gather() -> void:
 		for i in range(1, p.cable.tops.size() - 1):
 			var top: Vector3 = p.cable.tops[i]
 			_add(t.basis, t.origin, 6000.0, me, _pole.bind(Vector3(top.x, -200.0, top.z), top, 2.6))
-	if p.oddity and p.oddity.kind != "banana": _add(b, p.frame.to_world(p.oddity.at[0], p.oddity.at[1], p.oddity.at[2]), Oddity.BALL, me, func(_a: Vector3, _b: Vector3) -> bool: return true)
+	if p.oddity and p.oddity.kind == "orb": _add(b, p.frame.to_world(p.oddity.at[0], p.oddity.at[1], p.oddity.at[2]), Oddity.BALL, me, func(_a: Vector3, _b: Vector3) -> bool: return true)
 
 
 func _add(turn: Basis, at: Vector3, reach: float, me: Vector3, stops_: Callable) -> void:

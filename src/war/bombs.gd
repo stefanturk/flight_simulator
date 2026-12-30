@@ -20,9 +20,9 @@ var left := float(War.carry("bomb"))
 var falling: Array[Bomb] = []
 var aim: Unit # what the next one would go for
 var spot := Vector3.INF # where the next one would come down
-var ducks := false
+var rifts := false
 var _mesh: ArrayMesh
-var _duck: ArrayMesh
+var _rift: ArrayMesh
 var _side := 1.0
 
 
@@ -81,28 +81,30 @@ func drop() -> void:
 	b.vel = f.vel - f.basis.y * 4.0
 	b.goal = aim
 	b.node = MeshInstance3D.new()
-	(b.node as MeshInstance3D).mesh = _toy() if ducks else _mesh
+	(b.node as MeshInstance3D).mesh = _strange() if rifts else _mesh
 	add_child(b.node)
 	falling.append(b)
-	war.fx.heard.append(["quack" if ducks else "bomb_fall", b.pos, 0.8])
+	war.fx.heard.append(["echo" if rifts else "bomb_fall", b.pos, 0.8])
 
 
-func _toy() -> ArrayMesh:
-	if _duck: return _duck
+func _strange() -> ArrayMesh: # a black ball in a ring of violet light
+	if _rift: return _rift
 	var ball := SphereMesh.new()
-	ball.radius = 1.0
-	ball.height = 2.0
-	ball.radial_segments = 20
-	ball.rings = 10
-	for x: Array in [[Color(1.0, 0.72, 0.03), [[Vector3.ZERO, Vector3(1.0, 0.75, 1.35)], [Vector3(0, 0.5, 1.15), Vector3(0.42, 0.4, 0.5)], [Vector3(0, 1.15, -0.8), Vector3.ONE * 0.65]]], [Color(1.0, 0.25, 0.02), [[Vector3(0, 1.05, -1.45), Vector3(0.38, 0.1, 0.34)]]], [Color(0.01, 0.01, 0.01), [[Vector3(0.35, 1.35, -1.31), Vector3.ONE * 0.12], [Vector3(-0.35, 1.35, -1.31), Vector3.ONE * 0.12]]]]:
+	ball.radius = 0.9
+	ball.height = 1.8
+	var ring := TorusMesh.new()
+	ring.inner_radius = 1.25
+	ring.outer_radius = 1.5
+	for x: Array in [[ball, Color(0.01, 0.01, 0.015), 0.0], [ring, Color(0.6, 0.3, 1.0), 5.0]]:
 		var st := SurfaceTool.new()
-		for q: Array in x[1]: st.append_from(ball, 0, Transform3D(Basis.from_scale(q[1]), q[0]))
-		_duck = st.commit(_duck) if _duck else st.commit()
+		st.append_from(x[0], 0, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3.ZERO))
+		_rift = st.commit(_rift) if _rift else st.commit()
 		var m := StandardMaterial3D.new()
-		m.albedo_color = x[0]
-		m.roughness = 0.35
-		_duck.surface_set_material(_duck.get_surface_count() - 1, m)
-	return _duck
+		m.albedo_color = (x[1] as Color) * maxf(x[2], 1.0)
+		m.roughness = 0.08
+		if x[2] > 0.0: m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_rift.surface_set_material(_rift.get_surface_count() - 1, m)
+	return _rift
 
 
 func clear() -> void:
@@ -151,7 +153,7 @@ func _burst(b: Bomb) -> void:
 		war.fx.rubble(b.pos, 1.6)
 		war.fx.blaze(b.pos, 20.0, 1.3)
 	war.fx.heard.append(["bomb", b.pos, 2.5])
-	if ducks: war.fx.heard.append(["quack", b.pos, 3.0])
+	if rifts: war.fx.heard.append(["choir", b.pos, 3.0])
 	war.take_side(b.pos, WIDE, b.goal)
 	war.fx.shake = maxf(war.fx.shake, 0.7 * clampf(1.0 - b.pos.distance_to(war.me()) / 700.0, 0.0, 1.0))
 	for u in war.units.duplicate():

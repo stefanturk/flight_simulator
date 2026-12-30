@@ -14,7 +14,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 | Command, or / | Flares, against missiles |
 | Q | Next target (Tab too) |
 | E | Next weapon (G too) |
-| M | Map of the world you are on: arrows turn it, Enter sets a course. M again shows the stars: arrows choose, Enter jumps |
+| M | Map of the world you are on: arrows turn it, Enter sets a course. M again shows the galaxy: arrows look around it, W and S (or the wheel) move closer and farther, A and D or a click choose a world, Enter or a second click jumps there |
 | Delete, held for a second | Go back in time about 9 seconds. Your damage goes back to what it was, and anything you bought since is refunded |
 | Enter | Start over after a crash. Clears your stars, and costs a little (the screen says how much). Going back in time is always free |
 | Esc | Pause and show more keys: T time of day, H hide the display. Enter goes to the main screen |
@@ -29,18 +29,21 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Friend:** raiders attack towns when you come close. Shoot the raiders down, then land on the runway.
 - **Conquer:** shoot the locals and the whole world turns on you. Destroy the defenses, then land. Fleets and sky patrols need no landing.
 - Each stronghold you settle pays. Settle all of them on a world and every shop there sells to you for less.
-- **M** opens the star map: 28 worlds, each with its own sky, plants, and landmarks. Progress saves by itself.
+- **M** opens the star map, a galaxy you can look around in: 28 worlds, each with its own sky, plants, and landmarks. Progress saves by itself.
+- **Opening the galaxy:** Home and five worlds are open from the start. Every other world has its own way in: a mission for somebody, making friends of a world, winning battles, clearing outposts, breaking something in orbit, or simply paying. Choose a locked world on the map to read how. The nearer the core, the stronger the enemies, the bigger the bosses and the better the pay.
+- **People with missions:** nine characters look for a pilot on different worlds. Land in any town and look at the job board, or listen to the radio. Put out fires, carry people, read old stones, dive, race, steal, escort, chase storms, hunt. The more you do for someone, the more they trust you with: lanes, drawings, dealers. Some jobs need the trust of two people. One mission at a time, and none can be lost.
 - **Wingmen:** making friends can bring pilots along, up to three. They get better with every enemy they shoot down.
 - **The great ship:** the world farthest from home has one. Shoot out its four generators, fly in through the bow, destroy the core, and get out before it blows.
 - **Diving:** point the nose where you are going, or hold W near the surface, and you go in. Shallow and level you skip like a stone. A belly-flop hurts; only a huge one, or more than 1,500 km/h, breaks the plane.
 - **Leviathans:** three worlds have a serpent half a kilometre long that leaps out of the sea. Burst the six glowing sacs on its back, in the air or under water. Keep moving when it spits.
+- **In orbit:** giant ships and harbours circle some worlds above the clouds. The harbours trade. The others shoot, and coming down they are hard to miss.
 - **Halos:** five worlds have a ring 12 km across. Fly through the light at its heart to find out something.
 - **Hollow moons:** six worlds have one in the sky. In one end, out of the other, and touch the crystal on the way.
 - **Old gates:** seven worlds, Home included, have nine stone rings in the sky. Start at a pillar of light and fly through all nine, never more than 9 seconds apart. Each course gives a key. Five keys show you something.
 - **Weather:** it changes every few minutes: rain, storms, fog, snow, dust and falling stars, depending on the world. Bad weather hides you a little. A tornado carries you up and pays if you ride it; the afterburner breaks you out. Fly over a fallen star stone to collect it.
 - **Storms:** three worlds never see the sun. The lightning is only for show.
 - **Asteroids:** two worlds are so small you can lap them in a couple of minutes.
-- **Two worlds hide something that should not be there.**
+- **Two worlds hide something that nobody can explain.**
 - **Abilities** need no buttons. Some great markets teach one each; the star map says which. Graze: rounds that just miss you reload missiles and flares. Skim: fly very low and the afterburner refills. Sling: dive to charge the yellow bar, pull level to be thrown forward.
 - **Birds, and the manta rays in the sea,** are harmless, but a ray is solid and will bump you.
 - **Great cities:** six worlds have a downtown with skyscrapers. Quikan and Vesthekaek have three each; Udrath, Logaek, Zeran and Orliek have one.
@@ -52,7 +55,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Prices:** the first two levels of an upgrade are cheap and sold everywhere. Each level costs far more than the one before, and from the third on only the worlds that make it sell it, 30% cheaper than elsewhere. The star map and the cards say where.
 - **Blueprints:** secrets, heists and strange finds show you how something is built. Any great market can then make it for you, for money.
 - **Thieves:** now and then somebody hooks a ray onto you and reels in your credits. Shoot them or get out of reach. They get about a tenth (25 to 400), and shooting them down brings it back, even much later.
-- **Not on any map:** two very odd traders wander from world to world and never stay long. Hold the down arrow beside them to stop in the air and trade. What they sell is illegal and mostly silly.
+- **Not on any map:** two very odd traders wander from world to world and never stay long. Hold the down arrow beside them to stop in the air and trade. What they sell is illegal, and some of it is very strange.
 - **Shops:** A and D choose, W and S change shelf. Small towns have four offers and the paint of their world. **Great markets** are the towns that are harder to reach: in the clouds, under the sea, on mountains, between skyscrapers. They sell every upgrade, more weapons, engine colours, and one rare part that at most a few worlds have. The star map (M) shows in gold what each world sells, and the compass marks great markets with two roofs.
 - **Wars:** three powers fight over the galaxy whether you are there or not. The star map shows who owns what and where they fight. On such a world follow the crossed swords, and shoot at the side you want to fight: the other one hires you. Friends can be attacked without warning.
 - **Laser:** every town that trades sells one (120 credits) until you own it. It is a solid beam that hits at once and burns while you hold Space, for about three seconds before it needs to cool.
@@ -79,7 +82,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Cities:** bridges between skyscrapers, floating gardens, and on the glass-tower worlds a cable into space.
 - **Secrets:** more than before, and no list of them here.
 - **Compass at the top:** houses are towns, diamonds are fleets and patrols, question marks are secrets. Green ones are settled.
-- **The story:** eight chapters. When someone calls you over the radio, follow the marker, or ignore it and do your own thing: it waits. Who you help in the middle changes how it ends. It saves by itself, and crashing only takes you back a little.
+- **The story:** eleven chapters, from a small favour to the middle of the galaxy. When someone calls you over the radio, follow the marker, or ignore it and do your own thing: it waits. Who you help in the middle changes how it ends. It saves by itself, and crashing only takes you back a little.
 - **Heists:** the biggest jobs. Steal a secret plane, a town's gold, a train's safe or a crown. Fly in below 130 m so nobody sees you (higher is fine at night or in bad weather), grab it, shake off the police and land where it was ordered. Four secret planes: steal one and great markets can build you a copy. Change planes in any shop. Failing costs nothing.
 - **Jobs:** towns that trade with you have a shelf of them. Follow a squadron on a raid, deliver a parcel in time, fly a course of rings, or hunt a wanted raider. One at a time, and failing costs nothing.
 - **Hover jets** (150, in great markets): slow down and keep holding Down until the plane stops in the air. S sets it down anywhere, W lifts it straight off, A and D turn, Left and Right slide, Up flies on.
@@ -105,7 +108,7 @@ macOS opens Spotlight on Command + Space. If that gets in the way while you fire
 
 ## For building
 - **Never run more than one copy of the game at once.** It most likely crashed the Mac's graphics driver twice (2026-12-28). `tools/try.sh` and `tools/shot.sh` refuse to start a second copy.
-- Tests without graphics: `tools/battles.sh`, and `TEST=test_campaign`, `test_heist`, `test_galaxy`, `test_flight`, `test_capital`, `test_wing`, `test_halo`, `test_hollow`, `test_leviathan`, `test_gates`, `test_warden`, `test_storm`, `test_extras` or `test_net` before it; `TEST=all` runs every one
+- Tests without graphics: `tools/battles.sh`, and `TEST=test_campaign`, `test_heist`, `test_galaxy`, `test_flight`, `test_capital`, `test_wing`, `test_halo`, `test_hollow`, `test_leviathan`, `test_gates`, `test_routes`, `test_missions`, `test_orbit`, `test_warden`, `test_storm`, `test_extras` or `test_net` before it; `TEST=all` runs every one
 - Build the app: `godot --headless --path . --export-release Mac`
 - Checks in the real game: `godot --path . -- shot=x keys=1 at=sea alt=3000`, `crash=1`, `lap=8`, `switch=1`, `title=saved menu=1`, `trial=12`; `friend=1` adds a pretend friend
 - The game plays itself: `godot --path . -- star=5 at=coast alt=700 fly=play battle=75 watch=war kit=1` (start it with `run_one` from `tools/one_copy.sh`). It fights at five times the speed and prints whatever should never happen.

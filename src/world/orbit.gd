@@ -4,8 +4,8 @@ extends Node3D
 ## one and it comes apart and burns all the way down. Over others there are liners and freighters, and a harbour where you can stop and trade.
 ## Where everything is follows from the war clock, so going back in time just works.
 
-const FOES := {1: ["wheel", "The Grindstone"], 3: ["carrier", "The Broodmother"], 6: ["carrier", "The Hornet Box"], 11: ["wheel", "The Millwheel"],
-	14: ["mirror", "The Second Sun"], 16: ["mirror", "The Burning Glass"], 20: ["mirror", "The Magnifier"], 23: ["carrier", "The Iron Hen"]}
+const FOES := {5: ["wheel", "The Grindstone"], 3: ["carrier", "The Broodmother"], 6: ["carrier", "The Hive"], 11: ["wheel", "The Millwheel"],
+	14: ["mirror", "The Second Sun"], 16: ["mirror", "The Burning Glass"], 20: ["mirror", "The White Eye"], 23: ["carrier", "The Iron Moon"]}
 const HARBOURS := [2, 8, 9, 15, 18, 21, 26, 27]
 const LANES := [0, 2, 8, 9, 12, 15, 17, 18, 21, 24, 26, 27] # liners and freighters
 const HINT := {"wheel": "Break the six reactors on its rim", "carrier": "Break its three hangars, then its four engines", "mirror": "It burns whatever is below.  Break the six motors that aim it"}

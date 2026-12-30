@@ -7,7 +7,8 @@ class Star:
 	var number := 0
 	var seed_ := 7
 	var title := ""
-	var at := Vector2.ZERO
+	var at := Vector2.ZERO # on the map, seen from above
+	var pos := Vector3.ZERO # where it really is
 	var radius := 100000.0
 	var clue := ""
 	var kind := "green"
@@ -31,7 +32,7 @@ class Star:
 	var warden := false
 	var storm := false
 	var city := 0 # how many of its towns are great cities
-	var odd := "" # something silly to find: banana or disco
+	var odd := "" # something strange to find: hulk or orb
 	var links: Array[int] = []
 
 static var FILE := "user://galaxy.json" # tests point this somewhere else
@@ -83,37 +84,22 @@ static func make() -> void:
 		s.title = "Home" if i == 0 else Campaign.make_name(rng)
 		_look(s, rng)
 		stars.append(s)
-	# lanes to the three nearest, and always a way through
-	for s in stars:
-		var by := stars.duplicate()
-		by.sort_custom(func(a: Star, b: Star) -> bool: return a.at.distance_to(s.at) < b.at.distance_to(s.at))
-		for j in range(1, 4): _link(s, by[j])
-	for i in 40:
-		var seen := reach(0)
-		if seen.size() == COUNT: break
-		var pair: Array = []
-		var best := 9.0
-		for a in seen:
-			for b in stars:
-				if not b.number in seen and stars[a].at.distance_to(b.at) < best:
-					best = stars[a].at.distance_to(b.at)
-					pair = [stars[a], b]
-		_link(pair[0], pair[1])
-	# the farthest world from home holds the big ship
-	var far := stars.duplicate()
-	far.sort_custom(func(a: Star, b: Star) -> bool: return a.at.distance_to(stars[0].at) > b.at.distance_to(stars[0].at))
-	far[0].boss = true
-	far[0].clue += ", and something enormous in the sky"
+	for s in stars: # everything has its place, see routes.gd
+		s.pos = Routes.place(s.number)
+		s.at = Vector2(s.pos.x, s.pos.z)
+		var fierce := s.number in Routes.UNFRIENDLY
+		if s.hostile != fierce: s.clue = s.clue.replace(", armed and unfriendly", ", quiet on the radio") if s.hostile else s.clue.replace(", quiet on the radio", ", armed and unfriendly")
+		s.hostile = fierce
+	for l: Array in Routes.LANES: _link(stars[l[0]], stars[l[1]])
+	stars[13].boss = true
+	stars[13].clue += ", and something enormous in the sky"
 	# great rings: one next to home, and a few more far apart
-	var near := stars.filter(func(s: Star) -> bool: return s.number in stars[0].links and s.radius > 30000.0 and not s.boss)
-	if near.is_empty(): near = stars.filter(func(s: Star) -> bool: return s.number in stars[0].links)
-	for s: Star in [near[0]] + stars.filter(func(x: Star) -> bool: return x.number % 6 == 5 and x.radius > 30000.0 and not x.boss):
+	for s: Star in [stars[1]] + stars.filter(func(x: Star) -> bool: return x.number % 6 == 5 and x.radius > 30000.0 and not x.boss):
 		if s.halo: continue
 		s.halo = true
 		s.clue += ", a ring too big to be natural"
 	# hollow moons: one within reach of home, and a few more
-	var close := stars.filter(func(s: Star) -> bool: return s.number in stars[0].links and not s.halo and not s.boss)
-	for s: Star in close.slice(0, 1) + stars.filter(func(x: Star) -> bool: return x.number % 6 == 2 and x.number > 0 and not x.halo and not x.boss):
+	for s: Star in [stars[2]] + stars.filter(func(x: Star) -> bool: return x.number % 6 == 2 and x.number > 0 and not x.halo and not x.boss):
 		if s.hollow: continue
 		s.hollow = true
 		s.clue += ", a small moon with a hole in it"
@@ -125,11 +111,11 @@ static func make() -> void:
 	for i: int in [0, 3, 6, 10, 15, 19, 24]:
 		stars[i].gates = true
 		stars[i].clue += ", old gates hanging in the air"
-	stars[11].odd = "banana"
-	stars[11].clue += ", something yellow"
-	stars[17].odd = "disco"
+	stars[11].odd = "hulk"
+	stars[11].clue += ", a dead ship hanging in the sky"
+	stars[17].odd = "orb"
 	stars[17].hour = 17.7
-	stars[17].clue += ", music from nowhere"
+	stars[17].clue += ", a black sphere that hums"
 	for i: int in [4, 12, 22]: # 4 is the leviathan's ocean
 		stars[i].storm = true
 		stars[i].clouds = 0.74
@@ -191,16 +177,8 @@ static func _secret() -> Star:
 	s.rock = Vector3(0.55, 0.52, 0.60)
 	s.sea = Vector3(0.30, 0.11, 0.05)
 	s.clue = "No radio, no towns, no birds.  Something here is awake"
-	var best := -1.0
-	for i in 200: # an empty patch of map not far from home
-		var p := stars[0].at + Vector2.from_angle(i * 2.4) * (0.2 + 0.0015 * i)
-		if absf(p.x) > 1.0 or absf(p.y) > 0.6: continue
-		var room := 9.0
-		for o in stars: room = minf(room, o.at.distance_to(p))
-		if room > best + 0.01:
-			best = room
-			s.at = p
-		if best > 0.19: break
+	s.pos = Vector3(-1.02, 0.34, 0.20) # high above the plane of the galaxy, where nobody looks
+	s.at = Vector2(s.pos.x, s.pos.z)
 	return s
 
 
@@ -234,7 +212,7 @@ static func reach(from: int) -> Array[int]:
 	return seen
 
 
-## How many lanes away a world is from where you are.
+## How many lanes away a world is from where you are, by way of worlds that are open to you.
 static func hops(to: int) -> int:
 	var ring: Array = [here]
 	var seen := {here: true}
@@ -242,6 +220,7 @@ static func hops(to: int) -> int:
 		if to in ring: return n
 		var next := []
 		for a: int in ring:
+			if a != here and not Routes.is_open(a): continue
 			for b: int in stars[a].links:
 				if not seen.has(b):
 					seen[b] = true
@@ -252,7 +231,7 @@ static func hops(to: int) -> int:
 
 ## How many lanes one jump can cross.
 static func jump_range() -> int:
-	return 1 + mini(int(upgrades.get("jump", 0)), 2)
+	return 2 + mini(int(upgrades.get("jump", 0)), 2)
 
 
 static func _look(s: Star, rng: RandomNumberGenerator) -> void:
@@ -344,6 +323,8 @@ static func start() -> void:
 	planes = d.get("planes", [])
 	Rival.tale = d.get("rival", {})
 	Story.tale = d.get("story", {})
+	Missions.tale = d.get("missions", {})
+	Routes.opened = (d.get("opened", []) as Array).map(func(x: Variant) -> int: return int(x))
 	if not Hangar.now() in planes: look.plane = "" # it was never delivered
 	for k in d.get("razed", {}): razed[int(k)] = _numbers(d.razed[k])
 	Powers.load_from(d.get("powers", {}))
@@ -389,6 +370,9 @@ static func reset() -> void:
 	pretend = false
 	Rival.tale = {}
 	Story.tale = {}
+	Missions.tale = {}
+	Routes.opened = []
+	Routes.news = []
 	Powers.clear()
 	stars.clear() # the hidden world goes back into hiding
 	make()
@@ -399,7 +383,7 @@ static func save() -> void:
 	# write beside it first, so a crash can never leave half a save
 	var f := FileAccess.open(FILE + ".new", FileAccess.WRITE)
 	if f == null: return
-	f.store_string(JSON.stringify({"here": home_star if home_star >= 0 else here, "done": done, "taken": taken, "weapons": weapons, "using": using, "carried": hands(), "abilities": abilities, "wing": wing, "salvage": salvage, "played": played, "goods": goods, "plans": plans, "egg": egg, "purse": Thieves.purse, "upgrades": upgrades, "bought": bought, "parts": parts, "paints": paints, "glows": glows, "look": look, "razed": razed, "jobs_done": jobs_done, "planes": planes, "rival": Rival.tale, "story": Story.tale, "powers": Powers.save()}))
+	f.store_string(JSON.stringify({"here": home_star if home_star >= 0 else here, "done": done, "taken": taken, "weapons": weapons, "using": using, "carried": hands(), "abilities": abilities, "wing": wing, "salvage": salvage, "played": played, "goods": goods, "plans": plans, "egg": egg, "purse": Thieves.purse, "upgrades": upgrades, "bought": bought, "parts": parts, "paints": paints, "glows": glows, "look": look, "razed": razed, "jobs_done": jobs_done, "planes": planes, "rival": Rival.tale, "story": Story.tale, "missions": Missions.tale, "opened": Routes.opened, "powers": Powers.save()}))
 	f.close()
 	DirAccess.rename_absolute(FILE + ".new", FILE)
 

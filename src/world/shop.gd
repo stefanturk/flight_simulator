@@ -225,12 +225,12 @@ static func rumour(rng: RandomNumberGenerator) -> String:
 		if s.gates and not t.has("Gates"): known.append("Nine old gates still stand at %s" % s.title)
 		if Orbit.FOES.has(s.number) and not Galaxy.razed.get(s.number, {}).has(Orbit.NUMBER): known.append("The raiders keep  %s  in orbit over %s.  Whoever brings it down gets %d credits" % [Orbit.FOES[s.number][1], s.title, Orbit.PAY[Orbit.FOES[s.number][0]]])
 		if s.number in Orbit.HARBOURS and s.number != Galaxy.here: known.append("%s has a harbour above the clouds.  Fly up, stop beside it, and trade" % s.title)
-		if s.odd != "" and not t.has("Odd"): known.append("Someone lost something very silly at %s" % s.title)
+		if s.odd != "" and not t.has("Odd"): known.append("Something nobody can explain hangs over %s" % s.title)
 		var part := Style.part_of(s.number)
 		if part != "" and not Style.has(part): known.append("The great market at %s sells  %s:  %s" % [s.title, Style.PARTS[part].name, String(Style.PARTS[part].say).to_lower()])
 		if s.city > 0 and not Galaxy.done.has(s.number): known.append("The towers of %s reach the clouds" % s.title)
 		var trade := Goods.over(s.number)
-		if trade != "" and s.number != Galaxy.here: known.append("Black sails were seen over %s.  They never stay long" % s.title if trade == "ship" else "There is a market in the sky at %s, for now.  You did not hear it here" % s.title)
+		if trade != "" and s.number != Galaxy.here: known.append("The Black Tern was seen over %s.  It never stays long" % s.title if trade == "ship" else "There is a market in the sky at %s, for now.  You did not hear it here" % s.title)
 		var art := taught(s.number)
 		if art != "" and not Galaxy.has(art): known.append("%s teaches  %s:  %s" % [s.title, Gear.ABILITIES[art].name, String(Gear.ABILITIES[art].say).to_lower()])
 	return "" if known.is_empty() else String(known[rng.randi() % known.size()])
@@ -329,7 +329,7 @@ func buy(p: Player) -> bool:
 				Galaxy.look.plane = look.get("plane", "")
 		"good":
 			Galaxy.goods.append(o.good)
-			if o.good == "egg": Galaxy.egg = Galaxy.played
+			if o.good == "pod": Galaxy.egg = Galaxy.played
 			note = "Pleasure doing business.  We never met"
 			p.smugglers.sold()
 			undo = func() -> void: Galaxy.goods.erase(o.good)
@@ -355,6 +355,14 @@ func buy(p: Player) -> bool:
 		"job":
 			jobs.take(o)
 			note = "Agreed.  Up takes off, and the marker shows the way"
+		"mission":
+			p.missions.take(o.id)
+			offers = stock(site) + _jobs()
+			pick = mini(pick, offers.size() - 1)
+		"drop_mission":
+			p.missions.give_up()
+			offers = stock(site) + _jobs()
+			pick = mini(pick, offers.size() - 1)
 		"drop_job":
 			jobs.drop()
 			note = "Never mind"
@@ -377,7 +385,7 @@ func buy(p: Player) -> bool:
 				Galaxy.upgrades[o.what] = int(Galaxy.upgrades.get(o.what, 1)) - 1
 				if int(Galaxy.upgrades[o.what]) <= 0: Galaxy.upgrades.erase(o.what)
 	Galaxy.salvage -= int(o.cost)
-	var free: bool = o.what in ["repaint", "plane", "reglow", "fit", "job", "drop_job"] or String(o.what).begins_with("own_")
+	var free: bool = o.what in ["repaint", "plane", "reglow", "fit", "job", "drop_job", "mission", "drop_mission"] or String(o.what).begins_with("own_")
 	o.sold = not free
 	var key := "%s %d" % [site.title, season(site.title)]
 	for k: String in Galaxy.bought.keys(): # older offers are gone for good

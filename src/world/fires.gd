@@ -28,6 +28,7 @@ var player: Player
 var fires: Array[Fire] = []
 var tank := 0.0 # water aboard, 0 to 1
 var scooping := false
+var calm := 1.0 # above 1 fires burn and spread this much slower
 var saved := 0 # put out since the last blaze began
 var _drops: Array[Splash] = []
 var _pool: Array[GPUParticles3D] = []
@@ -73,7 +74,7 @@ func light(s: Campaign.Site, n: int) -> bool:
 	f.site = s
 	f.n = n
 	f.since = player.war.clock
-	f.leap = f.since + randf_range(7.0, 13.0)
+	f.leap = f.since + randf_range(7.0, 13.0) * calm
 	f.hp = o[4]
 	for g in _pool:
 		if not g.visible:
@@ -193,7 +194,7 @@ func update(dt: float, moved: Vector3) -> void:
 			if randf() < 0.7: spark(at, float(o[2]) + JUMP, 1)
 			continue
 		b.node.position = _place(b)
-		o[4] -= Campaign.tough(o) / EATS * dt
+		o[4] -= Campaign.tough(o) / EATS / calm * dt
 		if o[4] <= 0.0:
 			player.campaign.fell(b.site, b.n, Unit.Team.RAIDERS)
 			continue
@@ -203,7 +204,7 @@ func update(dt: float, moved: Vector3) -> void:
 			var r := float(o[2])
 			war.fx.fireball(b.site.node.transform * ((o[8] as Transform3D).origin + (o[8] as Transform3D).basis.orthonormalized() * Vector3(randf_range(-r, r) * 0.8, float(o[3]) * randf_range(0.2, 0.9), randf_range(-r, r) * 0.8)), r * 0.55, 1, 1.3, 2.5, 7.0)
 		if war.clock > b.leap:
-			b.leap = war.clock + randf_range(9.0, 16.0) * (1.0 + (player.weather.wet * 1.5 if player.weather else 0.0)) # rain holds it back
+			b.leap = war.clock + randf_range(9.0, 16.0) * calm * (1.0 + (player.weather.wet * 1.5 if player.weather else 0.0)) # rain holds it back
 			if randf() < 0.75: spark(b.site.node.transform * (o[8] as Transform3D).origin, float(o[2]) + JUMP, 3)
 
 

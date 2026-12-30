@@ -144,10 +144,10 @@ func _extras() -> void:
 	ok(Galaxy.plans.size() == guns + 1 and x.state == "leaving", "three rolls and it draws you the %s" % Galaxy.plans[-1].gear.name)
 	for i in 60 * 3: x.update(1.0 / 60.0, p)
 	ok(x.state == "away" and not x.saucer.visible, "then it is gone")
-	x.duck_at = Unit.spot(p.frame, [p.frame.ey[0], p.frame.ey[1], p.frame.ey[2]], 0.0, -80.0, 0.0)
+	x.wreck_at = Unit.spot(p.frame, [p.frame.ey[0], p.frame.ey[1], p.frame.ey[2]], 0.0, -80.0, 0.0)
 	p.flight.altitude = 40.0
 	Galaxy.salvage = 0
 	x.update(1.0 / 60.0, p)
-	ok(x.duck_met and Galaxy.salvage > 0, "the duck pays %d" % Galaxy.salvage)
+	ok(x.wreck_met and Galaxy.salvage > 0, "the drowned ship pays %d" % Galaxy.salvage)
 	print("FAIL" if fails else "PASS")
 	quit()

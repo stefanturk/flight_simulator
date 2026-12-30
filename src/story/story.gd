@@ -1,6 +1,6 @@
 class_name Story
 extends Node3D
-## The tale that runs through the galaxy, in eight acts. Each has its own place and waits there until you come.
+## The tale that runs through the galaxy, in eleven acts. Each has its own place and waits there until you come.
 ## Nothing runs out and nothing is lost: an act that goes wrong is simply there again. What people say is in lines.gd.
 
 const GOLD := Color(1.0, 0.80, 0.30)
@@ -10,6 +10,15 @@ const WHO := {
 	"brakk": ["GENERAL BRAKK,  Iron Pact", "ff7a4a"],
 	"oren": ["COMMANDER OREN,  Concord", "5ab4ff"],
 	"sand": ["DOCTOR SAND", "7dffb0"],
+	"varn": ["CAPTAIN VARN,  Fire Watch", "ff9a5a"],
+	"juno": ["JUNO,  carries people", "6fe0ff"],
+	"sesk": ["MADAME SESK,  owns things", "ff8fd0"],
+	"noor": ["NOOR,  reads stones", "9dffd8"],
+	"rook": ["ROOK,  once a marshal", "ffe08a"],
+	"vane": ["TIBER VANE,  sells to everybody", "b9ff7a"],
+	"sol": ["DOCTOR SOL,  chases storms", "8fb8ff"],
+	"quill": ["MAYOR QUILL,  Logaek", "ffb3a0"],
+	"fenn": ["OLD FENN,  keeps the gardens", "7de08a"],
 }
 const ACTS := [
 	{"id": "favour", "star": 0, "name": "A small favour", "pay": 60},
@@ -17,9 +26,12 @@ const ACTS := [
 	{"id": "ship", "star": 1, "name": "The black ship", "pay": 200},
 	{"id": "walker", "star": 16, "name": "Something walks", "pay": 220},
 	{"id": "vault", "star": 18, "name": "The highest tower", "pay": 160},
-	{"id": "fall", "star": 3, "name": "The day the sky fell", "pay": 220},
-	{"id": "duel", "star": 12, "name": "Into the storm", "pay": 220},
+	{"id": "fall", "star": 3, "via": [16], "name": "The day the sky fell", "pay": 260},
+	{"id": "duel", "star": 12, "via": [3, 16], "name": "Into the storm", "pay": 300},
 	{"id": "hammer", "star": 0, "name": "The Hammer", "pay": 500},
+	{"id": "echo", "star": 17, "via": [10], "name": "What the Hammer was made of", "pay": 420},
+	{"id": "seal", "star": 4, "via": [10, 17], "name": "The lock under the sea", "pay": 520},
+	{"id": "sleeper", "star": 13, "via": [10, 17, 4], "name": "The Sleeper", "pay": 2500},
 ]
 
 static var tale := {} # {act, ally}: how far you are, and whom you trusted
@@ -46,6 +58,11 @@ static func over() -> bool:
 ## The world where it goes on, or -1.
 static func star() -> int:
 	return -1 if over() else int(ACTS[number()].star)
+
+
+## Worlds that let you in because somebody there needs you.
+static func wanted() -> Array:
+	return [] if over() else [star()] + (ACTS[number()].get("via", []) as Array)
 
 
 ## Is this act due on this world?
@@ -154,6 +171,8 @@ func finish() -> void:
 	var id: String = a.id
 	past.append(act)
 	act = null
+	Routes.open(int(a.star)) # the way there stays open
+	Routes.news.clear()
 	tale.act = number() + 1
 	forced = ""
 	player.earn(int(a.pay), String(a.name))

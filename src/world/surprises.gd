@@ -1,7 +1,7 @@
 class_name Surprises
 extends Node3D
 ## Things that happen while you wander: a golden raider that runs from you, something that likes to fly beside you
-## at night, and somebody's very large bath toy.
+## at night, and a ship that sank before there were people.
 
 const GOLD_PAY := 120
 const SLOT := Vector3(34, 9, -46)
@@ -20,12 +20,12 @@ var _at := Vector3.ZERO
 var _spin := 0.0
 var _hinted := false
 var _lamps: Array[MeshInstance3D] = []
-# the duck
-var duck := Node3D.new()
-var duck_at: Array = [] # planet space; empty when this world has no sea near
-var duck_met := false
-var _duck_axes := Basis.IDENTITY
-var _quack := 0.0
+# the drowned ship
+var wreck := Node3D.new()
+var wreck_at: Array = [] # planet space; empty when this world has no sea near
+var wreck_met := false
+var _wreck_axes := Basis.IDENTITY
+var _groan := 0.0
 
 
 func setup(p: Player, star: Galaxy.Star) -> void:
@@ -34,8 +34,8 @@ func setup(p: Player, star: Galaxy.Star) -> void:
 	rng.seed = star.seed_ * 31 + 5
 	_gold_in = rng.randf_range(150.0, 260.0)
 	_make_saucer()
-	_make_duck()
-	duck_met = Galaxy.taken.get(star.number, {}).has("Duck")
+	_make_wreck()
+	wreck_met = Galaxy.taken.get(star.number, {}).has("Drowned")
 	var f := p.frame
 	var here := [f.ey[0], f.ey[1], f.ey[2]]
 	var ask := PackedVector3Array()
@@ -50,10 +50,10 @@ func setup(p: Player, star: Galaxy.Star) -> void:
 	var h := await p.campaign._probe(ask)
 	for i in spots.size():
 		if h[i] < -25.0:
-			duck_at = spots[i]
+			wreck_at = spots[i]
 			var y := ask[i]
 			var x := y.cross(Vector3(0.3, 0.5, 0.81)).normalized()
-			_duck_axes = Basis(x, y, x.cross(y))
+			_wreck_axes = Basis(x, y, x.cross(y))
 			break
 
 
@@ -95,29 +95,20 @@ func _make_saucer() -> void:
 	saucer.add_child(l)
 
 
-func _make_duck() -> void: # 40 m tall
-	add_child(duck)
-	duck.visible = false
-	var ball := SphereMesh.new()
-	ball.radius = 1.0
-	ball.height = 2.0
-	var yellow := Color(1.0, 0.72, 0.03)
-	_part(duck, ball, yellow, Vector3(0, 7, 0), Vector3(15, 11, 20))
-	_part(duck, ball, yellow, Vector3(0, 14, 17), Vector3(6.5, 6, 8)) # the tail
-	_part(duck, ball, yellow, Vector3(0, 25, -12), Vector3(9.6, 9.6, 9.6))
-	for s: float in [-1.0, 1.0]:
-		_part(duck, ball, yellow.darkened(0.08), Vector3(s * 13.0, 9, 3), Vector3(4, 6.5, 11))
-		_part(duck, ball, Color(0.01, 0.01, 0.01), Vector3(s * 5.2, 28, -19.6), Vector3(1.6, 2.1, 1.3))
-		_part(duck, ball, Color.WHITE, Vector3(s * 5.0, 28.9, -20.7), Vector3.ONE * 0.5, 1.2)
-	_part(duck, ball, Color(1.0, 0.24, 0.02), Vector3(0, 23.6, -22.0), Vector3(5.6, 1.3, 5.0))
-	_part(duck, ball, Color(0.9, 0.18, 0.02), Vector3(0, 21.8, -21.2), Vector3(4.6, 1.0, 4.0))
+func _make_wreck() -> void: # 150 m long, bow in the air
+	add_child(wreck)
+	wreck.visible = false
+	var n := Relic.hull(150.0, 21.0, Color(0.25, 0.9, 1.0), true, 5)
+	n.rotation = Vector3(0.42, 0.0, 0.22)
+	n.position.y = 6.0
+	wreck.add_child(n)
 
 
 func update(dt: float, p: Player) -> void:
 	if p.rewinding > 0.0: return
 	_step_gold(dt, p)
 	_step_saucer(dt, p)
-	_step_duck(dt, p)
+	_step_wreck(dt, p)
 
 
 # ------------------------------------------------------------------ the golden raider
@@ -222,33 +213,24 @@ func gift(p: Player) -> void:
 	leave()
 
 
-# ------------------------------------------------------------------ the duck
+# ------------------------------------------------------------------ the drowned ship
 
-func _step_duck(dt: float, p: Player) -> void:
-	if duck_at.is_empty(): return
-	_quack = maxf(_quack - dt, 0.0)
-	var at := p.frame.to_world(duck_at[0], duck_at[1], duck_at[2])
+func _step_wreck(dt: float, p: Player) -> void:
+	if wreck_at.is_empty(): return
+	_groan = maxf(_groan - dt, 0.0)
+	var at := p.frame.to_world(wreck_at[0], wreck_at[1], wreck_at[2])
 	var far := at.distance_to(p.war.me())
-	duck.visible = far < 14000.0
-	if not duck.visible: return
-	var bob := Basis(Vector3.RIGHT, sin(_spin * 0.8) * 0.05) * Basis(Vector3.BACK, sin(_spin * 0.63) * 0.07)
-	duck.transform = Transform3D(p.frame.basis() * _duck_axes * Basis(Vector3.UP, _spin * 0.03) * bob, at + Vector3(0, sin(_spin * 0.7) * 0.8 - 2.0, 0))
-	var hit := false
-	for r: Array in p.guns.touches():
-		if far < 1500.0 and (r[0] as Vector3).distance_to(duck.position + duck.basis.y * 14.0) < 20.0: hit = true
-	if (hit or far < 130.0) and _quack == 0.0:
-		_quack = 1.4
-		p.war.fx.heard.append(["quack", at, 3.0])
-		if not duck_met and far < 130.0:
-			duck_met = true
-			Galaxy.taken.get_or_add(Galaxy.here, {})["Duck"] = "friend"
-			p.campaign.say("Duck found.  Nobody knows who left it here", 7.0)
-			p.earn(40, "Quack")
-	if p.flight.mode in [Flight.Mode.FLY, Flight.Mode.WATER] and far < 60.0: # rubber: you bounce
-		var l := duck.basis.transposed() * (p.war.me() - duck.position)
-		for b: Array in [[Vector3(0, 7, 0), Vector3(15, 11, 20)], [Vector3(0, 25, -12), Vector3(9.6, 9.6, 9.6)]]:
-			var q: Vector3 = (l - b[0]) / (b[1] + Vector3.ONE * 3.0)
-			if q.length() < 1.0:
-				var out := (duck.basis * (q / (b[1] as Vector3))).normalized()
-				if p.flight.vel.dot(out) < 0.0: p.flight.vel = p.flight.vel.bounce(out) * 0.8 + Vector3.UP * 12.0
-				_quack = minf(_quack, 0.2)
+	wreck.visible = far < 14000.0
+	if not wreck.visible: return
+	wreck.transform = Transform3D(p.frame.basis() * _wreck_axes * Basis(Vector3.BACK, sin(_spin * 0.3) * 0.02), at + Vector3(0, sin(_spin * 0.4) * 0.6, 0))
+	if far < 700.0 and _groan == 0.0:
+		_groan = 16.0
+		p.war.fx.heard.append(["choir", at, 2.4])
+	if far < 170.0 and not wreck_met:
+		wreck_met = true
+		Galaxy.taken.get_or_add(Galaxy.here, {})["Drowned"] = "friend"
+		p.campaign.say("Older than the sea it lies in.   One light inside is still on", 8.0)
+		p.earn(60, "The drowned ship")
+	if p.flight.mode in [Flight.Mode.FLY, Flight.Mode.WATER] and far < 110.0:
+		var l := (wreck.basis * Basis.from_euler(Vector3(0.42, 0.0, 0.22))).transposed() * (p.war.me() - wreck.position - wreck.basis.y * 6.0)
+		if Vector3(l.x / 22.0, (l.y - 4.0) / 15.0, l.z / 76.0).length() < 1.0: p.flight.wreck("Hit a ship older than the sea")

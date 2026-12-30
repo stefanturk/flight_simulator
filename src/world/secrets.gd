@@ -3,8 +3,8 @@ extends Node3D
 ## Things nobody tells you about.
 
 const CODE := [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]
-const RING := 27.0 # the doughnut: middle of the dough
-const DOUGH := 12.0
+const RING := 30.0 # the ring over the road
+const THICK := 5.0
 const LIGHTS := 300
 
 var player: Player
@@ -41,11 +41,12 @@ var slab_at: Array = []
 var _slab_axes := Basis.IDENTITY
 var _hum := 0.0
 var flung := false
-# the doughnut
-var doughnut := Node3D.new()
-var dough_at: Array = []
-var _dough_axes := Basis.IDENTITY
-var _dough_was := 0.0
+# the ring over the road
+var old_ring := Node3D.new()
+var _veil: Node3D
+var ring_at: Array = []
+var _ring_axes := Basis.IDENTITY
+var _ring_was := 0.0
 var _tower_wait := 0.0
 var _buzzed := 0
 var _t := 0.0
@@ -77,7 +78,7 @@ func setup(p: Player) -> void:
 		slab.mesh = box
 		slab.material_override = m
 		add_child(slab)
-	if p.skyway and not p.skyway.links.is_empty(): _make_doughnut(rng)
+	if p.skyway and not p.skyway.links.is_empty(): _make_ring(rng)
 
 
 func key(code: Key) -> void:
@@ -86,10 +87,10 @@ func key(code: Key) -> void:
 	if _typed != CODE: return
 	_typed.clear()
 	var b := player.war.bombs
-	b.ducks = not b.ducks
+	b.rifts = not b.rifts
 	b.left = War.carry("bomb")
-	player.campaign.say("Quack." if b.ducks else "Bombs again.  Less fun, more bang", 6.0)
-	player.war.fx.heard.append(["quack", player.war.me(), 1.5])
+	player.campaign.say("Your bombs are humming.  They were not made by people" if b.rifts else "Ordinary bombs again", 6.0)
+	player.war.fx.heard.append(["choir", player.war.me(), 1.5])
 
 
 func update(dt: float, p: Player) -> void:
@@ -99,7 +100,7 @@ func update(dt: float, p: Player) -> void:
 	_step_lights(dt, p)
 	_step_whale(dt, p)
 	_step_slab(dt, p)
-	_step_doughnut(p)
+	_step_ring(p)
 	_step_tower(dt, p)
 
 
@@ -332,16 +333,16 @@ func _step_slab(dt: float, p: Player) -> void:
 	var l := slab.transform.affine_inverse() * p.war.me()
 	if absf(l.x) < 19.0 and absf(l.y) < 39.0 and absf(l.z) < 9.0:
 		flung = true
-		var far := range(Galaxy.stars.size()).filter(func(i: int) -> bool: return i != Galaxy.here and i != Galaxy.SECRET and not i in Galaxy.now().links and not Galaxy.done.has(i))
+		var far := range(Galaxy.stars.size()).filter(func(i: int) -> bool: return i != Galaxy.here and i != Galaxy.SECRET and not i in Galaxy.now().links and not Galaxy.done.has(i) and Routes.ring(i) < 4)
 		if far.is_empty(): far = range(Galaxy.COUNT).filter(func(i: int) -> bool: return i != Galaxy.here)
 		p.campaign.say("It is full of stars", 6.0)
 		p.earn(40, "It is full of stars")
 		fling.emit(far[randi() % far.size()])
 
 
-# ------------------------------------------------------------------ breakfast
+# ------------------------------------------------------------------ the ring over the road
 
-func _make_doughnut(rng: RandomNumberGenerator) -> void:
+func _make_ring(rng: RandomNumberGenerator) -> void:
 	var l := player.skyway.links[0]
 	var spot := l.long * rng.randf_range(0.35, 0.65)
 	for go in 200: # out in the open, not where the road runs through a mountain
@@ -351,82 +352,42 @@ func _make_doughnut(rng: RandomNumberGenerator) -> void:
 	var a := player.skyway.along(l, spot)
 	l.world.clear()
 	var f := player.frame
-	var at: Vector3 = a[0] + (a[2] as Vector3) * (RING + DOUGH + 16.0)
+	var at: Vector3 = a[0] + (a[2] as Vector3) * (RING + THICK + 16.0)
 	var q := f.dir_to_planet(at + Vector3(0, f.radius, 0))
-	dough_at = [float(q.x), float(q.y), float(q.z)]
+	ring_at = [float(q.x), float(q.y), float(q.z)]
 	var up: Vector3 = a[2]
 	var z := (a[1] as Vector3).slide(up).normalized()
-	_dough_axes = f.basis().transposed() * Basis(up.cross(z).normalized(), up, z)
-	add_child(doughnut)
-	var torus := func(r: float, tube: float) -> TorusMesh:
-		var t := TorusMesh.new()
-		t.inner_radius = r - tube
-		t.outer_radius = r + tube
-		t.rings = 72
-		t.ring_segments = 28
-		return t
-	var part := func(mesh: Mesh, c: Color, rough: float, z_: float) -> MeshInstance3D:
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c
-		m.roughness = rough
-		var n := MeshInstance3D.new()
-		n.mesh = mesh
-		n.material_override = m
-		n.rotation.x = PI / 2.0
-		n.position.z = z_
-		doughnut.add_child(n)
-		return n
-	part.call(torus.call(RING, DOUGH), Color(0.62, 0.33, 0.12), 0.85, 0.0)
-	part.call(torus.call(RING, DOUGH * 0.97), Color(0.95, 0.22, 0.45), 0.22, 1.6)
-	part.call(torus.call(RING, DOUGH * 0.97), Color(0.95, 0.22, 0.45), 0.22, -1.6)
-	var stick := CapsuleMesh.new()
-	stick.radius = 0.32
-	stick.height = 2.6
-	var sm := StandardMaterial3D.new()
-	sm.vertex_color_use_as_albedo = true
-	sm.roughness = 0.4
-	stick.material = sm
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = stick
-	mm.instance_count = 420
-	for i in mm.instance_count:
-		var u := rng.randf() * TAU
-		var v := rng.randf_range(0.35, PI - 0.35)
-		var side := 1.0 if i % 2 else -1.0
-		var out := Vector3(cos(u), sin(u), 0)
-		var nm := out * cos(v) + Vector3(0, 0, side) * sin(v)
-		var t := nm.cross(Vector3(0.31, 0.77, 0.55)).normalized().rotated(nm, rng.randf() * TAU)
-		mm.set_instance_transform(i, Transform3D(Basis(t.cross(nm), t, nm), out * RING + nm * DOUGH * 0.97 + Vector3(0, 0, side * 1.75)))
-		mm.set_instance_color(i, [Color(1, 0.85, 0.1), Color(0.1, 0.65, 1.0), Color(1, 1, 1), Color(0.3, 0.9, 0.3), Color(1.0, 0.4, 0.05)][rng.randi() % 5])
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
-	doughnut.add_child(mi)
+	_ring_axes = f.basis().transposed() * Basis(up.cross(z).normalized(), up, z)
+	add_child(old_ring)
+	old_ring.add_child(Relic.ring(RING, THICK, Color(1.0, 0.62, 0.22), 9))
+	_veil = Relic.ring(RING * 0.55, 1.2, Color(1.0, 0.8, 0.45), 4)
+	old_ring.add_child(_veil)
 
 
-func _step_doughnut(p: Player) -> void:
-	if dough_at.is_empty(): return
-	doughnut.transform = Transform3D(p.frame.basis() * _dough_axes, p.frame.to_world(dough_at[0], dough_at[1], dough_at[2]))
-	var l := doughnut.transform.affine_inverse() * p.war.me()
-	doughnut.visible = l.length() < 16000.0
+func _step_ring(p: Player) -> void:
+	if ring_at.is_empty(): return
+	old_ring.transform = Transform3D(p.frame.basis() * _ring_axes, p.frame.to_world(ring_at[0], ring_at[1], ring_at[2]))
+	_veil.basis = Basis(Vector3.BACK, _t * 0.4) # a thinner one turns inside it
+	_veil.scale = Vector3.ONE * (1.32 + 0.03 * sin(_t))
+	var l := old_ring.transform.affine_inverse() * p.war.me()
+	old_ring.visible = l.length() < 16000.0
 	if l.length() < 400.0 and p.flight.mode == Flight.Mode.FLY:
 		var r := Vector2(l.x, l.y).length()
-		if Vector2(r - RING, l.z).length() < DOUGH + 1.0:
-			p.flight.wreck("Hit a doughnut")
-		elif r < RING - DOUGH and _dough_was * l.z < 0.0 and absf(_dough_was) < 60.0:
+		if absf(r - RING) < THICK + 1.0 and absf(l.z) < THICK * 0.7 + 1.0:
+			p.flight.wreck("Hit the old ring")
+		elif r < RING - THICK and _ring_was * l.z < 0.0 and absf(_ring_was) < 60.0:
 			p.flight.fuel = 1.0
-			if p.stunts.did(p, "Glazed", 15, 45.0): p.war.fx.heard.append(["yum", p.war.me(), 1.4])
-			if not Galaxy.taken.get(Galaxy.here, {}).has("Dough"):
-				Galaxy.taken.get_or_add(Galaxy.here, {})["Dough"] = "friend"
-				p.earn(40, "Breakfast")
-				p.campaign.say("Nobody knows who built it.  Nobody is complaining", 7.0)
-	_dough_was = l.z
+			if p.stunts.did(p, "Through the ring", 15, 45.0): p.war.fx.heard.append(["choir", p.war.me(), 1.4])
+			if not Galaxy.taken.get(Galaxy.here, {}).has("Ring"):
+				Galaxy.taken.get_or_add(Galaxy.here, {})["Ring"] = "friend"
+				p.earn(40, "The ring over the road")
+				p.campaign.say("The road was built around it.  Nobody dared to move it", 7.0)
+	_ring_was = l.z
 
 
 # ------------------------------------------------------------------ the tower
 
-const TOLD := ["Tower:  negative, Ghost Rider, the pattern is full", "Tower:  that was my coffee", "Tower:  I am too old for this", "Tower:  do that once more and I will clap"]
+const TOLD := ["Tower:  negative, the pattern is full", "Tower:  that was very close", "Tower:  whoever that was, nicely flown", "Tower:  once more, and I am writing it down"]
 
 func _step_tower(dt: float, p: Player) -> void:
 	_tower_wait = maxf(_tower_wait - dt, 0.0)

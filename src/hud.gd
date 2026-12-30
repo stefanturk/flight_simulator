@@ -36,10 +36,17 @@ func _wreck_text(s: Vector2, k: float) -> void:
 		_text(Vector2(0, s.y * 0.80 + 46 * k), "Hold Delete  go back in time" + ("  (free)" if player.toll() > 0 else "") + "        Enter  start over" + ("  (%d credits)" % player.toll() if player.toll() > 0 else ""), int(23 * k), 0.85 * a, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 
 
+## What you are doing, and under it what to do now.
+func _task(t: String, y: float, k: float, tone: Color) -> void:
+	var cut := t.find("      ")
+	_text(Vector2(64 * k, y * k), t if cut < 0 else t.left(cut), int(21 * k), 0.95, HORIZONTAL_ALIGNMENT_LEFT, -1, tone)
+	if cut >= 0: _text(Vector2(64 * k, (y + 27.0) * k), t.substr(cut).strip_edges(), int(20 * k), 0.9, HORIZONTAL_ALIGNMENT_LEFT, -1, Color(1, 1, 1))
+
+
 ## Who is talking, and what the story wants from you.
 func _story(s: Vector2, k: float) -> void:
 	var st := player.story
-	if st.line() != "" and (player.jobs == null or player.jobs.line() == ""): _text(Vector2(64 * k, 64 * k), st.line(), int(22 * k), 0.95, HORIZONTAL_ALIGNMENT_LEFT, -1, Story.GOLD)
+	if st.line() != "" and (player.missions == null or not player.missions.busy()) and (player.jobs == null or player.jobs.line() == ""): _task(st.line(), 64.0, k, Story.GOLD)
 	if st.now.is_empty() or player.rewinding > 0.0: return
 	var who: Array = Story.WHO[st.now[0]]
 	var tone := Color(String(who[1]))
@@ -300,8 +307,8 @@ func places(cam: Campaign) -> Array:
 	if player.gates and not player.gates.open and not player.gates._rings.is_empty(): list.append([player.gates._rings[0].position, "?", "Old stones", SECRET, 1.0])
 	if player.lift and not player.lift.reached: list.append([player.lift.position, "?", "A cable into the sky", SECRET, 1.0])
 	if player.oddity and not player.oddity.got: list.append([player.frame.to_world(player.oddity.at[0], player.oddity.at[1], player.oddity.at[2]), "?", "Something that should not be here", SECRET, 1.0])
-	if player.surprises and not player.surprises.duck_at.is_empty() and not player.surprises.duck_met:
-		var d := player.surprises.duck_at
+	if player.surprises and not player.surprises.wreck_at.is_empty() and not player.surprises.wreck_met:
+		var d := player.surprises.wreck_at
 		list.append([player.frame.to_world(d[0], d[1], d[2]), "?", "Something yellow", SECRET, 1.0])
 	if player.gorge: list.append([player.gorge.place(6), "?", "The long canyon", Color(1.0, 0.7, 0.45), 0.8])
 	if player.volcano: list.append([player.volcano.position, "?", "Volcano", Color(1.0, 0.5, 0.2), 0.8])
@@ -427,124 +434,108 @@ func _shop(s: Vector2, k: float) -> void:
 
 var map_open := false
 var map_pick := 0
+var star_map: StarMap
+var _y := 0.0 # where the next line of text goes
+
+const SHUT := Color(1.0, 0.72, 0.36)
 
 func _map(s: Vector2, k: float) -> void:
-	draw_rect(Rect2(Vector2.ZERO, s), Color(0.01, 0.014, 0.03, 0.93))
-	var put := func(p: Vector2) -> Vector2: return s * 0.5 + Vector2(p.x * s.x * 0.42, p.y * s.y * 0.62 - s.y * 0.05)
-	for st in Galaxy.stars:
-		for n in st.links:
-			if n > st.number:
-				var lit := st.number == Galaxy.here or n == Galaxy.here
-				draw_line(put.call(st.at), put.call(Galaxy.stars[n].at), Color(0.6, 0.75, 1.0, 0.55 if lit else 0.13), (1.6 if lit else 1.0) * k, true)
+	if star_map == null: return
+	star_map.pick = map_pick
+	draw_texture_rect(star_map.get_texture(), Rect2(Vector2.ZERO, s), false)
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 260.0)
+	var goal := Story.star()
+	var errand := Missions.star()
 	for st in Galaxy.stars:
 		if st.links.is_empty(): continue # nobody knows about it yet
-		var c: Vector2 = put.call(st.at)
-		var tone := Color(0.45, 0.6, 0.95)
-		match st.kind:
-			"amber": tone = Color(1.0, 0.75, 0.35)
-			"teal": tone = Color(0.3, 0.95, 0.8)
-			"violet": tone = Color(0.85, 0.5, 1.0)
-			"pale": tone = Color(0.9, 0.92, 1.0)
-			"ember": tone = Color(1.0, 0.38, 0.22)
-			"quiet": tone = Color(0.75, 0.7, 0.95)
-			"green": tone = Color(0.55, 0.95, 0.5)
-		var r := (4.0 + st.radius / 16000.0) * k
-		draw_circle(c, r * 2.6, Color(tone, 0.10))
-		if Powers.owner(st.number) >= 0: draw_arc(c, r + 2.5 * k, 0, TAU, 28, Color(Powers.color(Powers.owner(st.number)), 0.9), 2.4 * k, true)
-		draw_circle(c, r, tone)
-		if Galaxy.done.has(st.number): draw_arc(c, r + 5 * k, 0, TAU, 28, PAL if Galaxy.done[st.number] == "friend" else Color(1, 0.86, 0.5), 2.0 * k, true)
-		if st.number == Galaxy.here: draw_arc(c, r + 10 * k, 0, TAU, 32, Color(1, 1, 1, 0.8), 1.5 * k, true)
-		if st.number == map_pick:
-			for q in 4: draw_arc(c, r + 16 * k, q * PI / 2 + 0.4, q * PI / 2 + 1.17, 8, Color.WHITE, 2.4 * k, true)
-		_text(c + Vector2(-90 * k, r + 24 * k), st.title, int(15 * k), 0.75 if Galaxy.hops(st.number) <= Galaxy.jump_range() else 0.35, HORIZONTAL_ALIGNMENT_CENTER, 180 * k)
-	for w: Dictionary in Powers.wars: # who attacks whom, and from where
-		var to: Vector2 = put.call(Galaxy.stars[w.star].at)
-		var tone := Powers.color(w.by)
-		for n: int in Galaxy.stars[w.star].links:
-			if Powers.owner(n) != w.by: continue
-			var from: Vector2 = put.call(Galaxy.stars[n].at)
-			var way := (to - from).normalized()
-			draw_line(from + way * 16 * k, to - way * 20 * k, Color(tone, 0.55 + 0.35 * sin(Time.get_ticks_msec() / 260.0)), 3.0 * k, true)
-			var tip := to - way * 16 * k
-			draw_colored_polygon(PackedVector2Array([tip, tip - way * 12 * k + way.orthogonal() * 7 * k, tip - way * 12 * k - way.orthogonal() * 7 * k]), tone)
-			break
-		_swords(to + Vector2(0, -24 * k), k * 1.4, Color(1.0, 0.36, 0.26))
-	for n: int in Powers.deals: _text(put.call(Galaxy.stars[n].at) + Vector2(-60 * k, -20 * k), "x2" if Powers.deals[n].kind == "double" else "half price", int(15 * k), 1.0, HORIZONTAL_ALIGNMENT_CENTER, 120 * k, Color(0.45, 1.0, 0.6))
-	if Story.star() >= 0:
-		var sc: Vector2 = put.call(Galaxy.stars[Story.star()].at)
-		draw_arc(sc, (30.0 + 3.0 * sin(Time.get_ticks_msec() / 300.0)) * k, 0, TAU, 36, Story.GOLD, 2.6 * k, true)
-		_text(sc + Vector2(-90 * k, 56 * k), "story", int(16 * k), 1.0, HORIZONTAL_ALIGNMENT_CENTER, 180 * k, Story.GOLD)
-	if Powers.flagship >= 0: _text(put.call(Galaxy.stars[Powers.flagship].at) + Vector2(-90 * k, -36 * k), "dreadnought", int(15 * k), 1.0, HORIZONTAL_ALIGNMENT_CENTER, 180 * k, Color(1.0, 0.45, 0.3))
+		var x := star_map.spot(st.number, s)
+		if x.is_empty(): continue
+		var c: Vector2 = x[0]
+		var r := maxf(x[1], 5.0 * k)
+		if not Rect2(Vector2.ZERO, s).grow(60 * k).has_point(c): continue
+		var open := Routes.is_open(st.number)
+		var known := Routes.known(st.number)
+		var mine := st.number == map_pick
+		if Galaxy.done.has(st.number): draw_arc(c, r + 5 * k, 0, TAU, 40, PAL if Galaxy.done[st.number] == "friend" else Color(1, 0.86, 0.5), 2.0 * k, true)
+		if not open: _lock(c + Vector2(0, -r - 14 * k), k * (1.2 if known else 0.8), Color(SHUT, 1.0 if known else 0.3))
+		var name_ := st.title if known else "?"
+		_text(c + Vector2(-110 * k, r + 24 * k), name_, int((19 if mine else 15) * k), 1.0 if mine else (0.85 if open else (0.6 if known else 0.3)), HORIZONTAL_ALIGNMENT_CENTER, 220 * k, Color(0.5, 1.0, 0.8) if st.number == Galaxy.here else Color.WHITE)
+		_y = c.y + r + 44 * k
+		var tag := func(t: String, tone: Color) -> void:
+			_text(Vector2(c.x - 110 * k, _y), t, int(14 * k), 1.0, HORIZONTAL_ALIGNMENT_CENTER, 220 * k, tone)
+			_y += 18 * k
+		if st.number == goal:
+			draw_arc(c, r + (13.0 + 4.0 * pulse) * k, 0, TAU, 40, Story.GOLD, 2.6 * k, true)
+			tag.call("story", Story.GOLD)
+		if st.number == errand: tag.call("%s's mission" % Missions.called(Missions.current().who), Color(0.45, 1.0, 0.8))
+		elif open and errand < 0 and not Missions.at(st.number).is_empty(): tag.call(Missions.called(Missions.at(st.number)[0].who) + " needs a pilot", Color(0.45, 1.0, 0.8))
+		if not Powers.war_at(st.number).is_empty(): _swords(c + Vector2(r + 20 * k, -r), k * 1.4, Color(1.0, 0.36, 0.26))
+		if Powers.deals.has(st.number) and open: tag.call("double pay" if Powers.deals[st.number].kind == "double" else "half price", Color(0.45, 1.0, 0.6))
+		if st.number == Powers.flagship: tag.call("dreadnought", Color(1.0, 0.45, 0.3))
+	# what is known about the one you picked
 	var p := Galaxy.stars[map_pick]
+	var open := Routes.is_open(map_pick)
+	var known := Routes.known(map_pick)
 	var fight := Powers.war_at(map_pick)
-	var line := Powers.title(Powers.owner(map_pick))
-	if not fight.is_empty(): line = "%s is %s  %s.   About %d jumps until it is decided without you" % [Powers.title(fight.by), "making a sneak attack on" if fight.kind == "sneak" else "at war here with", Powers.defenders(fight), maxi(int(fight.left), 1)]
-	if Powers.deal_at(map_pick) != "": _text(Vector2(0, s.y * 0.88 - 74 * k), Powers.deal_at(map_pick), int(19 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x, Color(0.45, 1.0, 0.6))
-	_text(Vector2(0, s.y * 0.88 - 44 * k), line, int(19 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x, Color(1.0, 0.5, 0.4) if not fight.is_empty() else Powers.color(Powers.owner(map_pick)))
-	for i in 3: _text(Vector2(s.x - 464 * k, (104 + (Galaxy.wing.size() + i) * 28) * k), "%s  %s" % [Powers.title(i), Powers.standing(i)], int(17 * k), 0.9, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k, Powers.color(i))
-	_text(Vector2(0, s.y * 0.88), p.title, int(38 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x)
-	_text(Vector2(0, s.y * 0.88 + 32 * k), "%s.   %d km across" % [p.clue, int(p.radius / 500.0)], int(19 * k), 0.75, HORIZONTAL_ALIGNMENT_CENTER, s.x)
-	var how := "Enter  jump        Arrows  choose        M  close"
-	if map_pick == Galaxy.here: how = "You are here        Arrows  choose        M  close"
-	elif Galaxy.hops(map_pick) > Galaxy.jump_range(): how = "%d jumps away, your drive reaches %d        Arrows  choose        M  close" % [Galaxy.hops(map_pick), Galaxy.jump_range()]
-	_text(Vector2(0, s.y * 0.88 + 60 * k), Style.known_for(map_pick), int(18 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, s.x, Color(1.0, 0.82, 0.35))
-	_text(Vector2(0, s.y * 0.88 + 92 * k), how, int(17 * k), 0.6, HORIZONTAL_ALIGNMENT_CENTER, s.x)
-	_text(Vector2(64 * k, 64 * k), "%d of %d worlds settled" % [Galaxy.done.size(), Galaxy.COUNT + int(Galaxy.unveiled())] + ("" if Galaxy.keys() == 0 else "        Keys  %d of %d" % [mini(Galaxy.keys(), Galaxy.KEYS), Galaxy.KEYS]), int(20 * k), 0.8)
+	var far := Galaxy.hops(map_pick)
+	var box := Rect2(s.x * 0.5 - 620 * k, s.y - 236 * k, 1240 * k, 216 * k)
+	draw_rect(box, Color(0.01, 0.016, 0.035, 0.74))
+	draw_rect(Rect2(box.position, Vector2(box.size.x, 2 * k)), Color(0.5, 0.75, 1.0, 0.5) if open else Color(SHUT, 0.7))
+	_y = box.position.y + 44 * k
+	var row := func(t: String, size: int, a: float, tone := Color.WHITE, gap := 28.0) -> void:
+		if t == "": return
+		var fit := int(size * k)
+		while fit > 10 and _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x > box.size.x - 40 * k: fit -= 1
+		_text(Vector2(box.position.x, _y), t, fit, a, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, tone)
+		_y += gap * k
+	row.call(p.title if known else "Unknown world", 34, 0.98, Color.WHITE, 30.0)
+	row.call("%s     %s" % [Routes.RINGS[Routes.ring(map_pick)] if map_pick < Galaxy.COUNT else "On no chart", ("%d km across" % int(p.radius / 500.0)) if known else ""], 17, 0.6, Color(0.7, 0.85, 1.0), 27.0)
+	if not known: row.call("Too far to make out.   Open a world beside it first", 19, 0.8)
+	else:
+		row.call(p.clue, 18, 0.82)
+		if not open: row.call(Routes.how(map_pick), 19, 1.0, SHUT)
+		elif not fight.is_empty(): row.call("%s is %s  %s.   About %d jumps until it is decided without you" % [Powers.title(fight.by), "making a sneak attack on" if fight.kind == "sneak" else "at war here with", Powers.defenders(fight), maxi(int(fight.left), 1)], 18, 1.0, Color(1.0, 0.5, 0.4))
+		elif Powers.deal_at(map_pick) != "": row.call(Powers.deal_at(map_pick), 18, 1.0, Color(0.45, 1.0, 0.6))
+		else: row.call(Powers.title(Powers.owner(map_pick)), 18, 0.95, Powers.color(Powers.owner(map_pick)))
+		if open: row.call(Style.known_for(map_pick), 17, 0.95, Color(1.0, 0.82, 0.35))
+	var how := "Enter or click again  JUMP"
+	var toll := Routes.cost(map_pick)
+	if map_pick == Galaxy.here: how = "You are here"
+	elif toll > 0 and known: how = "Enter  buy your way in for %s credits" % money(toll) if Galaxy.salvage >= toll else "You have %s of %s credits" % [money(Galaxy.salvage), money(toll)]
+	elif not open: how = "The way there is closed"
+	elif far > 90: how = "No open lane leads there yet"
+	elif far > Galaxy.jump_range(): how = "%d jumps away, your drive reaches %d.   Stop on a world between" % [far, Galaxy.jump_range()]
+	_text(Vector2(box.position.x, box.end.y - 14 * k), how, int(20 * k), 1.0, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, Color(0.6, 1.0, 0.85))
+	_text(Vector2(0, 40 * k), "Arrows  look around        W / S  closer, farther        A / D or click  choose        M  close", int(17 * k), 0.6, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	# you
+	var l := 48.0 * k
+	_text(Vector2(l, 84 * k), "%d of %d worlds open" % [range(Galaxy.COUNT).filter(func(i: int) -> bool: return Routes.is_open(i)).size(), Galaxy.COUNT], int(20 * k), 0.9)
+	_text(Vector2(l, 112 * k), "%d settled" % Galaxy.done.size() + ("" if Galaxy.keys() == 0 else "        Keys  %d of %d" % [mini(Galaxy.keys(), Galaxy.KEYS), Galaxy.KEYS]), int(17 * k), 0.7)
+	var yy := 148.0
+	for w: String in ["varn", "juno", "sesk", "noor", "rook"]:
+		if Missions.trust(w) == 0: continue
+		_text(Vector2(l, yy * k), "%s %s" % [Missions.called(w), Missions.TITLES[mini(Missions.trust(w), 4)]], int(16 * k), 0.85, HORIZONTAL_ALIGNMENT_LEFT, -1, Color(String(Story.WHO[w][1])))
+		yy += 25.0
+	yy += 8.0
 	for i in Galaxy.abilities.size():
-		var a: Dictionary = Gear.ABILITIES[Galaxy.abilities[i]]
-		_text(Vector2(64 * k, (98 + i * 28) * k), "%s:  %s" % [a.name, a.say], int(16 * k), 0.65)
+		_text(Vector2(l, yy * k), "%s:  %s" % [Gear.ABILITIES[Galaxy.abilities[i]].name, Gear.ABILITIES[Galaxy.abilities[i]].say], int(14 * k), 0.55)
+		yy += 22.0
 	for i in Galaxy.parts.size():
-		var a: Dictionary = Style.PARTS[Galaxy.parts[i]]
-		_text(Vector2(64 * k, (106 + (Galaxy.abilities.size() + i) * 28) * k), "%s:  %s" % [a.name, a.say], int(16 * k), 0.8, HORIZONTAL_ALIGNMENT_LEFT, -1, Color(1.0, 0.82, 0.35))
+		_text(Vector2(l, yy * k), String(Style.PARTS[Galaxy.parts[i]].name), int(14 * k), 0.7, HORIZONTAL_ALIGNMENT_LEFT, -1, Color(1.0, 0.82, 0.35))
+		yy += 22.0
 	for i in Galaxy.goods.size():
-		_text(Vector2(64 * k, (114 + (Galaxy.abilities.size() + Galaxy.parts.size() + i) * 28) * k), String(Goods.called(Galaxy.goods[i]).name), int(16 * k), 0.7, HORIZONTAL_ALIGNMENT_LEFT, -1, Color(0.8, 0.6, 1.0))
-	for i in Galaxy.wing.size():
-		_text(Vector2(s.x - 464 * k, (64 + i * 28) * k), "Wingman  %s     rank %d,  %d kills" % [Galaxy.wing[i].name, Galaxy.rank(i) + 1, int(Galaxy.wing[i].kills)], int(17 * k), 0.75, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k)
-	_text(Vector2(s.x - 464 * k, (64 + Galaxy.wing.size() * 28) * k), "%s Galactic Credits" % money(Galaxy.salvage), int(17 * k), 0.75, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k)
+		_text(Vector2(l, yy * k), String(Goods.called(Galaxy.goods[i]).get("name", "")), int(14 * k), 0.65, HORIZONTAL_ALIGNMENT_LEFT, -1, Color(0.8, 0.6, 1.0))
+		yy += 22.0
+	var rx := s.x - 448 * k
+	_text(Vector2(rx, 84 * k), "%s Galactic Credits" % money(Galaxy.salvage), int(20 * k), 0.95, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k, Color(1.0, 0.86, 0.5))
+	for i in 3: _text(Vector2(rx, (116 + i * 26) * k), "%s  %s" % [Powers.title(i), Powers.standing(i)], int(16 * k), 0.9, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k, Powers.color(i))
+	for i in Galaxy.wing.size(): _text(Vector2(rx, (204 + i * 24) * k), "Wingman  %s     rank %d,  %d kills" % [Galaxy.wing[i].name, Galaxy.rank(i) + 1, int(Galaxy.wing[i].kills)], int(15 * k), 0.7, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k)
 
 
-## One press, one step that way. Every world can be reached, and the opposite key always brings you back.
-var _ways := {} # star -> [left, right, up, down]
-var _ways_of := -1
-const WAYS := [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
+func _lock(c: Vector2, k: float, tone: Color) -> void:
+	draw_rect(Rect2(c + Vector2(-5, -3) * k, Vector2(10, 8) * k), tone)
+	draw_arc(c + Vector2(0, -3) * k, 3.4 * k, PI, TAU, 12, tone, 1.8 * k, true)
 
-func map_move(d: Vector2) -> void:
-	var known := Galaxy.stars.filter(func(x: Galaxy.Star) -> bool: return not x.links.is_empty())
-	if _ways_of != known.size():
-		_ways = map_ways(known)
-		_ways_of = known.size()
-	var to: int = _ways[map_pick][WAYS.find(d)]
-	if to >= 0: map_pick = to
-
-
-## Pairs the worlds up, closest and straightest first, so that right and then left is always back where you were.
-static func map_ways(known: Array) -> Dictionary:
-	var out := {}
-	var pairs := []
-	for a: Galaxy.Star in known:
-		out[a.number] = [-1, -1, -1, -1]
-		for b: Galaxy.Star in known:
-			var v := (b.at - a.at) * Vector2(1.2, 1.0) # as it looks on the screen
-			for i: int in [1, 3]:
-				var along: float = v.dot(WAYS[i])
-				var beside: float = absf(v.dot((WAYS[i] as Vector2).orthogonal()))
-				if a != b and along > beside: pairs.append([along + beside * 1.6, a.number, b.number, i])
-	pairs.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
-	# first a tree that reaches everyone, then every free side
-	var group := {}
-	for n: int in out: group[n] = n
-	for tree: bool in [true, false]:
-		for p: Array in pairs:
-			var i: int = p[3]
-			if out[p[1]][i] >= 0 or out[p[2]][i - 1] >= 0 or tree and group[p[1]] == group[p[2]]: continue
-			out[p[1]][i] = p[2]
-			out[p[2]][i - 1] = p[1]
-			var old: int = group[p[2]]
-			for n: int in group: if group[n] == old: group[n] = group[p[1]]
-	return out
-
-
-# ------------------------------------------------------------------ this planet, and the radar
 
 var map_world := false # the map shows the planet you are on; M again shows the stars
 var world_marks: Array = [] # [{dir, height, name, sign, tone}]
@@ -736,6 +727,7 @@ func _draw() -> void:
 	var task := player.jobs.mark() if player.jobs else {}
 	if not task.is_empty(): goals.append([task.at, task.name, Color(1.0, 0.82, 0.3, 0.95)])
 	if player.story: for m: Array in player.story.marks(): goals.append([m[0], m[1], Story.GOLD])
+	if player.missions: for m: Array in player.missions.marks(): goals.append([m[0], m[1], Color(0.45, 1.0, 0.8)])
 	if player.weather: for m: Array in player.weather.marks(): goals.append([m[0], m[1], Color(0.45, 0.85, 1.0, 0.95)])
 	if player.orbit: for m: Array in player.orbit.marks(): goals.append([m[0], m[1], FOE])
 	for g: Array in goals:
@@ -747,7 +739,8 @@ func _draw() -> void:
 		else: _edge(to, s, k, g[2], 15.0, 0.33)
 	if player.jobs and player.jobs.line() != "" and not player.shop.site: _text(Vector2(64 * k, 64 * k), player.jobs.line(), int(22 * k), 0.95, HORIZONTAL_ALIGNMENT_LEFT, -1, Color(1.0, 0.82, 0.3))
 	if player.story and not player.shop.site: _story(s, k)
-	if player.orbit and player.orbit.line() != "": _text(Vector2(64 * k, 100 * k), player.orbit.line(), int(24 * k), 0.95, HORIZONTAL_ALIGNMENT_LEFT, -1, FOE)
+	if player.missions and player.missions.line() != "" and not player.shop.site and player.jobs.line() == "": _task(player.missions.line(), 64.0 if player.story == null or player.story.line() == "" or player.missions.busy() else 122.0, k, Color(0.45, 1.0, 0.8))
+	if player.orbit and player.orbit.line() != "": _text(Vector2(64 * k, 186 * k), player.orbit.line(), int(24 * k), 0.95, HORIZONTAL_ALIGNMENT_LEFT, -1, FOE)
 	if player.flight.hovering and player.shop.site == null: _text(Vector2(0, s.y * 0.80), "Hovering.   W S  rise and sink     A D  turn     Up  fly on", int(18 * k), 0.8, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if say != "":
 		_text(Vector2(0, s.y - 44 * k), say, int(24 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)

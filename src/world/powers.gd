@@ -67,7 +67,7 @@ static func owner(star: int) -> int:
 	if star <= 0 or star >= Galaxy.COUNT: return -1
 	if owners.has(star): return owners[star]
 	if _first.is_empty():
-		var seats := [Vector2(-0.6, -0.2), Vector2(0.75, 0.25), Vector2(0.15, -0.45)]
+		var seats := [Vector2(-0.30, -0.20), Vector2(-0.62, 0.42), Vector2(-0.80, -0.22)]
 		for s in Galaxy.stars:
 			var best := 0
 			for i in 3: if s.at.distance_to(seats[i]) < s.at.distance_to(seats[best]): best = i
@@ -143,7 +143,7 @@ const FLAG_PAY := 250
 ## Reasons to travel: double pay, half prices, and now and then a dreadnought to hunt.
 static func _tempt(rng: RandomNumberGenerator) -> void:
 	for s: int in deals.keys(): if int(deals[s].until) <= day: deals.erase(s)
-	var near := range(Galaxy.COUNT).filter(func(s: int) -> bool: return s != Galaxy.here and not deals.has(s) and not Galaxy.stars[s].links.is_empty() and Galaxy.hops(s) <= 3)
+	var near := range(Galaxy.COUNT).filter(func(s: int) -> bool: return s != Galaxy.here and not deals.has(s) and Routes.is_open(s) and not Galaxy.stars[s].links.is_empty() and Galaxy.hops(s) <= 3)
 	while deals.size() < 3 and not near.is_empty():
 		var s: int = near.pop_at(rng.randi() % near.size())
 		var kind: String = "double" if deals.size() % 2 == 0 else "sale"
@@ -189,7 +189,7 @@ static func tips() -> Array:
 
 
 static func _start(star: int, rng: RandomNumberGenerator, kind := "") -> bool:
-	if star >= Galaxy.COUNT or Galaxy.stars[star].radius < 5000.0 or not war_at(star).is_empty(): return false
+	if star >= Galaxy.COUNT or not Routes.is_open(star) or Galaxy.stars[star].radius < 5000.0 or not war_at(star).is_empty(): return false
 	var who := _open(star)
 	if who.is_empty(): return false
 	var friend: bool = star == 0 or Galaxy.done.get(star, "") == "friend" or (Galaxy.taken.get(star, {}) as Dictionary).values().has("friend")

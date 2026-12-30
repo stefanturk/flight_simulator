@@ -1,0 +1,383 @@
+class_name Errand
+extends Act
+## One step of a mission: put out a fire, pick somebody up, set them down, read a stone, dive for something, steal, fight.
+
+var missions: Missions
+var what := {}
+var town: Campaign.Site
+var spots: Array = [] # planet places
+var nodes: Array = []
+var lights: Array = []
+var got: Array = []
+var job := {}
+var near_for := 0.0
+var _came := false
+var _again := 0.0
+var _delivered := false
+var _lit := false
+var _saved := 0
+var _boss: Unit
+var ship: Unit # the one you look after
+var _goal: Array = []
+var _since := 0.0
+
+
+func _top() -> float: # where the sky turns black
+	return 5000.0 * AirEffect.scale_height(frame.radius) / 4619.0
+
+
+func _towns() -> Array:
+	return campaign.sites.filter(func(s: Campaign.Site) -> bool: return s.kind == "base" and s.form in ["", "peak"])
+
+
+func _nearest() -> Campaign.Site:
+	var best: Campaign.Site = null
+	for s: Campaign.Site in _towns(): if best == null or campaign.place(s).length() < campaign.place(best).length(): best = s
+	return best if best else campaign.sites[0]
+
+
+func begin() -> void:
+	town = _nearest()
+	match String(what.do):
+		"pick": await _find(1, 4200.0, 7500.0, true)
+		"scan": await _find(int(what.n), 3500.0, 8000.0, true)
+		"dive": await _find(1, 3500.0, 9000.0, false)
+	for i in spots.size():
+		var n := _prop(String(what.get("look", {"pick": "pod", "dive": "door"}.get(what.do, "stone"))))
+		add_child(n)
+		nodes.append(n)
+		var l := beacon(520.0, {"pick": Color(0.3, 1.0, 0.6), "dive": Color(0.3, 0.8, 1.0)}.get(what.do, Color(1.0, 0.72, 0.2)), 2.0)
+		lights.append(l)
+		got.append(false)
+
+
+func _find(many: int, near: float, far: float, dry: bool) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(id) + int(what.get("seed", 0)) * 991
+	var most := frame.radius * 0.8
+	for i in many:
+		var best := -1e12
+		var pick := []
+		for go_ in 3:
+			var tries := []
+			var ask := PackedVector3Array()
+			for k in 30:
+				var a := rng.randf() * TAU
+				var d := minf(rng.randf_range(near, far) * (1.0 + go_ * (0.0 if dry else 0.9)), most)
+				var p := Unit.spot(frame, town.dir, sin(a) * d, cos(a) * d, 0.0)
+				PlanetFrame._normalize(p)
+				tries.append(p)
+				for o: Vector2 in [Vector2.ZERO, Vector2(70, 0), Vector2(0, 70)]:
+					var q := Unit.spot(frame, p, o.x, o.y, 0.0)
+					PlanetFrame._normalize(q)
+					ask.append(Vector3(q[0], q[1], q[2]))
+			var h := await campaign._probe(ask)
+			for k in tries.size():
+				var y := h[k * 3]
+				var score := 0.0
+				if dry: score = -absf(y - h[k * 3 + 1]) - absf(y - h[k * 3 + 2]) - (4000.0 if y < 5.0 else 0.0)
+				else: score = -absf(y + 95.0) - (4000.0 if y > -45.0 else 0.0)
+				for s in campaign.sites: score -= maxf(1300.0 + s.pad - campaign._apart(s.dir, tries[k]), 0.0)
+				for s: Array in spots: score -= maxf(1800.0 - campaign._apart(s, tries[k]), 0.0)
+				if score > best:
+					best = score
+					pick = [tries[k], y]
+			if best > (-16.0 if dry else -60.0): break
+		var r := frame.radius + float(pick[1])
+		spots.append([pick[0][0] * r, pick[0][1] * r, pick[0][2] * r])
+
+
+func _part(to: Node3D, mesh: Mesh, m: Material, at := Vector3.ZERO, turn := Basis.IDENTITY) -> void:
+	var n := MeshInstance3D.new()
+	n.mesh = mesh
+	n.material_override = m
+	n.transform = Transform3D(turn, at)
+	to.add_child(n)
+
+
+func _prop(look: String) -> Node3D:
+	var n := Node3D.new()
+	Heist._paint()
+	match look:
+		"stone", "door": # broken rings of old stone, still faintly lit
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var big := 26.0 if look == "stone" else 44.0
+			var a := 0.0
+			var i := 0
+			while a < TAU:
+				var w := 0.42 + 0.16 * sin(i * 2.7)
+				if i % 5 != 3: Ancient.block(st, big * 0.72, big * (1.0 + 0.05 * sin(i * 1.9)), 4.5, a, minf(a + w, TAU), 0.8 + 0.2 * sin(i * 3.1))
+				a += w + 0.03
+				i += 1
+			_part(n, st.commit(), Ancient.stone(Color(0.3, 1.0, 0.8) if look == "door" else Color(1.0, 0.72, 0.3), 9.0), Vector3(0, big * 0.55, 0), Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, 0.12))
+			for k in 3:
+				var slab := SurfaceTool.new()
+				slab.begin(Mesh.PRIMITIVE_TRIANGLES)
+				Ancient.block(slab, 8.0, 15.0, 3.0, -0.6, 0.6, 0.9)
+				_part(n, slab.commit(), Ancient.stone(Color(0.5, 0.8, 1.0), 6.0), Vector3(cos(k * 2.2) * big * 1.5, 1.0, sin(k * 2.2) * big * 1.5), Basis(Vector3.UP, k * 1.9) * Basis(Vector3.RIGHT, 1.3))
+		"wreck":
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for k in 7: Outposts._box(st, Vector3(16.0 - k, 1.2, 9.0), Vector3(cos(k * 2.4) * k * 5.0, 1.0 + k % 3, sin(k * 2.4) * k * 5.0), Basis(Vector3(1, k, 0.4).normalized(), 0.5 + k))
+			_part(n, st.commit(), Heist._gold)
+			var bones := SurfaceTool.new()
+			bones.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for k in 6: Outposts._strut(bones, Vector3(cos(k * 1.1) * 26.0, -2.0, sin(k * 1.1) * 26.0), Vector3(cos(k * 1.1 + 1.0) * 6.0, 15.0 + k * 2.0, sin(k * 1.1 + 1.0) * 6.0), 0.7)
+			_part(n, bones.commit(), Heist._dark)
+		"pod": # an escape pod, with its landing legs out
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			Outposts._tube(st, 3.4, 4.2, 2.0, 5.0)
+			Outposts._tube(st, 4.2, 1.6, 5.0, 9.0)
+			Outposts._tube(st, 1.6, 1.2, 9.0, 10.0)
+			for k in 4: Outposts._strut(st, Vector3(cos(k * PI / 2.0) * 3.2, 3.4, sin(k * PI / 2.0) * 3.2), Vector3(cos(k * PI / 2.0) * 7.0, -0.6, sin(k * PI / 2.0) * 7.0), 0.32)
+			var white := StandardMaterial3D.new()
+			white.albedo_color = Color(0.78, 0.78, 0.74)
+			white.metallic = 0.3
+			white.roughness = 0.45
+			_part(n, st.commit(), white)
+			var band := CylinderMesh.new()
+			band.top_radius = 4.25
+			band.bottom_radius = 4.25
+			band.height = 0.7
+			var red := StandardMaterial3D.new()
+			red.albedo_color = Color(0.85, 0.16, 0.05)
+			red.roughness = 0.5
+			_part(n, band, red, Vector3(0, 5.0, 0))
+	return n
+
+
+func busy() -> bool:
+	return stage > 0 or _lit and not player.fires.fires.is_empty()
+
+
+func crashed() -> void: # it all waits for you where it was
+	super.leave()
+	_boss = null
+	_came = false
+	near_for = 0.0
+	_log.clear()
+	ship = null
+	if what.do in ["down", "guard"]: stage = 0
+
+
+func leave() -> void:
+	super()
+	if not job.is_empty() and player.jobs.job == job and not _delivered: player.jobs.drop()
+	if _lit: player.fires.calm = 1.0
+
+
+## Called by jobs.gd when you land with what you stole.
+func delivered() -> void:
+	_delivered = true
+
+
+func _closest() -> int:
+	var best := -1
+	for i in spots.size(): if not got[i] and (best < 0 or away(spots[i]) < away(spots[best])): best = i
+	return best
+
+
+func marks() -> Array:
+	match String(what.do):
+		"douse": return [[campaign.place(town) + Vector3(0, 120, 0), "%s is burning" % town.title]]
+		"drop": return [[campaign.place(town) + Vector3(0, 70, 0), town.title]]
+		"pick", "scan", "dive":
+			var i := _closest()
+			return [[world(spots[i]) + Vector3(0, 0 if what.do == "dive" else 30, 0), String(what.name)]] if i >= 0 else []
+		"guard": return [[ship.pos + Vector3(0, 16, 0), ship.title]] if up(ship) else []
+		"storm": return [[player.weather.twist_place() + Vector3(0, 300, 0), "The tornado"]] if player.weather and player.weather.twist_left > 0.0 else []
+		"down": return [[_boss.pos + Vector3(0, 14, 0), _boss.title]] if up(_boss) else []
+	return []
+
+
+func line() -> String:
+	match String(what.do):
+		"douse": return "Skim the sea to fill up,  then Option over the fire" if player.fires.tank < 0.35 else "Tank full.   Option over the fire"
+		"pick": return "Enemies!   Shoot them down first" if left() > 0 else "Land or hover beside the beacon"
+		"drop": return "Take %s to %s, and land" % [what.who, town.title]
+		"scan": return "%d of %d read" % [got.count(true), got.size()] if near_for <= 0.0 else "Reading  %d%%" % int(near_for / 2.5 * 100.0)
+		"dive": return "Dive to it, and stay close" if near_for <= 0.0 else "Listening  %d%%" % int(near_for / 4.0 * 100.0)
+		"down": return "%d left" % left() if stage == 1 else "They are close"
+		"giant": return "Bring down what is in orbit"
+		"race": return "Get ready"
+		"storm": return "Fly into the tornado" if near_for <= 0.0 else "Measuring  %d%%" % int(near_for / 5.0 * 100.0)
+		"high": return "Climb to %.1f km.   You are at %.1f" % [_top() / 1000.0, player.flight.altitude / 1000.0] if near_for <= 0.0 else "Measuring  %d%%" % int(near_for / 3.0 * 100.0)
+		"guard":
+			if stage == 0: return "It takes off soon"
+			return "Stay with it" if left() == 0 else "Keep them off it!   %d left" % left()
+	return ""
+
+
+func _ambush(many: int, ace := "") -> void:
+	var way := player.flight.vel.slide(Vector3.UP).normalized()
+	if way.length() < 0.5: way = Vector3.FORWARD
+	var hard := Routes.grade()
+	for i in many:
+		add_near("fighter", war.me() + way * 2600.0 + way.cross(Vector3.UP) * (i - (many - 1) * 0.5) * 220.0 + Vector3(0, 180, 0), -way).level = hard
+	if ace != "":
+		_boss = add_near("ace", war.me() + way * 3000.0 + Vector3(0, 260, 0), -way, Unit.Team.RAIDERS, Color(0.05, 0.05, 0.06), Color(1.0, 0.75, 0.2))
+		_boss.title = ace
+		_boss.level = mini(1 + hard, 5)
+		_boss.set_meta(&"paid", true)
+		campaign.say("%s has found you" % ace, 5.0)
+	for i in int(what.get("help", 0)): friends(1, Color(0.16, 0.18, 0.22), Color(1.0, 0.85, 0.4))
+
+
+func update(dt: float) -> String:
+	rewound()
+	for i in nodes.size():
+		var show := away(spots[i]) < 16000.0
+		(nodes[i] as Node3D).visible = show
+		(lights[i] as Node3D).visible = show and not got[i]
+		if show:
+			stand(nodes[i], spots[i])
+			stand(lights[i], spots[i], 260.0)
+	if _delivered: return "done"
+	var f := player.flight
+	if f.mode == Flight.Mode.WRECKED or player.rewinding > 0.0: return ""
+	var me := war.me()
+	match String(what.do):
+		"douse": return _douse(dt)
+		"drop":
+			town = _nearest()
+			if f.mode == Flight.Mode.LANDED and f.vel.length() < 14.0 and campaign.place(town).distance_to(me) < town.pad * 1.3: return "done"
+		"pick":
+			var far := world(spots[0]).distance_to(me)
+			if what.has("foes") and not _came and far < 3500.0:
+				_came = true
+				note(func() -> void: _came = false)
+				_ambush(int(what.foes))
+				campaign.say("You were not the only one listening to that beacon", 6.0)
+			var still := f.mode == Flight.Mode.LANDED and f.vel.length() < 14.0 or f.hovering and f.altitude - f.ground < 45.0 and f.vel.length() < 14.0
+			near_for = near_for + dt if far < 190.0 and still and left() == 0 else 0.0
+			if near_for > 1.5: return "done"
+		"scan":
+			var i := _closest()
+			if i < 0: return "done"
+			if what.has("foes") and not _came and away(spots[i]) < 2500.0:
+				_came = true
+				note(func() -> void: _came = false)
+				_ambush(int(what.foes))
+			near_for = near_for + dt if away(spots[i]) < 420.0 else maxf(near_for - dt * 0.5, 0.0)
+			if near_for > 2.5:
+				near_for = 0.0
+				got[i] = true
+				note(func() -> void: got[i] = false)
+				player.sound.chime(3 + got.count(true))
+				war.fx.heard.append(["choir", world(spots[i]), 1.2])
+				if not false in got: return "done"
+		"dive":
+			near_for = near_for + dt if f.mode == Flight.Mode.WATER and world(spots[0]).distance_to(me) < 190.0 else maxf(near_for - dt, 0.0)
+			if near_for > 4.0: return "done"
+		"giant":
+			if (Galaxy.razed.get(Galaxy.here, {}) as Dictionary).has(Orbit.NUMBER) and (player.orbit == null or player.orbit.kind == "" or player.orbit.broke_at >= 0.0 or player.orbit.gone): return "done"
+		"down":
+			if stage == 0:
+				if f.mode == Flight.Mode.FLY and campaign.trouble("story") == "" and f.altitude - maxf(f.ground, 0.0) > 150.0:
+					go(1)
+					_ambush(int(what.foes), String(what.get("ace", "")))
+			elif left() == 0: return "done"
+		"steal": _steal(dt)
+		"race": _race(dt)
+		"storm":
+			var w := player.weather
+			if w == null: return "done"
+			if w.twist_left <= 0.0:
+				_again -= dt
+				if _again <= 0.0 and f.mode == Flight.Mode.FLY and near_for <= 0.0:
+					_again = 8.0
+					w.twist(3000.0)
+			else:
+				var at := w.twist_place()
+				if f.mode == Flight.Mode.FLY and Vector2(at.x - me.x, at.z - me.z).length() < 330.0: near_for += dt
+			if near_for > 5.0: return "done"
+		"high":
+			near_for = near_for + dt if f.altitude > _top() else maxf(near_for - dt, 0.0)
+			if near_for > 3.0: return "done"
+		"guard": return _guard()
+	return ""
+
+
+func _steal(dt: float) -> void:
+	if not job.is_empty() and player.jobs.job == job: return
+	_again -= dt
+	if _again > 0.0 or not player.jobs.job.is_empty() or war.locals_hostile: return
+	_again = 6.0
+	var towns := _towns()
+	towns.sort_custom(func(a: Campaign.Site, b: Campaign.Site) -> bool: return int(a.city) > int(b.city))
+	if towns.size() < 2:
+		_delivered = true # nowhere to steal from: she has it already
+		return
+	job = {"kind": "heist", "loot": "plans", "to": towns[0], "from": towns[1], "pay": 0, "mission": self, "name": "Heist:  %s" % Missions.current().name, "say": ""}
+	player.jobs.take(job)
+
+
+## Through the rings, against the clock. Too late, and it begins again.
+func _race(dt: float) -> void:
+	if not job.is_empty() and player.jobs.job == job: return
+	_again -= dt
+	if _again > 0.0 or not player.jobs.job.is_empty() or campaign.trouble("story") != "": return
+	_again = 5.0
+	job = {"kind": "race", "from": town, "time": float(what.time), "seed": hash(id), "pay": 0, "mission": self, "name": String(Missions.current().get("name", "The race")), "say": ""}
+	player.jobs.take(job)
+
+
+## One slow ship on its way to town, and raiders who want it.
+func _guard() -> String:
+	var f := player.flight
+	if stage == 0:
+		if f.mode != Flight.Mode.FLY or campaign.trouble("story") != "" or f.altitude - maxf(f.ground, 0.0) < 100.0: return ""
+		go(1)
+		var way := (campaign.place(town) - war.me()).slide(Vector3.UP)
+		if way.length() < 6000.0: way = f.vel.slide(Vector3.UP).normalized() * 9000.0 # out and round, when you are already there
+		_goal = Unit.spot(frame, town.dir, 0.0, 0.0, 0.0)
+		var ahead := f.vel.slide(Vector3.UP).normalized()
+		ship = add_near("heavy", war.me() + ahead * 900.0 + Vector3(0, 60, 0), way.normalized(), Unit.Team.LOCALS, Color(0.62, 0.60, 0.54), Color(1.0, 0.75, 0.3))
+		foes.erase(ship)
+		pals.append(ship)
+		ship.title = String(what.name)
+		ship.hp = 900.0
+		ship.leads = true
+		ship.home = Unit.spot(frame, town.dir, 0.0, 0.0, town.height + 500.0)
+		_since = war.clock
+		_came = false
+		campaign.say("%s is ahead of you.   Stay close, and keep the raiders off it" % ship.title, 7.0)
+		return ""
+	if not up(ship):
+		campaign.say("%s went down.   Another captain says yes.   Try again" % what.name, 7.0)
+		super.leave()
+		stage = 0
+		_log.clear()
+		return ""
+	var t := war.clock - _since
+	if not _came and t > 9.0:
+		_came = true
+		note(func() -> void: _came = false)
+		_ambush(int(what.foes))
+	if t > 45.0 and left() == 0 and (t > 75.0 or ship.pos.distance_to(campaign.place(town)) < 2500.0): return "done"
+	return ""
+
+
+## Buildings are on fire that you did not light. They burn slowly, so there is time for a few trips to the sea.
+func _douse(_dt: float) -> String:
+	var fires := player.fires
+	if not _lit:
+		if town.node == null or town.solids.is_empty() or campaign.place(town).length() > 9000.0: return ""
+		_lit = true
+		_saved = 0
+		fires.calm = 9.0
+		fires._told = true
+		var all := range(town.solids.size())
+		all.shuffle()
+		var n := 0
+		for i: int in all:
+			if n < int(what.n) and fires.light(town, i): n += 1
+		fires.saved = 0
+		campaign.say("%s is burning.   Fill up over the sea, then drop the water" % town.title, 8.0)
+		return ""
+	if not fires.fires.is_empty(): return ""
+	if fires.saved > 0: return "done"
+	_lit = false # it burned out by itself: another street has caught fire
+	return ""

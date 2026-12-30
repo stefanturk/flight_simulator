@@ -26,9 +26,9 @@ func setup(p: Player) -> void:
 
 ## What a town offers today.
 func offers(s: Campaign.Site) -> Array:
-	var out := []
+	var out := player.missions.offers() if player.missions else []
 	if not job.is_empty():
-		return [{"what": "drop_job", "name": "Give up your job", "say": String(job.name) + ".  Nothing happens if you do", "cost": 0, "sold": false, "shelf": 5}]
+		return out + [{"what": "drop_job", "name": "Give up your job", "say": String(job.name) + ".  Nothing happens if you do", "cost": 0, "sold": false, "shelf": 5}]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(s.title) + Shop.stage() * 31 + Galaxy.jobs_done * 101
 	var c := player.campaign
@@ -45,13 +45,15 @@ func offers(s: Campaign.Site) -> Array:
 		out.append({"kind": "parcel", "to": t, "time": 60.0 + km * 9.0, "name": "Parcel for %s" % t.title, "say": "%.0f km, land there in %d seconds" % [km, int(60.0 + km * 9.0)], "pay": int(35 + km * 1.5)})
 	out.append({"kind": "race", "from": s, "time": 75.0, "seed": rng.randi(), "name": "The %s course" % s.title, "say": "%d rings in 75 seconds.  The clock starts at the first" % RINGS, "pay": 55})
 	out.append({"kind": "hunt", "from": s, "angle": rng.randf() * TAU, "name": "Wanted: %s" % Campaign.make_name(rng), "say": "A raider with a price on their head, seen near here", "pay": 100})
+	var big_ones := out.filter(func(o: Dictionary) -> bool: return o.has("what"))
+	out = out.filter(func(o: Dictionary) -> bool: return not o.has("what"))
 	while out.size() > 3: out.remove_at(rng.randi() % out.size())
 	var big := Heist.offer(player, s, rng)
 	if not big.is_empty():
 		big.rare = true
 		out.push_front(big)
 	for o: Dictionary in out: o.merge({"what": "job", "cost": 0, "sold": false, "shelf": 5, "tag": "Pays %d%s" % [o.pay, " and the plane" if o.has("plane") else ""]})
-	return out
+	return big_ones + out
 
 
 func take(o: Dictionary) -> void:
@@ -146,7 +148,7 @@ func drop() -> void:
 func _done() -> void:
 	var pay := int(job.pay)
 	var called := String(job.name)
-	var tale: Act = job.get("story")
+	var tale: Act = job.get("story", job.get("mission"))
 	if heist: heist.finish()
 	_kept = true
 	drop()
@@ -162,7 +164,7 @@ func _done() -> void:
 
 ## You started over: whatever you were stealing is back where it was.
 func crashed() -> void:
-	if heist and heist.stage == Heist.AWAY and job.has("story"): # the plans go back to their tower
+	if heist and heist.stage == Heist.AWAY and (job.has("story") or job.has("mission")): # the plans go back to their tower
 		var o := job
 		take(o)
 	elif heist and heist.stage == Heist.AWAY: _failed("They got it back.  Somebody will ask again")

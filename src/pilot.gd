@@ -498,7 +498,7 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 					p.flight.vel = way.normalized() * (95.0 if what != "balloon" else 70.0)
 					p._look = p.flight.basis
 				_hold(p.flight, p.flight.altitude)
-		"lanterns", "whale", "slab", "dough", "bridge", "lift": # beside something, for pictures
+		"lanterns", "whale", "slab", "ring", "bridge", "lift": # beside something, for pictures
 			return func(p: Player) -> void:
 				var x := p.secrets
 				if x == null: return
@@ -520,9 +520,9 @@ static func get_pilot(what: String, pl: Player) -> Callable:
 					elif what == "slab" and not x.slab_at.is_empty():
 						to = x.slab.position + x.slab.basis.z * 170.0 + x.slab.basis.x * 40.0
 						way = -x.slab.basis.z
-					elif what == "dough" and not x.dough_at.is_empty():
-						way = -x.doughnut.basis.z
-						to = x.doughnut.position - way * 125.0 + x.doughnut.basis.x * 14.0
+					elif what == "ring" and not x.ring_at.is_empty():
+						way = -x.old_ring.basis.z
+						to = x.old_ring.position - way * 125.0 + x.old_ring.basis.x * 14.0
 					elif what == "bridge" and not s.bridges.is_empty():
 						var b: Dictionary = s.bridges[0]
 						way = s.node.basis * ((b.b as Vector3) - (b.a as Vector3)).cross(Vector3.UP).normalized()

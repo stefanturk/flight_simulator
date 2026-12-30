@@ -76,6 +76,7 @@ var smugglers: Smugglers
 var orbit: Orbit
 var trinkets: Trinkets
 var story: Story
+var missions: Missions
 var volcano: Volcano
 var gorge: Gorge
 var skyway: Skyway
@@ -285,6 +286,7 @@ func step(delta: float) -> void:
 	if orbit: orbit.update(delta)
 	if trinkets: trinkets.update(delta)
 	if story: story.update(delta)
+	if missions: missions.update(delta)
 	if volcano: volcano.update(delta)
 	if gorge:
 		gorge.update()
@@ -330,7 +332,7 @@ func next_weapon() -> void:
 func take_gear() -> void:
 	guns.use(Galaxy.weapons[Galaxy.using])
 	named_for = 5.0
-	flight.burn_time = (14.0 if Galaxy.has("long_burn") else 7.0) * (1.25 if Goods.has("cola") else 1.0) * Hangar.get_of("burn", 1.0)
+	flight.burn_time = (14.0 if Galaxy.has("long_burn") else 7.0) * (1.25 if Goods.has("coolant") else 1.0) * Hangar.get_of("burn", 1.0)
 	flight.can_skim = Galaxy.has("skim")
 	flight.can_sling = Galaxy.has("sling")
 	var heavy := jobs != null and jobs.heist != null and jobs.heist.heavy()
@@ -452,7 +454,7 @@ func course_at() -> Vector3:
 ## Something hit you.
 func hurt(much: float, from: Vector3) -> void:
 	if flight.mode == Flight.Mode.WRECKED or rewinding > 0.0: return
-	if Goods.has("gnome") and much < 40.0 and randf() < 0.08: return # nobody can prove it
+	if Goods.has("idol") and much < 40.0 and randf() < 0.08: return # nobody can prove it
 	if Galaxy.has("phase") and much < 20.0 and absf(flight.omega.z) > 2.6: return
 	if field > 0.0:
 		var held := minf(field, much)
@@ -664,6 +666,7 @@ func start_over() -> void:
 	law.forget(self) # a new start, and nobody looking for you
 	if jobs: jobs.crashed()
 	if story: story.crashed()
+	if missions and missions.step: missions.step.crashed()
 	_clear_wreck()
 	war.clear_shots()
 	_start[16] = war.snapshot() # what you have beaten stays beaten

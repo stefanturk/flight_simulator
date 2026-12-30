@@ -36,11 +36,11 @@ func _all() -> void:
 	ok(not x.echo.visible, "and then it was gone")
 	# the code
 	for k: Key in Secrets.CODE: x.key(k)
-	ok(p.war.bombs.ducks and p.war.bombs._toy().get_surface_count() == 3, "the code works")
+	ok(p.war.bombs.rifts and p.war.bombs._strange().get_surface_count() == 2, "the code works")
 	p.war.bombs.drop()
 	_fly(p, 0.5)
 	for k: Key in Secrets.CODE: x.key(k)
-	ok(not p.war.bombs.ducks, "and works back")
+	ok(not p.war.bombs.rifts, "and works back")
 	# lanterns
 	var s: Campaign.Site = c.sites.filter(func(q: Campaign.Site) -> bool: return q.kind == "base")[0]
 	c._stand_down(s)
@@ -75,23 +75,23 @@ func _all() -> void:
 			x._whale_at = p.war.me() + Vector3(120, 0, 0)
 			p.flight.vel = x._whale_way * 82.0
 	ok(Galaxy.taken[Galaxy.SECRET + 1].has("Song") and p.flight.mode == Flight.Mode.FLY, "the song was heard")
-	# breakfast
-	var d := p.frame.to_world(x.dough_at[0], x.dough_at[1], x.dough_at[2])
+	# the ring over the road
+	var d := p.frame.to_world(x.ring_at[0], x.ring_at[1], x.ring_at[2])
 	for i in 3:
 		p.frame.advance(d.x, d.z, 0.0)
-		d = p.frame.to_world(x.dough_at[0], x.dough_at[1], x.dough_at[2])
-	x._step_doughnut(p)
-	var way := x.doughnut.basis.z
+		d = p.frame.to_world(x.ring_at[0], x.ring_at[1], x.ring_at[2])
+	x._step_ring(p)
+	var way := x.old_ring.basis.z
 	Galaxy.salvage = 0
 	p.flight.fuel = 0.1
 	for i in range(-3, 4):
 		p.frame.advance(way.x * 12.0 + (d.x - way.x * 48.0 if i == -3 else 0.0), way.z * 12.0 + (d.z - way.z * 48.0 if i == -3 else 0.0), 0.0)
 		p.flight.altitude = d.y
-		x._step_doughnut(p)
+		x._step_ring(p)
 	ok(p.flight.mode == Flight.Mode.FLY and p.flight.fuel == 1.0 and Galaxy.salvage >= 55, "through the hole: %d" % Galaxy.salvage)
 	p.flight.altitude = d.y + Secrets.RING
 	p.frame.advance(-way.x * 36.0, -way.z * 36.0, 0.0)
-	x._step_doughnut(p)
+	x._step_ring(p)
 	ok(p.flight.mode == Flight.Mode.WRECKED, p.flight.wreck_reason)
 	# the slab
 	p._clear_wreck()

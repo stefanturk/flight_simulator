@@ -79,8 +79,8 @@ const LASER := {"name": "Laser", "family": "lance", "note": "a solid beam that n
 
 ## Not made from numbers: these are only found.
 const FOUND := {
-	"banana": {"name": "Banana Split", "family": "scatter", "note": "two bunches at once, very slippery", "every": 0.5, "speed": 760.0, "hurt": 6.5, "count": 14, "spread": 0.03, "drop": 1.6, "heat": 0.0, "spin": 0.0, "kick": -2.0, "size": 2.2, "color": [1.0, 0.85, 0.1]},
-	"disco": {"name": "Disco Ray", "family": "lance", "note": "never the same colour twice", "every": 0.06, "speed": 3000.0, "hurt": 5.2, "count": 1, "spread": 0.0, "drop": 0.0, "heat": 0.022, "spin": 0.0, "kick": 0.0, "size": 1.8, "color": [1.0, 0.2, 0.8], "party": 1.0},
+	"hulk": {"name": "Shardcaster", "family": "scatter", "note": "throws splinters of something harder than steel", "every": 0.5, "speed": 760.0, "hurt": 6.5, "count": 14, "spread": 0.03, "drop": 1.6, "heat": 0.0, "spin": 0.0, "kick": -2.0, "size": 2.2, "color": [0.3, 0.95, 1.0]},
+	"orb": {"name": "Spectrum Ray", "family": "lance", "note": "it goes through every colour, and some that you cannot see", "every": 0.06, "speed": 3000.0, "hurt": 5.2, "count": 1, "spread": 0.0, "drop": 0.0, "heat": 0.022, "spin": 0.0, "kick": 0.0, "size": 1.8, "color": [1.0, 0.2, 0.8], "party": 1.0},
 	"probe": {"name": "Probe Ray", "family": "pulse", "note": "pulls you forward with every shot. Nobody knows how", "every": 0.22, "speed": 900.0, "hurt": 20.0, "count": 1, "spread": 0.0, "drop": 0.0, "heat": 0.01, "spin": 0.0, "kick": -3.0, "size": 3.8, "wide": 8.0, "color": [0.3, 1.0, 0.7]},
 }
 

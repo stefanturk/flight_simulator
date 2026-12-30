@@ -372,8 +372,8 @@ func _find_place(kind: String) -> void:
 			await player.oddity.setup(c, star)
 			player.oddity.found.connect(func() -> void:
 				var called := Galaxy.found_odd(star.odd)
-				player.earn(150, "What on earth")
-				c.say("You found it.  And under it, a drawing of the  %s.   Great markets can build it" % called, 11.0))
+				player.earn(150, "A find")
+				c.say("It lets you close, and shows you a drawing of the  %s.   Great markets can build it" % called, 11.0))
 		mark("landmarks, halo, gates")
 		player.outposts = Outposts.new()
 		add_child(player.outposts)
@@ -408,21 +408,42 @@ func _find_place(kind: String) -> void:
 			add_child(player.story)
 			player.story.setup(player)
 			if opts.has("act"): player.story._wait = 0.0
+		player.missions = Missions.new()
+		add_child(player.missions)
+		player.missions.setup(player)
+		if opts.has("mission"): # mission=<id> step=N: that step begins, for pictures and tests; near=<metres> takes you to it
+			Missions.tale = {"now": opts.mission, "step": int(opts.get("step", "0"))}
+			for i in 900:
+				player.missions.update(0.02)
+				if player.missions.step and player.missions.step.ready_: break
+				await get_tree().process_frame
+			if opts.has("near") and not player.missions.marks().is_empty():
+				for i in 3:
+					var dp: Vector3 = player.missions.marks()[0][0]
+					frame.advance(dp.x, dp.z + float(opts.near) * int(i == 2), 0.0)
 		player.secrets = Secrets.new()
 		add_child(player.secrets)
 		player.secrets.fling.connect(func(to: int) -> void:
 			if Net.now: Net.now.jump(to)
 			_jump_to(to))
 		await player.secrets.setup(player)
-		if opts.has("meet"): # for pictures: duck, visitor or gold
+		if opts.has("meet"): # for pictures: drowned, visitor, gold, odd or ring
 			var su := player.surprises
 			match opts.meet:
 				"visitor": su._saucer_in = 0.0
 				"gold": su._gold_in = 0.5
-				"duck":
-					if not su.duck_at.is_empty():
-						var dp := frame.to_world(su.duck_at[0], su.duck_at[1], su.duck_at[2])
-						frame.advance(dp.x, dp.z + 260.0, 0.0)
+				"drowned":
+					if not su.wreck_at.is_empty():
+						var dp := frame.to_world(su.wreck_at[0], su.wreck_at[1], su.wreck_at[2])
+						frame.advance(dp.x, dp.z + float(opts.get("back", "260")), 0.0)
+				"odd", "ring": # beside what hangs in the sky: back=, rise=
+					var q: Array = player.oddity.at if opts.meet == "odd" else player.secrets.ring_at
+					if q.is_empty(): print("  nothing here")
+					else:
+						for i in 2:
+							var dp := frame.to_world(q[0], q[1], q[2])
+							frame.advance(dp.x, dp.z + float(opts.get("back", "700")) * i, 0.0)
+							player.flight.altitude = dp.y + float(opts.get("rise", "0"))
 		player.trinkets = Trinkets.new()
 		add_child(player.trinkets)
 		player.trinkets.setup(player)
@@ -1026,7 +1047,7 @@ func _profile() -> void:
 ## A stronghold is settled: it pays, and a whole world of friends sells to you for less.
 func _site_won(s: Campaign.Site, friendly: bool, c: Campaign) -> void:
 	Galaxy.won_site(s.title, friendly)
-	player.earn(220 if s.boss else 110, "%s settled" % s.title)
+	player.earn((220 if s.boss else 110) * (1 + Routes.grade()) / 2, "%s settled" % s.title)
 	var joins := Galaxy.new_pilot() if friendly and Galaxy.wing.is_empty() else ""
 	c.say("%s  %s%s" % [s.title, Campaign.ending(s, friendly), ".      %s joins you as wingman" % joins if joins != "" else ""], 9.0)
 	if s.visiting:
@@ -1044,6 +1065,8 @@ func _site_won(s: Campaign.Site, friendly: bool, c: Campaign) -> void:
 func _jump_to(where: int) -> void:
 	if Jump.now or where < 0 or where >= Galaxy.stars.size(): return
 	Galaxy.here = where
+	Routes.open(where)
+	Routes.news.erase(where)
 	Powers.tick()
 	Galaxy.save()
 	Jump.go(get_tree(), Galaxy.now())
@@ -1072,8 +1095,11 @@ func _map_key(code: Key) -> void:
 	match code:
 		KEY_M when hud.map_world: # farther out: the stars
 			_leave_world()
+			_open_stars()
 		KEY_M, KEY_ESCAPE:
 			_leave_world()
+			if hud.star_map: hud.star_map.shut()
+			get_viewport().disable_3d = false
 			hud.map_open = false
 			get_tree().paused = false
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE when hud.map_world:
@@ -1083,14 +1109,61 @@ func _map_key(code: Key) -> void:
 				hud.map_open = false
 				get_tree().paused = false
 		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN when hud.map_world: pass # held keys, see _step_world
-		KEY_LEFT: hud.map_move(Vector2.LEFT)
-		KEY_RIGHT: hud.map_move(Vector2.RIGHT)
-		KEY_UP: hud.map_move(Vector2.UP)
-		KEY_DOWN: hud.map_move(Vector2.DOWN)
-		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
-			if hud.map_pick != Galaxy.here and Galaxy.hops(hud.map_pick) <= Galaxy.jump_range() and Jump.now == null:
-				if Net.now: Net.now.jump(hud.map_pick)
-				_jump_to(hud.map_pick)
+		KEY_A: _look_at_star(hud.star_map.beside(-1.0, hud.size))
+		KEY_D: _look_at_star(hud.star_map.beside(1.0, hud.size))
+		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE: _go_to_star()
+
+
+func _look_at_star(s: int) -> void:
+	hud.map_pick = s
+	hud.star_map.pick = s
+	if player.sound: player.sound.chime(1)
+
+
+## Jump there, or buy the way in.
+func _go_to_star() -> void:
+	var s: int = hud.map_pick
+	if s == Galaxy.here or Jump.now: return
+	var toll := Routes.cost(s)
+	if toll > 0 and Routes.known(s):
+		if Galaxy.salvage < toll: return
+		Galaxy.salvage -= toll
+		Routes.open(s)
+		Galaxy.save()
+		hud.star_map.refresh()
+		player.sound.chime(8)
+		return
+	if not Routes.is_open(s) or Galaxy.hops(s) > Galaxy.jump_range(): return
+	if Net.now: Net.now.jump(s)
+	_jump_to(s)
+
+
+func _open_stars() -> void:
+	if hud.star_map == null:
+		hud.star_map = StarMap.new()
+		add_child(hud.star_map)
+	hud.star_map.size = Vector2i(get_viewport().get_visible_rect().size)
+	hud.star_map.open(hud.map_pick)
+	get_viewport().disable_3d = true # no need to draw the world behind it
+
+
+## On the star map: a click picks a world, a second click goes there, and the wheel moves closer.
+func _unhandled_input(e: InputEvent) -> void:
+	var b := e as InputEventMouseButton
+	if b == null or not b.pressed or hud == null or not hud.map_open or hud.map_world or hud.star_map == null: return
+	match b.button_index:
+		MOUSE_BUTTON_WHEEL_UP: hud.star_map.zoom(0.93)
+		MOUSE_BUTTON_WHEEL_DOWN: hud.star_map.zoom(1.075)
+		MOUSE_BUTTON_LEFT:
+			var s: int = hud.star_map.under(b.position, hud.size)
+			if s < 0: return
+			if s == hud.map_pick: _go_to_star()
+			else: _look_at_star(s)
+
+
+func _step_stars(dt: float) -> void:
+	var go := Vector2(Input.get_axis(&"ui_left", &"ui_right"), Input.get_axis(&"ui_down", &"ui_up"))
+	hud.star_map.step(dt, go, float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
 
 
 # ------------------------------------------------------------------ the planet from far above
@@ -1266,6 +1339,7 @@ func _process(delta: float) -> void:
 		return
 	if get_tree().paused:
 		if hud and hud.map_world: _step_world(delta)
+		elif hud and hud.map_open and hud.star_map: _step_stars(delta)
 		return
 	var sp := float(opts.get("speed", "0"))
 	var fwd := -cam.global_basis.z
@@ -1338,7 +1412,18 @@ func _process(delta: float) -> void:
 	if hud and not hud.map_open and n >= 60 and opts.has("stars"): # for pictures: the star map, a shelf of the shop, the ring course, hovering
 		for i in 5: Powers.tick()
 		hud.map_open = true
-		if Powers.flagship >= 0: hud.map_pick = Powers.flagship
+		hud.map_pick = int(opts.get("pick", str(Galaxy.here)))
+		_open_stars()
+		if opts.has("turn"): hud.star_map.turn += float(opts.turn)
+		if opts.has("tilt"): hud.star_map.tilt = float(opts.tilt)
+		if opts.has("zoom"): hud.star_map._far_to = float(opts.zoom)
+	elif hud and hud.map_open and hud.star_map and opts.has("stars"): _step_stars(delta)
+	if opts.has("career") and n == 2: # a game somewhere on the way, for pictures
+		Galaxy.keep = true
+		Galaxy.hold = true
+		for x: String in (opts.career as String).split(","): Routes.open(int(x))
+		Galaxy.done = {18: "friend"}
+		Missions.tale = {"trust": {"juno": 1, "varn": 1}, "done": ["varn1", "juno1"]}
 	if title and n == int(opts.get("go", "-1")): # for pictures of the take-off
 		title.gone = true
 		_picked("Continue")

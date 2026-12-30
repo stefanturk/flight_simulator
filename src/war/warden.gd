@@ -21,6 +21,7 @@ var seals: Array[Unit] = []
 var eye: Unit
 var dead := false
 var lag := 0.0
+var sleeper := false # the one in the core
 var fade := -1.0 # seconds since the eye went out
 var _stone: ShaderMaterial
 var _parts: Array = [[], [], []]
@@ -40,8 +41,8 @@ func setup(c: Campaign, s: Campaign.Site) -> void:
 	campaign = c
 	site = s
 	war = c.war
-	var glow := Color(0.62, 0.42, 1.0)
-	_stone = Ancient.stone(glow, 26.0, Color(0.30, 0.29, 0.34))
+	var glow := Color(1.0, 0.34, 0.10) if sleeper else Color(0.62, 0.42, 1.0)
+	_stone = Ancient.stone(glow, 26.0, Color(0.20, 0.17, 0.16) if sleeper else Color(0.30, 0.29, 0.34))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	for i in 3:
@@ -73,7 +74,7 @@ func setup(c: Campaign, s: Campaign.Site) -> void:
 	_lamp.light_energy = 12.0
 	add_child(_lamp)
 	for i in BEAMS:
-		var b := Ancient.beam(REACH - EYE, WIDE, Color(0.75, 0.25, 1.0), 1.0)
+		var b := Ancient.beam(REACH - EYE, WIDE, Color(1.0, 0.30, 0.08) if sleeper else Color(0.75, 0.25, 1.0), 1.0)
 		b.visible = false
 		add_child(b)
 		_beams.append(b)
@@ -87,6 +88,8 @@ func setup(c: Campaign, s: Campaign.Site) -> void:
 	eye.site = s
 	eye.level = 5
 	eye.safe = true
+	if sleeper:
+		for u: Unit in seals + [eye]: u.hp *= 1.6
 	s.raiders.append(eye)
 	if c.player.sound.is_inside_tree(): c.player.sound.wake()
 	_place()
@@ -210,7 +213,7 @@ func step(dt: float) -> void:
 	fade = -1.0 if eye.alive else war.clock - eye.died
 	var stage := 2 if fade >= 0.0 else (1 if n == 0 else 0)
 	if stage > _said:
-		campaign.say("The eye is open.  Shoot it" if stage == 1 else "The Warden is coming apart", 7.0)
+		campaign.say("The eye is open.  Shoot it" if stage == 1 else ("The Sleeper" if sleeper else "The Warden") + " is coming apart", 7.0)
 		if campaign.player.sound.is_inside_tree(): campaign.player.sound.wake()
 	_said = stage
 	_place()
@@ -232,7 +235,7 @@ func step(dt: float) -> void:
 	_burn = maxf(_burn - dt, 0.0)
 	if p.flight.mode == Flight.Mode.WRECKED or p.rewinding > 0.0: return
 	var l := local(war.me())
-	if touches(l, 2.5): p.flight.wreck("Hit the Warden")
+	if touches(l, 2.5): p.flight.wreck("Hit the Sleeper" if sleeper else "Hit the Warden")
 	elif _burn <= 0.0 and burns(l):
 		_burn = 1.2
 		p.hurt(34.0, position)

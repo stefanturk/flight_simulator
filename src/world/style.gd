@@ -72,7 +72,7 @@ static func known_for(star: int) -> String:
 		t += ".   Makes " + " and ".join(made)
 		var art := Shop.taught(star)
 		if art != "": t += ",  teaches " + Gear.ABILITIES[art].name
-	if Goods.has("map") and Goods.over(star) != "": t += "        " + ("BLACK SAILS NOW" if Goods.over(star) == "ship" else "NIGHT MARKET NOW")
+	if (Goods.has("map") or Missions.trust("sesk") > 0) and Goods.over(star) != "": t += "        " + ("SMUGGLERS THERE NOW" if Goods.over(star) == "ship" else "NIGHT MARKET THERE NOW")
 	return t
 
 
