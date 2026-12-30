@@ -61,6 +61,7 @@ func _initialize() -> void:
 	var c: Campaign = w[1]
 	ok(c.sites.size() >= 3 and not c.war.locals_hostile, "world 7 has %d strongholds and starts peaceful" % c.sites.size())
 	var s := c.sites[0]
+	s.waves = 3
 	_go(p, c, s, 2500.0)
 	_fly(p, 0.5)
 	ok(s.guards.size() >= 5 and s.raiders.size() >= 2, "%s wakes with %d defenders and %d raiders" % [s.title, s.guards.size(), s.raiders.size()])
@@ -68,7 +69,7 @@ func _initialize() -> void:
 	ok(s.state == "busy", "landing during the raid does not count")
 	p.flight.mode = Flight.Mode.FLY
 	var sizes := []
-	for wave in Campaign.WAVES:
+	for wave in 3:
 		var up := s.raiders.filter(func(u: Unit) -> bool: return is_instance_valid(u) and u.alive and u.falling < 0.0)
 		sizes.append(up.size())
 		if wave == 1: # going back to before this wave: it has still to come
@@ -82,7 +83,7 @@ func _initialize() -> void:
 			p.war.hurt_unit(u, 10.0, Unit.Team.LOCALS)
 			p.war.hurt_unit(u, 999.0, 0)
 		c.update(0.016)
-		if wave < Campaign.WAVES - 1:
+		if wave < 2:
 			ok(s.state == "busy", "wave %d beaten, the raid goes on" % (wave + 1))
 			c.update(Campaign.BREATH + 0.1)
 	ok(sizes[0] >= 2 and sizes[2] > sizes[0], "waves of %s" % str(sizes))

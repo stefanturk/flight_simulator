@@ -62,11 +62,12 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Three weapons fly with you.** The others wait in town: stop in any town that sells to you and open the shelf *Your weapons*. The one you choose takes the place of the one you are using.
 - **Your plane:** put your own paint together for free on the shelf *Your plane*: pattern, three colours and finish. There are also 28 paints, 7 engine colours and 12 rare parts to find. Changing between the ones you own is free in any town.
 - **Repairs:** land in any town that is not your enemy (the green cross shows the nearest one). A full repair takes up to 20 seconds, and includes a new wing. Landing on open ground only patches you up to 60%. Nothing repairs you in the air, except the Mender ability.
-- **Parked at a shop, time stands still:** no raids, no police, no noise. Repairs and refills go on.
+- **Raids:** one great swarm, or two to four waves that grow. Tanks come over land, boats and submarines to towns at sea.
+- **Parked at a shop, time stands still:** you can trade in the middle of a raid. No raids, no police, no noise. Repairs and refills go on.
 - **On a highway** cars stop behind you. One that is too close to stop gives your plane a shove.
 - **Lost wing:** the plane leans that way. Steer against it and land.
 - **Upgrades you can see:** a turret on your back that shoots close planes by itself (more barrels with each level), a force field, steering vanes, armour plates.
-- **More credits:** beating raid waves (20, 30, 40), settling a place (110, bosses 220), a whole world (250), secrets (150 to 200), all nine gates (150), and stunts: through arches, bones and between towers, under giant trees, very low, low and upside down. Stunts in a row multiply up to 5 times.
+- **More credits:** beating a raid (80 to 140 in all, by the wave), settling a place (110, bosses 220), a whole world (250), secrets (150 to 200), all nine gates (150), and stunts: through arches, bones and between towers, under giant trees, very low, low and upside down. Stunts in a row multiply up to 5 times.
 - **Mayhem is free:** hurt anybody, people on the pavement too, and you get at least one star. No bill for what you break. The more you do, the more police come: planes, then tanks on land and boats at sea. Get about 2 km away from them and stay out of sight: the stars go one by one, in 10 to 40 seconds depending on how many there are. Stopping in a town hides you too. If they bring you down you are WASTED: starting over then costs 4 to 12% of your credits, more with more stars and never more than 380. A plain crash costs 2%, at most 30. With under 40 credits it is free.
 - **One thing at a time:** raids, wars, the police and pilots who come looking for you wait for each other, and after each there is a minute and a half of peace.
 - **At war with a world**, the same mayhem also pays.

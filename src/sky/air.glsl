@@ -25,6 +25,7 @@ layout(set = 0, binding = 0, std140) uniform P {
 	vec4 ambient; // sky irradiance / PI, density scale of the air
 	vec4 size; // full w, h, half w, h
 	vec4 misc; // frame, haze, clouds on, how brown the haze is
+	vec4 wet; // how deep the camera is under water
 } u;
 
 const float PI = 3.14159265;
@@ -98,6 +99,7 @@ layout(set = 0, binding = 2) uniform sampler3D noise;
 layout(set = 0, binding = 3) uniform sampler2D depth_tex;
 layout(set = 0, binding = 4, rgba16f) uniform restrict writeonly image2D out_l;
 layout(set = 0, binding = 5, rgba32f) uniform restrict writeonly image2D out_t;
+layout(set = 0, binding = 6) uniform sampler2D back_tex; // depth without the sea
 
 vec3 sun_t(float h, float mu) {
 	float m = sign(mu) * sqrt(abs(mu));
@@ -169,10 +171,32 @@ void main() {
 	vec3 L = u.sun.xyz;
 	float mu = dot(rd, L);
 
+	// Looking up from under water: air and clouds begin at the surface and reach to what stands behind it.
+	float near = 0.0, stop = surf, window = 0.0;
+	bool open_sky = false;
+	if (u.wet.x > 0.0 && depth > 0.0) {
+		float back = texelFetch(back_tex, fp, 0).r;
+		vec3 top = cam + rd * surf;
+		float c = dot(rd, up_at(top));
+		if (back < depth * 0.999 && altitude(top) > -12.0) {
+			window = smoothstep(0.55, 0.72, c); // flatter than this the surface is a mirror
+			near = surf;
+			open_sky = back <= 0.0;
+			vec4 bv = u.inv_proj * vec4(uv * 2.0 - 1.0, max(back, 1e-7), 1.0);
+			stop = open_sky ? 1e9 : length(bv.xyz / bv.w);
+		}
+	}
+
+	if (u.wet.x > 1.5 && near == 0.0) { // all water between here and there: no air to work out
+		imageStore(out_l, px, vec4(0.0, 0.0, 0.0, 1.0));
+		imageStore(out_t, px, vec4(1.0, 1.0, 1.0, surf));
+		return;
+	}
+
 	float a, b;
 	vec3 Lout = vec3(0.0), Tout = vec3(1.0);
 	bool hit_air = shell(cam, rd, u.planet.y, a, b) && b > 0.0;
-	float t0 = max(a, 0.0), t1 = min(b, surf);
+	float t0 = max(a, near), t1 = min(b, stop);
 	if (depth <= 0.0 && hit_air) {
 		// no mesh drawn here: still stop at the planet
 		float g0, g1;
@@ -184,7 +208,7 @@ void main() {
 		float ct = 1.0, tw = 0.0, tsum = 0.0;
 		float c0, c1, i0, i1;
 		if (u.misc.z > 0.5 && shell(cam, rd, u.cloud.y, c0, c1) && c1 > 0.0) {
-			float s = max(c0, 0.0), e = min(c1, t1);
+			float s = max(c0, near), e = min(c1, t1);
 			float ca = altitude(cam);
 			bool inner = shell(cam, rd, u.cloud.x, i0, i1);
 			if (inner) {
@@ -267,7 +291,13 @@ void main() {
 		if (!passed) { Lc = La; Tc = T; }
 		Lout = La * ct + Lc * (1.0 - ct) + cl * Tc;
 		Tout = T * ct;
-		if (surf < 1e8 && surf < 60000.0) Tout *= mix(0.42, 1.0, cloud_shadow(rd * surf, cam, 5, jit));
+		if (near > 0.0) {
+			// the sea has already drawn a clear sky here, so only the clouds are new
+			if (open_sky) { Lout -= La * ct; Tout = vec3(ct); }
+			Lout *= window;
+			Tout = mix(vec3(1.0), Tout, window);
+		}
+		if (surf < 1e8 && surf < 60000.0) Tout *= mix(mix(0.42, 1.0, cloud_shadow(rd * surf, cam, 5, jit)), 1.0, window);
 	}
 	imageStore(out_l, px, vec4(Lout, 1.0));
 	imageStore(out_t, px, vec4(Tout, surf));

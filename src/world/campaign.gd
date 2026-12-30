@@ -30,6 +30,7 @@ class Site:
 	var guards: Array[Unit] = []
 	var raiders: Array[Unit] = []
 	var wave := 0 # waves of raiders that have come so far
+	var waves := 0 # how many come in all, see Campaign.waves()
 	var calm := 0.0 # how long you have been near without a raid
 	var next_wave := 0.0 # seconds until the next one
 	var node: Node3D
@@ -734,7 +735,7 @@ func _tag(s: Site) -> void:
 	for i in s.raiders.size(): s.raiders[i].tag = base + 50 + i
 
 
-const WAVES := 3
+const MOST_WAVES := 4
 const BREATH := 18.0 # seconds between waves
 static var CALM := 40.0 # seconds near a town before anyone attacks it
 static var ARRIVE := 75.0 # and nobody comes this soon after you reach a world
@@ -779,7 +780,12 @@ func hush() -> void:
 func _pay_wave(s: Site, n: int) -> void:
 	if s.paid >= n or _copying: return
 	s.paid = n
-	player.earn((10 + 10 * n) * (1 + Routes.grade()) / 2, "Wave %d beaten" % n)
+	player.earn(wave_pay(n, waves(s)) * (1 + Routes.grade()) / 2, "Wave %d beaten" % n if waves(s) > 1 else "Swarm beaten")
+
+
+## A raid is worth about the same whether it comes all at once or bit by bit.
+static func wave_pay(n: int, of: int) -> int:
+	return 80 if of == 1 else (10 + 20 * n if of == 2 else 10 + 10 * n)
 
 
 var _copying := false
@@ -788,34 +794,90 @@ func _crippled(kind: String) -> bool: # have you destroyed all the raiders' outp
 	return player.outposts != null and player.outposts.lost(kind)
 
 
-## The next wave of a raid. Each comes from another side, and the later ones bring heavies.
+## How many waves come to this place: one great swarm, or up to four that grow. Always the same for the same town.
+func waves(s: Site) -> int:
+	if s.waves == 0: s.waves = 1 + posmod(hash("raid %s %d" % [s.title, world_seed]), MOST_WAVES)
+	return s.waves
+
+
+## How many raiders come in this wave.
+func raid_size(s: Site, n: int) -> int:
+	var rank := sites.find(s)
+	var grade := Routes.grade()
+	var many := clampi(6 + rank / 2 + grade, 7, 12) if waves(s) == 1 else mini(2 + rank / 2 + grade / 3, 2 + grade) + n - 1 + int(waves(s) == 2)
+	if s.form == "sunken": many = mini(many, 8)
+	return maxi(many - int(_crippled("depot")), 1)
+
+
+## How many of them come over land or by sea. A town in the sea is attacked by boats, one under it by nothing else.
+func raid_low(s: Site, n: int, many: int) -> int:
+	if s.form == "sunken": return many
+	if s.form == "turtle" or s.kind == "port": return maxi(many / 2, 1)
+	if s.kind != "base" or s.form != "": return 0 # nothing drives up to a cloud, a peak or a cave
+	var last := n == waves(s)
+	if not last and posmod(hash("low %s %d" % [s.title, n]), 2) == 0: return 0
+	return maxi(many * 2 / 5, 1)
+
+
+## The next wave of a raid. Each comes from another side and is bigger than the one before, and the later ones bring heavies.
 func _raid(s: Site) -> void:
 	var rank := sites.find(s)
+	var all := waves(s)
 	s.wave += 1
 	s.next_wave = BREATH * (1.6 if _crippled("dish") else 1.0)
 	if s.wave > 1: _pay_wave(s, s.wave - 1)
-	var many := maxi(mini(1 + s.wave + rank / 2 + Routes.grade() / 3, 4 + Routes.grade()) - int(_crippled("depot")), 1)
+	var many := raid_size(s, s.wave)
+	var low := raid_low(s, s.wave, many)
+	var heavies := 0 if _crippled("relay") else (s.wave - 1 if rank > 0 else int(s.wave == all and all > 1))
+	if all == 1 and rank > 0 and not _crippled("relay"): heavies = 1 + Routes.grade() / 3
+	heavies = mini(heavies, many - low)
 	var from := Vector3(0, 0, -3000).rotated(Vector3.UP, (s.wave - 1) * 2.1)
 	var across := from.cross(Vector3.UP).normalized()
+	var by_sea := s.form in ["sunken", "turtle"] or s.kind == "port"
 	for i in many:
-		var heavy := not _crippled("relay") and i >= many - (s.wave - 1 if rank > 0 else int(s.wave == WAVES))
-		var p := from + across * (i - (many - 1) * 0.5) * 350.0
-		var kind := "heavy" if heavy else "fighter"
+		var p := from + across * (i - (many - 1) * 0.5) * minf(350.0, 2100.0 / many)
+		var kind := "heavy" if i >= many - heavies else "fighter"
 		var up := 750.0 + i * 70.0
-		if s.form == "sunken": # they come by sea
-			kind = "gunboat" if i % 2 else "submarine"
+		var post := Vector2.INF
+		if i < low and by_sea:
+			kind = "gunboat" if i % 2 or (i == 0 and s.form != "sunken") else "submarine"
 			p *= 0.45
-			up = -s.height - (0.0 if i % 2 else 25.0)
+			up = -s.height - (0.0 if kind == "gunboat" else 25.0)
+		elif i < low: # tanks drive up to the end of the streets
+			kind = "tank"
+			var out := 0.0 if s.city else maxf(s.lobes[0].w - Town.EDGE, 0.0)
+			var end := -1.0 if s.wave % 2 else 1.0
+			post = Vector2((i - (low - 1) * 0.5) * 75.0, end * (430.0 + out))
+			p = Vector3(post.x * 1.6, 0, end * (1150.0 + out))
+			up = 0.0
 		elif s.floats(): up = 60.0 + i * 70.0
 		elif s.form == "cave": up += 200.0
 		var u := war.add(kind, Unit.Team.RAIDERS, _spot(s, p.x, p.z, up), Vector3(0, 0, 1), RAIDER, RAIDER_GLOW)
+		if kind == "tank":
+			u.home = _spot(s, post.x, post.y, 0.0)
+			u.spec = u.spec.duplicate()
+			u.spec.drive = 17.0
 		u.site = s
 		u.wave = s.wave
 		u.tag = rank * 100 + 50 + (s.wave - 1) * 10 + i
 		s.raiders.append(u)
-	if s.wave == 1: say("Raiders are attacking  %s.  Help them" % s.title, 8.0)
-	else: say("The last wave is here" if s.wave == WAVES else "Wave %d of %d" % [s.wave, WAVES], 5.0)
+	var with := "" if low == 0 or s.form == "sunken" else ("  with boats" if by_sea else "  with tanks")
+	if s.wave == 1: say(("A whole swarm is attacking  %s%s.  Help them" if all == 1 else "Raiders are attacking  %s%s.  Help them") % [s.title, with], 8.0)
+	else: say(("The last wave is here" if s.wave == all else "Wave %d of %d" % [s.wave, all]) + with, 5.0)
 	if player.net: player.net.site_event("raid", rank)
+
+
+## A tank that finds itself in the sea starts at the edge of town instead. If that is under water too, it never came.
+func _dry(s: Site) -> void:
+	for u: Variant in s.raiders.duplicate():
+		if not is_instance_valid(u) or not u.alive or u.spec.move != "land" or is_nan(u.ground) or u.ground > 0.5: continue
+		if u.at == u.home:
+			s.raiders.erase(u)
+			war.drop(u)
+		else:
+			u.at = u.home.duplicate()
+			u.pos = frame.to_world(u.at[0], u.at[1], u.at[2])
+			u.ground = NAN
 
 
 # ------------------------------------------------------------------ with a friend
@@ -891,7 +953,7 @@ func copy_event(what: String, i: int) -> void:
 		"wake":
 			if s.guards.is_empty() and s.boss == null: _wake(s)
 		"raid":
-			if s.wave < WAVES: _raid(s)
+			if s.wave < waves(s): _raid(s)
 		"sleep": _stand_down(s)
 		"won", "friend":
 			s.state = what
@@ -1034,9 +1096,10 @@ func update(real: float) -> void:
 			_stand_down(s)
 			if player.net: player.net.site_event("sleep", sites.find(s))
 			continue
+		if s.wave > 0: _dry(s)
 		var guards := _left(s.guards)
 		var raiders := _left(s.raiders)
-		if not war.locals_hostile and s.boss == null and s.wave < WAVES and s != quiet:
+		if not war.locals_hostile and s.boss == null and s.wave < waves(s) and s != quiet:
 			if s.wave == 0:
 				if far < minf(3500.0, reach * 0.6):
 					s.calm += dt
@@ -1045,7 +1108,7 @@ func update(real: float) -> void:
 				s.next_wave -= dt
 				if s.next_wave <= 0.0: _raid(s)
 			raiders = _left(s.raiders)
-		var beaten := guards == 0 if war.locals_hostile else (s.wave >= WAVES and raiders == 0)
+		var beaten := guards == 0 if war.locals_hostile else (s.wave >= waves(s) and raiders == 0)
 		if s.boss: beaten = s.boss.dead
 		if beaten and s.state == "busy":
 			s.state = "clear"

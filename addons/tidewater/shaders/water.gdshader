@@ -476,7 +476,12 @@ void fragment() {
 		vec3 q0 = view_from_depth(screen_uv, d0, INV_PROJECTION_MATRIX);
 		float q0_y = sea_altitude((INV_VIEW_MATRIX * vec4(q0, 1.0)).xyz);
 		bool has_floor = d0 > 1e-6 && q0.z < pos_v.z - WATER_BEHIND;
-		float lt = has_floor ? max(pos_alt - q0_y, 0.0) / t_down : 400.0;
+		// what stands beyond the horizon is seen through the round sea itself (local change): the water
+		// in the way is the chord of the sphere, however high that thing rises on the other side
+		float dip = V.y * planet_radius;
+		float chord = V.y > 0.0 ? 2.0 * sqrt(max(dip * dip - 2.0 * planet_radius * max(pos_alt, 0.0), 0.0)) : 0.0;
+		bool beyond = has_floor && chord > 0.5 && q0_y > -1.0 && length(q0 - pos_v) > chord;
+		float lt = beyond ? chord : (has_floor ? max(pos_alt - q0_y, 0.0) / t_down : 400.0);
 		float l_ter = clamp(lt, 0.0, 400.0);
 		vec3 p_end = pos + to_w * tv * min(l_ter, 80.0);
 		vec2 uv_r = project_to_uv((VIEW_MATRIX * vec4(p_end, 1.0)).xyz, PROJECTION_MATRIX);
@@ -506,7 +511,7 @@ void fragment() {
 		vec3 water = mix(transmitted, refl_col, fresnel);
 		// surf (local change): rolling lines of foam where the water is thin, worked out from what is seen below it
 		if (has_floor) {
-			float thin = max(pos_alt - q0_y, 0.0);
+			float thin = beyond ? 50.0 : max(pos_alt - q0_y, 0.0);
 			float wob = textureLod(detail_noise, lag / 53.0, 0.0).x * 5.0 + textureLod(detail_noise, lag / 17.0, 0.0).y * 2.0;
 			float roll = 0.5 + 0.5 * sin(thin * 2.6 + tw_wind.w * 0.9 + wob);
 			float surf = smoothstep(3.4, 0.2, thin) * pow(roll, 3.0) + smoothstep(0.7, 0.05, thin) * 0.8;
@@ -519,6 +524,7 @@ void fragment() {
 		if (has_floor) {
 			float thickness = max(pos_alt - q0_y, 0.0);
 			float edge_aa = smoothstep(0.0, max(fwidth(thickness) * 1.5, 0.02), thickness);
+			edge_aa = beyond ? smoothstep(0.5, 6.0, chord) : edge_aa;
 			emission = mix(textureLod(screen_texture, screen_uv, 0.0).rgb, emission, edge_aa);
 			f *= edge_aa;
 			fresnel *= edge_aa;

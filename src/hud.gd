@@ -232,9 +232,9 @@ func _battle(s: Vector2, k: float) -> void:
 			_text(Vector2(0, s.y * 0.19), "Gate %d of %d      %.1f" % [player.gates.passed + 1, Gates.COUNT, player.gates.left], int(24 * k), 0.9, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 		_front(s, k)
 		var raid := cam.raid()
-		if raid and not (player.front and player.front.fighting()):
+		if raid and player.shop.site == null and not (player.front and player.front.fighting()):
 			var left := cam._left(raid.raiders)
-			var line := "Raid on %s      wave %d of %d      " % [raid.title, raid.wave, Campaign.WAVES]
+			var line := "Raid on %s      " % raid.title + ("" if cam.waves(raid) == 1 else "wave %d of %d      " % [raid.wave, cam.waves(raid)])
 			_text(Vector2(0, 92 * k), line + ("%d left" % left if left > 0 else "more on the way"), int(20 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 		if player.folk and player.folk.stolen:
 			var rp := player.folk.stolen.pos + Vector3(0, 6, 0)

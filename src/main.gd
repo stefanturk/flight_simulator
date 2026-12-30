@@ -969,6 +969,7 @@ func _keys_check() -> void:
 var _spun := false
 var _since := 0
 var _under := false
+var _deep := false
 
 
 ## crash=1: wrecks the ship, rewinds, wrecks it again, and starts over, using real keys.
@@ -1423,11 +1424,14 @@ func _process(delta: float) -> void:
 	_mow()
 	terrain.update(cam)
 	_land_ms = (Time.get_ticks_usec() - t1) / 1000.0
-	# under water the air, clouds, and far shadows cannot be seen, so they are not worked out
+	# deep under water the air and clouds cannot be seen, so they are not worked out, nor are far shadows
+	var deep := cam.position.y < -160.0
+	if deep != _deep:
+		_deep = deep
+		air.enabled = not deep
 	var under := cam.position.y < -1.5
 	if under != _under:
 		_under = under
-		air.enabled = not under
 		ocean.appearance.scattering = Vector3(0.012, 0.018, 0.024) if under else SEA_MILK # clearer once you are in it
 		ocean.appearance.backscatter = 0.035 if under else 0.10
 		sky._get_light().directional_shadow_max_distance = 260.0 if under else float(opts.get("shadow", "7000"))

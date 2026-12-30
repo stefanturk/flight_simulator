@@ -76,11 +76,11 @@ func _initialize() -> void:
 	pb.war.hurt_unit(one, 200.0, 0)
 	await _both(a, b, 0.5)
 	ok((not there.alive or there.falling >= 0.0) and (not one.alive or one.falling >= 0.0), "and so does the kill, in both")
-	for w in Campaign.WAVES:
+	for w in ca.waves(s):
 		for u in pa.war.alive(Unit.Team.RAIDERS): if u.wave > 0: pa.war.hurt_unit(u, 999.0, 0)
-		if w < Campaign.WAVES - 1: ca.update(Campaign.BREATH + 0.1)
+		if w < ca.waves(s) - 1: ca.update(Campaign.BREATH + 0.1)
 		await _both(a, b, 0.4)
-		if w < Campaign.WAVES - 1: ok(s.wave == w + 2 and s2.wave == s.wave and cb._left(s2.raiders) == ca._left(s.raiders), "wave %d comes in both games, %d raiders" % [s2.wave, cb._left(s2.raiders)])
+		if w < ca.waves(s) - 1: ok(s.wave == w + 2 and s2.wave == s.wave and cb._left(s2.raiders) == ca._left(s.raiders), "wave %d comes in both games, %d raiders" % [s2.wave, cb._left(s2.raiders)])
 	await _both(a, b, 0.5)
 	pa.autopilot = func(x: Player) -> void: Pilot._hold(x.flight, 700.0)
 	pb.autopilot = func(x: Player) -> void:

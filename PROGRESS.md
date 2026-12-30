@@ -212,3 +212,9 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - `player.parked`: a shop is open. `war.rest()` replaces `war.step()`, the clock and `Galaxy.played` stand still, `sound.still` silences the world. test_parked.
 - Slow starts with "timeout waiting for fence" (2026-12-29, from about 22:00): cause not settled. The previous installed version did not finish starting in 20 s either. The graphics chip was 50 to 90% busy with other programs then. Test windows were also visible, so they may have been closed by hand.
 - Test windows were seen although tools/quiet.m should hide them. Until that is solved, one_copy.sh refuses anything that draws unless WINDOWS=1.
+
+## Raids, and what the sea and clouds hide (2026-12-29)
+- `Campaign.waves(site)` is 1 to 4, fixed by the town's name. `raid_size()` grows by one per wave, one wave is a swarm. `raid_low()` says how many are tanks or boats. `_dry()` moves tanks out of the sea. test_raids.
+- Shops open during raids.
+- water.gdshader: a thing beyond the horizon was seen through the sea, because it is higher than the surface and so the water counted as 0 m deep. Now the chord through the sphere counts.
+- air.glsl: looking up from under water, air and clouds start at the surface and end at Godot's `back_depth` (the depth before the sea was drawn).

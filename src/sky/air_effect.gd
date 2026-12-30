@@ -107,6 +107,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	TidewaterUnderwaterEffect._append_transform(f, sd.get_cam_transform())
 	f.append_array(s)
 	f.append_array([size.x, size.y, half.x, half.y, _n % 4096, haze, 1.0 if clouds_on else 0.0, dust])
+	f.append_array([_under(sd.get_cam_transform().origin.y), 0.0, 0.0, 0.0])
 	f.resize(80)
 	var bytes := f.to_byte_array()
 	_rd.buffer_update(_ubo, 0, bytes.size(), bytes)
@@ -115,8 +116,19 @@ func _render_callback(_type: int, data: RenderData) -> void:
 		_lut_done = true
 		_go(&"lut", [U.u_ubo(0, _ubo), U.u_image(1, _lut)], Vector2i(256, 64))
 	var depth := buf.get_depth_layer(0)
-	_go(&"march", [U.u_ubo(0, _ubo), U.u_texture(1, _smp, _lut), U.u_texture(2, _rep, _noise), U.u_texture(3, _smp, depth), U.u_image(4, _l), U.u_image(5, _t)], half)
+	# what lay behind the sea before the sea was drawn, for looking up from under water
+	var back := depth
+	if buf.has_texture(&"render_buffers", &"back_depth"): back = buf.get_texture_slice(&"render_buffers", &"back_depth", 0, 0, 1, 1)
+	_go(&"march", [U.u_ubo(0, _ubo), U.u_texture(1, _smp, _lut), U.u_texture(2, _rep, _noise), U.u_texture(3, _smp, depth), U.u_image(4, _l), U.u_image(5, _t), U.u_texture(6, _smp, back)], half)
 	_go(&"composite", [U.u_ubo(0, _ubo), U.u_texture(1, _smp, _l), U.u_texture(2, _smp, _t), U.u_texture(3, _smp, depth), U.u_image(4, buf.get_color_layer(0))], size)
+
+
+## How deep the camera is under the waves (m), or 0 in the air.
+static func _under(y: float) -> float:
+	TidewaterUnderwaterEffect._shared_mutex.lock()
+	var h := float(TidewaterUnderwaterEffect._shared.camera_water_height)
+	TidewaterUnderwaterEffect._shared_mutex.unlock()
+	return maxf(h - y, 0.0)
 
 
 func _go(v: StringName, uniforms: Array[RDUniform], px: Vector2i) -> void:

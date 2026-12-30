@@ -27,8 +27,11 @@ func _shop() -> void:
 	p.war.drop(other)
 	c._stand_down(s)
 	_land(p, c, s)
+	p.war.locals_hostile = false
+	s.state = "busy"
+	s.wave = 1
 	p.shop.update(p)
-	ok(c.raid() == null or p.shop.site == null, "nobody trades during a raid")
+	ok(c.raid() == s and p.shop.site == s, "the shop is open during a raid")
 	c._stand_down(s)
 	s.state = "friend"
 	p.shop.update(p)
