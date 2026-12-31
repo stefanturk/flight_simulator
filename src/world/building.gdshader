@@ -10,6 +10,7 @@ uniform vec3 wall2 : source_color = vec3(0.5, 0.42, 0.34);
 uniform vec3 trim : source_color = vec3(0.1, 0.7, 0.8);
 uniform float night = 0.0;
 instance uniform float own_id = -1.0;
+instance uniform float first = 0.0; // the number of its first one, where a kind is drawn in several groups
 const float SPAN[9] = {2.6, 2.7, 2.0, 2.7, 2.5, 7.0, 4.2, 5.0, 2.4}; // metres that one photograph covers
 const vec3 MEAN[9] = {vec3(0.415, 0.374, 0.358), vec3(0.272, 0.241, 0.163), vec3(0.097, 0.091, 0.077), vec3(0.098, 0.097, 0.081), vec3(0.316, 0.085, 0.023), vec3(0.109, 0.105, 0.096), vec3(0.103, 0.102, 0.086), vec3(0.056, 0.059, 0.059), vec3(0.218, 0.152, 0.091)};
 const vec2 CELL = vec2(3.2, 3.4);
@@ -24,7 +25,7 @@ float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32);
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 
 void vertex() {
-	v_id = own_id < 0.0 ? float(INSTANCE_ID) : own_id;
+	v_id = own_id < 0.0 ? float(INSTANCE_ID) + first : own_id;
 	mat3 m = mat3(MODEL_MATRIX);
 	float s2 = dot(m[1], m[1]);
 	v_p = VERTEX;

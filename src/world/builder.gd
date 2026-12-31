@@ -527,6 +527,15 @@ func car(lit := false) -> ArrayMesh:
 	return s.done(material)
 
 
+## The same car from far away: its outline, its glass and no more.
+func far_car() -> ArrayMesh:
+	var s := Shape.new()
+	_hull(s, [[-2.2, 0.62, 0.36, 0.62], [-1.7, 0.90, 0.22, 0.77], [1.6, 0.92, 0.22, 0.91], [2.2, 0.68, 0.40, 0.78]], ink(CAR), 0.42, 6)
+	_hull(s, [[-1.02, 0.64, 0.78, 0.86], [-0.05, 0.72, 0.78, 1.40], [0.8, 0.72, 0.78, 1.41], [1.85, 0.62, 0.78, 0.92]], ink(GLASS), 0.62, 6)
+	for x: float in [-1.0, 1.0]: slab(s, rect(0.06, 1.75, Vector2(x * 0.84, 0)), 0.0, 0.40, ink(ASPHALT)) # its wheels and the dark between them
+	return s.done(material)
+
+
 ## A small light beside the runway.
 func edge_light() -> ArrayMesh:
 	var s := Shape.new()

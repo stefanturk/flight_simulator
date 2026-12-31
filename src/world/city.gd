@@ -315,8 +315,9 @@ static func _car() -> ArrayMesh:
 	tube.call([[-3.6, 1.0, 0.6, 0.98, 0.12], [-2.0, 1.35, 0.6, 1.65, 0.35], [0.4, 1.35, 0.5, 1.7, 0.38], [3.0, 1.0, 0.2, 0.55, 0.1]], 1.0, [1.0, 1.0])
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-3.3, 3.1]:
-			tube.call([[z - 1.5, 0.34, -0.45, 0.1, 0.12], [z - 1.1, 0.62, -0.68, 0.32, 0.25], [z + 1.0, 0.62, -0.68, 0.32, 0.25], [z + 1.5, 0.34, -0.45, 0.1, 0.12]].map(func(r: Array) -> Array: return r + [x * 2.25]), 0.0, [4.0, 0.0])
+			tube.call([[z - 1.4, 0.50, -0.56, 0.2, 0.2], [z + 1.4, 0.50, -0.56, 0.2, 0.2]].map(func(r: Array) -> Array: return r + [x * 2.25]), 0.0, [4.0, 0.0])
 			quad.call([Vector3(x * 0.4, -0.64, z - 1.0), Vector3(x * 1.4, -0.64, z - 1.0), Vector3(x * 1.4, -0.64, z + 1.0), Vector3(x * 0.4, -0.64, z + 1.0)], 4.0, Vector3.ZERO)
+	st.index() # corners shared by two triangles are worked out once
 	return st.commit()
 
 

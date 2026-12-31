@@ -16,7 +16,10 @@ var tree_mat: ShaderMaterial
 var tree_kinds := [5.0, 6.0, 7.0, 8.0]
 var _lamp: ArrayMesh
 var mat: ShaderMaterial # of the buildings, when they are not the ordinary kind
+const CARS_WIDE := 130.0 # one group of parked cars (m)
+const CARS_NEAR := 230.0 # beyond this they are plain
 var _car: ArrayMesh
+var _far_car: ArrayMesh
 var _stuff: Array[ArrayMesh] = []
 
 
@@ -34,6 +37,7 @@ func _init(builder: Builder, _world_seed: int, r: float) -> void:
 		mat = culture.mat
 	_lamp = b.lamp()
 	_car = b.car()
+	_far_car = b.far_car()
 	var star := Galaxy.now()
 	tree_card = PlanetTerrain._make_cards(1)
 	tree_mat = PlanetTerrain.plant_material("#define CROWN\n#define TOWN", 1, star.soft_flora())
@@ -172,8 +176,18 @@ func build(s: Campaign.Site, rng: RandomNumberGenerator) -> void:
 			var l: Array = lamps[here[i]]
 			var z := float(l[1]) + 7.0
 			fm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, 0.0), Vector3(float(l[0]) + 1.1, _drop(l[0], z) + 0.12, z)))
-	var cm := _many(s, _car, cars.size(), 1500.0)
-	for i in cars.size(): cm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, float(cars[i][2]) + PI * (i % 2)), Vector3(cars[i][0], _drop(cars[i][0], cars[i][1]) + 0.17, cars[i][1])))
+	# parked cars, in groups: full models close by, plain ones farther out. All of them in full were most of what a town cost to draw.
+	var groups := {}
+	for i in cars.size(): groups.get_or_add(Vector2i(floori(float(cars[i][0]) / CARS_WIDE), floori(float(cars[i][1]) / CARS_WIDE)), []).append(Transform3D(Basis(Vector3.UP, float(cars[i][2]) + PI * (i % 2)), Vector3(cars[i][0], _drop(cars[i][0], cars[i][1]) + 0.17, cars[i][1])))
+	for g_: Vector2i in groups:
+		for far in 2:
+			var cm := _many(s, _far_car if far else _car, groups[g_].size(), 1500.0 if far else CARS_NEAR)
+			for i in groups[g_].size(): cm.set_instance_transform(i, groups[g_][i])
+			var node: MultiMeshInstance3D = s.node.get_child(-1)
+			node.set_instance_shader_parameter(&"first", float(absi(g_.x * 37 + g_.y * 101) % 900)) # or every group starts with the same colours
+			if far:
+				node.visibility_range_begin = CARS_NEAR
+				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# trees
 	var tm := MultiMesh.new()
 	tm.transform_format = MultiMesh.TRANSFORM_3D
