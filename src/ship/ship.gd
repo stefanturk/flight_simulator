@@ -301,11 +301,11 @@ func _update_trails(dt: float) -> void:
 		for k in tr.size():
 			var pt: Array = tr[k]
 			var a: float = maxf(pt[1], 0.0) * pt[2] * 0.5 * daylight
-			var wdt: float = 0.05 + (1.0 - pt[1]) * 0.35
+			var wdt: float = 0.04 + (1.0 - pt[1]) * 0.30
 			var from: Vector3 = tr[maxi(k - 1, 0)][0]
 			var side_ := (tr[mini(k + 1, tr.size() - 1)][0] - from as Vector3).cross(pt[0] - eye).normalized() * wdt * 1.6
 			for e: float in [0.0, 1.0]:
-				_trail_mesh.surface_set_color(Color(_tint, minf(a * 1.7, 0.9)))
+				_trail_mesh.surface_set_color(Color(_tint, minf(a * 1.1, 0.5) * smoothstep(0.0, 0.05, 1.0 - float(pt[1]))))
 				_trail_mesh.surface_set_uv(Vector2(k * 1.5, e))
 				_trail_mesh.surface_set_uv2(Vector2.ZERO)
 				_trail_mesh.surface_add_vertex(pt[0] + side_ * (1.0 - e * 2.0))

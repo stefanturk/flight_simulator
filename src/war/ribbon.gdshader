@@ -17,17 +17,10 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	EMISSION = vec3(1.0, 0.42, 0.10) * UV2.x * edge * 9.0;
-	// Over land the smoke blends as usual and softens where it meets the ground. Over the sky it is made of solid
-	// specks, because the air is painted later onto everything that has no depth.
+	// Softens where it meets the ground. Over the sky it is plain see-through: air.glsl paints the sky behind it.
 	float behind = textureLod(depth_tex, SCREEN_UV, 0.0).r;
 	if (behind > FRAGCOORD.z) discard;
-	if (behind <= 0.0) {
-		if (a <= fract(52.9829189 * fract(dot(FRAGCOORD.xy + 5.588 * mod(floor(TIME * 60.0), 64.0), vec2(0.06711056, 0.00583715))))) discard;
-		ALPHA = 1.0;
-		DEPTH = FRAGCOORD.z;
-	} else {
-		vec4 q = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, behind, 1.0);
-		ALPHA = a * clamp((VERTEX.z - q.z / q.w) * 0.35, 0.0, 1.0);
-		DEPTH = behind;
-	}
+	vec4 q = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, max(behind, 1e-7), 1.0);
+	ALPHA = a * clamp((VERTEX.z - q.z / q.w) * 0.35, 0.0, 1.0);
+	DEPTH = behind;
 }
