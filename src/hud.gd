@@ -6,6 +6,8 @@ var player: Player
 var world_name := ""
 var help := 14.0
 var paused := false
+var _torps := false # torpedoes are loaded in place of missiles
+var _swapped := 0 # when that last changed
 var asking := false # paused, and Enter was pressed: really to the main screen?
 var _font: Font = SystemFont.new()
 
@@ -108,7 +110,7 @@ func _battle(s: Vector2, k: float) -> void:
 					var a := q * PI / 2.0 + PI / 4.0 + (1.0 - war.lock) * 1.2
 					draw_arc(c, r * 1.3, a - 0.42, a + 0.42, 8, Color(col, 0.95), (2.4 if war.lock >= 1.0 else 1.5) * k, true)
 				var ready := (war.torpedoes_left if war.wants_torpedo() else war.missiles_left) >= 1.0
-				if war.lock >= 1.0: _text(c + Vector2(-150 * k, r * 1.6 + 20 * k), "LOCKED    Shift  missile" if ready else "LOCKED    reloading", int(20 * k), 0.95 if ready else 0.6, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
+				if war.lock >= 1.0: _text(c + Vector2(-150 * k, r * 1.6 + 20 * k), "LOCKED    Shift  %s" % ("torpedo" if war.wants_torpedo() else "missile") if ready else "LOCKED    reloading", int(20 * k), 0.95 if ready else 0.6, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 				else: _text(c + Vector2(-150 * k, r * 1.6 + 20 * k), "locking", int(17 * k), 0.7, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 				if u.team >= Unit.Team.HOLD and player.front and player.front.open(): # who it is, and what a hit means
 					var who: int = u.team - Unit.Team.HOLD
@@ -163,12 +165,20 @@ func _battle(s: Vector2, k: float) -> void:
 	var x := s.x - 64.0 * k
 	var y := s.y - 70.0 * k
 	var torps := war.wants_torpedo()
+	if torps != _torps:
+		_torps = torps
+		_swapped = Time.get_ticks_msec()
+	var fresh := clampf(1.0 - (Time.get_ticks_msec() - _swapped) / 1800.0, 0.0, 1.0) if _swapped > 0 else 0.0 # just swapped: they light up
 	for i in War.carry("torpedo" if torps else "missile"):
 		var full := clampf((war.torpedoes_left if torps else war.missiles_left) - i, 0.0, 1.0)
 		var r := Rect2(x - (i + 1) * 20 * k, y - 30 * k, 8 * k, 34 * k)
+		var tone := Color(0.45, 0.85, 1.0) if torps else Color.WHITE
+		if torps: # fatter, with a round nose
+			r = Rect2(r.position + Vector2(-2 * k, 6 * k), Vector2(12 * k, 28 * k))
+			draw_circle(r.position + Vector2(6 * k, 0), 6 * k, Color(tone, 0.95) if full >= 1.0 else Color(0, 0, 0, 0.35))
 		draw_rect(r, Color(0, 0, 0, 0.35))
-		draw_rect(Rect2(r.position + Vector2(0, r.size.y * (1.0 - full)), Vector2(r.size.x, r.size.y * full)), Color(1, 1, 1, 0.95 if full >= 1.0 else 0.35))
-	_text(Vector2(x - 330 * k, y + 26 * k), "torpedoes" if torps else "missiles", int(17 * k), 0.6, HORIZONTAL_ALIGNMENT_RIGHT, 330 * k)
+		draw_rect(Rect2(r.position + Vector2(0, r.size.y * (1.0 - full)), Vector2(r.size.x, r.size.y * full)), Color(tone, 0.95 if full >= 1.0 else 0.35))
+	_text(Vector2(x - 330 * k, y + 26 * k), "torpedoes" if torps else "missiles", int((17 + 7 * fresh) * k), 0.6 + 0.4 * fresh, HORIZONTAL_ALIGNMENT_RIGHT, 330 * k)
 	# from left to right as the keys lie: flares, bombs, missiles
 	for i in War.carry("flare"):
 		var full := clampf(war.flares_left - i, 0.0, 1.0)
@@ -810,7 +820,7 @@ func _draw() -> void:
 	var a := 0.92 if paused else clampf(help / 2.0, 0.0, 1.0) * 0.92
 	if a > 0.01:
 		var lines := [
-			["W / S", "nose down / up"], ["A / D", "turn"], ["Up / Down", "faster / slower,  keep holding Up for afterburner"], ["Left / Right", "roll"], ["Space", "fire"], ["Shift", "missile:  point at an enemy, wait for LOCKED"], ["Option", "bomb,  or water after skimming the sea"], ["Command", "flares"], ["Q", "next target"], ["E", "next weapon"], ["M", "planet map,  M again for the stars"], ["Delete", "hold for a second to go back in time"]]
+			["W / S", "nose down / up"], ["A / D", "turn"], ["Up / Down", "faster / slower,  keep holding Up for afterburner"], ["Left / Right", "roll"], ["Space", "fire"], ["Shift", "missile, best against planes  (torpedo under water)"], ["Option", "bomb, the hardest hit,  or water after skimming the sea"], ["Command", "flares"], ["Q", "next target"], ["E", "next weapon"], ["M", "planet map,  M again for the stars"], ["Delete", "hold for a second to go back in time"]]
 		if Net.ON: lines.append(["N", "fly with a friend on this wifi (paused: leave)"])
 		if paused:
 			lines.append_array([["T", "time of day"], ["H", "hide the display"], ["Enter", "main screen (your game is saved)"], ["Esc", "back to flying"]])

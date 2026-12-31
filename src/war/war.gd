@@ -114,6 +114,7 @@ static func sight() -> float:
 	return LOCK_FAR * (1.6 if Style.has("eye") else 1.0)
 
 const MOST_ATTACKERS := 2
+const ON_LAND := 0.65 # what your missiles, made for the air, do to tanks and guns on the ground
 
 
 var blocks := Blocks.new(self)
@@ -265,6 +266,7 @@ func hurt_unit(u: Unit, much: float, by: int) -> void:
 			_told_sub = clock
 			if player.campaign: player.campaign.say("Only torpedoes sink a submarine.   Shift, under water or with it marked", 5.0)
 		return
+	if by == Unit.Team.YOU and not by_wing and not by_torpedo and cause == "missile" and u.spec.move in ["land", "still"] and not u.spec.has("inert"): much *= ON_LAND
 	if u.remote: # their own game decides, except for your rounds in a duel
 		if by == Unit.Team.YOU and not by_wing and much > 0.0: player.net.hit_friend(much)
 		return
@@ -1287,13 +1289,18 @@ func incoming() -> Array[Missile]:
 
 # ------------------------------------------------------------------ your sight
 
+## Under water you have torpedoes, and they never leave it: planes and anything up on land are safe from them.
+func out_of_reach(u: Unit) -> bool:
+	return player.flight.mode == Flight.Mode.WATER and (u.spec.move in ["air", "friend"] or u.spec.move in ["land", "still"] and u.height > 12.0)
+
+
 func _step_mark(dt: float) -> void:
 	var best := 1e9
 	var pick: Unit = null
 	for u in units:
 		if not u.alive or u.falling >= 0.0 or u.safe or not fair(u): continue
 		if big and big.you_inside and u.kind != "core": continue # not through the walls
-		if player.flight.mode == Flight.Mode.WATER and u.spec.move in ["air", "friend"]: continue # nothing you have flies out of the water
+		if out_of_reach(u): continue
 		var rel := u.pos - me()
 		var far := rel.length()
 		if far > sight(): continue
@@ -1325,7 +1332,7 @@ func next_mark() -> void:
 	for u in units:
 		if not u.alive or u.falling >= 0.0 or u.safe or not fair(u): continue
 		if big and big.you_inside and u.kind != "core": continue
-		if player.flight.mode == Flight.Mode.WATER and u.spec.move in ["air", "friend"]: continue
+		if out_of_reach(u): continue
 		var rel := u.pos - me()
 		if rel.length() < sight() and not u.hidden and player.aim.angle_to(rel) < 0.55: list.append([player.aim.angle_to(rel), u])
 	if list.size() < 2: return

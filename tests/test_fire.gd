@@ -101,6 +101,10 @@ func _fire() -> void:
 	p.war._step_mark(0.1)
 	ok(p.war.mark != plane, "planes cannot be locked from under water")
 	p.war.drop(plane)
+	var tank := p.war.add("tank", Unit.Team.LOCALS, [float(d.x), float(d.y), float(d.z)], Vector3.FORWARD, Color.GRAY, Color.RED)
+	tank.height = 60.0
+	ok(p.war.out_of_reach(tank) and not p.war.out_of_reach(sub), "nor tanks up on land, but submarines can")
+	p.war.drop(tank)
 	var secs := 0.0
 	while sub.alive and sub.hp >= 140.0 and secs < 12.0:
 		secs += 1.0 / 60.0

@@ -15,7 +15,7 @@ class Bomb:
 const RELOAD := 8.0
 const CATCH := 170.0 # how far from its natural fall it can still reach
 const FINS := 14.0 # how hard it can steer, m/s2
-const HURT := 150.0
+const HURT := 220.0 # three times a missile: it is much harder to land one
 const WIDE := 48.0
 
 var war: War
@@ -159,9 +159,24 @@ func step(dt: float, moved: Vector3) -> void:
 		if war.player.rail and war.player.rail.struck(a, b.pos): hit = true
 		if b.goal and b.age > 0.5 and not is_nan(b.ask[3]) and b.pos.y < land - 2.0 and b.pos.distance_to(b.goal.pos) > 45.0: hit = true # a hill in between
 		if war.blocks.cut(a, b.pos): hit = true
+		if b.age > 0.5 and not hit: hit = _on_top(a, b)
 		if hit: _burst(b)
 		else: keep.append(b)
 	falling = keep
+
+
+## Has it come down on a great ship, a giant, or a gun that is part of one?
+func _on_top(a: Vector3, b: Bomb) -> bool:
+	for u in war.units:
+		if u.alive and not u.safe and u.falling < 0.0 and u.spec.move == "fixed" and war.hostile(Unit.Team.YOU, u.team) and Geometry3D.get_closest_point_to_segment(u.pos, a, b.pos).distance_to(u.pos) < float(u.spec.r) + float(u.spec.half): return true
+	for x: Object in [war.big, war.beast, war.warden, war.giant]:
+		if x and is_instance_valid(x) and x.stops(b.pos): return true
+	return war.orbit != null and war.orbit.stops(b.pos, -1 if b.wing else Unit.Team.YOU, HURT)
+
+
+## Parts of something bigger are only hurt by a bomb that lands right on them, not through its walls.
+static func _spared(u: Unit, at: Vector3) -> bool:
+	return u.spec.move == "fixed" and u.pos.distance_to(at) > float(u.spec.r) + float(u.spec.half) + 10.0
 
 
 func _burst(b: Bomb) -> void:
@@ -177,24 +192,24 @@ func _burst(b: Bomb) -> void:
 		war.by_wing = true
 		war.cause = "bomb"
 		for u in war.units.duplicate():
-			if not u.alive or u.falling >= 0.0 or not war.hostile(Unit.Team.YOU, u.team) or u.team == Unit.Team.LOCALS and not war.locals_hostile or u.spec.move == "fixed": continue
-			var near := maxf(u.pos.distance_to(b.pos) - float(u.spec.half), 0.0)
+			if not u.alive or u.falling >= 0.0 or not war.hostile(Unit.Team.YOU, u.team) or u.team == Unit.Team.LOCALS and not war.locals_hostile or _spared(u, b.pos): continue
+			var near := maxf(u.pos.distance_to(b.pos) - float(u.spec.half) - (float(u.spec.r) if u.spec.move == "fixed" else 0.0), 0.0)
 			if near < WIDE: war.hurt_unit(u, HURT * (0.6 + 0.2 * b.good) * (1.0 - 0.7 * near / WIDE), Unit.Team.YOU)
 		war.by_wing = false
 		return
 	war.take_side(b.pos, WIDE, b.goal)
 	war.fx.shake = maxf(war.fx.shake, 0.7 * clampf(1.0 - b.pos.distance_to(war.me()) / 700.0, 0.0, 1.0))
 	for u in war.units.duplicate():
-		if not u.alive or u.falling >= 0.0 or not war.hostile(0, u.team) or u.spec.move == "fixed": continue
-		var near := maxf(u.pos.distance_to(b.pos) - float(u.spec.half), 0.0)
+		if not u.alive or u.falling >= 0.0 or not war.hostile(0, u.team) or _spared(u, b.pos): continue
+		var near := maxf(u.pos.distance_to(b.pos) - float(u.spec.half) - (float(u.spec.r) if u.spec.move == "fixed" else 0.0), 0.0)
 		if near < WIDE: war.hurt_unit(u, HURT * (1.0 - 0.7 * near / WIDE), Unit.Team.YOU)
 	if Style.has("cluster"): # four more, in a ring around it
 		for i in 4:
 			var c := b.pos + Vector3(62.0, 0, 0).rotated(Vector3.UP, i * PI / 2.0 + 0.6)
 			war.fx.boom("splash" if wet else "ground", c, 1.5)
 			for u in war.units.duplicate():
-				if not u.alive or u.falling >= 0.0 or not war.hostile(0, u.team) or u.spec.move == "fixed": continue
-				var near := maxf(u.pos.distance_to(c) - float(u.spec.half), 0.0)
+				if not u.alive or u.falling >= 0.0 or not war.hostile(0, u.team) or _spared(u, c): continue
+				var near := maxf(u.pos.distance_to(c) - float(u.spec.half) - (float(u.spec.r) if u.spec.move == "fixed" else 0.0), 0.0)
 				if near < 40.0: war.hurt_unit(u, HURT * 0.6 * (1.0 - 0.7 * near / 40.0), Unit.Team.YOU)
 			if war.player.campaign and not wet: war.player.campaign.struck(c + Vector3(-20, 5, 0), c + Vector3(20, 5, 0), HURT * 0.6, Unit.Team.YOU)
 	if war.player.folk: war.player.folk.blast(b.pos, WIDE)

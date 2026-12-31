@@ -59,6 +59,38 @@ func _go_on() -> void:
 	p.war.bombs.look()
 	ok(p.war.bombs.aim == close, "one 90 m off is nudged at")
 	p.war.drop(close)
+	# ---- what each does: missiles for the air, bombs for the ground
+	var took := {}
+	for kind: String in ["heavy", "siege", "gunboat", "railgun"]:
+		for what: String in ["missile", "bomb"]:
+			var u := _foe(p, kind, 0.0, -900.0, 300.0)
+			var full := u.hp
+			u.hp = 1000.0
+			if what == "missile":
+				p.war.cause = "missile"
+				p.war.hurt_unit(u, 70.0, Unit.Team.YOU)
+				p.war.cause = "guns"
+			else:
+				var b := Bombs.Bomb.new()
+				b.pos = u.pos + Vector3(0, float(u.spec.r) + 8.0, 0)
+				b.vel = Vector3(0, -90, 0)
+				b.age = 1.0
+				b.node = MeshInstance3D.new()
+				p.war.bombs.add_child(b.node)
+				p.war.bombs.falling = [b] as Array[Bombs.Bomb]
+				if kind == "railgun": # lands on it by itself, though nothing else is there
+					for i in 30: p.war.bombs.step(1.0 / 60.0, Vector3.ZERO)
+				else:
+					b.pos = u.pos
+					p.war.bombs._burst(b)
+				p.war.bombs.falling.clear()
+			took[kind + " " + what] = 1000.0 - u.hp
+			u.hp = full
+			p.war.drop(u)
+	print("  damage: %s" % took)
+	ok(took["heavy missile"] == 70.0 and took["siege missile"] < 50.0 and took["gunboat missile"] == 70.0, "a missile does less to a gun on land than to a plane or a ship")
+	ok(took["siege bomb"] > 200.0 and took["gunboat bomb"] > 200.0, "a bomb does about three times as much as a missile")
+	ok(took["railgun bomb"] > 150.0, "and it hurts a gun on a train or great ship too")
 	# ---- flares of theirs
 	var fooled := 0
 	for i in 20:
@@ -77,6 +109,7 @@ func _go_on() -> void:
 	Galaxy.new_pilot("fighter", 1)
 	var better := Shop.pilot("Anywhere", "bomber", 1)
 	ok(not better.is_empty() and better.good >= 1 and "Old Hand" in better.say, "with three, a better one takes the weakest one's place: %s, %s" % [better.name, better.say])
+	seed(101) # the same minute every time
 	Galaxy.wing = []
 	Galaxy.new_pilot("bomber", 1)
 	p.autopilot = func(q: Player) -> void: Pilot._hold(q.flight, 660.0)
