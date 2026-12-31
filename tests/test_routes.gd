@@ -59,7 +59,7 @@ func _initialize() -> void:
 	# saved and loaded
 	Galaxy.reset()
 	Routes.open(16)
-	Missions.tale = {"trust": {"juno": 2}, "done": ["juno1"], "now": "juno2", "step": 1}
+	Missions.tale = {"trust": {"juno": 2}, "done": ["juno1"], "now": "juno2", "step": 2}
 	Galaxy.hold = false
 	Galaxy.save()
 	Routes.opened = []

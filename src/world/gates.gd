@@ -42,7 +42,7 @@ func setup(c: Campaign, star: Galaxy.Star) -> void:
 	var high := PackedFloat32Array()
 	for go in 6: # over the lowest land or sea we can find, not over the mountains
 		var a := rng.randf() * TAU
-		var from := Vector2(cos(a), sin(a)) * rng.randf_range(3500.0, 7000.0) * small
+		var from := Vector2(cos(a), sin(a)) * rng.randf_range(6000.0, 9500.0) * small
 		var on := Vector2.from_angle(a + rng.randf_range(0.7, 1.4) * (1.0 if rng.randf() < 0.5 else -1.0))
 		var side := Vector2(-on.y, on.x)
 		var spots: Array = []

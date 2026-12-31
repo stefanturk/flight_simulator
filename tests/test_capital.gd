@@ -31,6 +31,14 @@ func _initialize() -> void:
 	_fly(p, 3.0)
 	b = s.boss
 	ok(b != null and s.raiders.size() == 15 and b.core in p.war.units, "going back in time leaves the ship whole, with %d parts" % s.raiders.size())
+	# leave with two generators gone, come back: still gone
+	p.war.hurt_unit(b.gens[0], 999.0, 0)
+	p.war.hurt_unit(b.gens[1], 999.0, 0)
+	p.war.hurt_unit(b.gens[2], 40.0, 0)
+	c._stand_down(s)
+	c._wake(s)
+	b = s.boss
+	ok(b._left() == 2 and absf(b.gens[2].hp - 70.0) < 1.0 and s.limbs.size() > 8, "you come back and it still has its damage: %d generators, one at %.0f" % [b._left(), b.gens[2].hp])
 	for g in b.gens: p.war.hurt_unit(g, 999.0, 0)
 	_bring(p, b, Vector3(26, 0, 1100), 120.0)
 	_fly(p, 3.2)

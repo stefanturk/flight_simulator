@@ -7,10 +7,10 @@ const RINGS := 8
 const RING := 30.0
 # Raiders with a price on their head. Each wants another way of fighting. What is in "spec" goes over the ace's own.
 const WANTED := {
-	"slip": {"say": "Throws flares at every missile and turns on a coin.  Use your guns", "pay": 140, "flares": 4, "spec": {"hp": 130.0, "g": 9.4}},
-	"fast": {"say": "The fastest thing in this sky.  Cut the corner, or save your afterburner", "pay": 150, "flares": 1, "spec": {"hp": 100.0, "fast": 275.0, "slow": 135.0, "g": 8.0}},
-	"gang": {"say": "Never flies alone.  Three guns fly beside them", "pay": 170, "flares": 2, "spec": {"hp": 140.0}, "friends": 3},
-	"iron": {"say": "Flies behind thick plates.  Bring something heavy, and time", "pay": 160, "flares": 1, "spec": {"hp": 420.0, "fast": 190.0, "g": 6.2}},
+	"slip": {"say": "Throws flares at every missile and turns on a coin.  Use your guns", "pay": 260, "flares": 4, "spec": {"hp": 130.0, "g": 9.4}},
+	"fast": {"say": "The fastest thing in this sky.  Cut the corner, or save your afterburner", "pay": 280, "flares": 1, "spec": {"hp": 100.0, "fast": 275.0, "slow": 135.0, "g": 8.0}},
+	"gang": {"say": "Never flies alone.  Three guns fly beside them", "pay": 340, "flares": 2, "spec": {"hp": 140.0}, "friends": 3},
+	"iron": {"say": "Flies behind thick plates.  Bring something heavy, and time", "pay": 320, "flares": 1, "spec": {"hp": 420.0, "fast": 190.0, "g": 6.2}},
 }
 
 var player: Player
@@ -44,14 +44,14 @@ func offers(s: Campaign.Site) -> Array:
 		posts.sort_custom(func(a: Outposts.Post, b: Outposts.Post) -> bool: return c._apart(a.dir, s.dir) < c._apart(b.dir, s.dir))
 		var x: Outposts.Post = posts[rng.randi() % mini(posts.size(), 2)]
 		var called := Campaign.make_name(rng)
-		out.append({"kind": "raid", "post": x, "leader": called, "name": "Fly with %s" % called, "say": "Follow the squadron and bomb a %s together" % String(Outposts.NAMES[x.kind]).to_lower(), "pay": 90})
+		out.append({"kind": "raid", "post": x, "leader": called, "name": "Fly with %s" % called, "say": "Follow the squadron and bomb a %s together" % String(Outposts.NAMES[x.kind]).to_lower(), "pay": 200})
 	var towns := c.sites.filter(func(t: Campaign.Site) -> bool: return t != s and t.kind == "base" and t.form in ["", "peak"])
 	if not towns.is_empty() and not c.war.locals_hostile:
 		towns = c.closest(s, towns)
 		var t: Campaign.Site = towns[rng.randi() % towns.size()]
 		var km := c._apart(s.dir, t.dir) / 1000.0
-		out.append({"kind": "parcel", "to": t, "time": 60.0 + km * 9.0, "name": "Parcel for %s" % t.title, "say": "%.0f km, land there in %d seconds" % [km, int(60.0 + km * 9.0)], "pay": int(35 + km * 1.5)})
-	out.append({"kind": "race", "from": s, "time": 75.0, "seed": rng.randi(), "name": "The %s course" % s.title, "say": "%d rings in 75 seconds.  The clock starts at the first" % RINGS, "pay": 55})
+		out.append({"kind": "parcel", "to": t, "time": 60.0 + km * 9.0, "name": "Parcel for %s" % t.title, "say": "%.0f km, land there in %d seconds" % [km, int(60.0 + km * 9.0)], "pay": int(110 + km * 2.0)})
+	out.append({"kind": "race", "from": s, "time": 75.0, "seed": rng.randi(), "name": "The %s course" % s.title, "say": "%d rings in 75 seconds.  The clock starts at the first" % RINGS, "pay": 130})
 	var bad := {"kind": "hunt", "from": s, "angle": rng.randf() * TAU, "name": "Wanted: %s" % Campaign.make_name(rng)}
 	bad.sort = WANTED.keys()[posmod(hash(bad.name), WANTED.size())]
 	out.append(bad.merged({"say": WANTED[bad.sort].say, "pay": WANTED[bad.sort].pay}))
@@ -62,7 +62,9 @@ func offers(s: Campaign.Site) -> Array:
 	if not big.is_empty():
 		big.rare = true
 		out.push_front(big)
-	for o: Dictionary in out: o.merge({"what": "job", "cost": 0, "sold": false, "shelf": 5, "tag": "Pays %s%s" % [Powers.pays(int(o.pay)), " and the plane" if o.has("plane") else ""]})
+	for o: Dictionary in out: # they pay more farther out, where everything is harder
+		o.pay = clampi(int(int(o.pay) * [1.0, 1.25, 1.5, 1.8][Routes.grade() - 1] / 10.0) * 10, 110, 1000)
+		o.merge({"what": "job", "cost": 0, "sold": false, "shelf": 5, "tag": "Pays %s%s" % [Powers.pays(int(o.pay)), " and its drawings" if o.has("plane") else ""]})
 	return big_ones + out
 
 
@@ -98,6 +100,8 @@ func take(o: Dictionary) -> void:
 			prey.spec = prey.spec.duplicate()
 			prey.spec.merge(sort.spec, true)
 			prey.hp = prey.spec.hp
+			prey.spec.erase("plain")
+			player.war.toughen(prey)
 			prey.flares = sort.flares
 			prey.flares_most = sort.flares
 			for i in int(sort.get("friends", 0)):
@@ -113,7 +117,7 @@ func _lay_course(o: Dictionary) -> void:
 	rng.seed = int(o.seed)
 	var s: Campaign.Site = o.from
 	var d := rng.randf() * TAU
-	var p := Vector2.from_angle(d) * 1500.0
+	var p := Vector2.from_angle(d) * minf(s.pad + 4200.0, player.frame.radius * 0.5) # out in the open, well away from the town
 	var spots := []
 	var ask := PackedVector3Array()
 	for i in RINGS:

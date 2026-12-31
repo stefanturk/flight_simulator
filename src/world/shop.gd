@@ -105,15 +105,16 @@ static func hire() -> int:
 static func pilot(title: String, job := "", least := 0) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(title + job) + season(title) * 401
-	if job == "": job = "bomber" if rng.randf() < 0.5 else "fighter"
+	if job == "": job = ["bomber", "fighter", "copter"][rng.randi() % 3]
 	var good := clampi(maxi(least, int(rng.randf() < 0.35)) + int(rng.randf() < 0.3), 0, 2)
 	var full := Galaxy.wing.size() >= Galaxy.MOST_WING
 	if full:
 		if Galaxy.skill(Galaxy.weakest()) >= 2: return {}
 		good = maxi(good, Galaxy.skill(Galaxy.weakest()) + 1)
-	var say := "%d bombs a run, for tanks, ships and towers" % (1 + good) if job == "bomber" else "Many missiles and a steady aim, for enemy planes"
+	var say := "%d bombs a run, for tanks, ships and towers" % (1 + good) if job == "bomber" else "Stays low, with a gunner in each door" if job == "copter" else "Many missiles and a steady aim, for enemy planes"
+	if good > 0: say += ["", ".  Bigger wings, more missiles", ".  Flies with a turret and a force field"][good]
 	if full: say += ".  Takes the place of %s" % Galaxy.wing[Galaxy.weakest()].name
-	return {"what": "pilot", "name": (Galaxy.SKILLS[good] + ("bomber pilot" if job == "bomber" else "dogfighter")).capitalize(), "say": say, "job": job, "good": good, "cost": int((hire() if not full else 640) * [1.0, 2.0, 4.0][good])}
+	return {"what": "pilot", "name": (Galaxy.SKILLS[good] + ("bomber pilot" if job == "bomber" else "helicopter pilot" if job == "copter" else "dogfighter")).capitalize(), "say": say, "job": job, "good": good, "cost": int((hire() if not full else 640) * [1.0, 2.5, 6.0][good])}
 
 
 static func arms(least: int) -> int: # dearer with every weapon you own
@@ -173,7 +174,7 @@ static func stock(s: Campaign.Site) -> Array:
 			if kinds.has(g.family): continue
 			kinds[g.family] = true
 			out.append({"what": "weapon", "gear": g, "name": g.name, "say": String(g.note), "cost": arms(130) + rng.randi_range(0, 4) * 10, "shelf": 1})
-		for job: String in ["fighter", "bomber"]: # one of each, and good ones
+		for job: String in ["fighter", "bomber", "copter"]: # one of each, and good ones
 			var one := pilot(s.title, job, 1)
 			if not one.is_empty(): out.append(one.merged({"shelf": 1}))
 		var tip := rumour(rng)

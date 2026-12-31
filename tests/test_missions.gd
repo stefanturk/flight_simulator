@@ -71,7 +71,39 @@ func _down() -> void: # on the ground, standing still
 	p.flight.vel = Vector3.ZERO
 	p.flight.altitude = 61.0
 
+## Flies whatever is left of the mission, the way a player would.
+func _finish() -> void:
+	var id: String = Missions.tale.now
+	var at_ := -1
+	for i in 900:
+		if Missions.tale.now != id: return
+		if m.step == null or not m.step.ready_ or int(Missions.tale.step) != at_:
+			at_ = int(Missions.tale.step)
+			if m.step == null or not m.step.ready_ or m.step.what != Missions.find(id).steps[at_]: await _ready()
+		var k := m.marks()
+		match m.step.what.do:
+			"down", "waves", "guard", "chase": _at(Vector3.ZERO, 900.0)
+			"steal", "race": p.jobs._done()
+			"dive":
+				_go_mark()
+				p.flight.mode = Flight.Mode.WATER
+				p.flight.altitude = m.marks()[0][0].y
+			"pick", "drop":
+				if not k.is_empty(): _go_mark()
+				if m.step.left() == 0: _down()
+			_: if not k.is_empty(): _go_mark()
+		_tick(0.5)
+		if m.step == null: continue
+		if m.step.left() > 0:
+			for u: Unit in m.step.foes.duplicate():
+				if not is_instance_valid(u) or u.safe: continue
+				p.war.hurt_unit(u, 1e6, Unit.Team.YOU)
+				if is_instance_valid(u) and u.alive: p.war._gone(u)
+		_tick(2.0)
+	ok(false, "%s never ends: step %d, %s" % [id, int(Missions.tale.step), m.line()])
+
 func _is_over(id: String) -> void:
+	if not Missions.over(id): await _finish()
 	var it := Missions.find(id)
 	ok(Missions.over(id) and Missions.current().is_empty(), "%s is over" % it.name)
 	for s: int in it.opens: ok(Routes.opened.has(s), "%s is open" % Galaxy.stars[s].title)
@@ -94,8 +126,8 @@ func _initialize() -> void:
 	ok(m.busy(), "nothing else may start while they do")
 	for f: Fires.Fire in p.fires.fires.duplicate(): p.fires.douse(p.fires._place(f))
 	_tick(0.3)
-	_is_over("varn1")
-	ok(Missions.trust("varn") == 1 and Galaxy.salvage >= 120, "Varn knows you, and paid")
+	await _is_over("varn1")
+	ok(Missions.trust("varn") == 1 and Galaxy.salvage >= 160, "Varn knows you, and paid")
 	ok(m.offers().is_empty(), "no Fire Watch without a sea to fill up from")
 	var port := Campaign.Site.new()
 	port.kind = "port"
@@ -117,7 +149,7 @@ func _initialize() -> void:
 	_tick(1.0)
 	ok(m.line().contains("Reading"), m.line())
 	_tick(2.0)
-	_is_over("varn2")
+	await _is_over("varn2")
 	# ---- somebody stranded, then home with them
 	await _start("juno1")
 	_go_mark()
@@ -130,7 +162,7 @@ func _initialize() -> void:
 	_go_mark()
 	_down()
 	_tick(0.5)
-	_is_over("juno1")
+	await _is_over("juno1")
 	# ---- with company
 	await _start("juno2")
 	_go_mark()
@@ -141,14 +173,14 @@ func _initialize() -> void:
 	ok(int(Missions.tale.step) == 0, "not while they are about")
 	_kill_all()
 	_tick(2.0)
-	ok(int(Missions.tale.step) == 1 and Missions.star() == 2, "aboard, and the next stop is another world: %s" % m.line())
+	ok(int(Missions.tale.step) == 1, "aboard, and now they come after you: %s" % m.line())
 	# ---- something under water
 	await _start("juno3")
 	_go_mark()
 	p.flight.mode = Flight.Mode.WATER
 	p.flight.altitude = m.marks()[0][0].y
 	_tick(5.0)
-	_is_over("juno3")
+	await _is_over("juno3")
 	# ---- stones, and going back in time
 	await _start("noor1")
 	for i in 3:
@@ -161,9 +193,9 @@ func _initialize() -> void:
 			ok(m.step.got.count(true) == 0, "back in time it is unread")
 			p.war.clock += 4.0
 			_tick(3.0)
-	_is_over("noor1")
+	await _is_over("noor1")
 	# ---- a hunt
-	await _start("rook1")
+	await _start("rook1", 1)
 	_at(Vector3.ZERO, 900.0)
 	_tick(0.3)
 	ok(m.step.left() == 3 and m.marks()[0][1] == "Vash the Quick", "the name on the list has friends")
@@ -173,14 +205,14 @@ func _initialize() -> void:
 	_tick(0.3)
 	_kill_all()
 	_tick(0.3)
-	_is_over("rook1")
+	await _is_over("rook1")
 	# ---- a heist
 	await _start("sesk1")
 	_tick(0.3)
 	ok(p.jobs.heist != null and p.jobs.job.kind == "heist", "a tower to steal from: %s" % p.jobs.line())
 	p.jobs._done()
 	_tick(0.3)
-	_is_over("sesk1")
+	await _is_over("sesk1")
 	# ---- a race
 	await _start("vane1")
 	_at(Vector3.ZERO, 900.0)
@@ -191,9 +223,9 @@ func _initialize() -> void:
 	ok(p.jobs.job.get("kind", "") == "race", "too late, and it begins again")
 	p.jobs._done()
 	_tick(0.3)
-	_is_over("vane1")
+	await _is_over("vane1")
 	# ---- a ship to look after
-	await _start("quill1")
+	await _start("quill1", 1)
 	_at(Vector3.ZERO, 900.0)
 	_tick(0.3)
 	ok(m.step.up(m.step.ship) and m.marks()[0][1] == "The grain ship", "a ship to look after: %s" % m.line())
@@ -204,7 +236,7 @@ func _initialize() -> void:
 	ok(m.step.left() == 3, "here they come: %s" % m.line())
 	_kill_all()
 	_tick(70.0)
-	_is_over("quill1")
+	await _is_over("quill1")
 	# ---- up to where the sky is black, then a storm
 	await _start("sol2")
 	_at(Vector3.ZERO, 9000.0)
@@ -220,7 +252,7 @@ func _initialize() -> void:
 	ok(w.twist_left > 0.0 and m.marks().size() == 1, "a tornado is made to order")
 	for i in 3: _at(w.twist_place(), 500.0)
 	_tick(5.5)
-	_is_over("sol1")
+	await _is_over("sol1")
 	w.queue_free()
 	# ---- the chapters made of the same steps
 	for n: int in [8, 9]:
@@ -255,6 +287,52 @@ func _initialize() -> void:
 			else: _at(Vector3.ZERO, 900.0)
 		ok(Story.number() == n + 1 and asked == 3, "%s: %d steps, and it is over" % [Story.ACTS[n].name, asked])
 	Story.forced = ""
+	# ---- guns first, then what they protect
+	await _start("depot")
+	_go_mark()
+	p.flight.altitude += 400.0
+	_tick(0.3)
+	var aim: Unit = m.step._aim
+	ok(m.step.left() == 6 and aim.safe, "guns, a helicopter and what they protect: %s" % m.line())
+	p.war.hurt_unit(aim, 1e4, Unit.Team.YOU)
+	ok(aim.alive and aim.hp == 400.0, "it cannot be hurt while they stand")
+	for u: Unit in m.step.foes.duplicate(): if u != aim: p.war._gone(u)
+	_tick(0.2)
+	ok(not aim.safe and m.line().contains("bomb"), "then it can: %s" % m.line())
+	p.war.hurt_unit(aim, 220.0, Unit.Team.YOU)
+	ok(aim.alive, "one bomb is not enough")
+	p.war.hurt_unit(aim, 220.0, Unit.Team.YOU)
+	_tick(0.3)
+	ok(int(Missions.tale.step) == 1, "two are")
+	# ---- waves, and a crash in the second
+	await _ready()
+	_at(Vector3.ZERO, 900.0)
+	_tick(0.3)
+	var first := m.step.left()
+	_kill_all()
+	_tick(6.0)
+	var second := m.step.left()
+	ok(first == 2 and second > first, "each wave is bigger: %d, then %d" % [first, second])
+	m.step.crashed()
+	_tick(0.5)
+	_at(Vector3.ZERO, 900.0)
+	_tick(0.5)
+	ok(m.step._rounds == 1 and m.step.left() == second, "after a crash you go on at the wave you had reached: %s" % m.line())
+	_kill_all()
+	_tick(6.0)
+	ok(Missions.current().is_empty(), "and the last one ends it")
+	# ---- one that runs
+	await _start("airdrop")
+	_at(Vector3.ZERO, 900.0)
+	_tick(0.3)
+	ok(m.step.up(m.step._aim) and m.step._aim.flees and m.marks()[0][1] == "The gun runner", "a transport on the run: %s" % m.line())
+	p.war._gone(m.step._aim)
+	_tick(0.3)
+	ok(int(Missions.tale.step) == 1, "stopped, its friends do not matter")
+	# ---- every mission, from its first step to its last
+	for x: Dictionary in Missions.LIST:
+		if x.steps.any(func(y: Dictionary) -> bool: return y.do in ["giant", "storm"]): continue
+		ok(x.steps.size() >= 2, "%s has %d parts" % [x.name, x.steps.size()])
 	# ---- giving up
 	await _start("rook2")
 	m.give_up()

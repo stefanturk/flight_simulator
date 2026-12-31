@@ -15,6 +15,9 @@ const KINDS := {
 	"police_boat": {"hp": 110.0, "r": 5.5, "half": 19.0, "move": "sea", "say": "Police boat", "model": "gunboat", "muzzle": 6.5, "gun": 3.8, "drive": 27.0},
 	"police_sub": {"hp": 110.0, "r": 5.0, "half": 26.0, "move": "deep", "say": "Police submarine", "model": "submarine", "drive": 19.0},
 	"heavy": {"hp": 130.0, "r": 6.0, "half": 6.0, "move": "air", "slow": 85.0, "fast": 130.0, "g": 2.4, "say": "Heavy", "muzzle": 3.0},
+	"copter": {"hp": 105.0, "r": 6.0, "half": 4.0, "move": "air", "slow": 25.0, "fast": 72.0, "g": 2.0, "say": "Helicopter", "rotor": true},
+	"lifter": {"hp": 230.0, "r": 7.0, "half": 7.0, "move": "air", "slow": 25.0, "fast": 66.0, "g": 1.5, "say": "Transport helicopter", "rotor": true, "carries": true, "pay": 45},
+	"police_copter": {"hp": 105.0, "r": 6.0, "half": 4.0, "move": "air", "slow": 25.0, "fast": 82.0, "g": 2.0, "say": "Police helicopter", "rotor": true},
 	"tank": {"hp": 55.0, "r": 3.6, "half": 2.0, "move": "land", "say": "Tank", "muzzle": 6.6, "gun": 1.75},
 	"launcher": {"hp": 50.0, "r": 4.2, "half": 0.0, "move": "still", "say": "Launcher", "muzzle": 2.6, "gun": 2.7},
 	"artillery": {"hp": 75.0, "r": 5.0, "half": 2.0, "move": "still", "say": "Artillery", "muzzle": 15.0, "gun": 2.6},
@@ -106,6 +109,18 @@ var role := "" # of a wingman: fighter or bomber
 var skill := 0
 var flares := 0 # that it can still throw at your missiles
 var flares_most := 0
+var rotors: Array = [] # of a helicopter, see copter.gd
+var door_wait := [0.0, 0.5] # its two gunners
+var door_left := [0, 0]
+var cargo := 0 # tanks it brings
+var dropped_at := -1.0
+var flees := false
+var field := 0.0 # the best hired pilots have a force field of their own
+var field_most := 0.0
+var bubble: MeshInstance3D
+var lit := 0.0
+var wait_turret := 0.0
+var burst_turret := 0
 var phase_slot := 0 # a wingman's place beside you
 var turning := Vector3.ZERO
 var phase := 0.0
@@ -145,6 +160,9 @@ static func make(what: String, whose: int, paint: Color, accent: Color) -> Unit:
 		return u
 	if u.spec.has("orb"): # part of something in orbit
 		u._orb(u.spec.orb, accent)
+		return u
+	if u.spec.has("rotor"):
+		Copter.build(u, paint, accent)
 		return u
 	var file: String = u.spec.get("model", what)
 	if not _models.has(file):
@@ -254,6 +272,67 @@ func _dress(mi: MeshInstance3D, what: String, paint: Color, accent: Color) -> vo
 				made = g
 			_paints[key] = made
 		if _paints[key]: mi.set_surface_override_material(i, _paints[key])
+
+
+## What a hired pilot's plane shows of how good they are, from 0 to 3: longer wings and more missiles, then a turret and a force field.
+func adorn(grade: int, accent: Color) -> void:
+	if grade < 1: return
+	var bright := StandardMaterial3D.new()
+	bright.albedo_color = accent.darkened(0.25)
+	bright.roughness = 0.4
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.06, 0.065, 0.07)
+	dark.metallic = 0.6
+	dark.roughness = 0.4
+	var put := func(to: Node3D, mesh: Mesh, m: Material, p: Vector3, turn := Vector3.ZERO) -> MeshInstance3D:
+		var n := MeshInstance3D.new()
+		n.mesh = mesh
+		n.material_override = m
+		n.position = p
+		n.rotation = turn
+		to.add_child(n)
+		return n
+	for s: float in [-1.0, 1.0]:
+		if not spec.has("rotor"):
+			var tip := BoxMesh.new()
+			tip.size = Vector3(1.6 + 0.5 * grade, 0.12, 1.3)
+			put.call(self, tip, bright, Vector3(s * (4.6 + 0.25 * grade), 0.0, 1.6), Vector3(0, -s * 0.35, s * 0.12))
+		for i in grade + 1:
+			var pod := CapsuleMesh.new()
+			pod.radius = 0.16
+			pod.height = 2.3
+			put.call(self, pod, dark, Vector3(s * (1.7 + 0.75 * i), -0.5, 0.6 + 0.3 * i), Vector3(PI / 2.0, 0, 0))
+	if grade < 2: return
+	if turret == null:
+		turret = Node3D.new()
+		turret.position = Vector3(0, 1.0, 1.2) if not spec.has("rotor") else Vector3(0, -1.8, -1.6)
+		add_child(turret)
+		var ball := SphereMesh.new()
+		ball.radius = 0.5
+		ball.height = 0.8
+		put.call(turret, ball, dark, Vector3.ZERO)
+		barrel = Node3D.new()
+		turret.add_child(barrel)
+		var pipe := BoxMesh.new()
+		pipe.size = Vector3(0.12, 0.12, 1.7)
+		for s: float in [-0.2, 0.2]: put.call(barrel, pipe, bright, Vector3(s, 0, -0.95))
+	field_most = 45.0 * (grade - 1)
+	field = field_most
+	bubble = MeshInstance3D.new()
+	var round_ := SphereMesh.new()
+	round_.radius = 1.0
+	round_.height = 2.0
+	bubble.mesh = round_
+	bubble.scale = Vector3(8.0, 3.6, 8.5)
+	var skin := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = Kit.SHADER
+	skin.shader = sh
+	skin.render_priority = 12
+	bubble.material_override = skin
+	bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bubble.visible = false
+	add_child(bubble)
 
 
 # ------------------------------------------------------------------ place

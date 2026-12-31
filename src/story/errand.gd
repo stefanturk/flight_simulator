@@ -1,6 +1,7 @@
 class_name Errand
 extends Act
-## One step of a mission: put out a fire, pick somebody up, set them down, read a stone, dive for something, steal, fight.
+## One step of a mission: put out a fire, pick somebody up, set them down, read a stone, dive for something, steal, fight,
+## hold out against waves, take out guns and then bomb what they guarded, or stop a transport before it gets away.
 
 var missions: Missions
 var what := {}
@@ -20,6 +21,10 @@ var _boss: Unit
 var ship: Unit # the one you look after
 var _goal: Array = []
 var _since := 0.0
+var _aim: Unit # what the guns protect, or the transport
+var _rounds := 0 # waves already beaten. They stay beaten when you start over
+var _rest := 0.0
+var _far_for := 0.0
 
 
 func _top() -> float: # where the sky turns black
@@ -42,6 +47,8 @@ func begin() -> void:
 		"pick": await _find(1, 4200.0, 7500.0, true)
 		"scan": await _find(int(what.n), 3500.0, 8000.0, true)
 		"dive": await _find(1, 3500.0, 9000.0, false)
+		"strike": await _find(1, 4500.0, 9000.0, true)
+	if what.do == "strike": return
 	for i in spots.size():
 		var n := _prop(String(what.get("look", {"pick": "pod", "dive": "door"}.get(what.do, "stone"))))
 		add_child(n)
@@ -159,7 +166,9 @@ func crashed() -> void: # it all waits for you where it was
 	near_for = 0.0
 	_log.clear()
 	ship = null
-	if what.do in ["down", "guard"]: stage = 0
+	_aim = null
+	_far_for = 0.0
+	if what.do in ["down", "guard", "waves", "strike", "chase"]: stage = 0
 
 
 func leave() -> void:
@@ -189,6 +198,8 @@ func marks() -> Array:
 		"guard": return [[ship.pos + Vector3(0, 16, 0), ship.title]] if up(ship) else []
 		"storm": return [[player.weather.twist_place() + Vector3(0, 300, 0), "The tornado"]] if player.weather and player.weather.twist_left > 0.0 else []
 		"down": return [[_boss.pos + Vector3(0, 14, 0), _boss.title]] if up(_boss) else []
+		"strike": return [[world(spots[0]) + Vector3(0, 60, 0), Outposts.NAMES[what.target]]] if spots.size() > 0 else []
+		"chase": return [[_aim.pos + Vector3(0, 16, 0), _aim.title]] if up(_aim) else []
 	return []
 
 
@@ -200,6 +211,14 @@ func line() -> String:
 		"scan": return ("Fly close to it" if got.size() == 1 else "Fly close to each      %d of %d read" % [got.count(true), got.size()]).replace("      ", ".   ") if near_for <= 0.0 else "Reading  %d%%" % int(near_for / 2.5 * 100.0)
 		"dive": return "Dive to it, and stay close" if near_for <= 0.0 else "Listening  %d%%" % int(near_for / 4.0 * 100.0)
 		"down": return "%d left" % left() if stage == 1 else _held("They are close")
+		"waves":
+			if stage == 0: return _held("They are close")
+			return "Wave %d of %d.   %d left" % [mini(_rounds + 1, what.list.size()), what.list.size(), left()] if left() > 0 else "More are coming"
+		"strike":
+			if stage == 0: return "Fly to the %s" % String(Outposts.NAMES[what.target]).to_lower() if spots.is_empty() or away(spots[0]) > 5500.0 else _held("Go in")
+			var guns := left() - int(up(_aim))
+			return "Take out its defences.   %d left" % guns if guns > 0 else "Now bomb the %s" % String(Outposts.NAMES[what.target]).to_lower()
+		"chase": return _held("It is about to take off") if stage == 0 else "Bring down %s before it gets away" % what.name
 		"giant": return "Bring down what is in orbit"
 		"race": return _held("Get ready")
 		"storm": return "Fly into the tornado" if near_for <= 0.0 else "Measuring  %d%%" % int(near_for / 5.0 * 100.0)
@@ -228,7 +247,119 @@ func _ambush(many: int, ace := "") -> void:
 		_boss.level = mini(1 + hard, 5)
 		_boss.set_meta(&"paid", true)
 		campaign.say("%s has found you" % ace, 5.0)
+	for i in int(what.get("copters", 0)): _copter(war.me() + way * 2100.0 + way.cross(Vector3.UP) * (300.0 - i * 600.0), -way)
 	for i in int(what.get("help", 0)): friends(1, Color(0.16, 0.18, 0.22), Color(1.0, 0.85, 0.4))
+
+
+func _copter(p: Vector3, way: Vector3) -> void:
+	add_near("copter", p, way).level = Routes.grade()
+
+
+## One wave after the other. Each comes when the last one is beaten, and the ones you have beaten stay beaten.
+func _waves(dt: float) -> String:
+	var list: Array = what.list
+	if stage == 0:
+		if player.flight.mode != Flight.Mode.FLY or campaign.trouble("story") != "" or player.flight.altitude - maxf(player.flight.ground, 0.0) < 150.0: return ""
+		go(1)
+		_send_wave()
+		return ""
+	if left() > 0:
+		_rest = 5.0
+		return ""
+	_rest -= dt
+	if _rest > 0.0: return ""
+	_rounds += 1
+	note(func() -> void: _rounds -= 1)
+	if _rounds >= list.size(): return "done"
+	_send_wave()
+	return ""
+
+
+func _send_wave() -> void:
+	var list: Array = what.list
+	var n := foes.size()
+	_ambush(int(list[_rounds]))
+	if _rounds > 0: # the later ones bring heavier things
+		var way := player.flight.vel.slide(Vector3.UP).normalized()
+		if way.length() < 0.5: way = Vector3.FORWARD
+		add_near("heavy", war.me() + way * 3200.0 + Vector3(0, 320, 0), -way).level = Routes.grade()
+		if _rounds > 1: _copter(war.me() + way * 2300.0, -way)
+	for u: Unit in foes.slice(n): war.toughen(u, _rounds * 0.5)
+	_rest = 5.0
+	campaign.say("Wave %d of %d" % [_rounds + 1, list.size()], 4.0)
+
+
+## Guns first. While one of them stands, what they protect cannot be hurt.
+func _strike() -> String:
+	if spots.is_empty(): return "done"
+	if stage == 0:
+		if away(spots[0]) > 5500.0 or player.flight.mode != Flight.Mode.FLY or campaign.trouble("story") != "": return ""
+		go(1)
+		var high := Vector3(spots[0][0], spots[0][1], spots[0][2]).length() - frame.radius
+		var at := func(x: float, z: float, h: float) -> Array: return Unit.spot(frame, spots[0], x, z, high + h)
+		_aim = add(what.target, at.call(0.0, 0.0, 0.0), Vector3.FORWARD)
+		_aim.spec = _aim.spec.duplicate()
+		_aim.spec.hp = 400.0
+		_aim.hp = 400.0
+		_aim.safe = true
+		_aim.set_meta(&"paid", true)
+		var spin: Node3D = null
+		for part: Array in Outposts._parts(what.target):
+			var mi := MeshInstance3D.new()
+			mi.mesh = part[0]
+			if part[1]:
+				if spin == null:
+					spin = Node3D.new()
+					spin.position = Vector3(0, 19.0, 0)
+					_aim.add_child(spin)
+				mi.rotation.x = 0.35
+				spin.add_child(mi)
+			else: _aim.add_child(mi)
+		var guns := int(what.get("guns", 3))
+		for i in guns:
+			var a := TAU * i / guns + 0.6
+			add(["launcher", "artillery", "tank"][i % 3], at.call(sin(a) * 130.0, cos(a) * 130.0, 0.0), Vector3(sin(a), 0, cos(a))).level = Routes.grade()
+		for i in int(what.get("copters", 0)): add("copter", at.call(-150.0 + i * 300.0, 200.0, 170.0), Vector3.FORWARD).level = Routes.grade()
+		return ""
+	if not is_instance_valid(_aim) or not _aim in war.units: # gone back to before you came
+		stage = 0
+		return ""
+	if not _aim.alive: return "done"
+	var safe := left() - 1 > 0
+	if _aim.safe and not safe: campaign.say("Its guns are gone.   Bomb it", 5.0)
+	_aim.safe = safe
+	return ""
+
+
+## A transport with something aboard. It runs, and it has company.
+func _chase(dt: float) -> String:
+	if stage == 0:
+		if player.flight.mode != Flight.Mode.FLY or campaign.trouble("story") != "" or player.flight.altitude - maxf(player.flight.ground, 0.0) < 120.0: return ""
+		go(1)
+		_far_for = 0.0
+		var way := player.flight.vel.slide(Vector3.UP).normalized()
+		_aim = add_near("lifter", war.me() + way * 2600.0, way)
+		_aim.title = String(what.name)
+		_aim.flees = true
+		_aim.spec = _aim.spec.duplicate()
+		_aim.spec.fast = 92.0
+		_aim.set_meta(&"paid", true)
+		for i in int(what.get("foes", 2)): add_near("fighter", war.me() + way * 2500.0 + way.cross(Vector3.UP) * (i * 260.0 - 130.0) + Vector3(0, 150, 0), way).level = Routes.grade()
+		for i in int(what.get("copters", 0)): _copter(war.me() + way * 2400.0 + way.cross(Vector3.UP) * (200.0 - i * 400.0), way)
+		campaign.say("%s is running.   Do not lose it" % _aim.title, 6.0)
+		return ""
+	if not is_instance_valid(_aim) or not _aim in war.units:
+		stage = 0
+		return ""
+	if not up(_aim): return "done"
+	_far_for = _far_for + dt if _aim.pos.distance_to(war.me()) > 7000.0 else 0.0
+	if _far_for > 6.0:
+		campaign.say("%s got away.   There will be another" % _aim.title, 6.0)
+		super.leave()
+		_aim = null
+		_log.clear()
+		stage = 0
+	return ""
 
 
 func update(dt: float) -> String:
@@ -285,6 +416,9 @@ func update(dt: float) -> String:
 					go(1)
 					_ambush(int(what.foes), String(what.get("ace", "")))
 			elif left() == 0: return "done"
+		"waves": return _waves(dt)
+		"strike": return _strike()
+		"chase": return _chase(dt)
 		"steal": _steal(dt)
 		"race": _race(dt)
 		"storm":

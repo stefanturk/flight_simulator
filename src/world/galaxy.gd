@@ -319,6 +319,7 @@ static func start() -> void:
 	glows = (d.get("glows", []) as Array).map(func(x: Variant) -> int: return int(x))
 	look = d.get("look", {"paint": -1, "glow": -1})
 	jobs_done = int(d.get("jobs_done", 0))
+	scars = d.get("scars", {})
 	planes = d.get("planes", [])
 	Rival.tale = d.get("rival", {})
 	Story.tale = d.get("story", {})
@@ -345,6 +346,7 @@ static func reset() -> void:
 	here = 0
 	home_star = -1
 	done = {}
+	scars = {}
 	taken = {}
 	weapons = [Gear.FIRST]
 	using = 0
@@ -382,7 +384,7 @@ static func save() -> void:
 	# write beside it first, so a crash can never leave half a save
 	var f := FileAccess.open(FILE + ".new", FileAccess.WRITE)
 	if f == null: return
-	f.store_string(JSON.stringify({"here": home_star if home_star >= 0 else here, "done": done, "taken": taken, "weapons": weapons, "using": using, "carried": hands(), "abilities": abilities, "wing": wing, "salvage": salvage, "played": played, "goods": goods, "plans": plans, "egg": egg, "purse": Thieves.purse, "upgrades": upgrades, "bought": bought, "parts": parts, "paints": paints, "glows": glows, "look": look, "razed": razed, "jobs_done": jobs_done, "planes": planes, "rival": Rival.tale, "story": Story.tale, "missions": Missions.tale, "opened": Routes.opened, "powers": Powers.save()}))
+	f.store_string(JSON.stringify({"here": home_star if home_star >= 0 else here, "done": done, "taken": taken, "weapons": weapons, "using": using, "carried": hands(), "abilities": abilities, "wing": wing, "salvage": salvage, "played": played, "goods": goods, "plans": plans, "egg": egg, "purse": Thieves.purse, "upgrades": upgrades, "bought": bought, "parts": parts, "paints": paints, "glows": glows, "look": look, "razed": razed, "scars": scars, "jobs_done": jobs_done, "planes": planes, "rival": Rival.tale, "story": Story.tale, "missions": Missions.tale, "opened": Routes.opened, "powers": Powers.save()}))
 	f.close()
 	DirAccess.rename_absolute(FILE + ".new", FILE)
 
@@ -395,6 +397,44 @@ static func now() -> Star:
 static func won_site(title: String, friendly: bool) -> void:
 	taken.get_or_add(here, {})[title] = "friend" if friendly else "won"
 	save()
+
+
+static var scars := {} # what you did to great ships before you left: "world name" -> how whole each part still is
+
+## Writes down how whole each part of something great is, so that it is the same when you come back.
+static func scar(called: String, parts_: Array) -> void:
+	var list := parts_.map(func(u: Variant) -> float: return clampf(float(u.hp) / float(u.spec.hp), 0.0, 1.0) if is_instance_valid(u) and u.alive and u.falling < 0.0 else 0.0)
+	if list.all(func(x: float) -> bool: return x >= 0.999):
+		heal(called)
+		return
+	scars["%d %s" % [here, called]] = list
+
+
+## Puts the damage back. Returns true if there was any.
+static func reopen(called: String, parts_: Array, clock: float) -> bool:
+	var list: Array = scars.get("%d %s" % [here, called], [])
+	if list.size() != parts_.size(): return false
+	for i in list.size():
+		var u: Unit = parts_[i]
+		u.hp = float(u.spec.hp) * float(list[i])
+		if float(list[i]) <= 0.0:
+			u.alive = false
+			u.visible = false
+			u.died = clock - 0.001
+	return true
+
+
+static func scar_of(called: String) -> Array:
+	return (scars.get("%d %s" % [here, called], []) as Array).duplicate()
+
+
+static func set_scar(called: String, list: Array) -> void:
+	if list.is_empty(): heal(called)
+	else: scars["%d %s" % [here, called]] = list
+
+
+static func heal(called: String) -> void:
+	scars.erase("%d %s" % [here, called])
 
 
 ## You found out how something is made. Great markets can build it for you now. Returns its name.
@@ -499,7 +539,7 @@ static func skill(i: int) -> int:
 
 
 static func trade(i: int) -> String:
-	return (SKILLS[skill(i)] + ("bomber" if role(i) == "bomber" else "dogfighter")).capitalize().replace(" B", " b").replace(" D", " d")
+	return (SKILLS[skill(i)] + ({"bomber": "bomber", "copter": "helicopter"}.get(role(i), "dogfighter"))).capitalize().replace(" B", " b").replace(" D", " d").replace(" H", " h")
 
 
 ## The one who would make room for somebody better.

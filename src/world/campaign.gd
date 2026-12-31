@@ -6,6 +6,9 @@ extends Node3D
 class Site:
 	var kind := "base" # base, port, sky, capital, beast
 	var boss: Node3D # a Capital or a Leviathan
+	var limbs: Array = [] # its parts
+	var scar_was: Array = [] # how damaged it was when it woke
+	var scar_in := 2.0
 	var title := ""
 	var dir := [0.0, 1.0, 0.0]
 	var height := 0.0
@@ -107,6 +110,7 @@ func setup(p: Player, seed_: int) -> void:
 	war.locals_hit.connect(_on_locals_hit)
 	war.unmade.connect(_on_unmade)
 	war.killed.connect(_on_killed)
+	war.landed.connect(func(from: Unit, u: Unit) -> void: if from.site is Site: (from.site as Site).raiders.append(u))
 
 
 static func make_name(rng: RandomNumberGenerator) -> String:
@@ -753,6 +757,8 @@ func _wake(s: Site) -> void:
 			if not s.floats(): put.call("launcher", 75.0, -285.0 - out, 0.0, 1)
 			if s.form == "" and rank >= 2: put.call("launcher", -75.0, 290.0 + out, 0.0, 1)
 			if s.form == "": put.call("artillery", -80.0, -270.0 - out, 0.0, 1)
+			if s.form in ["", "peak"] and (int(s.city) > 0 or rank >= 2 or Routes.grade() > 1): # helicopters over the roofs
+				for i in 1 + int(int(s.city) > 0 and Routes.grade() > 2): put.call("copter", -160.0 + 320.0 * i, -180.0, 190.0 + 40.0 * i, 1)
 			if not s.floats(): for i in 1 + mini(rank, 4) / 2: put.call("fighter", 400.0 * i, 300.0, (900.0 if s.form == "cave" else 520.0) + i * 60.0, 1)
 		"port":
 			for i in 2: put.call("gunboat", -350.0 + i * 700.0, 0.0, 0.0, 1)
@@ -782,6 +788,10 @@ func _wake(s: Site) -> void:
 		"sky":
 			put.call("heavy", 0.0, 0.0, 1500.0, 1)
 			for i in 3: put.call("fighter", -300.0 + i * 300.0, 250.0, 1450.0 + i * 50.0, 1)
+	if s.boss: # as you left it
+		s.limbs = war.units.filter(func(u: Unit) -> bool: return u.site == s and u.spec.move == "fixed")
+		s.scar_was = Galaxy.scar_of(s.title)
+		if Galaxy.reopen(s.title, s.limbs, war.clock): say("%s.   It still has the wounds you gave it" % s.title, 8.0)
 	if war.locals_hostile and s.boss == null: say("%s  is hostile" % s.title)
 	_tag(s)
 	if player.net: player.net.site_event("wake", rank)
@@ -893,6 +903,9 @@ func _raid(s: Site) -> void:
 	var from := Vector3(0, 0, -3000).rotated(Vector3.UP, (s.wave - 1) * 2.1)
 	var across := from.cross(Vector3.UP).normalized()
 	var by_sea := s.form in ["sunken", "turtle"] or s.kind == "port"
+	var hang := 0 # helicopters come with the later waves
+	if s.form in ["", "peak", "turtle"] and (s.wave > 1 or all == 1 and rank > 1): hang = mini(1 + Routes.grade() / 3, many - low - heavies)
+	var lifts := s.kind == "base" and s.form == "" and low > 0 and s.wave == all and (all > 1 or rank > 1) # and with the last, one that brings more tanks
 	for i in many:
 		var p := from + across * (i - (many - 1) * 0.5) * minf(350.0, 2100.0 / many)
 		var kind := "heavy" if i >= many - heavies else "fighter"
@@ -903,15 +916,26 @@ func _raid(s: Site) -> void:
 			p *= 0.45
 			up = -s.height - (0.0 if kind == "gunboat" else 25.0)
 		elif i < low: # tanks drive up to the end of the streets
-			kind = "tank"
+			kind = "tank" if i > 0 or not lifts else "lifter"
 			var out := 0.0 if s.city else maxf(s.lobes[0].w - Town.EDGE, 0.0)
 			var end := -1.0 if s.wave % 2 else 1.0
 			post = Vector2((i - (low - 1) * 0.5) * 75.0, end * (430.0 + out))
 			p = Vector3(post.x * 1.6, 0, end * (1150.0 + out))
 			up = 0.0
+			if kind == "lifter":
+				p = Vector3(post.x * 1.6, 0, end * (3000.0 + out))
+				up = 220.0
+		elif i < low + hang:
+			kind = "copter"
+			p *= 0.8
+			up = 160.0 + i * 30.0
 		elif s.floats(): up = 60.0 + i * 70.0
 		elif s.form == "cave": up += 200.0
 		var u := war.add(kind, Unit.Team.RAIDERS, _spot(s, p.x, p.z, up), Vector3(0, 0, 1), RAIDER, RAIDER_GLOW)
+		if all > 1: war.toughen(u, (s.wave - 1) * 0.5)
+		if kind == "lifter":
+			u.home = _spot(s, post.x, post.y, 0.0)
+			u.cargo = 1 + int(Routes.grade() > 1)
 		if kind == "tank":
 			u.home = _spot(s, post.x, post.y, 0.0)
 			u.spec = u.spec.duplicate()
@@ -971,6 +995,8 @@ func alone_again() -> void:
 
 
 func _stand_down(s: Site) -> void:
+	if s.boss and not s.boss.dead and not s.limbs.is_empty(): Galaxy.scar(s.title, s.limbs)
+	s.limbs.clear()
 	for u: Variant in s.guards + s.raiders:
 		if is_instance_valid(u) and u in war.units: war.drop(u)
 	s.guards.clear()
@@ -1031,7 +1057,10 @@ func _on_unmade(u: Unit) -> void:
 	if s == null or s.state in ["won", "friend"]: return
 	s.guards.erase(u)
 	s.raiders.erase(u)
+	if u.cargo < 0: return # it came out of a transport, which will bring it again
 	if s.boss or u.team == Unit.Team.LOCALS:
+		if s.boss: Galaxy.set_scar(s.title, s.scar_was)
+		s.limbs.clear()
 		s.state = "new"
 		s.wave = 0
 		_no_boss(s)
@@ -1054,6 +1083,11 @@ func _step_wing(dt: float) -> void:
 		if is_instance_valid(u) and u in war.units and u.alive and u.falling < 0.0:
 			_wing_wait[i] = 40.0
 			if u.hp < u.spec.hp and not u.hunting: u.hp = minf(u.hp + dt * 4.0, u.spec.hp)
+			if u.bubble:
+				u.lit = maxf(u.lit - dt * 2.4, 0.0)
+				u.bubble.visible = u.lit > 0.0
+				(u.bubble.material_override as ShaderMaterial).set_shader_parameter(&"hit", u.lit)
+				if u.lit <= 0.0: u.field = minf(u.field + dt * u.field_most / 14.0, u.field_most)
 			continue
 		if is_instance_valid(u) and u in war.units and _wing_wait[i] == 40.0:
 			say("%s is down, and will be back" % Galaxy.wing[i].name)
@@ -1062,7 +1096,7 @@ func _step_wing(dt: float) -> void:
 		if _wing_wait[i] > 0.0 or f.mode != Flight.Mode.FLY or player.rewinding > 0.0 or f.altitude < maxf(f.ground, 0.0) + 60.0: continue
 		var p := war.me() - f.vel.normalized() * 420.0 + Vector3(-60.0 + i * 60.0, 50.0, 0)
 		var d := frame.dir_to_planet(p + Vector3(0, frame.radius, 0))
-		var n := war.add("fighter", Unit.Team.YOU, [float(d.x), float(d.y), float(d.z)], f.vel, Color(0.30, 0.33, 0.38), Color(0.1, 0.75, 1.0))
+		var n := war.add("copter" if Galaxy.role(i) == "copter" else "fighter", Unit.Team.YOU, [float(d.x), float(d.y), float(d.z)], f.vel, Color(0.30, 0.33, 0.38), Color(0.1, 0.75, 1.0))
 		n._pv = frame.basis().transposed() * f.vel
 		n.title = Galaxy.wing[i].name
 		n.phase_slot = i
@@ -1071,7 +1105,9 @@ func _step_wing(dt: float) -> void:
 		n.skill = Galaxy.skill(i)
 		n.level = Galaxy.rank(i) + n.skill * 2
 		n.spec = n.spec.duplicate()
-		n.spec.hp = (60.0 + 14.0 * n.level) * (1.7 if n.role == "bomber" else 1.0)
+		n.spec.hp = (60.0 + 14.0 * n.level) * (1.7 if n.role in ["bomber", "copter"] else 1.0)
+		if n.role == "copter": n.spec.fast = 190.0 # it has to keep up with you
+		n.adorn(clampi(n.skill + Galaxy.rank(i) / 3, 0, 3), Color(0.1, 0.75, 1.0))
 		n.hp = n.spec.hp
 		wing[i] = n
 		_wing_wait[i] = 40.0
@@ -1153,6 +1189,10 @@ func update(real: float) -> void:
 		if s.boss:
 			s.boss.transform = Transform3D(b * _axes(s), p)
 			if dt > 0.0: s.boss.step(dt)
+			s.scar_in -= dt
+			if s.scar_in <= 0.0 and not s.boss.dead and not s.limbs.is_empty():
+				s.scar_in = 2.0
+				Galaxy.scar(s.title, s.limbs)
 		if far < s.pad * 1.25 and mends(s) and (docked == s or player.flight.mode == Flight.Mode.LANDED and s.form != "sunken") and player.flight.vel.length() < 12.0: player.repair(real * 5.0) # nothing left to 100 takes 20 seconds
 		if s.state == "won" or s.state == "friend": continue
 		if player.net and player.net.guest(): continue # the host runs the fights

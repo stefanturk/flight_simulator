@@ -21,7 +21,7 @@ const WHO := {
 	"fenn": ["OLD FENN,  keeps the gardens", "7de08a"],
 }
 const ACTS := [
-	{"id": "favour", "star": 0, "name": "A small favour", "pay": 60},
+	{"id": "favour", "star": 0, "name": "A small favour", "pay": 120},
 	{"id": "train", "star": 26, "name": "The iron train", "pay": 140},
 	{"id": "ship", "star": 1, "name": "The black ship", "pay": 200},
 	{"id": "walker", "star": 16, "name": "Something walks", "pay": 220},

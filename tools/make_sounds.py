@@ -165,3 +165,7 @@ for k,f in enumerate((55,82.5,110,165,220.5)): x+=.22/(1+.4*k)*np.sin(2*np.pi*ro
 for i in range(14):
     b=t(.7); m=rng.standard_normal(len(b)); put(x,i*6/14+rng.uniform(0,.2),band(m,500,3800)*np.sin(np.pi*b/.7)**4*rng.uniform(.5,1.3))
 save("lightspeed",x,True)
+a=t(2.0); n=rng.standard_normal(len(a)); x=low(n,140)*1.6+band(n,900,4200)*.22+.12*np.sin(2*np.pi*430*a)+.07*np.sin(2*np.pi*861*a) # helicopter: heavy blades, a whining engine
+for i in range(24):
+    b=t(.11); put(x,i/12,(1+.14*(i%2))*(np.sin(2*np.pi*(74*b-90*b*b))*np.exp(-b*30)*3.4+band(rng.standard_normal(len(b)),120,1500)*np.exp(-b*42)*4.2))
+save("rotor",x,True)

@@ -183,9 +183,49 @@ func add(kind: String, team: int, at: Array, heading: Vector3, paint: Color, acc
 	if kind in ["ace", "rival"]:
 		u.flares = 2
 		u.flares_most = 2
+	if team != Unit.Team.YOU: toughen(u)
 	units.append(u)
 	add_child(u)
 	return u
+
+
+const TOUGH := [1.0, 2.1, 2.9, 4.2] # planes and other light things, from the rim to the core: two missiles, then three
+const STURDY := [1.0, 1.4, 1.8, 2.3] # what was strong already
+
+## Enemies farther out take more, and so do the later waves of a raid (`more`: 1 is as much as one ring farther in).
+func toughen(u: Unit, more := 0.0) -> void:
+	var g := clampf(Routes.grade() - 1 + more, 0.0, 3.0)
+	if g <= 0.0 or u.spec.move in ["fixed", "friend"] or u.spec.has("inert"): return
+	var base: Dictionary = Unit.KINDS[u.kind]
+	var list: Array = TOUGH if u.spec.move == "air" and float(base.hp) < 60.0 else STURDY
+	var k := lerpf(list[int(g)], list[mini(int(g) + 1, 3)], g - int(g))
+	u.spec = u.spec.duplicate()
+	u.spec.hp = float(u.spec.get("plain", u.spec.hp)) * k
+	u.spec.plain = float(u.spec.hp) / k
+	u.hp = u.spec.hp
+	if u.spec.move == "air" and not u.spec.has("rotor") and u.flares_most == 0 and randf() < 0.18 * g:
+		u.flares = 1
+		u.flares_most = 1
+
+
+signal landed(from: Unit, u: Unit) # a transport has set something down
+
+## A transport lets its tanks out.
+func unload(u: Unit) -> void:
+	if is_nan(u.ground) or u.ground < 1.0: return
+	for i in u.cargo:
+		var p := u.pos + u.rot.x * (9.0 + 9.0 * i) * (1.0 if i % 2 else -1.0)
+		var d := frame.dir_to_planet(p + Vector3(0, frame.radius, 0)).normalized()
+		var r := frame.radius + u.ground
+		var t := add("tank", u.team, [float(d.x) * r, float(d.y) * r, float(d.z) * r], -u.rot.z, Campaign.RAIDER if u.team == Unit.Team.RAIDERS else player.campaign.paint, Campaign.RAIDER_GLOW if u.team == Unit.Team.RAIDERS else player.campaign.accent)
+		t.home = u.home.duplicate()
+		t.spec = t.spec.duplicate()
+		t.spec.drive = 14.0
+		t.site = u.site
+		t.wave = u.wave
+		t.cargo = -1
+		landed.emit(u, t)
+	fx.boom("pop", u.pos - Vector3(0, u.height - u.ground, 0), 0.8)
 
 
 func alive(team := -1) -> Array[Unit]:
@@ -282,6 +322,11 @@ func hurt_unit(u: Unit, much: float, by: int) -> void:
 		elif by != Unit.Team.YOU or by_wing: much *= 0.5 if by_wing else 0.3 # the battle waits for you
 	# in a raid the town and your wingmen help, but the fight is yours to win
 	if u.wave > 0 and (by != Unit.Team.YOU or by_wing): much *= 0.5 if by_wing else 0.2
+	if u.field > 0.0: # a hired pilot with a force field
+		var held := minf(u.field, much)
+		u.field -= held
+		much -= held
+		u.lit = 1.0
 	u.hp -= much
 	u.flash = 1.0
 	if by == Unit.Team.YOU and not by_wing and not by_gun and much > 0.0:
@@ -302,6 +347,7 @@ func end_unit(u: Unit, by: int) -> void:
 	var last := u.smoke
 	if last: last.on = false
 	u.smoke = null
+	if u.spec.has("rotor"): u.vel += u.rot.x * 9.0 * u.side - u.rot.z * 4.0 # it slides off to one side
 	match u.spec.move:
 		"air":
 			if randf() < 0.7 and u.height > 60.0: # burns all the way down
@@ -411,7 +457,10 @@ func step(dt: float, moved: Vector3) -> void:
 					u.lock = 0.0
 				match u.spec.move:
 					"air":
-						if u.team == Unit.Team.YOU and not u.hunting: _think_wing(u, dt)
+						if u.team == Unit.Team.YOU and not u.hunting:
+							_think_wing(u, dt)
+							if u.spec.has("rotor"): Copter.spin(u, dt)
+						elif u.spec.has("rotor"): Copter.think(self, u, dt)
 						else: attackers = _think_air(u, dt, attackers)
 					"land", "still": _think_land(u, dt)
 					"sea": _think_boat(u, dt)
@@ -472,7 +521,10 @@ func _fall(u: Unit, dt: float) -> void:
 			fx.boom("pop", u.pos, randf_range(0.7, 1.3))
 			flares.append([u.pos, u.vel * 0.8 + Vector3(randf_range(-1, 1), randf_range(-0.5, 1), randf_range(-1, 1)) * 22.0, 0.0, fx.trail(0.7, 1.5, Color(0.06, 0.055, 0.05, 0.8), 2.0)])
 		u.vel *= exp(-0.12 * dt)
-		u.rot = (Basis(u.vel.normalized(), 3.2 * u.side * dt) * u.rot.orthonormalized().slerp(Basis.looking_at(u.vel.normalized(), u.rot.y), 1.0 - exp(-1.2 * dt))).orthonormalized()
+		if u.spec.has("rotor"): # round and round, all the way down
+			Copter.spin(u, dt * 0.4)
+			u.rot = (Basis(Vector3.UP, 5.0 * u.side * dt) * u.rot).orthonormalized()
+		else: u.rot = (Basis(u.vel.normalized(), 3.2 * u.side * dt) * u.rot.orthonormalized().slerp(Basis.looking_at(u.vel.normalized(), u.rot.y), 1.0 - exp(-1.2 * dt))).orthonormalized()
 		if u.height < floor_y + 3.0 or u.falling <= 0.0:
 			if u.smoke: u.smoke.on = false
 			u.smoke = null
@@ -547,6 +599,15 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 	var want := way
 	var hard := 0.6
 	var target_ok := u.hunting and u.kind != "gold"
+	if target_ok and u.team == Unit.Team.YOU and u.field_most > 0.0 and u.turret: # the turret has its own trigger
+		var keep := [u.wait_gun, u.burst]
+		u.wait_gun = u.wait_turret
+		u.burst = u.burst_turret
+		_shoot_turret(u, dt, 700.0, 1100.0, 0.14, 4.0 + u.level * 0.5)
+		u.wait_turret = u.wait_gun
+		u.burst_turret = u.burst
+		u.wait_gun = keep[0]
+		u.burst = keep[1]
 	if target_ok:
 		var rel := place_of(u.target) - u.pos
 		var far := rel.length()

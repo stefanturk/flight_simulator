@@ -57,6 +57,8 @@ var ring: Round
 var body: Orbital
 var where := Transform3D.IDENTITY
 var gone := false
+var _scar_was: Array = []
+var _scar_in := 2.0
 var awake := false
 var broke_at := -1.0
 var boats: Array[Boat] = []
@@ -481,6 +483,8 @@ func _wake() -> void:
 		if x[0] == "thruster": u.safe = true
 		_units.append(u)
 	_mount()
+	_scar_was = Galaxy.scar_of("orbit")
+	if Galaxy.reopen("orbit", _units, war.clock): player.campaign.say.call_deferred("%s.   It still has the holes you made" % title, 7.0)
 	for i in 3: _hatch(where.origin + where.basis * Vector3(-500.0 + i * 500.0, 340.0, -300.0))
 	_told = left(aim())
 	player.campaign.say("%s.   %s" % [title, HINT[kind]], 9.0)
@@ -494,7 +498,9 @@ func _hatch(p: Vector3) -> void:
 	_brood.append(u)
 
 
-func _sleep() -> void:
+func _sleep(keep := false) -> void:
+	if not keep: Galaxy.set_scar("orbit", _scar_was)
+	elif not _units.is_empty(): Galaxy.scar("orbit", _units)
 	_scorch = 0.0
 	for u: Variant in _units + _brood: if is_instance_valid(u) and u in war.units: war.drop(u)
 	_units.clear()
@@ -548,9 +554,14 @@ func _giant(dt: float) -> void:
 		if far < WAKE and player.flight.mode == Flight.Mode.FLY and not player.campaign.trouble("orbit") in ["battle", "story", "raid"] and not (player.story and player.story.fresh()): _wake()
 		return
 	if far > 14000.0:
-		_sleep()
+		_sleep(true)
+		Galaxy.save()
 		return
 	_mount()
+	_scar_in -= dt
+	if _scar_in <= 0.0:
+		_scar_in = 2.0
+		Galaxy.scar("orbit", _units)
 	var n := left(aim())
 	for u in _units: if up(u) and u.kind == "thruster": u.safe = left("hangar") > 0
 	if n != _told:
@@ -605,6 +616,7 @@ func _shine(dt: float, n: int) -> void:
 
 
 func _break() -> void:
+	Galaxy.heal("orbit")
 	broke_at = war.clock
 	if _beam: _beam.visible = false
 	for u: Variant in _units: if up(u): war._gone(u)

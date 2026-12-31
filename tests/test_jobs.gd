@@ -117,7 +117,7 @@ func _initialize() -> void:
 		p.flight.altitude = j._ring(j.next).y
 		j._last = p.war.me()
 		j.update(0.02)
-	ok(j.job.is_empty() and Galaxy.salvage == pay + 55, "the course pays: %d, still on %s" % [Galaxy.salvage - pay, j.job.get("kind", "nothing")])
+	ok(j.job.is_empty() and Galaxy.salvage == pay + 130, "the course pays: %d, still on %s" % [Galaxy.salvage - pay, j.job.get("kind", "nothing")])
 	# the wanted raider
 	p.flight.altitude = 900.0
 	p.flight.vel = Vector3(0, 0, -130)

@@ -11,6 +11,7 @@ const LOOPS := {
 	"train_run": [2, 42.0, 2200.0, 0.95],
 	"jet": [3, 48.0, 2600.0, 0.85],
 	"diesel": [2, 34.0, 1300.0, 0.7],
+	"rotor": [2, 52.0, 2100.0, 0.9],
 	"rocket": [2, 55.0, 2400.0, 0.9],
 	"fire": [1, 60.0, 1500.0, 0.75],
 	"city": [1, 170.0, 2600.0, 0.42],
@@ -114,6 +115,7 @@ func sources() -> Dictionary:
 		if u.team == Unit.Team.POLICE:
 			out["siren" if u.get_instance_id() % 2 == 0 else "siren_2"].append([u, u.pos, u.vel, 1.0, 0.92 + 0.045 * (Galaxy.here % 5)])
 		match u.spec.move:
+			"air" when u.spec.has("rotor"): out.rotor.append([u, u.pos, u.vel, 1.0, 1.0 if not u.spec.has("carries") else 0.74])
 			"air", "friend": if u.team != Unit.Team.YOU: out.jet.append([u, u.pos, u.vel, 1.0 if u.kind != "heavy" else 1.3, 1.0 if u.kind != "heavy" else 0.72])
 			"land", "sea": out.diesel.append([u, u.pos, u.vel, 1.0 if u.spec.move == "land" else 1.3, 1.15 if u.spec.move == "land" else 0.8])
 	if player.rail:

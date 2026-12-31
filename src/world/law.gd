@@ -158,6 +158,11 @@ func update(dt: float, p: Player) -> void:
 func _send(p: Player, n: int) -> void:
 	var back := -p.flight.vel.slide(Vector3.UP).normalized()
 	if back.length() < 0.5: back = Vector3.BACK
+	if stars() >= 3 and not police.any(func(u: Unit) -> bool: return u.kind == "police_copter" and u.alive) and p.flight.altitude < maxf(p.flight.ground, 0.0) + 1800.0: # it waits for you ahead, low over the roofs
+		var there := p.war.me() - back.rotated(Vector3.UP, 0.35 if n % 2 else -0.35) * 1700.0
+		there.y = maxf(p.flight.ground, 0.0) + 160.0
+		_lamps(_put(p, "police_copter", there, back), Vector3(-0.8, -1.7, -1.5))
+		return
 	var at := p.war.me() + back.rotated(Vector3.UP, -0.9 + n * 0.45) * 2300.0
 	at.y = maxf(p.flight.altitude, maxf(p.flight.ground, 0.0) + 400.0) + 80.0 * n
 	_lamps(_put(p, "police" if n < 4 else "police_heavy", at, -back), Vector3(-1.4, 1.5, 0.5))

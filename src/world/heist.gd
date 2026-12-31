@@ -4,10 +4,10 @@ extends Node3D
 ## Nothing is lost when it goes wrong. Going back in time also puts the loot back.
 
 const KINDS := {
-	"plane": {"pay": 160, "stars": 3},
-	"gold": {"pay": 150, "stars": 3},
-	"train": {"pay": 130, "stars": 3},
-	"crown": {"pay": 260, "stars": 5},
+	"plane": {"pay": 400, "stars": 3},
+	"gold": {"pay": 360, "stars": 3},
+	"train": {"pay": 320, "stars": 3},
+	"crown": {"pay": 650, "stars": 5},
 	"plans": {"pay": 0, "stars": 4}, # for the story
 }
 const EYES := 4300.0 # how far the town can see
@@ -62,7 +62,7 @@ static func offer(p: Player, s: Campaign.Site, rng: RandomNumberGenerator) -> Di
 	match k:
 		"plane":
 			o.plane = Hangar.wanted()
-			o.merge({"name": "Heist:  the %s" % Hangar.title(o.plane), "say": "A secret plane stands on the runway of %s.  Steal it, and great markets can build you one" % t.title})
+			o.merge({"name": "Heist:  the %s" % Hangar.title(o.plane), "say": "%s.  Fly it out of %s and you get its drawings.  Then any great market can build you your own, and all your upgrades fit it" % [Hangar.PLANES[o.plane].say, t.title]})
 		"gold": o.merge({"name": "Heist:  %s gold" % t.title, "say": "Three crates in %s.  Snatch them with your hook, flying low" % t.title})
 		"crown": o.merge({"name": "Heist:  the crown", "say": "It stands on the highest tower of %s.  Every police plane will come" % t.title})
 	return o
@@ -300,7 +300,7 @@ func _go() -> void:
 	_sound_alarm()
 	if job.loot == "plane":
 		Galaxy.look.plane = job.plane
-		player.campaign.say("You are in the %s.   Get it out of here!" % Hangar.title(job.plane), 6.0)
+		player.campaign.say("You are in the %s.   Bring it in, and its drawings are yours" % Hangar.title(job.plane), 7.0)
 	else: player.campaign.say("Got it.   Now get out of here!", 6.0)
 	player.take_gear()
 
@@ -396,7 +396,7 @@ func finish() -> void:
 	Galaxy.look.plane = _was_plane # they keep it, and you keep the drawings
 	Galaxy.learn({"plane": job.plane, "cost": 450 + 250 * Galaxy.plans.filter(func(x: Dictionary) -> bool: return x.has("plane")).size()})
 	player.take_gear()
-	player.campaign.say("You copied its drawings.  Any great market can build you a %s now" % Hangar.title(job.plane), 10.0)
+	player.campaign.say("You have the drawings of the %s:  %s.   Buy your own at a great market, on the shelf  Your plane.   Your upgrades fit it" % [Hangar.title(job.plane), String(Hangar.PLANES[job.plane].say).to_lower()], 14.0)
 
 
 ## Given up or gone wrong: the loot goes back.

@@ -41,7 +41,7 @@ func _raids() -> void:
 			_clear(p, s)
 			c._raid(s)
 			sizes.append(s.raiders.size())
-			tanks = s.raiders.filter(func(u: Unit) -> bool: return u.kind == "tank").size()
+			tanks = s.raiders.filter(func(u: Unit) -> bool: return u.kind == "tank" or u.cargo > 0).size() # some are flown in
 			for u in s.raiders: tags[u.tag] = true
 		var grows := true
 		for i in range(1, sizes.size()): grows = grows and sizes[i] > sizes[i - 1]
