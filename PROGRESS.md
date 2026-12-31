@@ -226,3 +226,8 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - Smoke in front of the sky is truly see-through now. `src/sky/cover_effect.gd` clears the picture's alpha where only sky (or a planet beyond the air) lies, before see-through things are drawn; `air.glsl` then paints the sky by however much is left uncovered. So a new see-through effect needs no grains or shreds against the sky any more. Older ones (`src/world/puff.gdshader`, plume, twister) still use grains. Pictures confirm it.
 - Measured at 1920x1080 over open country: 18.4 ms a frame with everything, 17.4 without contact shadows, 17.6 without shadows and planets. Low over a big city: 26.0 ms with contact shadows, 24.1 without.
 - `tools/away.sh` takes test pictures and `tools/refill.sh` refills the graphics store, only while nobody uses the Mac.
+
+## Lighter towns (Dec 30)
+- `profile=1 uncapped=1` low over the first town: 25.0 ms a frame before, 19.6 ms after (1920x1080). Everything standing in the town cost 8.4 ms, now 3.0.
+- The cause was 898 parked cars of 828 triangles each, drawn everywhere and again for shadows. They now come in groups (`CARS_WIDE`, `CARS_NEAR` in `src/world/town.gd`) with `Builder.far_car()` farther out. Anything placed by the hundred needs a plain far version and groups small enough to be skipped.
+- What is left there: sun shadows 4.2 ms, land 4.3 ms, air and clouds 1.7 ms.
