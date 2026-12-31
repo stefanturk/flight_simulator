@@ -17,7 +17,7 @@ const LIST := [
 	{"id": "varn3", "who": "varn", "star": 20, "trust": 2, "name": "Put out the second sun", "opens": [], "pay": 480,
 		"talk": [["varn", "There it is. Six motors keep it pointed. I have waited eleven years to see it fall."]],
 		"steps": [{"do": "giant"}],
-		"end": [["varn", "My first station was under a mirror like that one. Thank you. That is all. Thank you."]], "gift": "mender"},
+		"end": [["varn", "My first station was under a mirror like that one. Thank you. That is all. Thank you."]], "gift": "hull"},
 	# ---- Juno, who carries people
 	{"id": "juno1", "who": "juno", "star": 2, "name": "Stranded", "opens": [9], "pay": 90,
 		"talk": [["juno", "Anyone? This is Juno. I carry people. Today I am people. My ship is in two halves and the beacon is all I have left."], ["juno", "Land beside me? I will make it worth the fuel."]],
@@ -113,7 +113,7 @@ const LIST := [
 	{"id": "quill2", "who": "quill", "star": 5, "trust": 1, "name": "The Grindstone", "opens": [], "pay": 900,
 		"talk": [["quill", "You asked where the raiders on our approach come from. Look up. They call it the Grindstone. It has eaten forty of my ships."]],
 		"steps": [{"do": "giant"}],
-		"end": [["quill", "The harbour bell has rung forty times today. Once for each ship. Then the children went on ringing it for you."]], "gift": "mender"},
+		"end": [["quill", "The harbour bell has rung forty times today. Once for each ship. Then the children went on ringing it for you."]], "gift": "hull"},
 	# ---- Old Fenn, who keeps the gardens
 	{"id": "fenn1", "who": "fenn", "star": 21, "name": "The old one in the bay", "opens": [], "pay": 320,
 		"talk": [["fenn", "Something very old lives in these waters. My family has fed it for six hundred years. Now hunters have come to sell it by the metre."], ["fenn", "Drive them off. Then go down and see whether it still sings."]],
@@ -309,7 +309,8 @@ func _next() -> void:
 	player.earn(pay(m) * Powers.double(), String(m.name))
 	player.sound.chime(9)
 	for s: int in m.opens: Routes.open(s)
-	if m.has("gift"): player.campaign.say(gift(m.gift), 11.0)
+	var drawn := gift(m.gift) if m.has("gift") else ""
+	if drawn != "": player.campaign.say(drawn, 11.0)
 	Galaxy.save()
 
 

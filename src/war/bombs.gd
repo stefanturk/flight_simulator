@@ -209,15 +209,15 @@ func _burst(b: Bomb) -> void:
 		if not u.alive or u.falling >= 0.0 or not war.hostile(0, u.team) or _spared(u, b.pos): continue
 		var near := maxf(u.pos.distance_to(b.pos) - float(u.spec.half) - (float(u.spec.r) if u.spec.move == "fixed" else 0.0), 0.0)
 		if near < WIDE: war.hurt_unit(u, HURT * fade(near / WIDE), Unit.Team.YOU)
-	if Style.has("cluster"): # four more, in a ring around it
+	if Style.has("cluster"): # four small ones in a ring around it: twice the damage in all
 		for i in 4:
 			var c := b.pos + Vector3(80.0, 0, 0).rotated(Vector3.UP, i * PI / 2.0 + 0.6)
 			war.fx.boom("splash" if wet else "ground", c, 1.5)
 			for u in war.units.duplicate():
 				if not u.alive or u.falling >= 0.0 or not war.hostile(0, u.team) or _spared(u, c): continue
 				var near := maxf(u.pos.distance_to(c) - float(u.spec.half) - (float(u.spec.r) if u.spec.move == "fixed" else 0.0), 0.0)
-				if near < 55.0: war.hurt_unit(u, HURT * 0.6 * fade(near / 55.0), Unit.Team.YOU)
-			if war.player.campaign and not wet: war.player.campaign.struck(c + Vector3(-20, 5, 0), c + Vector3(20, 5, 0), HURT * 0.6, Unit.Team.YOU)
+				if near < 55.0: war.hurt_unit(u, HURT * 0.25 * fade(near / 55.0), Unit.Team.YOU)
+			if war.player.campaign and not wet: war.player.campaign.struck(c + Vector3(-20, 5, 0), c + Vector3(20, 5, 0), HURT * 0.25, Unit.Team.YOU)
 	if war.player.folk: war.player.folk.blast(b.pos, WIDE)
 	if war.player.rail: war.player.rail.blast(b.pos, WIDE)
 	if war.player.cable: war.player.cable.blast(b.pos, WIDE)

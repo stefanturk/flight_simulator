@@ -159,3 +159,9 @@ a=t(12.0); n=rng.standard_normal(len(a)); w=lambda k,p: np.clip(np.sin(2*np.pi*k
 a=t(.85); n=rng.standard_normal(len(a)); x=band(n,250,3800)*np.exp(-a*44)*3+low(n,260)*np.exp(-a*15)*7+thump(a,140,58,30,17)*1.6; y=x.copy()
 for d,g in ((.12,.3),(.27,.17)): q=int(R*d); y[q:]+=g*low(x,1200)[:-q]
 save("gun_them",y)
+a=t(6.0); n=rng.standard_normal(len(a)); w=lambda k,p: .5+.5*np.sin(2*np.pi*k*a/6+p) # lightspeed: a deep rush, a choir of engines, and streaks going by
+x=low(n,150)*6*(.7+.3*w(3,0))+band(n,150,900)*1.3*(.5+.5*w(4,1))+band(n,1800,7000)*.35*(.3+.7*w(7,2)*w(5,.6))
+for k,f in enumerate((55,82.5,110,165,220.5)): x+=.22/(1+.4*k)*np.sin(2*np.pi*round(f*6)/6*a+1.5*np.sin(2*np.pi*(k+1)*a/6))
+for i in range(14):
+    b=t(.7); m=rng.standard_normal(len(b)); put(x,i*6/14+rng.uniform(0,.2),band(m,500,3800)*np.sin(np.pi*b/.7)**4*rng.uniform(.5,1.3))
+save("lightspeed",x,True)

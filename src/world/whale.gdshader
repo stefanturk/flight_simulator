@@ -9,9 +9,10 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 void vertex() {
 	v_p = VERTEX;
 	float back = smoothstep(-40.0, 85.0, VERTEX.z);
-	VERTEX.y += sin(t * 0.85 - VERTEX.z * 0.028) * back * back * 15.0; // the slow beat of the tail
+	VERTEX.y += sin(t * 1.5 - VERTEX.z * 0.032) * back * back * 21.0; // the slow beat of the tail
 	float arm = smoothstep(14.0, 46.0, abs(VERTEX.x)) * (1.0 - smoothstep(20.0, 50.0, VERTEX.z));
-	VERTEX.y += sin(t * 0.6 + 1.0) * arm * 13.0;
+	VERTEX.y += sin(t * 1.1 + 1.0) * arm * 19.0;
+	VERTEX.x += sin(t * 0.55 - VERTEX.z * 0.02) * 4.0; // the whole body sways
 }
 void fragment() {
 	float n = vn(v_p.zx * 0.13) * 0.6 + vn(v_p.zy * 0.6) * 0.4;

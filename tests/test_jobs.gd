@@ -156,7 +156,7 @@ func _initialize() -> void:
 	ok(not f.hovering, "high up, Down only brakes")
 	f = Flight.new()
 	f.hover = true
-	f.altitude = 230.0
+	f.altitude = 125.0
 	f.ground = 50.0
 	f.slower = true
 	var stood := 0.0

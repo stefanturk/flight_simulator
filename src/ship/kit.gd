@@ -23,7 +23,7 @@ void fragment(){
 	vec2 a = mod(g, s) - s * 0.5, b = mod(g + s * 0.5, s) - s * 0.5, h = abs(dot(a, a) < dot(b, b) ? a : b); // six-sided cells
 	float cell = smoothstep(0.43, 0.49, max(h.x, dot(h, vec2(0.5, 0.866))));
 	float ring = smoothstep(0.16, 0.0, abs(acos(clamp(dot(at, way), -1.0, 1.0)) - (1.0 - hit) * 2.6));
-	ALBEDO = vec3(0.25, 0.65, 1.6) * bright * hit * (rim * 0.35 + near * near * (0.25 + cell * 1.6) + ring * (0.25 + cell));
+	ALBEDO = vec3(0.25, 0.65, 1.6) * bright * hit * (rim * 0.16 + near * near * near * (0.03 + cell * 0.8) + ring * (0.05 + cell * 0.45));
 }"
 
 

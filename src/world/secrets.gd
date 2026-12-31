@@ -281,9 +281,9 @@ func _step_whale(dt: float, p: Player) -> void:
 		if _whale_in <= 0.0: call_whale(p)
 		return
 	_whale_for += dt
-	_whale_way = _whale_way.rotated(Vector3.UP, 0.02 * sin(_whale_for * 0.11) * dt)
-	_whale_at += (_whale_way * 82.0 + Vector3(0, 5.0 * cos(_whale_for * 0.3), 0) - Vector3(f.vel.x, 0, f.vel.z)) * dt
-	whale.transform = Transform3D(Basis.looking_at((_whale_way + Vector3(0, 0.07 * cos(_whale_for * 0.3), 0)).normalized()).scaled_local(Vector3.ONE * minf(_whale_for * 0.4 + 0.02, 1.0)), _whale_at)
+	_whale_way = _whale_way.rotated(Vector3.UP, 0.07 * sin(_whale_for * 0.16) * dt)
+	_whale_at += (_whale_way * 82.0 + Vector3(0, 13.0 * cos(_whale_for * 0.3), 0) - Vector3(f.vel.x, 0, f.vel.z)) * dt
+	whale.transform = Transform3D(Basis.looking_at((_whale_way + Vector3(0, 0.16 * cos(_whale_for * 0.3), 0)).normalized()) * Basis(Vector3.BACK, 0.22 * sin(_whale_for * 0.16)).scaled_local(Vector3.ONE * minf(_whale_for * 0.4 + 0.02, 1.0)), _whale_at)
 	_whale_mat.set_shader_parameter(&"t", _whale_for)
 	_whale_mat.set_shader_parameter(&"night", smoothstep(0.12, -0.05, p.sun_height))
 	var d := _whale_at.distance_to(p.war.me())

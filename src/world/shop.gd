@@ -21,11 +21,12 @@ const UPGRADES := {
 	"jump": {"name": "Long jump drive", "say": "Jump one world farther on the star map", "cost": 300, "most": 2, "market": true},
 	"magnet": {"name": "Credit magnet", "say": "10% more credits for everything you shoot down", "cost": 160, "most": 5, "market": true},
 	"gunner": {"name": "Turret", "say": "A gun on your back that shoots at close planes by itself", "cost": 110, "most": 3},
-	"shield": {"name": "Force field", "say": "Takes hits before your hull does, and recharges", "cost": 120, "most": 3},
+	"shield": {"name": "Force field", "say": "Takes hits before your hull does, and recharges", "cost": 120, "most": 5},
 	"nimble": {"name": "Steering vanes", "say": "Climbs, turns and rolls about 10% tighter", "cost": 80, "most": 3},
+	"mender": {"name": "Self repair", "say": "Your hull slowly heals in flight.  Each level heals faster and further:  40, 60, 80, 100%", "cost": 100},
 }
 const MOST := 4 # of each upgrade, unless it says otherwise
-const STEEP := [1.0, 2.5, 6.0, 14.0, 30.0] # what each level costs, times the price of the first
+const STEEP := [1.0, 2.5, 8.0, 22.0, 50.0] # what each level costs, times the price of the first
 const COMMON := 2 # levels that every shop sells
 const HALF_HOUR := 1800.0
 const NATIVE := 0.7
@@ -93,7 +94,7 @@ static func levels(u: String) -> int:
 static func taught(star: int) -> String:
 	if not Style.great(star): return ""
 	var all := Gear.ABILITIES.keys().filter(func(a: String) -> bool: return a != "bend")
-	return all[(Style._place(star) * 4 + 2) % all.size()]
+	return all[(Style._place(star) * 3 + 2) % all.size()]
 
 
 static func hire() -> int:

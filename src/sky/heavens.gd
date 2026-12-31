@@ -33,17 +33,25 @@ func setup(star: Galaxy.Star, frame: PlanetFrame, sun: Vector3) -> void:
 		if _way(turn, high).angle_to(sun) > deg_to_rad(wide + 24.0): break
 		turn += 25.0
 	var giant := star.number == 0 or rng.randf() < 0.55
-	_add(rng, _way(turn, high), wide, giant, near[0] if near.size() > 0 else null, wide < 14.0 and (star.number == 0 or rng.randf() < 0.5))
-	for i in rng.randi_range(1, 3): # its moons
+	var ringed := wide < 14.0 and (star.number == 0 or rng.randf() < 0.5)
+	_add(rng, _way(turn, high), wide * (0.5 if ringed else 1.0), giant, near[0] if near.size() > 0 else null, ringed)
+	var moons := moons_of(star.number)
+	for i in moons: # the first few stay near the biggest one, a crowd is spread over the whole sky
 		var a := rng.randf_range(0.0, TAU)
 		var out := wide * rng.randf_range(1.35, 2.6) + 1.0
-		var w := _way(turn + cos(a) * out * 1.3, clampf(high + sin(a) * out * 0.6, 3.0, 80.0))
-		if w.angle_to(sun) > deg_to_rad(12.0): _add(rng, w, rng.randf_range(0.5, 1.5), false, null, false)
+		var w := _way(turn + cos(a) * out * 1.3, clampf(high + sin(a) * out * 0.6, 3.0, 80.0)) if i < 3 else _way(rng.randf_range(-180.0, 180.0), rng.randf_range(5.0, 80.0))
+		if w.angle_to(sun) < deg_to_rad(12.0): w = _way(turn + 180.0 + i * 17.0, 30.0 + i * 3.0)
+		_add(rng, w, rng.randf_range(0.35, 1.3) if i % 4 else rng.randf_range(1.3, 2.6), false, null, false)
 	# the other neighbours, all round the sky: some you only see from the far side
 	for i in range(1, mini(near.size(), 4)):
 		var w := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
-		if w.angle_to(sun) > deg_to_rad(22.0) and w.angle_to(_way(turn, high)) > deg_to_rad(wide + 16.0): _add(rng, w, rng.randf_range(1.6, 5.0), rng.randf() < 0.3, near[i], rng.randf() < 0.3)
+		if w.angle_to(sun) > deg_to_rad(22.0) and w.angle_to(_way(turn, high)) > deg_to_rad(wide + 16.0): _add(rng, w, rng.randf_range(1.6, 3.2), rng.randf() < 0.3, near[i], rng.randf() < 0.3)
 	step(sun, 11.0)
+
+
+## From no moon at all to a sky full of them. Always the same for the same world.
+static func moons_of(number: int) -> int:
+	return [2, 0, 1, 5, 0, 3, 1, 8, 2, 0, 12, 4, 1][number % 13]
 
 
 static func _way(turn: float, high: float) -> Vector3:

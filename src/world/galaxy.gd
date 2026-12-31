@@ -310,6 +310,10 @@ static func start() -> void:
 	Thieves.purse = d.get("purse", {})
 	upgrades = d.get("upgrades", {})
 	bought = d.get("bought", {})
+	if "mender" in abilities: # it was one ability once, and is an upgrade with levels now
+		abilities.erase("mender")
+		upgrades.mender = maxi(int(upgrades.get("mender", 0)), 1)
+	plans = plans.filter(func(x: Dictionary) -> bool: return not x.has("ability") or Gear.ABILITIES.has(x.ability))
 	parts = d.get("parts", [])
 	paints = (d.get("paints", []) as Array).map(func(x: Variant) -> int: return int(x))
 	glows = (d.get("glows", []) as Array).map(func(x: Variant) -> int: return int(x))

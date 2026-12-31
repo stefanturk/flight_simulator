@@ -89,6 +89,7 @@ var secrets: Secrets
 var _bare := -1e9 # the ground without the skyway on it
 var field := 0.0 # force field: takes hits before the hull does, and comes back by itself
 var field_most := 0.0
+const MEND := [[0.4, 40.0], [0.7, 60.0], [1.0, 80.0], [1.4, 100.0]] # self repair, level by level: hull a second, and how far
 var _shot_at := -99.0
 var _replay: Array = []
 var _start: Array = []
@@ -245,10 +246,12 @@ func step(delta: float) -> void:
 	hit_flash = maxf(hit_flash - delta * 2.2, 0.0)
 	_safe_for += delta
 	named_for = maxf(named_for - delta, 0.0)
-	if _safe_for > 5.0: field = minf(field + delta * field_most / 6.0, field_most)
+	var skin := int(Galaxy.upgrades.get("shield", 0)) # better ones come back sooner, and faster
+	if _safe_for > 6.0 - 0.6 * skin: field = minf(field + delta * field_most / (7.0 - skin), field_most)
 	mending = maxf(mending - delta, 0.0)
-	# damage stays until you land, unless you have earned Mender
-	if _safe_for > 6.0 and Galaxy.has("mender"): repair(delta * 1.2)
+	# damage stays until you land, unless you have bought self repair
+	var mends := int(Galaxy.upgrades.get("mender", 0))
+	if _safe_for > 6.0 and mends > 0: repair(delta * float(MEND[mends - 1][0]), float(MEND[mends - 1][1]))
 	if flight.mode == Flight.Mode.LANDED and flight.vel.length() < 4.0: repair(delta * 4.0, 60.0) # a patch in the field, no more
 	if flight.mode == Flight.Mode.LANDED or campaign and campaign.docked: guarded = false
 	flight.damage = clampf(1.0 - hull / 100.0, 0.0, 1.0)
