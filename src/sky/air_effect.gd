@@ -5,6 +5,7 @@ extends CompositorEffect
 const TidewaterRD := preload("res://addons/tidewater/core/tidewater_rd.gd")
 const PERIOD := 32768.0
 const DIV := 3
+const SKY := 100000.0 # as in air.glsl
 
 var clouds_on := true
 var coverage := 0.47

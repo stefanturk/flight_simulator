@@ -331,10 +331,12 @@ void main() {
 		float k = (bw.x * bw.y + 1e-5) / (1e-3 + abs(t.a - dist) / max(min(dist, t.a), 1.0));
 		L += texelFetch(in_l, q, 0).rgb * k; T += t.rgb * k; w += k;
 	}
-	vec3 s = imageLoad(color, px).rgb;
+	vec4 was = imageLoad(color, px);
+	vec3 s = was.rgb;
+	float over = dist >= SKY ? clamp(was.a, 0.0, 1.0) : 0.0; // how much smoke covers this piece of sky (see cover.glsl)
 	// stars vanish against bright air (the sun disk is far brighter and stays)
 	float lum = dot(L / w, vec3(0.2126, 0.7152, 0.0722));
-	if (depth <= 0.0 && s.r < 20.0) s *= exp(-lum * 60.0);
-	imageStore(color, px, vec4(s * T / w + L / w, 1.0));
+	if (depth <= 0.0 && s.r < 20.0) s *= mix(exp(-lum * 60.0), 1.0, over);
+	imageStore(color, px, vec4(s * mix(T / w, vec3(1.0), over) + L / w * (1.0 - over), 1.0));
 }
 #endif

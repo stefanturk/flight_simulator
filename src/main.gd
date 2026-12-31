@@ -105,7 +105,7 @@ func _ready() -> void:
 	air.tint = star.air
 	air.clouds_on = air.coverage > 0.0
 	cam.compositor = Compositor.new()
-	cam.compositor.compositor_effects = [air]
+	cam.compositor.compositor_effects = [CoverEffect.new(), air]
 	add_child(sky)
 	if not opts.has("nofilm"):
 		film = Film.new()

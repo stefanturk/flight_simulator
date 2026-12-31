@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://5uignemyaiku"
+path="res://.godot/imported/cover.glsl-601868f8c92efcffa3cd5b117191bfc6.res"
+
+[deps]
+
+source_file="res://src/sky/cover.glsl"
+dest_files=["res://.godot/imported/cover.glsl-601868f8c92efcffa3cd5b117191bfc6.res"]
+
+[params]
+
