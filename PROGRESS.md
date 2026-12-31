@@ -231,3 +231,11 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - `profile=1 uncapped=1` low over the first town: 25.0 ms a frame before, 19.6 ms after (1920x1080). Everything standing in the town cost 8.4 ms, now 3.0.
 - The cause was 898 parked cars of 828 triangles each, drawn everywhere and again for shadows. They now come in groups (`CARS_WIDE`, `CARS_NEAR` in `src/world/town.gd`) with `Builder.far_car()` farther out. Anything placed by the hundred needs a plain far version and groups small enough to be skipped.
 - What is left there: sun shadows 4.2 ms, land 4.3 ms, air and clouds 1.7 ms.
+
+## 31 December: play feedback, sixteen things
+
+- The "crash" was Command (flares) + Q (next target): the Mac's Quit. A guard existed since the key change but `auto_accept_quit` was never switched off, so it could not work. Now it does; Esc first, then Command + Q quits.
+- Towns: `Campaign._spread()` moves all but the first (and those on peaks, under the sea and on the turtle) until they lie evenly round the planet. Names and order stay, so old saves fit. Outposts each stand near a town of their own.
+- Clouds: `AirEffect.cloud_base/cloud_top` is the one place for their height (about 2.2 km). Storms, cloud towns and orbits follow it.
+- `Hud.way_to()`: where to point for places round the planet.
+- Wingmen have `role` and `skill`; raiders on the wanted list come in four sorts (`Jobs.WANTED`); aces throw flares (`War._their_flares`).

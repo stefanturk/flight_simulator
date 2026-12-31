@@ -179,7 +179,9 @@ func _folk() -> void:
 	c._stand_down(towns[0])
 	towns[0].state = "friend"
 	_land(p, c, towns[0])
-	p.autopilot = func(x: Player) -> void: x.flight.faster = false
+	p.autopilot = func(x: Player) -> void:
+		x.flight.faster = false
+		x.flight.slower = false
 	for i in 30: p.step(1.0 / 60.0)
 	ok(not p.law.wanted and Galaxy.salvage == 100, "or land in a town and hide")
 	# town traffic keeps to the streets

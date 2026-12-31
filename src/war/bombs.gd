@@ -1,17 +1,20 @@
 class_name Bombs
 extends Node3D
-## Guided bombs. Option lets one go: it falls, and steers itself onto whatever enemy on the ground or sea is near where it would land.
+## Bombs. Option lets one go and it falls. If it would come down close to an enemy on the ground or sea, its fins nudge it the rest of the way.
 
 class Bomb:
 	var pos: Vector3
 	var vel: Vector3
 	var goal: Unit
 	var age := 0.0
+	var wing := false # let go by a wingman, and how good they are
+	var good := 0
 	var node: Node3D
 	var ask: Array = [Vector3.ZERO, Vector3.ZERO, 0.0, NAN] # as guns ask: where, how fast, -, height of the ground there
 
 const RELOAD := 8.0
-const CATCH := 750.0 # how far from its natural fall it can still reach
+const CATCH := 170.0 # how far from its natural fall it can still reach
+const FINS := 14.0 # how hard it can steer, m/s2
 const HURT := 150.0
 const WIDE := 48.0
 
@@ -65,7 +68,7 @@ func look() -> void:
 		if not u.alive or u.falling >= 0.0 or u.safe or u.hidden or u.spec.move not in ["land", "still", "sea", "deep"] or not war.fair(u): continue
 		var t := fall_time(here.y - u.pos.y, f.vel.y)
 		var off := Vector2(u.pos.x + u.vel.x * t - f.vel.x * t, u.pos.z + u.vel.z * t - f.vel.z * t).length()
-		if off < minf(best, 60.0 + t * t * 22.0): # low down there is no time to steer
+		if off < minf(best, 35.0 + t * t * FINS * 0.3): # low down there is no time to steer
 			best = off
 			aim = u
 
@@ -85,6 +88,21 @@ func drop() -> void:
 	add_child(b.node)
 	falling.append(b)
 	war.fx.heard.append(["echo" if rifts else "bomb_fall", b.pos, 0.8])
+
+
+## A wingman's bomb. It hurts nobody but enemies.
+func drop_from(u: Unit, goal: Unit) -> void:
+	var b := Bomb.new()
+	b.pos = u.pos - u.rot.y * 1.6
+	b.vel = u.vel
+	b.goal = goal
+	b.wing = true
+	b.good = u.skill
+	b.node = MeshInstance3D.new()
+	(b.node as MeshInstance3D).mesh = _mesh
+	add_child(b.node)
+	falling.append(b)
+	war.fx.heard.append(["bomb_fall", b.pos, 0.6])
 
 
 func _strange() -> ArrayMesh: # a black ball in a ring of violet light
@@ -123,19 +141,20 @@ func step(dt: float, moved: Vector3) -> void:
 		b.ask[0] = b.pos
 		b.ask[1] = b.vel
 		var land: float = b.ask[3] if not is_nan(b.ask[3]) else war.player.flight.ground # under the bomb, not under you
+		land -= (b.pos.x * b.pos.x + b.pos.z * b.pos.z) / (2.0 * war.frame.radius) # the ground curves away from you
 		var bottom := b.goal.pos.y + 1.0 if b.goal else maxf(land, war.player.flight.water)
 		if b.goal:
 			var t := maxf(fall_time(b.pos.y - bottom, b.vel.y), 0.05)
 			var need := (b.goal.pos + b.goal.vel * t - b.pos) / t
 			var change := Vector3(need.x - b.vel.x, 0, need.z - b.vel.z)
-			b.vel += change.limit_length(75.0 * dt) if t > 0.25 else change * minf(dt * 12.0, 1.0)
+			b.vel += change.limit_length(FINS * (2.0 if b.wing else 1.0) * dt)
 		b.vel.y -= 9.81 * dt
 		var a := b.pos - moved
 		b.pos += b.vel * dt - moved
 		var way := b.vel.normalized()
 		b.node.transform = Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT), b.pos)
 		var hit := b.pos.y <= bottom or b.age > 40.0
-		if war.player.campaign and war.player.campaign.struck(a, b.pos, HURT * 3.0, Unit.Team.YOU): hit = true
+		if war.player.campaign and war.player.campaign.struck(a, b.pos, 0.0 if b.wing else HURT * 3.0, Unit.Team.YOU): hit = true
 		if war.player.skyway and war.player.skyway.struck(a, b.pos): hit = true
 		if war.player.rail and war.player.rail.struck(a, b.pos): hit = true
 		if b.goal and b.age > 0.5 and not is_nan(b.ask[3]) and b.pos.y < land - 2.0 and b.pos.distance_to(b.goal.pos) > 45.0: hit = true # a hill in between
@@ -154,6 +173,15 @@ func _burst(b: Bomb) -> void:
 		war.fx.blaze(b.pos, 20.0, 1.3)
 	war.fx.heard.append(["bomb", b.pos, 2.5])
 	if rifts: war.fx.heard.append(["choir", b.pos, 3.0])
+	if b.wing:
+		war.by_wing = true
+		war.cause = "bomb"
+		for u in war.units.duplicate():
+			if not u.alive or u.falling >= 0.0 or not war.hostile(Unit.Team.YOU, u.team) or u.team == Unit.Team.LOCALS and not war.locals_hostile or u.spec.move == "fixed": continue
+			var near := maxf(u.pos.distance_to(b.pos) - float(u.spec.half), 0.0)
+			if near < WIDE: war.hurt_unit(u, HURT * (0.6 + 0.2 * b.good) * (1.0 - 0.7 * near / WIDE), Unit.Team.YOU)
+		war.by_wing = false
+		return
 	war.take_side(b.pos, WIDE, b.goal)
 	war.fx.shake = maxf(war.fx.shake, 0.7 * clampf(1.0 - b.pos.distance_to(war.me()) / 700.0, 0.0, 1.0))
 	for u in war.units.duplicate():

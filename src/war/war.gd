@@ -14,6 +14,7 @@ class Missile:
 	var age := 0.0
 	var life := 9.0
 	var agile := 1.0
+	var dodged := false # its target has had its one chance to throw flares
 	var push := 150.0 # how fast it gains speed
 	var top := 330.0
 	var hurt := 45.0
@@ -178,6 +179,9 @@ func add(kind: String, team: int, at: Array, heading: Vector3, paint: Color, acc
 	u.rot = Basis.looking_at(way, up)
 	u.vel = way * (float(u.spec.slow) * 1.2 if u.spec.move == "air" else 0.0)
 	u.leave(frame, b.transposed(), 0.0)
+	if kind in ["ace", "rival"]:
+		u.flares = 2
+		u.flares_most = 2
 	units.append(u)
 	add_child(u)
 	return u
@@ -489,6 +493,7 @@ func _fall(u: Unit, dt: float) -> void:
 func _pick(u: Unit, dt: float) -> void:
 	u.mood_for -= dt
 	u.phase += dt
+	if u.flares < u.flares_most and fmod(u.phase, 14.0) < dt: u.flares += 1
 	if u.spec.has("inert"): return
 	if u.hunting and u.target != null and (not is_instance_valid(u.target) or not (u.target as Unit).alive or (u.target as Unit).falling >= 0.0):
 		u.hunting = false
@@ -509,7 +514,7 @@ func _pick(u: Unit, dt: float) -> void:
 			found = true
 	for o in units:
 		if o.alive and o.falling < 0.0 and not o.safe and hostile(u.team, o.team):
-			var d := u.pos.distance_to(o.pos) * (1.0 if o.spec.move == "air" else 1.5)
+			var d := u.pos.distance_to(o.pos) * ((1.0 if o.spec.move == "air" else 1.5) if u.role == "" else (1.7 if o.spec.move in ["air", "deep"] else 0.7) if u.role == "bomber" else (1.0 if o.spec.move == "air" else 2.0))
 			if u.team == Unit.Team.YOU and o == u.target: d *= 0.6 # stays with the one it is after
 			if d < best:
 				best = d
@@ -559,6 +564,10 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 			want = (rel.slide(up).normalized() * (1.0 if far > 1500.0 else -0.2) + up.cross(rel.normalized()) * u.side).normalized()
 			_shoot_turret(u, dt, 620.0, 1500.0, 0.16, 5.0)
 			_try_missile(u, rel, far, dt, 15.0)
+		elif u.role == "bomber" and u.target != null and (u.target as Unit).spec.move in ["land", "still", "sea"]:
+			want = _bomb_run(u, rel, up, way, dt)
+			fast = 180.0
+			hard = 1.2
 		else:
 			match u.mood:
 				"attack":
@@ -582,7 +591,7 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 					elif way.angle_to(aim) < 0.075 and far < 1000.0:
 						u.stale = maxf(u.stale - dt * 6.0, 0.0)
 						_shoot_nose(u, aim, dt)
-					_try_missile(u, rel, far, dt, 13.0)
+					_try_missile(u, rel, far, dt, 13.0 if u.role == "" else 18.0 if u.role == "bomber" else 8.0 / (1.0 + 0.5 * u.skill))
 				"dodge": # break hard, changing sides
 					var sw := signf(sin(u.phase * 2.4))
 					want = (way + way.cross(up).normalized() * 1.3 * sw + up * 0.45 * cos(u.phase * 1.3)).normalized()
@@ -633,6 +642,40 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 		u.pos += up * minf(u.ground + 7.0 - u.height, 260.0 * dt)
 		if u.vel.dot(up) < 0.0: u.vel = u.vel.slide(up)
 	return attackers
+
+
+## Over the target, level, letting go so that the bombs come down on it; then out, round and in again.
+func _bomb_run(u: Unit, rel: Vector3, up: Vector3, way: Vector3, dt: float) -> Vector3:
+	u.wait_missile -= dt
+	var t := u.target as Unit
+	var flat := rel.slide(up)
+	var high := -rel.dot(up)
+	var secs := Bombs.fall_time(high, u.vel.dot(up))
+	var miss := (flat + (t.vel - u.vel).slide(up) * secs).length()
+	if u.wait_missile <= 0.0 and high > 90.0 and miss < minf(35.0 + secs * secs * 3.0, 150.0): # the fins do the rest
+		u.burst = u.burst - 1 if u.burst > 0 else u.skill
+		u.wait_missile = 0.35 if u.burst > 0 else 5.0
+		bombs.drop_from(u, t)
+	var level := up * clampf((330.0 - high) / 350.0, -0.35, 0.5)
+	if flat.length() < 260.0 or way.dot(flat) < 0.0 and flat.length() < 1700.0: return (way.slide(up).normalized() + level).normalized()
+	return (flat.normalized() + level).normalized()
+
+
+## Some enemies throw flares too, and break away.
+func _their_flares(m: Missile, u: Unit) -> void:
+	m.dodged = true
+	if u.flares < 1: return
+	u.flares -= 1
+	u.mood = "dodge"
+	u.mood_for = 2.2
+	u.side = -u.side
+	for i in 5:
+		var a := (i - 2) * 0.5
+		flares.append([u.pos + u.rot.z * 5.0, u.vel * 0.8 + u.rot * Vector3(sin(a) * 30.0, -8.0, 12.0), 0.0, fx.trail(0.6, 1.8, Color(0.75, 0.75, 0.75, 0.45), 0.6)])
+	fx.heard.append(["flares", u.pos, 1.0])
+	if randf() < 0.8:
+		m.fooled = true
+		m.bait = u.pos + u.rot.z * 60.0 - Vector3(0, 60, 0)
 
 
 ## Where your wingmen fly when there is nobody to fight, in your ship's own directions.
@@ -1128,6 +1171,8 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 			m.fooled = true
 			m.bait = m.pos + m.vel * 9.0
 			goal = m.bait
+		if not m.fooled and not m.dodged and not m.at_you and not m.wet and (m.target as Unit).flares_most > 0 and m.pos.distance_to((m.target as Unit).pos) < 520.0: _their_flares(m, m.target)
+		if m.fooled and not m.at_you and have: goal = m.bait
 		if not m.fooled:
 			goal = me() if m.at_you else (m.target as Unit).pos
 			gv = player.flight.vel if m.at_you else (m.target as Unit).vel

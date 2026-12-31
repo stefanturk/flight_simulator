@@ -56,6 +56,7 @@ static func offer(p: Player, s: Campaign.Site, rng: RandomNumberGenerator) -> Di
 		o.merge({"name": "Heist:  the gold train", "say": "Fly right beside the last car until you have its safe"})
 		return o
 	if k == "crown": towns = towns.filter(func(t: Campaign.Site) -> bool: return t.city)
+	towns = c.closest(s, towns)
 	var t: Campaign.Site = towns[rng.randi() % towns.size()]
 	o.to = t
 	match k:

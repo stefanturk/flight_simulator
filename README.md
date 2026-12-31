@@ -10,7 +10,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 | Left / Right | Roll: tap for one roll, hold to keep rolling |
 | Space | Fire |
 | Shift | Homing missile. Point the white circle near an enemy, wait for LOCKED (about a second), then press Shift. Under water it is a torpedo |
-| Option | Guided bomb: it steers itself onto the marked tank, gun or boat below you. With water aboard and a fire near, it drops the water |
+| Option | Bomb: it falls, and nudges itself onto a tank, gun or boat if it would land close to one. With water aboard and a fire near, it drops the water |
 | Command | Flares, against missiles |
 | Q | Next target (Tab too) |
 | E | Next weapon (G too) |
@@ -32,7 +32,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **M** opens the star map, a galaxy you can look around in: 28 worlds, each with its own sky, plants, and landmarks. Progress saves by itself.
 - **Opening the galaxy:** Home and five worlds are open from the start. Every other world has its own way in: a mission for somebody, making friends of a world, winning battles, clearing outposts, breaking something in orbit, or simply paying. Choose a locked world on the map to read how. The nearer the core, the stronger the enemies, the bigger the bosses and the better the pay.
 - **People with missions:** nine characters look for a pilot on different worlds. Land in any town and look at the job board, or listen to the radio. Put out fires, carry people, read old stones, dive, race, steal, escort, chase storms, hunt. The more you do for someone, the more they trust you with: lanes, drawings, dealers. Some jobs need the trust of two people. One mission at a time, and none can be lost.
-- **Wingmen:** making friends can bring pilots along, up to three. They get better with every enemy they shoot down.
+- **Wingmen:** making friends can bring pilots along, up to three, and towns have some for hire. Dogfighters carry many missiles and go for planes; bombers go for tanks, ships and towers. Seasoned and master pilots cost more, aim better and carry more. With three already, a better one takes the weakest one's place. They get better with every enemy they shoot down.
 - **The great ship:** the world farthest from home has one. Shoot out its four generators, fly in through the bow, destroy the core, and get out before it blows.
 - **Diving:** point the nose where you are going, or hold W near the surface, and you go in. Shallow and level you skip like a stone. A belly-flop hurts; only a huge one, or more than 1,500 km/h, breaks the plane.
 - **Leviathans:** three worlds have a serpent half a kilometre long that leaps out of the sea. Burst the six glowing sacs on its back, in the air or under water. Keep moving when it spits.
@@ -88,7 +88,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **The story:** eleven chapters, from a small favour to the middle of the galaxy. When someone calls you over the radio, follow the marker, or ignore it and do your own thing: it waits. Who you help in the middle changes how it ends. It saves by itself, and crashing only takes you back a little.
 - **Heists:** the biggest jobs. Steal a secret plane, a town's gold, a train's safe or a crown. Fly in below 130 m so nobody sees you (higher is fine at night or in bad weather), grab it, shake off the police and land where it was ordered. Four secret planes: steal one and great markets can build you a copy. Change planes in any shop. Failing costs nothing.
 - **Jobs:** towns that trade with you have a shelf of them. Follow a squadron on a raid, deliver a parcel in time, fly a course of rings, or hunt a wanted raider. One at a time, and failing costs nothing.
-- **Hover jets** (150, in great markets): slow down and keep holding Down until the plane stops in the air. S sets it down anywhere, W lifts it straight off, A and D turn, Left and Right slide, Up flies on.
+- **Hover jets** (150, in great markets): near the ground, slow down and keep holding Down: the plane stops in the air and sinks to a soft landing, anywhere. Let go and it hangs there. A and D turn, Left and Right slide. Up lifts it straight off and flies on.
 - **Reasons to travel:** some worlds pay double or sell at half price for a few jumps, and now and then a dreadnought sits over one (250 for sinking it). The star map shows them and the radio tells you.
 - **Raider posts:** radar dishes, fuel depots and signal towers. They take a while to destroy, pay well, and make raids smaller and slower. They are rebuilt after four days.
 - **Railways** join some towns or circle them. Trains can be derailed.
@@ -107,7 +107,7 @@ Your plane stands on the runway at Home exactly as it is now, with everything yo
 It still works but is switched off. Set `ON := true` in `src/net.gd` and build again: N then finds a friend on the same wifi, N again switches to a duel, and Esc, then N, leaves.
 
 In the air Command + Q picks a target instead of quitting: press Esc first, then Command + Q.
-macOS opens Spotlight on Command + Space. If that gets in the way while you fire, use / for flares.
+macOS opens Spotlight on Command + Space, so let go of Space before you drop flares. Command + Q does not quit while you fly: press Esc first.
 
 ## For building
 - **Never run more than one copy of the game at once.** It most likely crashed the Mac's graphics driver twice (2026-12-28). `tools/try.sh` and `tools/shot.sh` refuse to start a second copy.

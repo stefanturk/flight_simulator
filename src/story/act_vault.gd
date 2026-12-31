@@ -14,6 +14,7 @@ func begin() -> void:
 	for s: Campaign.Site in towns: if s.city and tower == null: tower = s
 	if tower == null and not towns.is_empty(): tower = towns[0]
 	towns.erase(tower)
+	if tower: towns = campaign.closest(tower, towns, 2)
 	if towns.size() > 0: sunny = towns[0]
 	if towns.size() > 1: brakk = towns[1]
 

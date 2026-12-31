@@ -125,6 +125,7 @@ func update(dt: float) -> void:
 	if far < 900.0 and not _hailed and near == false:
 		_hailed = true
 		p.campaign.say("\"Black Tern to pilot.  Hold the down arrow beside us and stop.  We were never here\"" if kind == "ship" else "\"Hold the down arrow and stop here.  Nobody asks where anything came from\"", 8.0)
+	p.flight.hold = near
 	if near: p.flight.hover = true
 	elif not p.flight.hovering: p.flight.hover = int(Galaxy.upgrades.get("hover", 0)) > 0
 	var was := trading

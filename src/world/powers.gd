@@ -170,6 +170,15 @@ static func deal(kind: String) -> bool:
 	return Galaxy.keep and deals.has(Galaxy.here) and deals[Galaxy.here].kind == kind
 
 
+## On a world with double pay everything anybody pays you for counts twice.
+static func double() -> int:
+	return 2 if deal("double") else 1
+
+
+static func pays(much: int) -> String:
+	return "%d,  double" % (much * 2) if double() == 2 else str(much)
+
+
 static func deal_at(star: int) -> String:
 	var t := ""
 	if star == flagship: t = "A dreadnought is here:  %d credits for sinking it" % FLAG_PAY

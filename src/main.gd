@@ -557,6 +557,7 @@ func _find_place(kind: String) -> void:
 
 
 func _add_player() -> void:
+	get_tree().auto_accept_quit = false # see _notification
 	player = Player.new()
 	player.frame = frame
 	player.terrain = terrain
@@ -600,14 +601,29 @@ func _add_player() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if not opts.has("window") else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
+## A dreadnought was reported here, so that is what lies ahead when you arrive.
+func _to_the_point(c: Campaign) -> bool:
+	if not c.visited: return false
+	var ships := c.sites.filter(func(s: Campaign.Site) -> bool: return s.kind == "capital" and not s.state in ["won", "friend"])
+	if ships.is_empty(): return false
+	var s: Campaign.Site = ships[0]
+	frame.go_to(s.dir)
+	frame.advance(0.0, minf(7500.0, frame.radius * 0.4), 0.0) # it lies ahead, still out of reach of its guns
+	player.flight.altitude = maxf(player.flight.altitude, s.height + 500.0)
+	print("  arriving at the %s" % s.title)
+	return true
+
+
 ## You arrive with a big city ahead of you: one of the three biggest, another one each time.
 func _over_a_city(c: Campaign) -> void:
+	if _to_the_point(c): return
 	var towns := c.sites.filter(func(s: Campaign.Site) -> bool: return s.kind == "base" and not s.form in ["sunken", "cave"])
 	if towns.is_empty(): return
 	towns.sort_custom(func(a: Campaign.Site, b: Campaign.Site) -> bool: return Layout.size(a) > Layout.size(b))
 	var luck := RandomNumberGenerator.new()
 	luck.randomize()
 	var s: Campaign.Site = towns[luck.randi() % mini(towns.size(), 3)]
+	if Story.star() == Galaxy.here and Story.ACTS[Story.number()].id in ["favour", "hammer"]: s = c.sites[0] # it happens there
 	var back := minf(Layout.bound(s) + (6000.0 if player.war.locals_hostile else 2600.0), frame.radius * 0.5) # out of reach of their guns, if they mind you
 	frame.go_to(s.dir)
 	frame.advance(0.0, back, 0.0)
@@ -1127,7 +1143,7 @@ func _profile() -> void:
 ## A stronghold is settled: it pays, and a whole world of friends sells to you for less.
 func _site_won(s: Campaign.Site, friendly: bool, c: Campaign) -> void:
 	Galaxy.won_site(s.title, friendly)
-	player.earn((220 if s.boss else 110) * (1 + Routes.grade()) / 2, "%s settled" % s.title)
+	player.earn((220 if s.boss else 110) * (1 + Routes.grade()) / 2 * Powers.double(), "%s settled" % s.title)
 	var joins := Galaxy.new_pilot() if friendly and Galaxy.wing.is_empty() else ""
 	c.say("%s  %s%s" % [s.title, Campaign.ending(s, friendly), ".      %s joins you as wingman" % joins if joins != "" else ""], 9.0)
 	if s.visiting:
@@ -1153,6 +1169,7 @@ func _jump_to(where: int) -> void:
 
 
 func _exit_tree() -> void:
+	get_tree().auto_accept_quit = true
 	if Net.now: Net.now.detach()
 
 
@@ -1489,7 +1506,8 @@ func _process(delta: float) -> void:
 	if sky._sky_material:
 		sky._sky_material.set_shader_parameter(&"star_basis", frame.basis().transposed())
 		var dark := smoothstep(-0.04, -0.20, sun.y)
-		sky._sky_material.set_shader_parameter(&"aurora", _lights * dark)
+		sky._sky_material.set_shader_parameter(&"aurora", _lights * dark * lerpf(0.4, 1.0, smoothstep(0.2, 0.75, absf(frame.ey[1])))) # strongest round the poles
+		sky._sky_material.set_shader_parameter(&"aurora_at", Vector2(frame.travel_x, frame.travel_z) / 7000.0) # it hangs over a place: you fly under it and past it
 		sky._sky_material.set_shader_parameter(&"falling", dark)
 	if heavens:
 		heavens.visible = not (hud and hud.map_world)

@@ -316,7 +316,7 @@ func _steal(dt: float) -> void:
 	if towns.size() < 2:
 		_delivered = true # nowhere to steal from: she has it already
 		return
-	job = {"kind": "heist", "loot": "plans", "to": towns[0], "from": towns[1], "pay": 0, "mission": self, "name": "Heist:  %s" % Missions.current().name, "say": ""}
+	job = {"kind": "heist", "loot": "plans", "to": towns[0], "from": campaign.closest(towns[0], towns.slice(1), 1)[0], "pay": 0, "mission": self, "name": "Heist:  %s" % Missions.current().name, "say": ""}
 	player.jobs.take(job)
 
 

@@ -24,7 +24,7 @@ class Link:
 	var world := {} # the points around you in world space, made new every frame
 	var ups := {}
 
-const LONGEST := 45000.0 # towns farther apart than this have no road between them
+const LONGEST := 68000.0 # towns farther apart than this have no road between them
 
 var half := HALF
 var clear := CLEAR

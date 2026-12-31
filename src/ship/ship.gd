@@ -243,15 +243,16 @@ func _make_vapour() -> void:
 	for side: float in [-1.0, 1.0]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for layer in 3:
+		for layer in 6:
 			for i in 6:
 				for j in 8:
 					for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
 						var u := (i + q.x) / 6.0
 						var v := (j + q.y) / 8.0
 						st.set_uv(Vector2(u, v))
+						st.set_uv2(Vector2(layer / 5.0, 0.0))
 						st.set_normal(Vector3.UP)
-						st.add_vertex(Vector3(side * u * 4.6, 0.10 + layer * 0.16 + sin(v * PI) * (0.35 + 0.12 * layer) * (1.0 - u * 0.5), -1.6 * (1.0 - u) + 0.9 * u + v * (3.6 - u * 0.8) + layer * 0.15))
+						st.add_vertex(Vector3(side * u * 4.6, 0.05 + layer * 0.07 + sin(v * PI) * (0.18 + 0.085 * layer) * (1.0 - u * 0.6), -1.6 * (1.0 - u) + 0.9 * u + v * (4.4 - u * 0.8) + layer * 0.06))
 		var m := MeshInstance3D.new()
 		m.mesh = st.commit()
 		m.material_override = _vapour_mat

@@ -42,6 +42,15 @@ static func scale_height(radius: float) -> float:
 	return 8000.0 * minf(1.0, sqrt(radius / 300000.0))
 
 
+## The clouds hang about 2 km up, so there is always room to see under them; lower only over the very small worlds.
+static func cloud_base(radius: float) -> float:
+	return clampf(radius * 0.09, 1200.0, 2200.0)
+
+
+static func cloud_top(radius: float) -> float:
+	return cloud_base(radius) + maxf(1560.0 * scale_height(radius) / 4619.0, 450.0)
+
+
 ## Called every frame on the main thread, after the frame and camera have moved.
 func update(f: PlanetFrame, cam: Vector3, sun: Vector3, illuminance: float, ambient: Vector3, time: float) -> void:
 	var hr := scale_height(f.radius)
@@ -55,7 +64,7 @@ func update(f: PlanetFrame, cam: Vector3, sun: Vector3, illuminance: float, ambi
 		sun.x, sun.y, sun.z, illuminance,
 		pp[0], pp[1], pp[2], fmod(time, 3600.0),
 		f.ex[0], f.ex[1], f.ex[2], tint.x, f.ey[0], f.ey[1], f.ey[2], tint.y, f.ez[0], f.ez[1], f.ez[2], tint.z,
-		1300.0 * k, 3900.0 * k, coverage, 0.045,
+		cloud_base(f.radius), cloud_top(f.radius), coverage, 0.045,
 		ambient.x, ambient.y, ambient.z, 8000.0 / hr * 0.75])
 	_mutex.lock()
 	_state = s

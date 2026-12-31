@@ -162,7 +162,7 @@ func _held(a: Key) -> float:
 
 func _read_keys(dt: float) -> void:
 	flight.pitch = _held(KEY_S) - _held(KEY_W) # W pushes the nose down, S pulls it up
-	if flight.hovering: flight.pitch = _held(KEY_W) - _held(KEY_S) # there W rises
+	if flight.hovering: flight.pitch = 0.0 # it only goes down, or up and away
 	flight.turn = _held(KEY_D) - _held(KEY_A)
 	# a tap is one roll; keep holding and it keeps rolling
 	var r := _held(KEY_RIGHT) - _held(KEY_LEFT)

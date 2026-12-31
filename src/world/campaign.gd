@@ -191,7 +191,7 @@ func find_sites() -> void:
 					if pick.city: pick.pad = City.PAD
 					if plan[0] in ["peak", "cloud", "sunken", "cave", "turtle", "district"]: pick.form = plan[0]
 					pick.dir = spots[i].duplicate()
-					pick.height = (sum if plan[0] == "sunken" else Metro.HIGH if plan[0] == "district" else Turtle.UP if plan[0] == "turtle" else maxf(high, 0.0) + 1450.0 if plan[0] == "cloud" else lerpf(h[i * 6], sum, 0.2) if plan[0] == "peak" else maxf(sum, 6.0)) if town else (maxf(high, 0.0) + 1100.0 if plan[0] == "capital" else (maxf(high, 0.0) + 1700.0 if plan[0] == "warden" else 0.0))
+					pick.height = (sum if plan[0] == "sunken" else Metro.HIGH if plan[0] == "district" else Turtle.UP if plan[0] == "turtle" else maxf(maxf(high, 0.0) + 1450.0, AirEffect.cloud_base(frame.radius) + 250.0) if plan[0] == "cloud" else lerpf(h[i * 6], sum, 0.2) if plan[0] == "peak" else maxf(sum, 6.0)) if town else (maxf(high, 0.0) + 1100.0 if plan[0] == "capital" else (maxf(high, 0.0) + 1700.0 if plan[0] == "warden" else 0.0))
 			if pick.form == "sunken": pick.height = minf(pick.height, -50.0)
 			if plan[0] == "peak" and round_no < 5: continue # look everywhere for the best one
 			if best > (-90.0 if plan[0] in ["city", "cave"] else -30.0): break
@@ -200,6 +200,7 @@ func find_sites() -> void:
 			pick.visiting = visited and plan == plans[-1]
 			pick.remote = plan.size() > 3
 			sites.append(pick)
+	await _spread()
 	await Layout.choose(self)
 	_vary()
 	var pads := []
@@ -218,6 +219,64 @@ func find_sites() -> void:
 			s.capital = true
 			break
 	terrain.set_pads(pads)
+
+
+## The towns were found around the place where you begin. All but the first move on, until they lie evenly round the whole
+## planet. Names and order stay. One that finds no good ground stays where it was.
+func _spread() -> void:
+	var towns := sites.filter(func(s: Site) -> bool: return s.kind == "base" and s.form != "district")
+	if towns.size() < 3 or frame.radius < 6000.0: return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = world_seed * 59 + 3
+	var k := clampf(frame.radius / 40000.0, 0.16, 1.0)
+	var ideal := sqrt(4.0 * PI / towns.size()) * frame.radius
+	var fixed := towns.filter(func(s: Site) -> bool: return s == towns[0] or s.form in ["peak", "sunken", "turtle"])
+	for s: Site in towns:
+		if s in fixed: continue
+		var wide := 2.4 if s.city else 3.0 if s.form == "cave" else 1.0
+		var best := -1e9
+		for round_no in 7:
+			var gap := ideal * (0.58 - 0.04 * round_no)
+			var spots := []
+			for i in 400:
+				if spots.size() == 16: break
+				var y := rng.randf_range(-1.0, 1.0)
+				var a := rng.randf() * TAU
+				var p := [cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y)]
+				if fixed.all(func(o: Site) -> bool: return _apart(o.dir, p) > gap) and sites.all(func(o: Site) -> bool: return o == s or _apart(o.dir, p) > 4200.0 * k): spots.append(p)
+			if spots.is_empty(): continue
+			var ask := PackedVector3Array()
+			for p: Array in spots:
+				for o: Vector2 in [Vector2.ZERO, Vector2(300, 0), Vector2(-300, 0), Vector2(0, 300), Vector2(0, -300), Vector2(150, 150)]:
+					var q := Unit.spot(frame, p, o.x * wide, o.y * wide, 0)
+					PlanetFrame._normalize(q)
+					ask.append(Vector3(q[0], q[1], q[2]))
+			var h := await _probe(ask)
+			for i in spots.size():
+				var g := h.slice(i * 6, i * 6 + 6)
+				var low := 1e9
+				var high := -1e9
+				var sum := 0.0
+				for x in g:
+					low = minf(low, x)
+					high = maxf(high, x)
+					sum += x / 6.0
+				var score := low - high
+				if s.form == "cloud": score = -maxf(high, 0.0) * 0.05
+				elif low < 12.0 or high > terrain.mountain_height * 0.45: score -= 5000.0
+				if score > best and score > -4000.0:
+					best = score
+					s.dir = spots[i]
+					s.height = maxf(maxf(high, 0.0) + 1450.0, AirEffect.cloud_base(frame.radius) + 250.0) if s.form == "cloud" else maxf(sum, 6.0)
+			if best > (-90.0 if wide > 1.0 else -30.0): break
+		fixed.append(s)
+
+
+## Those of a list that are closest to a town, so that no job sends you round the whole planet.
+func closest(s: Site, list: Array, most := 3) -> Array:
+	var out := list.duplicate()
+	out.sort_custom(func(a: Site, b: Site) -> bool: return _apart(a.dir, s.dir) < _apart(b.dir, s.dir))
+	return out.slice(0, most)
 
 
 ## Runways of different lengths, and what guards each town. Its own dice, so that places stay where they were.
@@ -780,7 +839,7 @@ func hush() -> void:
 func _pay_wave(s: Site, n: int) -> void:
 	if s.paid >= n or _copying: return
 	s.paid = n
-	player.earn(wave_pay(n, waves(s)) * (1 + Routes.grade()) / 2, "Wave %d beaten" % n if waves(s) > 1 else "Swarm beaten")
+	player.earn(wave_pay(n, waves(s)) * (1 + Routes.grade()) / 2 * Powers.double(), "Wave %d beaten" % n if waves(s) > 1 else "Swarm beaten")
 
 
 ## A raid is worth about the same whether it comes all at once or bit by bit.
@@ -899,6 +958,11 @@ func no_wing() -> void: # wingmen stay home when a friend flies with you
 	wing = [null, null, null]
 
 
+func new_wing() -> void: # somebody else takes a place: all of them take off again
+	no_wing()
+	_wing_wait = [1.0, 1.0, 1.0]
+
+
 ## The friend has gone: what was copied from their game goes too, and yours takes over.
 func alone_again() -> void:
 	for s in sites:
@@ -1002,9 +1066,12 @@ func _step_wing(dt: float) -> void:
 		n._pv = frame.basis().transposed() * f.vel
 		n.title = Galaxy.wing[i].name
 		n.phase_slot = i
-		n.level = Galaxy.rank(i)
+		n.role = Galaxy.role(i)
+		n.wait_missile = 1.5 # loaded when they come
+		n.skill = Galaxy.skill(i)
+		n.level = Galaxy.rank(i) + n.skill * 2
 		n.spec = n.spec.duplicate()
-		n.spec.hp = 60.0 + 14.0 * n.level
+		n.spec.hp = (60.0 + 14.0 * n.level) * (1.7 if n.role == "bomber" else 1.0)
 		n.hp = n.spec.hp
 		wing[i] = n
 		_wing_wait[i] = 40.0
@@ -1024,8 +1091,8 @@ func _on_killed(u: Unit, by_you: bool) -> void:
 	if who < 0: return
 	var before := Galaxy.rank(who)
 	Galaxy.wing[who].kills = int(Galaxy.wing[who].kills) + 1
-	wing[who].level = Galaxy.rank(who)
-	if wing[who].level > before: say("%s is now rank %d" % [wing[who].title, wing[who].level + 1])
+	wing[who].level = Galaxy.rank(who) + wing[who].skill * 2
+	if Galaxy.rank(who) > before: say("%s is now rank %d" % [wing[who].title, Galaxy.rank(who) + 1])
 	else: say("%s got one" % wing[who].title, 3.0)
 	Galaxy.save()
 
@@ -1162,7 +1229,7 @@ func goal() -> Site:
 	var pick: Site = null
 	for s in sites:
 		if s.state in ["won", "friend"]: continue
-		var d := (place(s) - war.me()).length() * (0.4 if s.state == "clear" else (0.7 if s.state == "busy" else 1.0))
+		var d := (place(s) - war.me()).length() * (0.05 if visited and s.kind == "capital" else 1.0) * (0.4 if s.state == "clear" else (0.7 if s.state == "busy" else 1.0))
 		if d < best:
 			best = d
 			pick = s

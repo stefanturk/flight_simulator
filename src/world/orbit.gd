@@ -91,6 +91,7 @@ func setup(p: Player) -> void:
 	var towns := p.campaign.sites.filter(func(s: Campaign.Site) -> bool: return s.kind == "base" and s.form != "sunken" and not s.remote)
 	if p.campaign.warden or towns.is_empty(): return
 	var k := AirEffect.scale_height(frame.radius) / 4619.0
+	var over := AirEffect.cloud_top(frame.radius)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = star * 977 + 41
 	if FOES.has(star) or forced in PAY:
@@ -98,7 +99,7 @@ func setup(p: Player) -> void:
 		title = String(FOES[star][1]) if FOES.has(star) else "The Test Piece"
 		var when: Dictionary = Galaxy.razed.get(star, {})
 		gone = forced == "" and when.has(NUMBER) and Powers.day - int(when[NUMBER]) < BACK
-		ring = _way(rng, (towns[0] as Campaign.Site).dir, 5200.0 * k + 250.0, SPEED, 5200.0)
+		ring = _way(rng, (towns[0] as Campaign.Site).dir, maxf(5200.0 * k + 250.0, over + 500.0), SPEED, 5200.0)
 		if not gone:
 			body = Orbital.new()
 			body.mats = _paints(Color(0.25, 0.255, 0.275), Color(1.0, 0.2, 0.07))
@@ -108,12 +109,12 @@ func setup(p: Player) -> void:
 	if star in LANES or forced == "lanes":
 		for i in (3 if star == 0 else 6):
 			var b := Boat.new()
-			b.way = _way(rng, (towns[i % towns.size()] as Campaign.Site).dir, (5000.0 + i * 330.0) * k + 200.0, rng.randf_range(24.0, 40.0), rng.randf_range(1500.0, 9000.0))
+			b.way = _way(rng, (towns[i % towns.size()] as Campaign.Site).dir, maxf(5000.0 * k + 200.0, over + 250.0) + i * 330.0 * k, rng.randf_range(24.0, 40.0), rng.randf_range(1500.0, 9000.0))
 			_launch(b, ["liner", "freighter", "tanker"][i % 3], rng)
 			boats.append(b)
 	if star in HARBOURS or forced == "lanes":
 		harbour = Boat.new()
-		harbour.way = _way(rng, (towns[-1] as Campaign.Site).dir, 4700.0 * k + 150.0, 0.0, 3500.0)
+		harbour.way = _way(rng, (towns[-1] as Campaign.Site).dir, maxf(4700.0 * k + 150.0, over + 120.0), 0.0, 3500.0)
 		_launch(harbour, "harbour", rng)
 		boats.append(harbour)
 		site.kind = "harbour"
@@ -684,6 +685,7 @@ func _trade(dt: float) -> void:
 	if far < 6000.0 and not _hailed:
 		_hailed = true
 		p.campaign.say("%s.   Hold the down arrow beside it and stop.  Everything is for sale up here" % site.title, 8.0)
+	p.flight.hold = near or p.smugglers != null and p.smugglers.near
 	if near: p.flight.hover = true
 	elif was and not p.flight.hovering: p.flight.hover = int(Galaxy.upgrades.get("hover", 0)) > 0
 	trading = near and p.flight.hovering

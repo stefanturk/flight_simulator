@@ -33,8 +33,8 @@ func _world(seed_: int, level: float, great := false) -> Array:
 	return [p, c, land]
 
 func _go(p: Player, c: Campaign, s: Campaign.Site, back: float) -> void:
-	var at := c.place(s)
-	p.frame.advance(at.x, at.z + back, 0.0)
+	p.frame.go_to(s.dir)
+	p.frame.advance(0.0, back, 0.0)
 	p.flight.vel = Vector3(0, 0, -130)
 	p.flight.mode = Flight.Mode.FLY
 	p.hull = 1e6
@@ -106,6 +106,7 @@ func _initialize() -> void:
 	j.take(kinds.parcel)
 	for i in 80: j.update(0.02)
 	ok(j.job.is_empty() and Galaxy.salvage == pay, "too late costs nothing")
+	for i in 3: _go(p, c, c.sites[0], 3000.0)
 	# the course
 	j.take(kinds.race)
 	for i in 20: await process_frame
@@ -116,7 +117,7 @@ func _initialize() -> void:
 		p.flight.altitude = j._ring(j.next).y
 		j._last = p.war.me()
 		j.update(0.02)
-	ok(j.job.is_empty() and Galaxy.salvage == pay + 55, "the course pays")
+	ok(j.job.is_empty() and Galaxy.salvage == pay + 55, "the course pays: %d, still on %s" % [Galaxy.salvage - pay, j.job.get("kind", "nothing")])
 	# the wanted raider
 	p.flight.altitude = 900.0
 	p.flight.vel = Vector3(0, 0, -130)
@@ -125,7 +126,7 @@ func _initialize() -> void:
 	pay = Galaxy.salvage
 	p.war.hurt_unit(j.prey, 999.0, 0)
 	_fly(p, 0.1)
-	ok(j.job.is_empty() and Galaxy.salvage == pay + 100, "the price on their head, once: %d" % (Galaxy.salvage - pay))
+	ok(j.job.is_empty() and Galaxy.salvage == pay + int(kinds.hunt.pay), "the price on their head, once: %d" % (Galaxy.salvage - pay))
 	# weapons
 	for fam: String in ["swarm", "flak", "arc"]:
 		for u in p.war.units.duplicate(): p.war.drop(u)
@@ -146,22 +147,39 @@ func _initialize() -> void:
 	# hover jets
 	var f := Flight.new()
 	f.hover = true
-	f.altitude = 300.0
+	f.altitude = 700.0
+	f.ground = 50.0
+	f.vel = Vector3(0, 0, -76)
+	f.slower = true
+	f.throttle = 0.0
+	f.step(1.0 / 60.0)
+	ok(not f.hovering, "high up, Down only brakes")
+	f = Flight.new()
+	f.hover = true
+	f.altitude = 230.0
 	f.ground = 50.0
 	f.slower = true
-	for i in 60 * 40: f.step(1.0 / 60.0)
-	ok(f.hovering and Vector2(f.vel.x, f.vel.z).length() < 1.0 and f.altitude > 60.0, "holding Down ends in a hover: %.1f m/s at %.0f m" % [f.vel.length(), f.altitude])
+	var stood := 0.0
+	for i in 60 * 60:
+		if f.mode != Flight.Mode.FLY: break
+		f.step(1.0 / 60.0)
+		stood += 1.0 / 60.0
+	ok(f.mode == Flight.Mode.LANDED, "near the ground, holding Down sets it down in %.0f s: %s" % [stood, f.wreck_reason])
 	f.slower = false
-	f.pitch = -1.0
-	for i in 60 * 60: if f.mode == Flight.Mode.FLY: f.step(1.0 / 60.0)
-	ok(f.mode == Flight.Mode.LANDED, "S sets it down: %s" % f.wreck_reason)
+	f.vel = Vector3.ZERO
 	f.pitch = 1.0
-	for i in 240: f.step(1.0 / 60.0)
-	ok(f.mode == Flight.Mode.FLY and f.altitude > 75.0, "W lifts it straight up to %.0f m" % f.altitude)
+	for i in 60: f.step(1.0 / 60.0)
+	ok(f.mode == Flight.Mode.LANDED, "S does nothing there")
 	f.pitch = 0.0
 	f.faster = true
-	for i in 60 * 8: f.step(1.0 / 60.0)
-	ok(not f.hovering and f.mode == Flight.Mode.FLY and f.vel.length() > 80.0, "Up flies on: %.0f m/s at %.0f m" % [f.vel.length(), f.altitude])
+	var start := f.altitude
+	for i in 90: f.step(1.0 / 60.0)
+	ok(f.hovering and f.altitude > start + 8.0 and Vector2(f.vel.x, f.vel.z).length() < 25.0, "Up lifts it straight up: %.0f m after 1.5 s" % (f.altitude - start))
+	var least := 1e9
+	for i in 60 * 8:
+		f.step(1.0 / 60.0)
+		least = minf(least, f.altitude)
+	ok(not f.hovering and f.mode == Flight.Mode.FLY and f.vel.length() > 80.0 and least > start + 8.0, "and then it flies on: %.0f m/s at %.0f m" % [f.vel.length(), f.altitude])
 	# deals and paint
 	Powers.clear()
 	for i in 12: Powers.tick()

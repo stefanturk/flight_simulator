@@ -200,14 +200,14 @@ func offers() -> Array:
 	var m := current()
 	if not m.is_empty(): return [{"what": "drop_mission", "name": "Give up:  %s" % m.name, "say": "%s will ask you again" % called(m.who), "cost": 0, "sold": false, "shelf": 5}]
 	for x: Dictionary in at(Galaxy.here):
-		var tag := "Pays %d" % int(x.pay)
+		var tag := "Pays %s" % Powers.pays(int(x.pay))
 		if not (x.opens as Array).is_empty(): tag += ",  opens %s" % Galaxy.stars[x.opens[0]].title
 		out.append({"what": "mission", "id": x.id, "name": "%s:  %s" % [called(x.who), x.name], "say": String(x.talk[0][1]), "cost": 0, "sold": false, "shelf": 5, "tag": tag, "rare": true})
 	var some := AGAIN.filter(func(x: Dictionary) -> bool: return trust(x.who) >= int(x.trust) and Galaxy.played - float((tale.get("last", {}) as Dictionary).get(x.id, -1e9)) > REST)
 	if some.is_empty(): return out
 	var y: Dictionary = some[(Shop.era() + Galaxy.here) % some.size()] # another one after a while
 	if y.id != "watch" or player.campaign.sites.any(func(s: Campaign.Site) -> bool: return s.kind == "port"): # no sea, no water
-		out.append({"what": "mission", "id": y.id, "name": "%s:  %s" % [called(y.who), y.name], "say": String(y.talk[0][1]), "cost": 0, "sold": false, "shelf": 5, "tag": "Pays %d" % pay(y)})
+		out.append({"what": "mission", "id": y.id, "name": "%s:  %s" % [called(y.who), y.name], "say": String(y.talk[0][1]), "cost": 0, "sold": false, "shelf": 5, "tag": "Pays %s" % Powers.pays(pay(y))})
 	return out
 
 
@@ -306,7 +306,7 @@ func _next() -> void:
 		t[m.who] = trust(m.who) + 1
 	else: (tale.get_or_add("last", {}) as Dictionary)[m.id] = Galaxy.played
 	_say(m.end)
-	player.earn(pay(m), String(m.name))
+	player.earn(pay(m) * Powers.double(), String(m.name))
 	player.sound.chime(9)
 	for s: int in m.opens: Routes.open(s)
 	if m.has("gift"): player.campaign.say(gift(m.gift), 11.0)

@@ -10,6 +10,7 @@ func ok(c: bool, what: String) -> void:
 func _world(seed_: int, level: float, great := false) -> Array:
 	var p := Player.new()
 	p.frame = PlanetFrame.new()
+	p.frame.radius = 40000.0 # as big as worlds get
 	var land := W.FlatGround.new()
 	land.level = level
 	land.mountain_height = 2600.0
@@ -65,6 +66,7 @@ func _initialize() -> void:
 	root.add_child(rail)
 	await rail.start(p)
 	p.rail = rail
+	print("  towns %s, %d roads" % [c.sites.filter(func(s: Campaign.Site) -> bool: return s.kind == "base").map(func(s: Campaign.Site) -> int: return int(c._apart(s.dir, c.sites[0].dir) / 1000.0)), p.skyway.links.size()])
 	ok(rail.links.size() >= 1 and not rail.trains.is_empty(), "%d railways, %d trains" % [rail.links.size(), rail.trains.size()])
 	for l in rail.links + p.skyway.links:
 		var worst := 0.0
@@ -80,7 +82,11 @@ func _initialize() -> void:
 		if t.u < -1.0 or t.u > t.link.long + 1.0: break
 	ok(t.home != null or ways.size() == 2 and t.u >= -1.0 and t.u <= t.link.long + 1.0, "it turns round at the stations")
 	var a := rail.along(t.link, t.u)
-	p.frame.advance(a[0].x, a[0].z + 400.0, 0.0)
+	var d := t.link.dirs[clampi(int(t.u / t.link.step), 0, t.link.dirs.size() - 1)]
+	p.frame.go_to([float(d.x), float(d.y), float(d.z)])
+	p.frame.advance(0.0, 400.0, 0.0)
+	t.link.world.clear()
+	a = rail.along(t.link, t.u)
 	p.flight.altitude = a[0].y + 200.0
 	_fly(p, 3.0)
 	print("  clock %.1f" % p.war.clock)

@@ -68,7 +68,7 @@ func marks() -> Array:
 
 
 func line() -> String:
-	return super() + ["      Find out what is sending from the hills", "      %d left" % left(), "      Fly low over what is left of it"][stage]
+	return super() + ["      Fly to the gold beam:  The signal     %.1f km" % (away(spot) / 1000.0), "      %d left" % left(), "      Fly low over what is left of it"][stage]
 
 
 func update(_dt: float) -> String:
@@ -76,10 +76,10 @@ func update(_dt: float) -> String:
 	stand(tower, spot)
 	tower.visible = away(spot) < 14000.0 and (stage == 0 or up(mast))
 	lamp.visible = fmod(war.clock, 1.1) < 0.55
-	light.visible = stage == 2
-	if stage == 2: stand(light, spot, 210.0)
+	light.visible = stage != 1
+	stand(light, spot, 210.0)
 	match stage:
-		0: if away(spot) < 4200.0 and story.idle(): _wake()
+		0: if away(spot) < 4200.0 and story.idle() or away(spot) < 1500.0 and player.flight.mode != Flight.Mode.WRECKED: _wake()
 		1: if left() == 0:
 			go(2)
 			story.say([["tam", "Good shooting. Now fly low over what is left. I want to see who built it."]])

@@ -112,6 +112,7 @@ func meadow(from: Array, near: float, far: float, clear := 2600.0, room := 160.0
 				high = maxf(high, x)
 			var score := -(high - low) - (4000.0 if low < 6.0 else 0.0)
 			for s in campaign.sites: score -= maxf(clear + s.pad - campaign._apart(s.dir, spots[i]), 0.0)
+			if player.outposts: for x in player.outposts.posts: score -= maxf(2200.0 - campaign._apart(x.dir, spots[i]), 0.0) # not to be mistaken for theirs
 			if score > best:
 				best = score
 				pick = [spots[i], g[0]]

@@ -5,6 +5,13 @@ extends Node3D
 
 const RINGS := 8
 const RING := 30.0
+# Raiders with a price on their head. Each wants another way of fighting. What is in "spec" goes over the ace's own.
+const WANTED := {
+	"slip": {"say": "Throws flares at every missile and turns on a coin.  Use your guns", "pay": 140, "flares": 4, "spec": {"hp": 130.0, "g": 9.4}},
+	"fast": {"say": "The fastest thing in this sky.  Cut the corner, or save your afterburner", "pay": 150, "flares": 1, "spec": {"hp": 100.0, "fast": 275.0, "slow": 135.0, "g": 8.0}},
+	"gang": {"say": "Never flies alone.  Three guns fly beside them", "pay": 170, "flares": 2, "spec": {"hp": 140.0}, "friends": 3},
+	"iron": {"say": "Flies behind thick plates.  Bring something heavy, and time", "pay": 160, "flares": 1, "spec": {"hp": 420.0, "fast": 190.0, "g": 6.2}},
+}
 
 var player: Player
 var job := {} # {kind, name, say, pay, ...}; empty when there is none
@@ -32,7 +39,7 @@ func offers(s: Campaign.Site) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(s.title) + Shop.stage() * 31 + Galaxy.jobs_done * 101
 	var c := player.campaign
-	var posts := player.outposts.posts.filter(func(x: Outposts.Post) -> bool: return not x.gone) if player.outposts else []
+	var posts := player.outposts.posts.filter(func(x: Outposts.Post) -> bool: return not x.gone and c._apart(x.dir, s.dir) < 26000.0) if player.outposts else []
 	if not posts.is_empty():
 		posts.sort_custom(func(a: Outposts.Post, b: Outposts.Post) -> bool: return c._apart(a.dir, s.dir) < c._apart(b.dir, s.dir))
 		var x: Outposts.Post = posts[rng.randi() % mini(posts.size(), 2)]
@@ -40,11 +47,14 @@ func offers(s: Campaign.Site) -> Array:
 		out.append({"kind": "raid", "post": x, "leader": called, "name": "Fly with %s" % called, "say": "Follow the squadron and bomb a %s together" % String(Outposts.NAMES[x.kind]).to_lower(), "pay": 90})
 	var towns := c.sites.filter(func(t: Campaign.Site) -> bool: return t != s and t.kind == "base" and t.form in ["", "peak"])
 	if not towns.is_empty() and not c.war.locals_hostile:
+		towns = c.closest(s, towns)
 		var t: Campaign.Site = towns[rng.randi() % towns.size()]
 		var km := c._apart(s.dir, t.dir) / 1000.0
 		out.append({"kind": "parcel", "to": t, "time": 60.0 + km * 9.0, "name": "Parcel for %s" % t.title, "say": "%.0f km, land there in %d seconds" % [km, int(60.0 + km * 9.0)], "pay": int(35 + km * 1.5)})
 	out.append({"kind": "race", "from": s, "time": 75.0, "seed": rng.randi(), "name": "The %s course" % s.title, "say": "%d rings in 75 seconds.  The clock starts at the first" % RINGS, "pay": 55})
-	out.append({"kind": "hunt", "from": s, "angle": rng.randf() * TAU, "name": "Wanted: %s" % Campaign.make_name(rng), "say": "A raider with a price on their head, seen near here", "pay": 100})
+	var bad := {"kind": "hunt", "from": s, "angle": rng.randf() * TAU, "name": "Wanted: %s" % Campaign.make_name(rng)}
+	bad.sort = WANTED.keys()[posmod(hash(bad.name), WANTED.size())]
+	out.append(bad.merged({"say": WANTED[bad.sort].say, "pay": WANTED[bad.sort].pay}))
 	var big_ones := out.filter(func(o: Dictionary) -> bool: return o.has("what"))
 	out = out.filter(func(o: Dictionary) -> bool: return not o.has("what"))
 	while out.size() > 3: out.remove_at(rng.randi() % out.size())
@@ -52,7 +62,7 @@ func offers(s: Campaign.Site) -> Array:
 	if not big.is_empty():
 		big.rare = true
 		out.push_front(big)
-	for o: Dictionary in out: o.merge({"what": "job", "cost": 0, "sold": false, "shelf": 5, "tag": "Pays %d%s" % [o.pay, " and the plane" if o.has("plane") else ""]})
+	for o: Dictionary in out: o.merge({"what": "job", "cost": 0, "sold": false, "shelf": 5, "tag": "Pays %s%s" % [Powers.pays(int(o.pay)), " and the plane" if o.has("plane") else ""]})
 	return big_ones + out
 
 
@@ -84,6 +94,18 @@ func take(o: Dictionary) -> void:
 			prey = player.war.add("ace", Unit.Team.RAIDERS, at, Vector3.FORWARD, Color(0.05, 0.05, 0.06), Campaign.RAIDER_GLOW)
 			prey.level = 3
 			prey.set_meta(&"paid", true) # the reward is the job's
+			var sort: Dictionary = WANTED[o.get("sort", "slip")]
+			prey.spec = prey.spec.duplicate()
+			prey.spec.merge(sort.spec, true)
+			prey.hp = prey.spec.hp
+			prey.flares = sort.flares
+			prey.flares_most = sort.flares
+			for i in int(sort.get("friends", 0)):
+				var g := player.war.add("fighter", Unit.Team.RAIDERS, Unit.spot(player.frame, at, -140.0 + i * 140.0, 160.0, s.height + 860.0), Vector3.FORWARD, Campaign.RAIDER, Campaign.RAIDER_GLOW)
+				g.level = 2
+				g.flares = 1
+				g.flares_most = 1
+				(o.get_or_add("gang", []) as Array).append(g)
 
 
 func _lay_course(o: Dictionary) -> void:
@@ -134,7 +156,9 @@ func drop() -> void:
 	rings.clear()
 	next = 0
 	for u: Variant in (job.get("squad", []) as Array): if is_instance_valid(u) and u in player.war.units: (u as Unit).home = (u as Unit).at.duplicate()
-	if is_instance_valid(prey) and prey in player.war.units and prey.alive: player.war.drop(prey)
+	if is_instance_valid(prey) and prey in player.war.units and prey.alive:
+		player.war.drop(prey)
+		for u: Variant in (job.get("gang", []) as Array): if is_instance_valid(u) and u in player.war.units: player.war.drop(u)
 	if heist:
 		heist.leave(_kept)
 		heist = null
@@ -146,7 +170,7 @@ func drop() -> void:
 
 
 func _done() -> void:
-	var pay := int(job.pay)
+	var pay := int(job.pay) * Powers.double()
 	var called := String(job.name)
 	var tale: Act = job.get("story", job.get("mission"))
 	if heist: heist.finish()

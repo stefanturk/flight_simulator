@@ -48,6 +48,8 @@ var star_drive := false
 var fins := false
 var hover := false # hover jets bought in a town
 var hovering := false
+var hold := false # stay where you are: there is somebody to trade with up here
+const HOVER_UNDER := 240.0 # the jets need the ground near
 var gale := 0.0 # how rough the weather is
 var push := Vector3.ZERO # what the wind does to you (m/s2)
 var slide := 0.0 # sideways, only while hovering: + right
@@ -162,7 +164,7 @@ func step(dt: float, air_density := 1.0) -> void:
 	_t = move_toward(_t, turn, dt * (6.0 if turn != 0.0 else 7.0))
 	_r = move_toward(_r, roll, dt * 4.0)
 	_engine(dt)
-	if hover and mode == Mode.LANDED and pitch > 0.5 and vel.length() < 4.0: # straight up
+	if hover and mode == Mode.LANDED and faster and vel.length() < 4.0: # straight up
 		mode = Mode.FLY
 		hovering = true
 		altitude += 0.6
@@ -172,10 +174,10 @@ func step(dt: float, air_density := 1.0) -> void:
 		hovering = false
 		_step_landed(dt)
 		return
-	if hover and not hovering and mode == Mode.FLY and braking and vel.length() < 78.0 and absf(bank()) < 1.2 and lost_wing == 0.0 and air_density > 0.05:
+	if hover and not hovering and mode == Mode.FLY and braking and (hold or altitude - maxf(ground, water) < HOVER_UNDER) and vel.length() < 78.0 and absf(bank()) < 1.2 and lost_wing == 0.0 and air_density > 0.05:
 		hovering = true
 		events.append(&"hover")
-	if faster or mode != Mode.FLY: hovering = false
+	if mode != Mode.FLY or faster and hovering and Vector2(vel.x, vel.z).length() > 74.0: hovering = false # fast enough: the wings take over
 	var in_water := altitude < water - 0.6
 	if in_water:
 		_step_water(dt)
@@ -381,10 +383,13 @@ func _step_hover(dt: float) -> void:
 	var right := way.cross(Vector3.UP)
 	var flat := Vector3(vel.x, 0, vel.z)
 	var want := right * slide * 16.0
-	flat = flat.move_toward(want, (17.0 if flat.length() > 20.0 else 10.0) * dt)
+	if not faster: flat = flat.move_toward(want, (17.0 if flat.length() > 20.0 else 10.0) * dt)
 	var over := altitude - maxf(ground, water)
-	var climb := _p * 14.0
-	if climb < 0.0: climb = -minf(-climb, 1.6 + over * 0.45) # touches down softly
+	var climb := 0.0
+	if faster: # up first, then away
+		climb = 15.0 if over < 30.0 else 6.0
+		if over > 12.0: flat = flat.move_toward(way * 80.0, 34.0 * dt)
+	elif slower and not hold and flat.length() < 14.0: climb = -minf(13.0, 1.6 + over * 0.45) # Down sets it down, softly
 	if water > ground and over < 6.0: climb = maxf(climb, (4.0 - over) * 1.5) # it will not put you in the sea
 	vel = Vector3(flat.x, lerpf(vel.y, climb, 1.0 - exp(-2.6 * dt)), flat.z)
 	vel.y += sin(_clock * 1.9) * 0.25 * dt

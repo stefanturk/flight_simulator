@@ -17,7 +17,7 @@ const UPGRADES := {
 	"rack_flare": {"name": "Flare rack", "say": "Carry one more set of flares", "cost": 40, "most": 3},
 	"load_flare": {"name": "Flare loader", "say": "Flares come back 25% faster", "cost": 40},
 	"radar": {"name": "Radar", "say": "Sees twice as far.  Level 2 shows submarines", "cost": 80, "most": 3},
-	"hover": {"name": "Hover jets", "say": "Hold Down to stop in the air and land anywhere.  W lifts straight off", "cost": 150, "most": 1},
+	"hover": {"name": "Hover jets", "say": "Near the ground, hold Down to land anywhere.  Up lifts straight off", "cost": 150, "most": 1},
 	"jump": {"name": "Long jump drive", "say": "Jump one world farther on the star map", "cost": 300, "most": 2, "market": true},
 	"magnet": {"name": "Credit magnet", "say": "10% more credits for everything you shoot down", "cost": 160, "most": 5, "market": true},
 	"gunner": {"name": "Turret", "say": "A gun on your back that shoots at close planes by itself", "cost": 110, "most": 3},
@@ -100,6 +100,21 @@ static func hire() -> int:
 	return 160 * int(pow(2.0, Galaxy.wing.size()))
 
 
+## Somebody who wants to fly with you: a dogfighter or a bomber, and how good. With three already, only one better than your weakest.
+static func pilot(title: String, job := "", least := 0) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(title + job) + season(title) * 401
+	if job == "": job = "bomber" if rng.randf() < 0.5 else "fighter"
+	var good := clampi(maxi(least, int(rng.randf() < 0.35)) + int(rng.randf() < 0.3), 0, 2)
+	var full := Galaxy.wing.size() >= Galaxy.MOST_WING
+	if full:
+		if Galaxy.skill(Galaxy.weakest()) >= 2: return {}
+		good = maxi(good, Galaxy.skill(Galaxy.weakest()) + 1)
+	var say := "%d bombs a run, for tanks, ships and towers" % (1 + good) if job == "bomber" else "Many missiles and a steady aim, for enemy planes"
+	if full: say += ".  Takes the place of %s" % Galaxy.wing[Galaxy.weakest()].name
+	return {"what": "pilot", "name": (Galaxy.SKILLS[good] + ("bomber pilot" if job == "bomber" else "dogfighter")).capitalize(), "say": say, "job": job, "good": good, "cost": int((hire() if not full else 640) * [1.0, 2.0, 4.0][good])}
+
+
 static func arms(least: int) -> int: # dearer with every weapon you own
 	return least + 12 * mini(Galaxy.done.size(), 10) + 35 * maxi(Galaxy.weapons.size() - 1, 0)
 
@@ -116,9 +131,9 @@ static func make(title: String) -> Array:
 		var has := int(Galaxy.upgrades.get(u, 0))
 		out.append({"what": u, "name": "%s %d" % [UPGRADES[u].name, has + 1], "say": UPGRADES[u].say, "cost": price(u, has)})
 	var tip := rumour(rng)
-	if Galaxy.wing.size() < Galaxy.MOST_WING and rng.randf() < 0.45: out.append({"what": "pilot", "name": "A pilot for hire", "say": "Flies with you, and gets better with every kill", "cost": hire()})
+	if Galaxy.wing.size() < Galaxy.MOST_WING and rng.randf() < 0.45: out.append(pilot(title))
 	elif tip != "": out.append({"what": "rumour", "name": "A rumour", "say": "Somebody saw something strange, and will say where", "tip": tip, "cost": 25})
-	else: out.append({"what": "pilot", "name": "A pilot for hire", "say": "Flies with you, and gets better with every kill", "cost": hire()} if Galaxy.wing.size() < Galaxy.MOST_WING else {"what": "weapon", "gear": Gear.weapon(rng.randi() % 1000000, 2 + Galaxy.done.size()), "cost": arms(140)})
+	else: out.append(pilot(title) if Galaxy.wing.size() < Galaxy.MOST_WING else {"what": "weapon", "gear": Gear.weapon(rng.randi() % 1000000, 2 + Galaxy.done.size()), "cost": arms(140)})
 	# a second upgrade, always one you do not have yet while there is one
 	var fresh := UPGRADES.keys().filter(func(u: String) -> bool: return not UPGRADES[u].has("market") and int(Galaxy.upgrades.get(u, 0)) < levels(u) and (out.size() < 2 or out[1].what != u))
 	var unseen := fresh.filter(func(u: String) -> bool: return not Galaxy.upgrades.has(u))
@@ -157,7 +172,9 @@ static func stock(s: Campaign.Site) -> Array:
 			if kinds.has(g.family): continue
 			kinds[g.family] = true
 			out.append({"what": "weapon", "gear": g, "name": g.name, "say": String(g.note), "cost": arms(130) + rng.randi_range(0, 4) * 10, "shelf": 1})
-		if Galaxy.wing.size() < Galaxy.MOST_WING: out.append({"what": "pilot", "name": "A pilot for hire", "say": "Flies with you, and gets better with every kill", "cost": hire(), "shelf": 1})
+		for job: String in ["fighter", "bomber"]: # one of each, and good ones
+			var one := pilot(s.title, job, 1)
+			if not one.is_empty(): out.append(one.merged({"shelf": 1}))
 		var tip := rumour(rng)
 		if tip != "": out.append({"what": "rumour", "name": "A rumour", "say": "Somebody saw something strange, and will say where", "tip": tip, "cost": 25, "shelf": 1})
 		for o: Dictionary in out:
@@ -310,10 +327,17 @@ func buy(p: Player) -> bool:
 			var out := Galaxy.fit(int(o.number))
 			note = "%s is in use" % o.name if out == "" else "%s takes the place of %s" % [o.name, out]
 		"pilot":
-			var called := Galaxy.new_pilot()
+			var before := Galaxy.wing.duplicate(true)
+			if Galaxy.wing.size() >= Galaxy.MOST_WING:
+				var goes := Galaxy.weakest()
+				Galaxy.wing.remove_at(goes)
+				if p.campaign: p.campaign.new_wing()
+			var called := Galaxy.new_pilot(String(o.get("job", "")), int(o.get("good", 0)))
 			if called == "": return false
 			note = "%s will take off with you" % called
-			undo = func() -> void: Galaxy.wing = Galaxy.wing.filter(func(w: Dictionary) -> bool: return w.name != called)
+			undo = func() -> void:
+				Galaxy.wing = before
+				if p.campaign: p.campaign.new_wing()
 		"rumour": note = o.tip
 		"ability":
 			Galaxy.abilities.append(o.ability)

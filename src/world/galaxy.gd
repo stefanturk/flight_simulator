@@ -51,7 +51,7 @@ static var using := 0
 const SLOTS := 3 # weapons you can fly with; the others wait in every town
 static var carried: Array = [0] # which of your weapons are with you
 static var abilities: Array = []
-static var wing: Array = [] # [{name, kills}], pilots who fly with you
+static var wing: Array = [] # [{name, kills, role, skill}], pilots who fly with you
 const MOST_WING := 3
 static var salvage := 0 # Galactic Credits. The name is from when it was scrap, and saved games know it by this one
 static var played := 0.0 # seconds of flying: shops change with it
@@ -472,14 +472,37 @@ static func won_world(friendly: bool) -> bool:
 
 
 ## A pilot joins you: with your first friends, and then with every world you befriend.
-static func new_pilot() -> String:
+static func new_pilot(job := "", good := 0) -> String:
 	if wing.size() >= MOST_WING: return ""
+	if job == "": job = "bomber" if wing.size() % 2 else "fighter"
 	var rng := RandomNumberGenerator.new()
 	rng.seed = here * 91 + wing.size() * 17 + 3
 	var called := Campaign.make_name(rng)
-	wing.append({"name": called, "kills": 0})
+	while wing.any(func(w: Dictionary) -> bool: return w.name == called): called = Campaign.make_name(rng)
+	wing.append({"name": called, "kills": 0, "role": job, "skill": good})
 	save()
 	return called
+
+
+const SKILLS := ["", "seasoned ", "master "]
+
+static func role(i: int) -> String: # pilots from before there were two kinds are dogfighters
+	return String(wing[i].get("role", "fighter"))
+
+
+static func skill(i: int) -> int:
+	return int(wing[i].get("skill", 0))
+
+
+static func trade(i: int) -> String:
+	return (SKILLS[skill(i)] + ("bomber" if role(i) == "bomber" else "dogfighter")).capitalize().replace(" B", " b").replace(" D", " d")
+
+
+## The one who would make room for somebody better.
+static func weakest() -> int:
+	var best := 0
+	for i in wing.size(): if skill(i) * 10 + rank(i) < skill(best) * 10 + rank(best): best = i
+	return best
 
 
 ## Every four kills make a wingman better, five times over.

@@ -40,7 +40,7 @@ func setup(p: Player) -> void:
 		var tries := []
 		var ask := PackedVector3Array()
 		for i in 20:
-			var s: Campaign.Site = towns[(n + i) % towns.size()]
+			var s: Campaign.Site = towns[(n + (0 if i < 14 else i)) % towns.size()] # each near a town of its own, if the land allows
 			var a := rng.randf() * TAU
 			var d := rng.randf_range(1500.0, 2600.0) if small else rng.randf_range(2600.0, 6500.0)
 			var q := Unit.spot(p.frame, s.dir, sin(a) * d, cos(a) * d, 0.0)

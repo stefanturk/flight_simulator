@@ -81,6 +81,7 @@ func _initialize() -> void:
 	ok(o.trading and p.shop.site == o.site and p.shop.offers.size() > 15, "stopped beside the harbour: %d things for sale" % p.shop.offers.size())
 	ok(p.hull > 45.0, "and it mends the plane")
 	var b := o.boats[0]
+	for i in 3: p.frame.advance(b.where.origin.x, b.where.origin.z, 0.0); o.update(0.0) # go where it is
 	ok(o.stops(b.where.origin, Unit.Team.YOU) and p.law.wanted, "shooting at a liner brings the police")
 	var n := 0
 	while b.dead < 0.0 and n < 500:

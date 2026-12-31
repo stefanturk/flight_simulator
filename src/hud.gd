@@ -69,6 +69,22 @@ func _on_screen(p: Vector3, s: Vector2) -> Vector2:
 	return c.unproject_position(p) * s / c.get_viewport().get_visible_rect().size
 
 
+## Where to look for a place, and how far it is. What lies round the planet is on the horizon in the direction of the
+## shortest way there, not somewhere under your feet.
+static func way_to(p: Vector3, me: Vector3, radius: float) -> Array:
+	var q := p + Vector3(0, radius, 0)
+	var flat := Vector2(q.x, q.z)
+	var round_ := atan2(flat.length(), q.y)
+	var dip := acos(clampf(radius / (radius + maxf(me.y, 1.0)), -1.0, 1.0))
+	if round_ <= dip + acos(clampf(radius / maxf(q.length(), radius), -1.0, 1.0)) + 0.01 or flat.length() < 1.0: return [p, p.distance_to(me)]
+	flat = flat.normalized()
+	return [me + Vector3(flat.x, -tan(minf(dip, 1.2)), flat.y) * 20000.0, round_ * radius]
+
+
+func _way(p: Vector3) -> Array:
+	return way_to(p, player.war.me(), player.frame.radius)
+
+
 const FOE := Color(1.0, 0.36, 0.26)
 const PAL := Color(0.45, 1.0, 0.6)
 
@@ -153,16 +169,19 @@ func _battle(s: Vector2, k: float) -> void:
 		draw_rect(r, Color(0, 0, 0, 0.35))
 		draw_rect(Rect2(r.position + Vector2(0, r.size.y * (1.0 - full)), Vector2(r.size.x, r.size.y * full)), Color(1, 1, 1, 0.95 if full >= 1.0 else 0.35))
 	_text(Vector2(x - 330 * k, y + 26 * k), "torpedoes" if torps else "missiles", int(17 * k), 0.6, HORIZONTAL_ALIGNMENT_RIGHT, 330 * k)
-	var some := war.flares_left >= 1.0 # the ring is the next one coming, the number is how many you have
-	draw_arc(Vector2(x - 130 * k, y - 13 * k), 15 * k, -PI / 2, -PI / 2 + TAU * (1.0 if war.flares_left >= War.carry("flare") else fmod(war.flares_left, 1.0)), 24, Color(1, 0.85, 0.5, 0.95 if some else 0.4), 4 * k, true)
-	_text(Vector2(x - 150 * k, y - 6 * k), str(int(war.flares_left)), int(18 * k), 0.95 if some else 0.5, HORIZONTAL_ALIGNMENT_CENTER, 40 * k)
-	_text(Vector2(x - 160 * k, y + 26 * k), "flares", int(17 * k), 0.6)
+	# from left to right as the keys lie: flares, bombs, missiles
+	for i in War.carry("flare"):
+		var full := clampf(war.flares_left - i, 0.0, 1.0)
+		var at := Vector2(x - (260 + i * 20) * k, y - 13 * k)
+		for size: float in [9.0, 9.0 * sqrt(full)]:
+			if size > 0.5: _star(at, size * k, Color(0, 0, 0, 0.35) if size == 9.0 and full < 1.0 else Color(1, 0.85, 0.5, 0.95 if full >= 1.0 else 0.4))
+	_text(Vector2(x - 450 * k, y + 26 * k), "flares", int(17 * k), 0.6, HORIZONTAL_ALIGNMENT_RIGHT, 200 * k)
 	for i in War.carry("bomb"):
 		var full := clampf(war.bombs.left - i, 0.0, 1.0)
-		var at := Vector2(x - (188 + i * 20) * k, y - 13 * k)
+		var at := Vector2(x - (135 + i * 20) * k, y - 13 * k)
 		draw_circle(at, 7 * k, Color(0, 0, 0, 0.35))
 		draw_circle(at, 7 * k * sqrt(full), Color(1, 1, 1, 0.95 if full >= 1.0 else 0.35))
-	_text(Vector2(x - 256 * k, y + 26 * k), "bombs", int(17 * k), 0.6)
+	_text(Vector2(x - 325 * k, y + 26 * k), "bombs", int(17 * k), 0.6, HORIZONTAL_ALIGNMENT_RIGHT, 200 * k)
 	if player.fires and player.fires.tank > 0.02: # water aboard
 		var w := Rect2(x - 340 * k, y - 104 * k, 340 * k, 5 * k)
 		draw_rect(w, Color(0, 0, 0, 0.35))
@@ -201,12 +220,13 @@ func _battle(s: Vector2, k: float) -> void:
 	if cam and player.hull <= 60.0: # the way to the nearest runway that will take you
 		var help_at := cam.nearest_help()
 		if help_at:
-			var hp := cam.place(help_at) + Vector3(0, 30, 0)
+			var hw := _way(cam.place(help_at) + Vector3(0, 30, 0))
+			var hp: Vector3 = hw[0]
 			var hc := _on_screen(hp, s)
 			if hc.x >= 0.0 and Rect2(Vector2.ZERO, s).grow(-40 * k).has_point(hc):
 				draw_line(hc - Vector2(8 * k, 0), hc + Vector2(8 * k, 0), PAL, 3.0 * k)
 				draw_line(hc - Vector2(0, 8 * k), hc + Vector2(0, 8 * k), PAL, 3.0 * k)
-				_text(hc + Vector2(-150 * k, 28 * k), "repairs  %.1f km" % (hp.distance_to(war.me()) / 1000.0), int(17 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
+				_text(hc + Vector2(-150 * k, 28 * k), "repairs  %.1f km" % (float(hw[1]) / 1000.0), int(17 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 			else: _edge(hp, s, k, Color(PAL, 0.9), 12.0, 0.33)
 	if player.net and player.net.state != "off":
 		var line := "Looking for a friend on this wifi.  Press N on the other Mac too" if player.net.state == "looking" else ("Duel" if player.net.duel else "Flying together")
@@ -215,8 +235,10 @@ func _battle(s: Vector2, k: float) -> void:
 		var g := cam.goal()
 		if g:
 			var gp := cam.place(g) + Vector3(0, (20.0 if g.form == "sunken" else 260.0) if g.kind == "base" else ({"port": 120.0, "capital": 240.0, "beast": 260.0, "warden": 0.0}.get(g.kind, 1500.0)), 0)
+			var gw := _way(gp)
+			gp = gw[0]
 			var gc := _on_screen(gp, s)
-			var away := (cam.place(g) - war.me()).length()
+			var away: float = gw[1]
 			var tone := Color(1, 0.86, 0.5, 0.9)
 			if gc.x >= 0.0 and Rect2(Vector2.ZERO, s).grow(-40 * k).has_point(gc):
 				var q := 7.0 * k
@@ -309,7 +331,7 @@ func places(cam: Campaign) -> Array:
 	if player.oddity and not player.oddity.got: list.append([player.frame.to_world(player.oddity.at[0], player.oddity.at[1], player.oddity.at[2]), "?", "Something that should not be here", SECRET, 1.0])
 	if player.surprises and not player.surprises.wreck_at.is_empty() and not player.surprises.wreck_met:
 		var d := player.surprises.wreck_at
-		list.append([player.frame.to_world(d[0], d[1], d[2]), "?", "Something yellow", SECRET, 1.0])
+		list.append([player.frame.to_world(d[0], d[1], d[2]), "?", "Something in the deep", SECRET, 1.0])
 	if player.gorge: list.append([player.gorge.place(6), "?", "The long canyon", Color(1.0, 0.7, 0.45), 0.8])
 	if player.volcano: list.append([player.volcano.position, "?", "Volcano", Color(1.0, 0.5, 0.2), 0.8])
 	if player.smugglers and player.smugglers.open(): list.append([player.smugglers.place(), "?", "Black sails" if player.smugglers.kind == "ship" else "A market on no map", SECRET, 1.0])
@@ -366,7 +388,7 @@ func _compass(cam: Campaign, s: Vector2, k: float) -> void:
 		_mark(e[1], c, k, tone)
 		if absf(off) < closest:
 			closest = absf(off)
-			name_of = "%s   %.1f km" % [e[2], p.length() / 1000.0]
+			name_of = "%s   %.1f km" % [e[2], float(_way(e[0])[1]) / 1000.0]
 	if name_of != "": _text(Vector2(0, y + 36 * k), name_of, int(17 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 
 
@@ -544,7 +566,7 @@ func _map(s: Vector2, k: float) -> void:
 	var rx := s.x - 448 * k
 	_text(Vector2(rx, 84 * k), "%s Galactic Credits" % money(Galaxy.salvage), int(20 * k), 0.95, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k, Color(1.0, 0.86, 0.5))
 	for i in 3: _text(Vector2(rx, (116 + i * 26) * k), "%s  %s" % [Powers.title(i), Powers.standing(i)], int(16 * k), 0.9, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k, Powers.color(i))
-	for i in Galaxy.wing.size(): _text(Vector2(rx, (204 + i * 24) * k), "Wingman  %s     rank %d,  %d kills" % [Galaxy.wing[i].name, Galaxy.rank(i) + 1, int(Galaxy.wing[i].kills)], int(15 * k), 0.7, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k)
+	for i in Galaxy.wing.size(): _text(Vector2(rx, (204 + i * 24) * k), "%s  %s     rank %d,  %d kills" % [Galaxy.trade(i), Galaxy.wing[i].name, Galaxy.rank(i) + 1, int(Galaxy.wing[i].kills)], int(15 * k), 0.7, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k)
 
 
 func _lock(c: Vector2, k: float, tone: Color) -> void:
@@ -662,6 +684,25 @@ func _radar(k: float, base: float) -> void:
 		if q.length() < r: draw_circle(c + q, 3.4 * k, Color(1, 1, 1) if fmod(player.time, 0.24) < 0.12 else Color(1, 0.2, 0.1))
 	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7) * k, c + Vector2(5, 6) * k, c + Vector2(0, 3) * k, c + Vector2(-5, 6) * k]), Color.WHITE)
 	_text(c + Vector2(-60 * k, r + 17 * k), "%.1f km" % (reach / 1000.0), int(13 * k), 0.6, HORIZONTAL_ALIGNMENT_CENTER, 120 * k)
+	_climb(c + Vector2(r + 48 * k, r - 34 * k), k)
+
+
+## Your plane from the side: is it going up or down?
+func _climb(c: Vector2, k: float) -> void:
+	var f := player.flight
+	var up := asin(clampf(f.vel.normalized().y, -1.0, 1.0)) if f.vel.length() > 15.0 else 0.0
+	var r := 32.0 * k
+	draw_circle(c, r, Color(0.01, 0.03, 0.04, 0.45))
+	var low := PackedVector2Array()
+	for i in 17: low.append(c + Vector2.from_angle(PI * i / 16.0) * r)
+	draw_colored_polygon(low, Color(0.55, 0.45, 0.3, 0.35)) # the ground
+	draw_arc(c, r, 0, TAU, 40, Color(0.6, 0.95, 0.85, 0.35), 1.3 * k, true)
+	draw_line(c - Vector2(r, 0), c + Vector2(r, 0), Color(1, 1, 1, 0.4), 1.2 * k, true)
+	var tone := Color(1.0, 0.45, 0.3) if up < -0.35 and f.altitude - maxf(f.ground, f.water) < 900.0 else Color.WHITE
+	var shape := PackedVector2Array()
+	for q: Vector2 in [Vector2(22, 1), Vector2(6, -4), Vector2(-13, -4), Vector2(-20, -13), Vector2(-20, 3), Vector2(8, 4)]: shape.append(c + (q * k).rotated(-up))
+	draw_colored_polygon(shape, tone)
+	_text(c + Vector2(-50 * k, r + 17 * k), "%+d°" % roundi(rad_to_deg(up)), int(13 * k), 0.75, HORIZONTAL_ALIGNMENT_CENTER, 100 * k, tone)
 
 
 func _draw() -> void:
@@ -747,17 +788,18 @@ func _draw() -> void:
 	if player.weather: for m: Array in player.weather.marks(): goals.append([m[0], m[1], Color(0.45, 0.85, 1.0, 0.95)])
 	if player.orbit: for m: Array in player.orbit.marks(): goals.append([m[0], m[1], FOE])
 	for g: Array in goals:
-		var to: Vector3 = g[0]
+		var way := _way(g[0])
+		var to: Vector3 = way[0]
 		var cc := _on_screen(to, s)
 		if cc.x >= 0.0 and Rect2(Vector2.ZERO, s).grow(-40 * k).has_point(cc):
 			draw_arc(cc, 12 * k, 0, TAU, 4, g[2], 2.4 * k, true)
-			_text(cc + Vector2(-200 * k, -20 * k), "%s   %.1f km" % [g[1], to.distance_to(player.war.me()) / 1000.0], int(18 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, 400 * k, g[2])
+			_text(cc + Vector2(-200 * k, -20 * k), "%s   %.1f km" % [g[1], float(way[1]) / 1000.0], int(18 * k), 0.95, HORIZONTAL_ALIGNMENT_CENTER, 400 * k, g[2])
 		else: _edge(to, s, k, g[2], 15.0, 0.33)
 	if player.jobs and player.jobs.line() != "" and not player.shop.site: _text(Vector2(64 * k, 64 * k), player.jobs.line(), int(22 * k), 0.95, HORIZONTAL_ALIGNMENT_LEFT, -1, Color(1.0, 0.82, 0.3))
 	if player.story and not player.shop.site: _story(s, k)
 	if player.missions and player.missions.line() != "" and not player.shop.site and player.jobs.line() == "": _task(player.missions.line(), 64.0 if player.story == null or player.story.line() == "" or player.missions.busy() else 122.0, k, Color(0.45, 1.0, 0.8))
 	if player.orbit and player.orbit.line() != "": _text(Vector2(64 * k, 186 * k), player.orbit.line(), int(24 * k), 0.95, HORIZONTAL_ALIGNMENT_LEFT, -1, FOE)
-	if player.flight.hovering and player.shop.site == null: _text(Vector2(0, s.y * 0.80), "Hovering.   W S  rise and sink     A D  turn     Up  fly on", int(18 * k), 0.8, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	if player.flight.hovering and player.shop.site == null: _text(Vector2(0, s.y * 0.80), "Hovering.   Down  set it down     A D  turn     Up  fly on", int(18 * k), 0.8, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if say != "":
 		_text(Vector2(0, s.y - 44 * k), say, int(24 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if player.rewind_hold > 0.08 and player.rewinding <= 0.0: # fills while Delete is held
@@ -768,7 +810,7 @@ func _draw() -> void:
 	var a := 0.92 if paused else clampf(help / 2.0, 0.0, 1.0) * 0.92
 	if a > 0.01:
 		var lines := [
-			["W / S", "nose down / up"], ["A / D", "turn"], ["Up / Down", "faster / slower,  keep holding Up for afterburner"], ["Left / Right", "roll"], ["Space", "fire"], ["Shift", "missile:  point at an enemy, wait for LOCKED"], ["Option", "guided bomb,  or water after skimming the sea"], ["Command", "flares"], ["Q", "next target"], ["E", "next weapon"], ["M", "planet map,  M again for the stars"], ["Delete", "hold for a second to go back in time"]]
+			["W / S", "nose down / up"], ["A / D", "turn"], ["Up / Down", "faster / slower,  keep holding Up for afterburner"], ["Left / Right", "roll"], ["Space", "fire"], ["Shift", "missile:  point at an enemy, wait for LOCKED"], ["Option", "bomb,  or water after skimming the sea"], ["Command", "flares"], ["Q", "next target"], ["E", "next weapon"], ["M", "planet map,  M again for the stars"], ["Delete", "hold for a second to go back in time"]]
 		if Net.ON: lines.append(["N", "fly with a friend on this wifi (paused: leave)"])
 		if paused:
 			lines.append_array([["T", "time of day"], ["H", "hide the display"], ["Enter", "main screen (your game is saved)"], ["Esc", "back to flying"]])

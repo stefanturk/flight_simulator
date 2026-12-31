@@ -7,11 +7,11 @@ extends Node3D
 const KINDS := {
 	"fair": {},
 	"clear": {"cover": -0.16, "haze": 0.7},
-	"rain": {"cover": 0.62, "haze": 6.0, "grey": 0.8, "sun": 0.74, "wet": 0.6, "gale": 0.25, "murk": 0.3, "say": "Rain is coming in"},
-	"storm": {"cover": 0.74, "haze": 7.0, "grey": 1.0, "sun": 0.70, "wet": 1.0, "gale": 0.8, "bolts": 1.0, "murk": 0.5, "say": "A thunderstorm is rolling in"},
-	"fog": {"cover": 0.45, "haze": 45.0, "grey": 0.9, "sun": 0.85, "murk": 1.0, "say": "Fog.   They lose sight of you sooner"},
-	"snow": {"cover": 0.66, "haze": 14.0, "grey": 0.95, "sun": 0.95, "wet": 0.9, "gale": 0.2, "murk": 0.5, "falls": "snow", "say": "It is starting to snow"},
-	"dust": {"cover": 0.2, "haze": 45.0, "grey": 0.6, "brown": 1.0, "sun": 0.8, "wet": 0.8, "gale": 1.0, "murk": 0.9, "falls": "dust", "say": "A dust storm.   Hold on to the stick"},
+	"rain": {"cover": 0.62, "haze": 3.0, "grey": 0.8, "sun": 0.74, "wet": 0.6, "gale": 0.25, "murk": 0.3, "say": "Rain is coming in"},
+	"storm": {"cover": 0.74, "haze": 3.5, "grey": 1.0, "sun": 0.70, "wet": 1.0, "gale": 0.8, "bolts": 1.0, "murk": 0.5, "say": "A thunderstorm is rolling in"},
+	"fog": {"cover": 0.45, "haze": 11.0, "grey": 0.9, "sun": 0.85, "murk": 1.0, "say": "Fog.   They lose sight of you sooner"},
+	"snow": {"cover": 0.66, "haze": 5.0, "grey": 0.95, "sun": 0.95, "wet": 0.9, "gale": 0.2, "murk": 0.5, "falls": "snow", "say": "It is starting to snow"},
+	"dust": {"cover": 0.2, "haze": 13.0, "grey": 0.6, "brown": 1.0, "sun": 0.8, "wet": 0.8, "gale": 1.0, "murk": 0.9, "falls": "dust", "say": "A dust storm.   Hold on to the stick"},
 	"stars": {"cover": -0.12, "haze": 0.7, "say": "Stars are falling.   Fly over the glowing ones to pick them up"},
 }
 const SLOT := 210.0 # seconds each kind lasts

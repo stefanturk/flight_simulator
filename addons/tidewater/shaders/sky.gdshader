@@ -27,6 +27,7 @@ uniform float gas_seed = 0.0;
 uniform float aurora = 0.0; // 0 by day
 uniform vec3 aurora_low : source_color = vec3(0.1, 1.0, 0.45);
 uniform vec3 aurora_high : source_color = vec3(0.5, 0.15, 0.9);
+uniform vec2 aurora_at = vec2(0.0); // how far you have flown, in heights of the lights
 uniform float falling = 0.0;
 
 float sky_noise(vec3 p) {
@@ -54,7 +55,7 @@ vec3 northern_lights(vec3 d) {
 	float jit = tw_hash13(vec3(d.xy * 900.0, d.z * 700.0));
 	for (int i = 0; i < 10; i++) {
 		float h = (float(i) + jit) / 10.0;
-		vec2 q = d.xz / (d.y + 0.12) * (1.0 + h * 0.55);
+		vec2 q = d.xz / (d.y + 0.12) * (1.0 + h * 0.55) + aurora_at;
 		float t = TIME * 0.018;
 		float fold = sky_noise(vec3(q * 0.7, t)) * 3.0 + sky_noise(vec3(q * 2.1, t * 2.0 + 5.0));
 		float line = pow(1.0 - abs(sin(q.x * 0.9 + fold * 1.6)), 9.0);

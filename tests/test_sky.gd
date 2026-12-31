@@ -6,9 +6,9 @@ func ok(yes: bool, what: String) -> void:
 	if not yes: fails += 1
 
 func _initialize() -> void:
-	for f: String in ["res://src/sky/planet.gdshader", "res://src/sky/planet_ring.gdshader", "res://addons/tidewater/shaders/sky.gdshader", "res://src/film.gdshader", "res://addons/tidewater/shaders/water.gdshader"]:
+	for f: String in ["res://src/sky/planet.gdshader", "res://src/sky/planet_ring.gdshader", "res://addons/tidewater/shaders/sky.gdshader", "res://src/film.gdshader", "res://src/ship/vapour.gdshader", "res://addons/tidewater/shaders/water.gdshader"]:
 		var s: Shader = load(f)
-		ok(s.get_shader_uniform_list().size() > 3, "%s compiles" % f.get_file())
+		ok(s.get_shader_uniform_list().size() > (0 if "vapour" in f else 3), "%s compiles" % f.get_file())
 	ok((load("res://src/main.gd") as GDScript).can_instantiate(), "main.gd loads")
 	Galaxy.make()
 	var counts := []

@@ -33,7 +33,7 @@ var _spot := Vector3.ZERO
 func setup(p: Player) -> void:
 	player = p
 	frame = p.frame
-	base = 1300.0 * AirEffect.scale_height(frame.radius) / 4619.0
+	base = AirEffect.cloud_base(frame.radius)
 	_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_paint.albedo_color = Color(7.0, 7.5, 11.0)
 	_paint.cull_mode = BaseMaterial3D.CULL_DISABLED

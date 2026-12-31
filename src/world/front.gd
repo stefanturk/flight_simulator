@@ -282,7 +282,7 @@ func _end(winner: int) -> void:
 			Powers.wins[a] = int(Powers.wins[a]) + 1
 		if b >= 0: Powers.regard[b] = maxf(float(Powers.regard[b]) - 1.0, -6.0)
 		var first := a < 0 or int(Powers.wins[a]) % 2 == 1
-		player.earn((130 if w.kind == "sneak" else 160) + (60 if first else 0), "Battle won")
+		player.earn(((130 if w.kind == "sneak" else 160) + (60 if first else 0)) * Powers.double(), "Battle won")
 		var gift := ""
 		if not first:
 			var joins := Galaxy.new_pilot()

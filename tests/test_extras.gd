@@ -34,7 +34,7 @@ func _extras() -> void:
 	# bombs
 	var used := false
 	for alt: float in [250.0, 900.0]:
-		for x: float in [0.0, 160.0]:
+		for x: float in [0.0, 45.0]:
 			_go(p, c, s, 9000.0)
 			level.call(alt, 160.0)
 			war.bombs.left = 2.0
