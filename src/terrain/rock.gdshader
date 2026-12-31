@@ -19,6 +19,8 @@ varying vec3 v_n;
 varying float v_up;
 varying float v_low;
 varying float v_h;
+#include "res://src/terrain/holes.gdshaderinc"
+
 void vertex() {
 	vec4 id = INSTANCE_CUSTOM;
 	vec2 uv = id.xy;
@@ -33,6 +35,7 @@ void vertex() {
 	float z = id.z;
 	float size = 0.7 + 7.5 * z * z * z * z * z;
 	vec3 base = MODEL_MATRIX[3].xyz + rot * ((d / L1 + c0 * inv) * planet_radius + up * (h - size * 0.22));
+	if (hole_count > 0 && in_hole(base, rot * up, 4.0, 90.0, -5.0)) base -= rot * up * 1e6; // not in a tunnel
 	float dist = distance(base, CAMERA_POSITION_WORLD);
 	float far_ = reach * clamp(size / 5.0, 0.22, 1.0); // small stones vanish sooner
 	size *= smoothstep(far_, far_ * 0.8, dist);

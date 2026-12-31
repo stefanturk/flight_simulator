@@ -35,6 +35,8 @@ float vn3(vec3 p) {
 		mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
+#include "res://src/terrain/holes.gdshaderinc"
+
 void vertex() {
 	vec4 id = INSTANCE_CUSTOM; // u, v, size, random
 	vec2 uv = id.xy;
@@ -48,6 +50,7 @@ void vertex() {
 	mat3 rot = mat3(MODEL_MATRIX);
 	v_size = mix(size_min, size_max, id.z);
 	vec3 base = MODEL_MATRIX[3].xyz + rot * ((d / L1 + c0 * inv) * planet_radius + up * (h - 0.35 - v_size * 0.012));
+	if (hole_count > 0 && in_hole(base, rot * up, 4.0, 90.0, -5.0)) base -= rot * up * 1e6; // not in a tunnel
 	float size = v_size * smoothstep(reach, reach * 0.82, distance(base, CAMERA_POSITION_WORLD));
 	float a = id.w * 97.0;
 	mat2 turn = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));

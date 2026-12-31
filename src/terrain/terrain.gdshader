@@ -129,28 +129,12 @@ Mat tri_near(int id, float size, vec3 w) {
 Mat mix_mat(Mat a, Mat b, float t) { a.alb = mix(a.alb, b.alb, t); a.nrm = mix(a.nrm, b.nrm, t); a.arm = mix(a.arm, b.arm, t); return a; }
 
 #ifdef HOLES
-uniform int hole_count = 0;
-uniform vec3 hole_a[8];
-uniform vec3 hole_b[8];
-// inside a tunnel? The same arch as Skyway.roof()
-bool in_hole(vec3 p, vec3 up) {
-	for (int i = 0; i < hole_count; i++) {
-		vec3 ab = hole_b[i] - hole_a[i];
-		float t = dot(p - hole_a[i], ab) / max(dot(ab, ab), 1.0);
-		if (t < 0.0 || t > 1.01) continue;
-		vec3 d = p - hole_a[i] - ab * t;
-		vec3 side = normalize(cross(ab, up));
-		float x = abs(dot(d, side)) - 1.0;
-		float y = dot(d, up);
-		if (x < 13.0 && y > -0.3 && y < 7.0 + 9.0 * sqrt(max(1.0 - x * x / 169.0, 0.0))) return true;
-	}
-	return false;
-}
+#include "res://src/terrain/holes.gdshaderinc"
 #endif
 
 void fragment() {
 #ifdef HOLES
-	if (in_hole(v_world, normalize(v_up_world))) discard;
+	if (in_hole(v_world, normalize(v_up_world), 0.0, 0.0, -0.3)) discard;
 #endif
 	vec4 nm = textureLod(normals, vec3(tex_uv(v_uv), tile_center.w), 0.0);
 	vec3 n = oct_decode(nm.xy);

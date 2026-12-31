@@ -747,12 +747,18 @@ func _request(t: Tile, d: float) -> void:
 const BORES := 8
 var _bore_mat: ShaderMaterial
 var _bored: Array[MeshInstance3D] = []
+var _holes := false
 
 ## `list`: pairs of points on the road in the world around you, nearest first. Cuts the ground away inside each stretch of tunnel.
 func cut(list: Array) -> void:
 	for n in _bored: if is_instance_valid(n): n.material_override = material
 	_bored.clear()
-	if list.is_empty(): return
+	var grown: Array = [_grass_mat, _rock_material] + _plant_mat + _plant_far + _plant_thin + _odd_mats()
+	if list.is_empty():
+		if _holes: for m: ShaderMaterial in grown: m.set_shader_parameter(&"hole_count", 0)
+		_holes = false
+		return
+	_holes = true
 	if _bore_mat == null:
 		var sh := Shader.new()
 		sh.code = material.shader.code.replace("shader_type spatial;", "shader_type spatial;\n#define HOLES")
@@ -765,11 +771,13 @@ func cut(list: Array) -> void:
 	for x: Array in list.slice(0, BORES):
 		a.append(x[0])
 		b.append(x[1])
-	_bore_mat.set_shader_parameter(&"hole_count", a.size())
+	var many := a.size()
 	a.resize(BORES)
 	b.resize(BORES)
-	_bore_mat.set_shader_parameter(&"hole_a", a)
-	_bore_mat.set_shader_parameter(&"hole_b", b)
+	for m: ShaderMaterial in grown + [_bore_mat]:
+		m.set_shader_parameter(&"hole_count", many)
+		m.set_shader_parameter(&"hole_a", a)
+		m.set_shader_parameter(&"hole_b", b)
 	for t in _shown:
 		if t.node == null: continue
 		var c := t.node.global_position
@@ -1257,6 +1265,7 @@ func _exit_tree() -> void:
 	material.set_shader_parameter(&"heights", null)
 	material.set_shader_parameter(&"normals", null)
 	material.set_shader_parameter(&"land_cover", null)
+	if _bore_mat: for k: StringName in [&"heights", &"normals", &"land_cover"]: _bore_mat.set_shader_parameter(k, null)
 	for m in _plant_mat + _plant_far + _plant_thin + _odd_mats(): m.set_shader_parameter(&"heights", null)
 	_rock_material.set_shader_parameter(&"heights", null)
 	for rm in _reef_mat:

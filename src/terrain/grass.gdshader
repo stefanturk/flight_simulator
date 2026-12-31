@@ -30,6 +30,7 @@ instance uniform vec4 tile_dv;
 instance uniform vec4 tile_wrap;
 instance uniform vec4 patch_at; // corner in the tile (0..1), size, width of a blade
 
+#include "res://src/terrain/holes.gdshaderinc"
 varying vec3 v_col;
 varying float v_up;
 
@@ -80,6 +81,7 @@ void vertex() {
 		bool field = x > 24.0 && x < (town.z > 0.5 ? 30.0 : 54.0) && !(q.x < -29.0 && q.y > -72.0 && q.y < 92.0) && abs(q.y) > 7.0;
 		if (strip || (min(length((q - town_one.xy) / town_one.zw), length((q - town_two.xy) / town_two.zw)) < 1.0 && !field && x > 22.0)) grow = 0.0;
 	}
+	if (hole_count > 0 && in_hole(at, sky, 0.5, 0.5, -2.0)) grow = 0.0; // nothing grows in a tunnel
 	float cut = 1.0;
 	if (town.x > 0.0) { // mown beside the runway
 		vec3 o = at - town_at;

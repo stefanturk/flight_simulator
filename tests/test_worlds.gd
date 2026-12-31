@@ -92,7 +92,7 @@ func _initialize() -> void:
 	ok(way.inside and absf(way.bore_at(Vector3(3, 70, 12)) - 60.0) < 1.0 and is_nan(way.bore_at(Vector3(3, 170, 12))), "the camera knows that it is in there: %.1f" % way.bore_at(Vector3(3, 70, 12)))
 	ok(p.war.in_tunnel() and not p.war.you_can_be_seen(), "and nobody sees you in it")
 	ok(way.holes().size() == 2, "only its two ends are cut out of the hill: %d" % way.holes().size())
-	var src: String = (load("res://src/terrain/terrain.gdshader") as Shader).code
-	ok(src.contains("shader_type spatial;") and src.contains("7.0 + 9.0 * sqrt"), "the ground is cut along the same arch")
+	var src := FileAccess.get_file_as_string("res://src/terrain/holes.gdshaderinc")
+	ok(src.contains("7.0 + 9.0 * sqrt"), "the ground is cut along the same arch")
 	print("PASS" if fails == 0 else "%d FAILED" % fails)
 	quit(fails)

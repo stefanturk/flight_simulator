@@ -26,6 +26,8 @@ varying flat vec3 v_mid; // middle of the plant, world
 
 float rnd(float a, float b) { return fract(sin(a * 127.1 + b * 311.7) * 43758.5453); }
 
+#include "res://src/terrain/holes.gdshaderinc"
+
 void vertex() {
 	bool sun = PROJECTION_MATRIX[3][3] > 0.5; // drawing the shadow
 #ifdef CROWN // a cluster of leaves on a giant tree, placed by hand: layer, blur, -, random
@@ -66,6 +68,7 @@ void vertex() {
 	float inv = -(2.0 * dot(c0, d) + dot(d, d)) / (L0 * L1 * (L0 + L1));
 	mat3 rot = mat3(MODEL_MATRIX);
 	vec3 base = MODEL_MATRIX[3].xyz + rot * ((d / L1 + c0 * inv) * planet_radius + up * (h - min(size * 0.03, 0.4)));
+	if (hole_count > 0 && in_hole(base, rot * up, 4.0, 90.0, -5.0)) base -= rot * up * 1e6; // not in a tunnel
 	float dist = distance(base, CAMERA_POSITION_WORLD);
 	if (!sun) size *= smoothstep(far_, far_ * 0.82, dist);
 	vec3 wu = rot * up;
