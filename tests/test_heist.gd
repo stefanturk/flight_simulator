@@ -105,8 +105,13 @@ func _initialize() -> void:
 	# ---- weather
 	var kindset := {}
 	var ice := {}
-	for i in 300: kindset[Weather.kind_at(Galaxy.stars[0], i)] = true
-	for s in Galaxy.stars: if s.kind == "pale": for i in 200: ice[Weather.kind_at(s, i)] = ice.get(Weather.kind_at(s, i), 0) + 1
+	for i in 300:
+		kindset[Weather.kind_at(Galaxy.stars[0], i)] = true
+		for x: Dictionary in Weather.fronts_at(Galaxy.stars[0], i * 700.0): kindset[x.kind] = true
+	for s in Galaxy.stars: if s.kind == "pale": for i in 200: for x: Dictionary in Weather.fronts_at(s, i * 700.0): ice[x.kind] = ice.get(x.kind, 0) + 1
+	var a_: Dictionary = Weather.fronts_at(Galaxy.stars[0], 5000.0)[0]
+	var b_: Dictionary = Weather.fronts_at(Galaxy.stars[0], 5060.0)[0]
+	ok(a_.kind == b_.kind and a_.dir.angle_to(b_.dir) * Galaxy.stars[0].radius < 900.0 and absf(a_.strong - b_.strong) < 0.35, "a front drifts slowly: %.0f m in a minute" % (a_.dir.angle_to(b_.dir) * Galaxy.stars[0].radius))
 	ok(kindset.size() == 7 and not kindset.has("dust"), "at home: %s" % [kindset.keys()])
 	ok(ice.is_empty() or int(ice.get("snow", 0)) > 20 and not ice.has("rain"), "pale worlds get snow, never rain: %s" % ice)
 	Weather.forced = "storm"
@@ -118,6 +123,21 @@ func _initialize() -> void:
 	Weather.forced = "fair"
 	for i in 60 * 90: wx._blend(1.0 / 60.0) if wx._pick() or true else null
 	ok(wx.gale < 0.05 and wx.storm.much < 0.05, "and it passes")
+	Weather.forced = "" # one front, and you fly out of it
+	wx.sky_kind = "fair"
+	wx.fronts = [{"kind": "storm", "dir": p.frame.up_dir(), "wide": 9000.0, "strong": 1.0}]
+	wx.front = wx.fronts[0]
+	wx.inside = 1.0
+	wx.kind = "storm"
+	for i in 60 * 10: wx._blend(1.0 / 60.0)
+	ok(wx.storm.much > 0.2 and wx.storm.much < 0.6, "rain takes its time: %.2f after ten seconds" % wx.storm.much)
+	for i in 60 * 60: wx._blend(1.0 / 60.0)
+	ok(wx.storm.much > 0.9 and wx.gale > 0.7, "and is all there after a minute: %.2f" % wx.storm.much)
+	ok(wx.in_the_air().size() == 1 and absf(wx.in_the_air()[0][0].y - wx.storm.base) < 1.0, "its clouds hang right above")
+	wx.inside = 0.0
+	for i in 60 * 90: wx._blend(1.0 / 60.0)
+	ok(wx.storm.much < 0.05, "outside it, it is dry")
+	wx.fronts = []
 	# a tornado carries you up without killing you
 	Weather.forced = "tornado"
 	for i in 60 * 60:

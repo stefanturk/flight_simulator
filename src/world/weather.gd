@@ -1,7 +1,8 @@
 class_name Weather
 extends Node3D
 ## Weather that comes and goes: rain, thunderstorms, fog, snow, dust storms, tornadoes and falling stars.
-## Which one it is follows from the world and the hour of the real clock, so two friends on one world share it.
+## Bad weather has its own place: fronts some kilometres wide that drift over the planet, so you can see them coming and fly round them.
+## Where they are follows from the world and the hour of the real clock, so two friends on one world share it.
 
 # cover: least cloud cover (or most, when negative), haze, sun, wet: how much falls, gale: wind, bolts: lightning, murk: how well it hides you
 const KINDS := {
@@ -14,8 +15,10 @@ const KINDS := {
 	"dust": {"cover": 0.2, "haze": 13.0, "grey": 0.6, "brown": 1.0, "sun": 0.8, "wet": 0.8, "gale": 1.0, "murk": 0.9, "falls": "dust", "say": "A dust storm.   Hold on to the stick"},
 	"stars": {"cover": -0.12, "haze": 0.7, "say": "Stars are falling.   Fly over the glowing ones to pick them up"},
 }
-const SLOT := 210.0 # seconds each kind lasts
-const BLEND := 22.0
+const SLOT := 600.0 # seconds each kind of open sky lasts
+const BLEND := 60.0 # seconds until a change is nearly complete
+const LIFE := 1500.0 # seconds from the birth of a front to its end
+const OPEN := ["fair", "clear", "stars"] # skies that belong to the whole world, not to a front
 const STONE_PAY := 25
 const EYE_PAY := 40
 
@@ -35,6 +38,7 @@ var player: Player
 var star: Galaxy.Star
 var storm := Storm.new()
 var kind := "fair"
+var sky_kind := "fair"
 var cover := 0.47
 var haze := 1.0
 var sun := 1.0
@@ -45,6 +49,10 @@ var brown := 0.0
 var snow := 0.0 # lying on the ground
 var wet := 0.0
 var _now := {"cover": 0.47, "haze": 1.0, "sun": 1.0, "wet": 0.0, "gale": 0.0, "bolts": 0.0, "murk": 0.0, "grey": 0.0, "brown": 0.0}
+var fronts: Array = [] # [{kind, dir, wide, strong}]: see fronts_at
+var inside := 0.0 # how deep you are in the front around you
+var front := {} # the one you are in
+var _look_again := 0.0
 var _slot := -1
 var _twist_slot := -1
 var _clock := 0.0
@@ -120,16 +128,41 @@ static func odds(s: Galaxy.Star) -> Dictionary:
 
 static func kind_at(s: Galaxy.Star, slot: int) -> String:
 	if s.storm: return "storm"
+	return _draw_lot(s, slot, true)
+
+
+## Where the weather is now. A front is born, grows, drifts along and fades, and then the next one comes somewhere else.
+static func fronts_at(s: Galaxy.Star, time: float) -> Array:
+	var out := []
+	if s.storm or s.clouds <= 0.0: return out
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9100 + s.number
+	var many := rng.randi_range(1, 2) if s.radius < 5000.0 else rng.randi_range(4, 7)
+	for i in many:
+		var t := time / LIFE + float(i) / many
+		var born := floori(t)
+		var age := t - born
+		rng.seed = hash([s.number, i, born])
+		var at := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
+		var axis := at.cross(Vector3(rng.randfn(), rng.randfn(), rng.randfn())).normalized()
+		var wide := minf(rng.randf_range(7000.0, 13000.0), s.radius * 0.6)
+		at = at.rotated(axis, (age - 0.5) * LIFE * rng.randf_range(4.0, 12.0) / s.radius)
+		out.append({"kind": _draw_lot(s, hash([i, born]), false), "dir": at, "wide": wide, "strong": smoothstep(0.0, 0.14, age) * smoothstep(1.0, 0.86, age)})
+	return out
+
+
+static func _draw_lot(s: Galaxy.Star, slot: int, open: bool) -> String:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([s.number, slot])
 	var o := odds(s)
+	for k: String in o.keys(): if (k in OPEN) != open: o.erase(k)
 	var sum := 0.0
 	for k: String in o: sum += o[k]
 	var x := rng.randf() * sum
 	for k: String in o:
 		x -= o[k]
 		if x < 0.0: return k
-	return "fair"
+	return o.keys()[0]
 
 
 func _pick() -> bool: # true when it changed
@@ -138,14 +171,50 @@ func _pick() -> bool: # true when it changed
 	elif not Galaxy.keep: kind = "storm" if star.storm else "fair"
 	else:
 		_slot = int(Time.get_unix_time_from_system() / SLOT)
-		kind = kind_at(star, _slot)
+		sky_kind = kind_at(star, _slot)
+		_find()
+		kind = String(front.kind) if inside > 0.3 else sky_kind
 	return kind != was
+
+
+## Which front are you in, and how deep?
+func _find() -> void:
+	fronts = fronts_at(star, Time.get_unix_time_from_system())
+	inside = 0.0
+	front = {}
+	var up := player.frame.up_dir()
+	for x: Dictionary in fronts:
+		var s: float = x.strong * smoothstep(x.wide, x.wide * 0.55, up.angle_to(x.dir) * star.radius)
+		if s > inside:
+			inside = s
+			front = x
+
+
+## For air.glsl: the four nearest, in the world around you.
+func in_the_air() -> Array:
+	var f := player.frame
+	var up := f.up_dir()
+	var near := fronts.filter(func(x: Dictionary) -> bool: return x.strong > 0.02 and float(KINDS[x.kind].get("cover", 0.0)) > 0.0)
+	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.dir.dot(up) > b.dir.dot(up))
+	return near.slice(0, 4).map(func(x: Dictionary) -> Array:
+		var r := f.radius + storm.base
+		return [f.to_world(x.dir.x * r, x.dir.y * r, x.dir.z * r), x.wide, lerpf(star.clouds, maxf(float(KINDS[x.kind].cover), star.clouds), x.strong), x.strong * float(KINDS[x.kind].get("wet", 0.35))])
+
+
+func _goal(k: Dictionary) -> Dictionary:
+	var c := float(k.get("cover", 0.0))
+	return {"cover": star.clouds if c == 0.0 else (maxf(c, star.clouds) if c > 0.0 else maxf(star.clouds + c, 0.0)), "haze": k.get("haze", 1.0), "sun": k.get("sun", 1.0), "wet": k.get("wet", 0.0), "gale": k.get("gale", 0.0), "bolts": k.get("bolts", 0.0), "murk": k.get("murk", 0.0), "grey": k.get("grey", 0.0), "brown": k.get("brown", 0.0)}
 
 
 func _blend(dt: float) -> void:
 	var k: Dictionary = KINDS[kind]
-	var c := float(k.get("cover", 0.0))
-	var goal := {"cover": star.clouds if c == 0.0 else (maxf(c, star.clouds) if c > 0.0 else maxf(star.clouds + c, 0.0)), "haze": k.get("haze", 1.0), "sun": k.get("sun", 1.0), "wet": k.get("wet", 0.0), "gale": k.get("gale", 0.0), "bolts": k.get("bolts", 0.0), "murk": k.get("murk", 0.0), "grey": k.get("grey", 0.0), "brown": k.get("brown", 0.0)}
+	var goal := _goal(k)
+	if not fronts.is_empty(): # the open sky, and as much of the front as you are in
+		goal = _goal(KINDS[sky_kind])
+		if inside > 0.0:
+			k = KINDS[front.kind]
+			var deep := _goal(k)
+			for x: String in goal: if x != "cover": goal[x] = lerpf(float(goal[x]), float(deep[x]), inside) # its clouds are drawn where it is
 	var f := 1.0 - exp(-dt * 3.0 / BLEND)
 	for x: String in goal: _now[x] = lerpf(_now[x], float(goal[x]), f)
 	cover = _now.cover

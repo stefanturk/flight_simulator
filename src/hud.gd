@@ -625,6 +625,15 @@ func _world(s: Vector2, k: float) -> void:
 				var p: Vector2 = view.call([l.dirs[i].x, l.dirs[i].y, l.dirs[i].z], 0.0)
 				if seen and last != Vector2.ZERO and i / maxi(l.dirs.size() / 60, 1) % 2: draw_line(last, p, Color(1, 0.85, 0.5, 0.6), 1.6 * k, true)
 				last = p if seen else Vector2.ZERO
+	if player.weather:
+		for x: Dictionary in player.weather.fronts: # where the weather is bad
+			if x.strong < 0.2 or x.dir.dot(f.up_dir()) < edge: continue
+			var c: Vector2 = view.call([x.dir.x, x.dir.y, x.dir.z], 0.0)
+			var rim: Vector3 = x.dir.rotated(x.dir.cross(Vector3(0.3, 0.9, 0.2)).normalized(), x.wide * 0.8 / f.radius)
+			var r := c.distance_to(view.call([rim.x, rim.y, rim.z], 0.0))
+			draw_circle(c, r, Color(0.35, 0.42, 0.55, 0.22 * x.strong))
+			draw_arc(c, r, 0, TAU, 48, Color(0.75, 0.85, 1.0, 0.35 * x.strong), 1.3 * k, true)
+			_text(c + Vector2(-80 * k, r + 16 * k), {"storm": "Thunderstorm", "dust": "Dust storm"}.get(x.kind, String(x.kind).capitalize()), int(14 * k), 0.7, HORIZONTAL_ALIGNMENT_CENTER, 160 * k)
 	for m: Dictionary in world_marks:
 		if Vector3(m.dir[0], m.dir[1], m.dir[2]).dot(f.up_dir()) < edge: continue
 		var c: Vector2 = view.call(m.dir, m.height)

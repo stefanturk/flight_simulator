@@ -12,7 +12,9 @@ var coverage := 0.47
 var haze := 1.0
 var dust := 0.0 # how brown the haze is
 var tint := Vector3.ONE
+var fronts: Array = [] # weather with its own place: [middle in the world, how wide, cloud cover, how much falls], four at most
 var _state := PackedFloat32Array()
+var _places := PackedFloat32Array()
 var _mutex := Mutex.new()
 var _r: TidewaterRD
 var _rd: RenderingDevice
@@ -66,8 +68,18 @@ func update(f: PlanetFrame, cam: Vector3, sun: Vector3, illuminance: float, ambi
 		f.ex[0], f.ex[1], f.ex[2], tint.x, f.ey[0], f.ey[1], f.ey[2], tint.y, f.ez[0], f.ez[1], f.ez[2], tint.z,
 		cloud_base(f.radius), cloud_top(f.radius), coverage, 0.045,
 		ambient.x, ambient.y, ambient.z, 8000.0 / hr * 0.75])
+	var x := PackedFloat32Array()
+	x.resize(33)
+	x[0] = mini(fronts.size(), 4)
+	for i in int(x[0]):
+		var at: Vector3 = fronts[i][0]
+		for j in 3: x[1 + i * 4 + j] = at[j]
+		x[4 + i * 4] = fronts[i][1]
+		x[17 + i * 4] = fronts[i][2]
+		x[18 + i * 4] = fronts[i][3]
 	_mutex.lock()
 	_state = s
+	_places = x
 	_mutex.unlock()
 
 
@@ -82,7 +94,7 @@ func _rt_init() -> void:
 			return
 		_sh[v] = _rd.shader_create_from_spirv(sp)
 		_pl[v] = _rd.compute_pipeline_create(_sh[v])
-	_ubo = _r.uniform_buffer(320)
+	_ubo = _r.uniform_buffer(432)
 	_lut = _r.texture(256, 64, RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT)
 	_noise = _r.texture_3d(128, 128, 128, RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM)
 	_smp = _r.sampler(false, false)
@@ -94,6 +106,7 @@ func _rt_init() -> void:
 func _render_callback(_type: int, data: RenderData) -> void:
 	_mutex.lock()
 	var s := _state.duplicate()
+	var places := _places.duplicate()
 	_mutex.unlock()
 	if _pl.size() < 3 or s.is_empty():
 		return
@@ -117,8 +130,9 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	TidewaterUnderwaterEffect._append_transform(f, sd.get_cam_transform())
 	f.append_array(s)
 	f.append_array([size.x, size.y, half.x, half.y, _n % 4096, haze, 1.0 if clouds_on else 0.0, dust])
-	f.append_array([_under(sd.get_cam_transform().origin.y), 0.0, 0.0, 0.0])
-	f.resize(80)
+	f.append_array([_under(sd.get_cam_transform().origin.y), places[0], 0.0, 0.0])
+	f.append_array(places.slice(1))
+	f.resize(108)
 	var bytes := f.to_byte_array()
 	_rd.buffer_update(_ubo, 0, bytes.size(), bytes)
 	var U := TidewaterRD

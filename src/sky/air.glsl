@@ -25,7 +25,9 @@ layout(set = 0, binding = 0, std140) uniform P {
 	vec4 ambient; // sky irradiance / PI, density scale of the air
 	vec4 size; // full w, h, half w, h
 	vec4 misc; // frame, haze, clouds on, how brown the haze is
-	vec4 wet; // how deep the camera is under water
+	vec4 wet; // how deep the camera is under water, how many weather fronts there are
+	vec4 front[4]; // middle of each (world), how wide
+	vec4 pour[4]; // of each: cloud cover, how much falls from it
 } u;
 
 const float PI = 3.14159265;
@@ -109,6 +111,18 @@ vec3 sun_t(float h, float mu) {
 vec3 to_planet(vec3 rel) { return u.cam_pp.xyz + u.ax.xyz * rel.x + u.ay.xyz * rel.y + u.az.xyz * rel.z; }
 float remap(float v, float a, float b) { return clamp((v - a) / (b - a), 0.0, 1.0); }
 
+// Weather has its own place on the planet: how far inside each front a point is.
+float inside(vec3 p, int i) { return 1.0 - smoothstep(u.front[i].w * 0.55, u.front[i].w, distance(p, u.front[i].xyz)); }
+float cover_at(vec3 rel) {
+	float c = u.cloud.z;
+	for (int i = 0; i < int(u.wet.y); i++) c = mix(c, max(c, u.pour[i].x), inside(u.cam_to_world[3].xyz + rel, i));
+	return c;
+}
+float pour_at(vec3 p) {
+	float r = 0.0;
+	for (int i = 0; i < int(u.wet.y); i++) r = max(r, u.pour[i].y * inside(p, i));
+	return r;
+}
 // rel: offset from the camera (world axes)
 float cloud_base(vec3 rel, float alt, out float hf) {
 	hf = (alt - u.cloud.x) / (u.cloud.y - u.cloud.x);
@@ -117,7 +131,7 @@ float cloud_base(vec3 rel, float alt, out float hf) {
 	vec4 w = textureLod(noise, p / 32768.0, 0.0);
 	float w2 = textureLod(noise, p / 8192.0 + 0.37, 0.0).r;
 	float field = w.r * 0.65 + w2 * 0.35;
-	float thr = 1.0 - u.cloud.z;
+	float thr = 1.0 - cover_at(rel);
 	float cov = smoothstep(thr, thr + 0.22, field);
 	if (cov <= 0.002) return 0.0;
 	float top = mix(0.3, 1.0, clamp(w.g * 1.5 - 0.2, 0.0, 1.0)) * mix(0.5, 1.0, cov);
@@ -276,6 +290,7 @@ void main() {
 			float h = altitude(p);
 			vec3 sr, ex; float sm;
 			air(h, sr, sm, ex);
+			if (u.wet.y > 0.5 && h < u.cloud.x && tp > 1500.0) ex += pour_at(p) * 2.2e-4 * vec3(1.0, 0.97, 0.94); // grey curtains of rain under a front far away
 			float ms_mu = dot(up_at(p), L);
 			vec3 st = sun_t(h, ms_mu);
 			float shaft = tn < 40000.0 && i > 1 ? cloud_shadow(rel, cam, 1, fract(jit + float(i) * 0.618034)) : 1.0;

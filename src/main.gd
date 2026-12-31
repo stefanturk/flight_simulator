@@ -1340,6 +1340,7 @@ func _draw_world() -> void:
 	terrain.update(cam)
 	var sun := frame.dir_to_world(sun_planet)
 	sky.sun_override = sun
+	if player and player.weather: air.fronts = player.weather.in_the_air()
 	air.update(frame, cam.global_position, sun, sky.sun_illuminance, sky.get_sky_irradiance(), clock)
 	if sky._sky_material: sky._sky_material.set_shader_parameter(&"star_basis", frame.basis().transposed())
 
@@ -1478,7 +1479,7 @@ func _process(delta: float) -> void:
 	if player and player.weather and not placing:
 		player.weather.visible = true
 		if not opts.has("clouds"): air.coverage = player.weather.cover
-		air.clouds_on = air.coverage > 0.0
+		air.clouds_on = air.coverage > 0.0 or not player.weather.fronts.is_empty()
 		air.haze = player.weather.haze
 		sky.sun_illuminance = _sunny * player.weather.sun
 		air.dust = player.weather.brown
@@ -1490,6 +1491,7 @@ func _process(delta: float) -> void:
 	if sea_look:
 		sea_look.set_shader_parameter(&"cloud_cover", air.coverage)
 		sea_look.set_shader_parameter(&"cloud_drift", Vector2(clock * 0.0012, clock * 0.0007))
+	if player and player.weather: air.fronts = player.weather.in_the_air()
 	air.update(frame, cam.global_position, sun, sky.sun_illuminance, glow * (1.0 + (player.storm.flash * 1.3 if player and player.storm else 0.0)), clock)
 	if film and player:
 		for b: Array in player.war.fx.bangs: film.wave(b[0], b[1])
