@@ -10,7 +10,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 | Left / Right | Roll: tap for one roll, hold to keep rolling |
 | Space | Fire |
 | Shift | Homing missile. Point the white circle near an enemy, wait for LOCKED (about a second), then press Shift. Best against planes; tanks and guns on the ground take about a third less from it. Under water it becomes a torpedo, with its own supply and upgrades, and swaps back when you fly out |
-| Option | Bomb: hits three times as hard as a missile, also on the guns of great ships and trains. It falls, and nudges itself onto a tank, gun or boat if it would land close to one. With water aboard and a fire near, it drops the water |
+| Option | Bomb: hits three times as hard as a missile, also on the guns of great ships and trains. A near miss still hurts, less and less out to 90 m. It falls, and nudges itself onto a tank, gun or boat if it would land close to one. With water aboard and a fire near, it drops the water |
 | Command | Flares, against missiles |
 | Q | Next target (Tab too) |
 | E | Next weapon (G too) |

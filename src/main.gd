@@ -1550,6 +1550,13 @@ func _process(delta: float) -> void:
 	if n == 5 and opts.has("plane") and not opts.has("heist"):
 		Galaxy.look.plane = opts.plane
 		player.take_gear()
+	if opts.has("burst") and n == int(opts.burst): # for pictures: a bomb goes off 420 m ahead at this frame
+		var bomb := Bombs.Bomb.new()
+		bomb.node = Node3D.new()
+		add_child(bomb.node)
+		var ahead := player.flight.forward().slide(Vector3.UP).normalized() * 420.0
+		bomb.pos = Vector3(ahead.x, maxf(player.flight.ground, player.flight.water), ahead.z)
+		player.war.bombs._burst(bomb)
 	if n == 20 and opts.has("race"): player.jobs.take({"kind": "race", "from": player.campaign.sites[int(opts.get("site", "0"))], "time": 75.0, "seed": 4, "name": "The course", "pay": 55})
 	if n == 60 and opts.has("race") and not player.jobs.rings.is_empty():
 		var q := player.jobs._ring(0)

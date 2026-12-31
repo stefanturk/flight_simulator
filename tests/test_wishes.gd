@@ -91,6 +91,18 @@ func _go_on() -> void:
 	ok(took["heavy missile"] == 70.0 and took["siege missile"] < 50.0 and took["gunboat missile"] == 70.0, "a missile does less to a gun on land than to a plane or a ship")
 	ok(took["siege bomb"] > 200.0 and took["gunboat bomb"] > 200.0, "a bomb does about three times as much as a missile")
 	ok(took["railgun bomb"] > 150.0, "and it hurts a gun on a train or great ship too")
+	var misses := []
+	for off: float in [0.0, 25.0, 50.0, 80.0, 110.0]:
+		var u := _foe(p, "siege", 0.0, -900.0, 300.0)
+		u.hp = 1000.0
+		var b := Bombs.Bomb.new()
+		b.pos = u.pos + Vector3(off + float(u.spec.half), 0, 0)
+		b.node = MeshInstance3D.new()
+		p.war.bombs.add_child(b.node)
+		p.war.bombs._burst(b)
+		misses.append(roundi(1000.0 - u.hp))
+		p.war.drop(u)
+	ok(misses[0] == 220 and misses[1] > 120 and misses[2] > 50 and misses[3] > 0 and misses[3] < 20 and misses[4] == 0, "0, 25, 50, 80 and 110 m off a bomb does %s" % [misses])
 	# ---- flares of theirs
 	var fooled := 0
 	for i in 20:

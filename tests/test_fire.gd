@@ -42,6 +42,7 @@ func _fire() -> void:
 	ok(p.fires.fires.size() >= 1, "%d buildings beside it burn" % p.fires.fires.size())
 	# it spreads, and eats
 	p.fires.clear()
+	seed(1) # now and then a fire dies with its building; here it should spread
 	var lit := -1
 	for i in s.solids.size(): if s.solids[i][5] < 0.0 and s.solids[i][3] > 60.0 and lit < 0: lit = i
 	var start := p.war.clock

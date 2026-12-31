@@ -16,7 +16,7 @@ const RELOAD := 8.0
 const CATCH := 170.0 # how far from its natural fall it can still reach
 const FINS := 14.0 # how hard it can steer, m/s2
 const HURT := 220.0 # three times a missile: it is much harder to land one
-const WIDE := 48.0
+const WIDE := 90.0 # a near miss this close still hurts
 
 var war: War
 var left := float(War.carry("bomb"))
@@ -179,13 +179,19 @@ static func _spared(u: Unit, at: Vector3) -> bool:
 	return u.spec.move == "fixed" and u.pos.distance_to(at) > float(u.spec.r) + float(u.spec.half) + 10.0
 
 
+## How much of the damage is left, from 0 right under it to 1 at the edge of the blast.
+static func fade(x: float) -> float:
+	return pow(clampf(1.0 - x, 0.0, 1.0), 1.5)
+
+
 func _burst(b: Bomb) -> void:
 	b.node.queue_free()
 	var wet: bool = b.goal != null and b.goal.spec.move in ["sea", "deep"] or b.goal == null and (b.ask[3] if not is_nan(b.ask[3]) else war.player.flight.ground) < war.player.flight.water - 1.0
-	war.fx.boom("splash" if wet else "ground", b.pos, 2.4)
+	war.fx.boom("splash" if wet else "ground", b.pos, 3.4)
+	war.fx.fireball(b.pos + Vector3.UP * 14.0, 28.0 if wet else 46.0, 4, 1.0, 3.6, 10.0) # a great ball rolling up over it
 	if not wet:
-		war.fx.rubble(b.pos, 1.6)
-		war.fx.blaze(b.pos, 20.0, 1.3)
+		war.fx.rubble(b.pos, 2.6)
+		war.fx.blaze(b.pos, 20.0, 2.0)
 	war.fx.heard.append(["bomb", b.pos, 2.5])
 	if rifts: war.fx.heard.append(["choir", b.pos, 3.0])
 	if b.wing:
@@ -194,7 +200,7 @@ func _burst(b: Bomb) -> void:
 		for u in war.units.duplicate():
 			if not u.alive or u.falling >= 0.0 or not war.hostile(Unit.Team.YOU, u.team) or u.team == Unit.Team.LOCALS and not war.locals_hostile or _spared(u, b.pos): continue
 			var near := maxf(u.pos.distance_to(b.pos) - float(u.spec.half) - (float(u.spec.r) if u.spec.move == "fixed" else 0.0), 0.0)
-			if near < WIDE: war.hurt_unit(u, HURT * (0.6 + 0.2 * b.good) * (1.0 - 0.7 * near / WIDE), Unit.Team.YOU)
+			if near < WIDE: war.hurt_unit(u, HURT * (0.6 + 0.2 * b.good) * fade(near / WIDE), Unit.Team.YOU)
 		war.by_wing = false
 		return
 	war.take_side(b.pos, WIDE, b.goal)
@@ -202,21 +208,21 @@ func _burst(b: Bomb) -> void:
 	for u in war.units.duplicate():
 		if not u.alive or u.falling >= 0.0 or not war.hostile(0, u.team) or _spared(u, b.pos): continue
 		var near := maxf(u.pos.distance_to(b.pos) - float(u.spec.half) - (float(u.spec.r) if u.spec.move == "fixed" else 0.0), 0.0)
-		if near < WIDE: war.hurt_unit(u, HURT * (1.0 - 0.7 * near / WIDE), Unit.Team.YOU)
+		if near < WIDE: war.hurt_unit(u, HURT * fade(near / WIDE), Unit.Team.YOU)
 	if Style.has("cluster"): # four more, in a ring around it
 		for i in 4:
-			var c := b.pos + Vector3(62.0, 0, 0).rotated(Vector3.UP, i * PI / 2.0 + 0.6)
+			var c := b.pos + Vector3(80.0, 0, 0).rotated(Vector3.UP, i * PI / 2.0 + 0.6)
 			war.fx.boom("splash" if wet else "ground", c, 1.5)
 			for u in war.units.duplicate():
 				if not u.alive or u.falling >= 0.0 or not war.hostile(0, u.team) or _spared(u, c): continue
 				var near := maxf(u.pos.distance_to(c) - float(u.spec.half) - (float(u.spec.r) if u.spec.move == "fixed" else 0.0), 0.0)
-				if near < 40.0: war.hurt_unit(u, HURT * 0.6 * (1.0 - 0.7 * near / 40.0), Unit.Team.YOU)
+				if near < 55.0: war.hurt_unit(u, HURT * 0.6 * fade(near / 55.0), Unit.Team.YOU)
 			if war.player.campaign and not wet: war.player.campaign.struck(c + Vector3(-20, 5, 0), c + Vector3(20, 5, 0), HURT * 0.6, Unit.Team.YOU)
 	if war.player.folk: war.player.folk.blast(b.pos, WIDE)
 	if war.player.rail: war.player.rail.blast(b.pos, WIDE)
 	if war.player.cable: war.player.cable.blast(b.pos, WIDE)
 	if war.player.campaign and not wet:
-		for i in 4: war.player.campaign.struck(b.pos + Vector3(0, 4, 0), b.pos + Vector3(0, 4, 0) + Vector3.RIGHT.rotated(Vector3.UP, i * PI / 2.0) * 26.0, HURT, Unit.Team.YOU)
+		for i in 4: war.player.campaign.struck(b.pos + Vector3(0, 4, 0), b.pos + Vector3(0, 4, 0) + Vector3.RIGHT.rotated(Vector3.UP, i * PI / 2.0) * 42.0, HURT, Unit.Team.YOU)
 		if war.player.fires: war.player.fires.spark(b.pos, 85.0)
 	var close := b.pos.distance_to(war.me()) # let go too low and you catch your own blast
 	if close < 45.0: war.player.hurt(24.0 * (1.0 - close / 60.0), b.pos)
