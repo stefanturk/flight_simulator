@@ -1493,7 +1493,7 @@ func _process(delta: float) -> void:
 		sky._sky_material.set_shader_parameter(&"falling", dark)
 	if heavens:
 		heavens.visible = not (hud and hud.map_world)
-		heavens.step(sun, _sunny, cam.global_position)
+		heavens.step(sun, _sunny * sky.exposure / sky.get_effective_exposure() * lerpf(1.0, 0.55, smoothstep(0.05, -0.15, sun.y)), cam.global_position) # eyes open wide at night: these must not glare
 	if player == null and not placing:
 		terrain.request_probes(PackedVector3Array([frame.up_dir()]))
 	if _cover and not placing:

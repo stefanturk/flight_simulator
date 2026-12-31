@@ -25,7 +25,7 @@ void fragment() {
 	float speck = fract(52.9829189 * fract(dot(FRAGCOORD.xy + 5.588 * mod(floor(TIME * 60.0), 64.0), vec2(0.06711056, 0.00583715))));
 	float rim = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float solid = smoothstep(0.0, 0.42, rim + (d - 0.5) * 0.5) * smoothstep(age * 1.25 - 0.42, age * 1.25 - 0.10, d);
-	if (solid <= speck) discard;
+	if (solid <= 0.32 + 0.36 * speck) discard; // a narrow band of speckle: a wide one shows as dots against the sky
 	float heat = clamp(1.32 - age * 3.1 + (d - 0.5) * 2.3 - (1.0 - rim) * 0.35, 0.0, 1.0) * heat_of;
 	float burst = 1.0 - smoothstep(0.0, 0.045, age);
 	ALBEDO = mix(vec3(0.045, 0.038, 0.034), vec3(0.17, 0.165, 0.16), smoothstep(0.25, 0.95, age)) * (0.6 + d * 0.8);

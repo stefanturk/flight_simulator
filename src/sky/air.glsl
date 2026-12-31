@@ -29,6 +29,7 @@ layout(set = 0, binding = 0, std140) uniform P {
 } u;
 
 const float PI = 3.14159265;
+const float SKY = 100000.0; // nothing of this world is farther away than this
 const int DIV = 3; // the march runs at a third of the resolution (keep in step with air_effect.gd)
 #define BR (vec3(5.802e-6, 13.558e-6, 33.1e-6) * vec3(u.ax.w, u.ay.w, u.az.w)) // each world tints its own air
 const float BM = 3.996e-6;
@@ -314,7 +315,8 @@ void main() {
 	if (px.x >= int(u.size.x) || px.y >= int(u.size.y)) return;
 	float depth = texelFetch(depth_tex, px, 0).r;
 	vec4 v = u.inv_proj * vec4((vec2(px) + 0.5) / u.size.xy * 2.0 - 1.0, max(depth, 1e-7), 1.0);
-	float dist = depth <= 0.0 ? 1e9 : length(v.xyz / v.w);
+	// everything beyond the air counts as sky, or the rim of a neighbour world shows as ripples in the clouds before it
+	float dist = depth <= 0.0 ? SKY : min(length(v.xyz / v.w), SKY);
 	// joint bilateral 5x5: smooths the march noise, keeps silhouettes sharp
 	ivec2 c = px / DIV;
 	vec3 L = vec3(0.0), T = vec3(0.0);
@@ -322,6 +324,7 @@ void main() {
 	for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
 		ivec2 q = clamp(c + ivec2(x, y), ivec2(0), ivec2(u.size.zw) - 1);
 		vec4 t = texelFetch(in_t, q, 0);
+		t.a = min(t.a, SKY);
 		vec2 o = (vec2(q) * float(DIV) + float(DIV - 1) * 0.5 - vec2(px)) / float(DIV);
 		vec2 ao = abs(o) * 0.6; // a smooth window that reaches zero at its edge, or the coarse picture shows as blocks
 		vec2 bw = mix(0.5 * (1.5 - min(ao, 1.5)) * (1.5 - min(ao, 1.5)), 0.75 - ao * ao, lessThan(ao, vec2(0.5)));

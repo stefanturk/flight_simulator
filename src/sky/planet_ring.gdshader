@@ -11,7 +11,7 @@ void fragment() {
 	float d = ring_density(length(v_p.xz));
 	if (d < 0.03) discard;
 	float along = dot(v_p, sun_dir);
-	float shade = along < 0.0 ? smoothstep(0.94, 1.04, length(v_p - sun_dir * along)) : 1.0; // the planet's shadow
-	ALBEDO = tint * (0.55 + 0.45 * ring_line(length(v_p.xz) * 23.0)) * (0.35 + 0.65 * sqrt(abs(sun_dir.y))) * sunlight / PI * mix(0.015, 1.0, shade);
+	float shade = along < 0.0 ? smoothstep(0.80, 1.06, length(v_p - sun_dir * along)) : 1.0; // the planet's shadow
+	ALBEDO = tint * (0.55 + 0.45 * ring_line(length(v_p.xz) * 23.0)) * (0.35 + 0.65 * sqrt(abs(sun_dir.y))) * sunlight / PI * mix(0.10, 1.0, shade);
 	ALPHA = d * 0.92;
 }
