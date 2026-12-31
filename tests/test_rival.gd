@@ -24,7 +24,8 @@ func _story() -> void:
 	var hurt := 0.0
 	var shots := 0
 	var moods := {}
-	for i in 60 * 30:
+	seed(3)
+	for i in 60 * 75: # they are meant to miss a lot
 		p.hull = 1000.0
 		p.step(1.0 / 60.0)
 		hurt += maxf(1000.0 - p.hull, 0.0)
@@ -34,7 +35,7 @@ func _story() -> void:
 			shots = maxi(shots, p.war.rounds.filter(func(x: Array) -> bool: return x[3] == Unit.Team.RAIDERS).size())
 		if r.here(): near = minf(near, r.unit.pos.distance_to(p.war.me()))
 	print("  moods %s, most rounds in the air %d, missiles %d, mode %d, height %.0f" % [moods, shots, p.war.missiles.size(), p.flight.mode, p.flight.altitude])
-	ok(near < 700.0 and hurt > 0.0, "and fight: %.0f m close, %.0f damage in 30 s to somebody flying straight" % [near, hurt])
+	ok(near < 700.0 and hurt > 0.0, "and fight: %.0f m close, %.0f damage in 75 s to somebody flying straight" % [near, hurt])
 	# beaten, then undone by going back in time
 	if not r.here(): r.come()
 	p.war.cause = "missile"

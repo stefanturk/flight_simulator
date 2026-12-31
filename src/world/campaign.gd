@@ -171,6 +171,9 @@ func find_sites() -> void:
 					low = minf(low, h[i * 6 + j])
 					high = maxf(high, h[i * 6 + j])
 					sum += h[i * 6 + j] / 6.0
+				var real := sum # places are chosen by the plain shape of the sea floor, so that they never move
+				low = PlanetTerrain.plain(low, terrain.sea_deep)
+				high = PlanetTerrain.plain(high, terrain.sea_deep)
 				var score := -absf(high - low)
 				if plan[0] in ["base", "city"] and (low < 12.0 or high > terrain.mountain_height * 0.45): score -= 5000.0
 				if plan[0] == "peak": score = minf(h[i * 6], terrain.mountain_height * 0.8) * 0.35 + (h[i * 6] - sum) * 0.8 - (5000.0 if h[i * 6] < 120.0 else 0.0) # a top, with the land falling away from it
@@ -195,7 +198,7 @@ func find_sites() -> void:
 					if pick.city: pick.pad = City.PAD
 					if plan[0] in ["peak", "cloud", "sunken", "cave", "turtle", "district"]: pick.form = plan[0]
 					pick.dir = spots[i].duplicate()
-					pick.height = (sum if plan[0] == "sunken" else Metro.HIGH if plan[0] == "district" else Turtle.UP if plan[0] == "turtle" else maxf(maxf(high, 0.0) + 1450.0, AirEffect.cloud_base(frame.radius) + 250.0) if plan[0] == "cloud" else lerpf(h[i * 6], sum, 0.2) if plan[0] == "peak" else maxf(sum, 6.0)) if town else (maxf(high, 0.0) + 1100.0 if plan[0] == "capital" else (maxf(high, 0.0) + 1700.0 if plan[0] == "warden" else 0.0))
+					pick.height = (real if plan[0] == "sunken" else Metro.HIGH if plan[0] == "district" else Turtle.UP if plan[0] == "turtle" else maxf(maxf(high, 0.0) + 1450.0, AirEffect.cloud_base(frame.radius) + 250.0) if plan[0] == "cloud" else lerpf(h[i * 6], sum, 0.2) if plan[0] == "peak" else maxf(sum, 6.0)) if town else (maxf(high, 0.0) + 1100.0 if plan[0] == "capital" else (maxf(high, 0.0) + 1700.0 if plan[0] == "warden" else 0.0))
 			if pick.form == "sunken": pick.height = minf(pick.height, -50.0)
 			if plan[0] == "peak" and round_no < 5: continue # look everywhere for the best one
 			if best > (-90.0 if plan[0] in ["city", "cave"] else -30.0): break

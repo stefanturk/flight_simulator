@@ -21,6 +21,9 @@ class Star:
 	var clouds := 0.47
 	var sea := Vector3(0.24, 0.036, 0.013) # what the water swallows
 	var sea_bias := 0.04
+	var sea_deep := 2.0 # how far the sea floor drops away, see terrain_gen.glsl
+	var twin := Color.BLACK # the light of a second sun
+	var twin_turn := 0.0 # how far from the first it stands, in degrees
 	var peaks := 1.0
 	var hour := 16.0
 	var hostile := false
@@ -36,6 +39,7 @@ class Star:
 
 static var FILE := "user://galaxy.json" # tests point this somewhere else
 const COUNT := 28
+const TWINS := {2: ["ff7a3c", 150.0], 6: ["8fb8ff", 34.0], 9: ["ff4a30", 140.0], 12: ["ffc060", 42.0], 16: ["7fd0ff", 155.0], 20: ["ff5a78", 38.0], 23: ["ffa050", 145.0]} # worlds with a second sun: its light, and how far from the first it stands
 const SECRET := 28 # one more world, that no map shows until you hold enough keys
 const KEYS := 5
 static var stars: Array[Star] = []
@@ -128,6 +132,13 @@ static func make() -> void:
 	for i in range(1, COUNT):
 		if Orbit.FOES.has(i): stars[i].clue += ", %s in orbit" % Orbit.FOES[i][1]
 		if i in Orbit.HARBOURS: stars[i].clue += ", a harbour above the clouds"
+	for s: Star in stars: # some seas are shallow, some go down for kilometres
+		s.sea_deep = [1.5, 4.0, 0.4, 7.0, 2.5, 5.0, 1.0, 9.0][s.number % 8] * clampf(s.radius / 20000.0, 0.25, 1.0)
+		if s.number in Culture.SUNKEN: s.sea_deep = maxf(s.sea_deep, 4.0 + s.number % 4 * 1.7) # cities down there lie deep
+		if TWINS.has(s.number):
+			s.twin = Color(String(TWINS[s.number][0]))
+			s.twin_turn = TWINS[s.number][1]
+			s.clue += ", two suns" + (" and hardly any night" if s.twin_turn > 90.0 else "")
 	stars[18].hour = 17.7
 	stars[27].hour = 6.6
 	# two worlds so small you can lap them in a minute or two

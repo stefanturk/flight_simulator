@@ -268,7 +268,11 @@ func take_side(at: Vector3, reach: float, goal: Unit = null) -> void:
 
 
 func you_can_be_seen() -> bool:
-	return player.flight.mode != Flight.Mode.WRECKED and player.rewinding <= 0.0 and not (big and big.you_inside) and not (giant and giant.you_inside)
+	return player.flight.mode != Flight.Mode.WRECKED and player.rewinding <= 0.0 and not (big and big.you_inside) and not (giant and giant.you_inside) and not in_tunnel()
+
+
+func in_tunnel() -> bool:
+	return player.skyway != null and (player.skyway.inside or player.rail != null and player.rail.inside)
 
 
 func me() -> Vector3:

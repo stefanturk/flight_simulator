@@ -17,7 +17,7 @@ layout(push_constant, std430) uniform Push {
 	vec4 du; // cube-space step per texel along u, w = layer
 	vec4 dv; // cube-space step per texel along v, w = seed
 	vec4 shape; // continent wavelength, mountain height, sea bias, texel size (m)
-	vec4 strip; // x = first row of this strip, for making a tile over several frames
+	vec4 strip; // x = first row of this strip, for making a tile over several frames; y = how much deeper than its shape the sea is
 	vec4 peak; // the volcano: its direction, w = how high (0: none)
 } pc;
 
@@ -173,6 +173,10 @@ float planet_height(vec3 dir, float texel, out float mask) {
 	// beaches: flatten the last metres above and below the waterline
 	float t = height / 14.0;
 	height = abs(t) < 1.0 ? height * mix(0.28, 1.0, t * t) : height;
+	if (height < -35.0) { // the coasts stay as they are, then the sea floor drops away. PlanetTerrain.deep() is the same sum
+		float x = -height - 35.0;
+		height = -(35.0 + x + pc.strip.y * (x * x / (x + 25.0) + 160.0 * smoothstep(95.0, 175.0, x)));
+	}
 	if (pc.peak.w > 0.0) { // see src/world/volcano.gd
 		vec3 o = dir - pc.peak.xyz;
 		float d = length(o) * R, H = pc.peak.w;

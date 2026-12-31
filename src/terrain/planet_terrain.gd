@@ -59,6 +59,7 @@ var seed_value := 7.0
 var mountain_height := 2600.0
 var peaks := 1.0
 var sea_bias := 0.04
+var sea_deep := 0.0 # how much deeper the sea is than the shape of the land would make it
 var flora := Vector3.ONE
 var leafy := 0.3 # how many trees are leafy: -1.5 none, 1.5 all
 var rock := Vector3.ONE
@@ -742,6 +743,44 @@ func _request(t: Tile, d: float) -> void:
 	_queue.append([float(t.level) * 1e7 + d, t])
 
 
+# ---- holes where a tunnel comes out of a hill: only the tiles there pay for them
+const BORES := 8
+var _bore_mat: ShaderMaterial
+var _bored: Array[MeshInstance3D] = []
+
+## `list`: pairs of points on the road in the world around you, nearest first. Cuts the ground away inside each stretch of tunnel.
+func cut(list: Array) -> void:
+	for n in _bored: if is_instance_valid(n): n.material_override = material
+	_bored.clear()
+	if list.is_empty(): return
+	if _bore_mat == null:
+		var sh := Shader.new()
+		sh.code = material.shader.code.replace("shader_type spatial;", "shader_type spatial;\n#define HOLES")
+		_bore_mat = ShaderMaterial.new()
+		_bore_mat.shader = sh
+		for u: Dictionary in material.shader.get_shader_uniform_list(): _bore_mat.set_shader_parameter(u.name, material.get_shader_parameter(u.name))
+	for k: StringName in [&"peak_at", &"peak_axes", &"peak_high"]: _bore_mat.set_shader_parameter(k, material.get_shader_parameter(k))
+	var a := PackedVector3Array()
+	var b := PackedVector3Array()
+	for x: Array in list.slice(0, BORES):
+		a.append(x[0])
+		b.append(x[1])
+	_bore_mat.set_shader_parameter(&"hole_count", a.size())
+	a.resize(BORES)
+	b.resize(BORES)
+	_bore_mat.set_shader_parameter(&"hole_a", a)
+	_bore_mat.set_shader_parameter(&"hole_b", b)
+	for t in _shown:
+		if t.node == null: continue
+		var c := t.node.global_position
+		for x: Array in list.slice(0, BORES):
+			var m: Vector3 = (x[0] + x[1]) * 0.5
+			if Vector2(m.x - c.x, m.z - c.z).length() < t.size * 0.75 + 90.0:
+				t.node.material_override = _bore_mat
+				_bored.append(t.node)
+				break
+
+
 func _show(t: Tile) -> void:
 	t.used_frame = _frame_no
 	if t.node == null:
@@ -925,6 +964,25 @@ func _evict_below(t: Tile) -> bool:
 	return false
 
 
+## The sea floor as it is, from the one that the shape of the land would make. The same sum as in terrain_gen.glsl.
+static func deep(h: float, k: float) -> float:
+	if h >= -35.0: return h
+	var x := -h - 35.0
+	return -(35.0 + x + k * (x * x / (x + 25.0) + 160.0 * smoothstep(95.0, 175.0, x)))
+
+
+## And back. Towns choose their places by this, so they are where they always were.
+static func plain(h: float, k: float) -> float:
+	if h >= -35.0 or k <= 0.0: return h
+	var low := h
+	var high := -35.0
+	for i in 40:
+		var mid := (low + high) * 0.5
+		if deep(mid, k) < h: low = mid
+		else: high = mid
+	return (low + high) * 0.5
+
+
 func _shape(texel: float) -> Array:
 	return [frame.radius * 0.75, mountain_height, sea_bias, texel]
 
@@ -936,7 +994,7 @@ func _push(t: Tile, extra := -1.0) -> PackedByteArray:
 	var dv: Vector3 = f[2] * (t.half * 2.0 / 128.0)
 	var a := PackedFloat32Array([o.x, o.y, o.z, frame.radius, du.x, du.y, du.z, t.layer, dv.x, dv.y, dv.z, seed_value])
 	a.append_array(PackedFloat32Array(_shape(t.size / 128.0 if extra < 0.0 else extra))) # listing trees: are there strange ones?
-	a.append_array(PackedFloat32Array([0, 0, 0, 0, _peak.x, _peak.y, _peak.z, _peak.w]))
+	a.append_array(PackedFloat32Array([0, sea_deep, 0, 0, _peak.x, _peak.y, _peak.z, _peak.w]))
 	return a.to_byte_array()
 
 
@@ -1171,7 +1229,7 @@ func _rt_probe(data: PackedByteArray) -> void:
 		return
 	_rd.buffer_update(_probe_in, 0, data.size(), data)
 	var pc := PackedFloat32Array([0, 0, 0, frame.radius, 0, 0, 0, 0, 0, 0, 0, seed_value])
-	pc.append_array(PackedFloat32Array(_shape(_finest_texel()) + [0, 0, 0, 0, _peak.x, _peak.y, _peak.z, _peak.w]))
+	pc.append_array(PackedFloat32Array(_shape(_finest_texel()) + [0, sea_deep, 0, 0, _peak.x, _peak.y, _peak.z, _peak.w]))
 	var b := pc.to_byte_array()
 	var l := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(l, _pipe[&"probe"])

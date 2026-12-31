@@ -218,9 +218,9 @@ func step(dt: float) -> void:
 	var blink := pow(maxf(sin(_t * 0.53), 0.0), 60.0)
 	for i in 2: _lids[i].rotation.z = lerpf(0.75 if i else -0.75, -0.9 if i else 0.9, blink)
 	for i in 4:
-		var beat := sin(_t * 0.42 + (0.0 if i < 2 else 1.7))
+		var beat := sin(_t * 0.85 + (0.0 if i < 2 else 1.7))
 		var e := -1.0 if i % 2 == 0 else 1.0
-		_legs[i].rotation = Vector3(beat * 0.10, -e * (0.45 if i < 2 else -0.7) + e * beat * 0.30, e * (0.05 + 0.10 * cos(_t * 0.42)))
+		_legs[i].rotation = Vector3(beat * 0.10, -e * (0.45 if i < 2 else -0.7) + e * beat * 0.42, e * (0.05 + 0.16 * cos(_t * 0.85)))
 	_sing -= dt
 	if _sing < 0.0:
 		_sing = randf_range(35.0, 80.0)

@@ -208,7 +208,11 @@ func step(delta: float) -> void:
 		skyway.hold(self)
 		if rail:
 			rail.on_it = false
+			rail.inside = false
 			if not skyway.on_it: rail.hold(self)
+		var open_ := skyway.holes() + (rail.holes() if rail else [])
+		if open_.size() > 1: open_.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2])
+		if terrain: terrain.cut(open_)
 	flight.water = ocean.get_wave_height(Vector3.ZERO)
 	ship.daylight = clampf(0.12 + sun_height * 5.0, 0.12, 1.0)
 	flight.busy = war.nearest_foe(4500.0) != null
@@ -892,7 +896,10 @@ func _move_camera(dt: float) -> void:
 		_watch = centre
 	var pos := centre + look * Vector3(0, 3.6, _back)
 	pos += look * Vector3(sin(time * 61.0), sin(time * 47.0 + 1.0), 0) * _shake
-	pos.y = maxf(pos.y, _cam_ground + 2.0)
+	var bore := skyway.bore_at(pos) if skyway else NAN
+	if is_nan(bore) and rail: bore = rail.bore_at(pos)
+	if is_nan(bore): pos.y = maxf(pos.y, _cam_ground + 2.0)
+	else: pos.y = clampf(pos.y, bore + 1.6, bore + Skyway.roof(6.0) - 1.5) # with you in the tunnel
 	var wave := ocean.get_wave_height(Vector3(pos.x, 0, pos.z))
 	# never sit in the surface: stay clearly above it, or clearly under once the ship is deep
 	if flight.altitude > flight.water - 2.5:

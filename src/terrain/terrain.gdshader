@@ -34,6 +34,7 @@ varying vec3 v_up;
 varying float v_h;
 varying vec2 v_uv;
 varying vec3 v_world;
+varying vec3 v_up_world;
 
 vec2 tex_uv(vec2 uv) { return (uv * 128.0 + 1.5) / 131.0; }
 
@@ -62,6 +63,7 @@ void vertex() {
 	v_h = h;
 	v_uv = uv;
 	v_world = MODEL_MATRIX[3].xyz + rot * lp;
+	v_up_world = rot * n;
 	VERTEX = (VIEW_MATRIX * vec4(v_world, 1.0)).xyz;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * (rot * n));
 }
@@ -126,7 +128,30 @@ Mat tri_near(int id, float size, vec3 w) {
 
 Mat mix_mat(Mat a, Mat b, float t) { a.alb = mix(a.alb, b.alb, t); a.nrm = mix(a.nrm, b.nrm, t); a.arm = mix(a.arm, b.arm, t); return a; }
 
+#ifdef HOLES
+uniform int hole_count = 0;
+uniform vec3 hole_a[8];
+uniform vec3 hole_b[8];
+// inside a tunnel? The same arch as Skyway.roof()
+bool in_hole(vec3 p, vec3 up) {
+	for (int i = 0; i < hole_count; i++) {
+		vec3 ab = hole_b[i] - hole_a[i];
+		float t = dot(p - hole_a[i], ab) / max(dot(ab, ab), 1.0);
+		if (t < 0.0 || t > 1.01) continue;
+		vec3 d = p - hole_a[i] - ab * t;
+		vec3 side = normalize(cross(ab, up));
+		float x = abs(dot(d, side)) - 1.0;
+		float y = dot(d, up);
+		if (x < 13.0 && y > -0.3 && y < 7.0 + 9.0 * sqrt(max(1.0 - x * x / 169.0, 0.0))) return true;
+	}
+	return false;
+}
+#endif
+
 void fragment() {
+#ifdef HOLES
+	if (in_hole(v_world, normalize(v_up_world))) discard;
+#endif
 	vec4 nm = textureLod(normals, vec3(tex_uv(v_uv), tile_center.w), 0.0);
 	vec3 n = oct_decode(nm.xy);
 	float moist = nm.z;

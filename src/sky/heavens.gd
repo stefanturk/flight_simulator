@@ -121,5 +121,25 @@ func step(sun: Vector3, light: float, eye := Vector3.ZERO) -> void:
 			(b[3] as ShaderMaterial).set_shader_parameter(&"sunlight", light)
 
 
+var _sun2: MeshInstance3D
+
+## The second sun of a world that has two.
+func second(way: Vector3, light: Color, k: float, eye: Vector3) -> void:
+	if _sun2 == null:
+		_sun2 = MeshInstance3D.new()
+		var ball := SphereMesh.new()
+		ball.radius = FAR * 0.011
+		ball.height = FAR * 0.022
+		_sun2.mesh = ball
+		_sun2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_sun2.material_override = m
+		add_child(_sun2)
+	_sun2.position = eye + way * FAR
+	var c := light.srgb_to_linear().lerp(Color.WHITE, 0.25) * 60.0 * k
+	(_sun2.material_override as StandardMaterial3D).albedo_color = Color(c.r, c.g, c.b)
+
+
 func position_of(b: Array) -> Vector3:
 	return _frame.dir_to_world(b[1]) * FAR

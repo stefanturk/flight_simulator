@@ -19,10 +19,20 @@ class Link:
 	var long := 0.0
 	var step := STEP
 	var chunks := [] # [node, planet place, basis]
+	var bored := PackedByteArray() # 1: from this point to the next it is a tunnel
 	var cursor := 0 # the point nearest to you
 	var near := 1e9 # metres to you
 	var world := {} # the points around you in world space, made new every frame
 	var ups := {}
+
+const WIDE := 13.0 # a tunnel: from the middle to its wall, wide enough for wings
+const WALL := 7.0 # how high the walls stand before the arch begins
+const ARCH := 9.0
+const THICK := 2.4
+
+## How high the roof of a tunnel is, so far from the middle. terrain.gdshader cuts the ground away along the same line.
+static func roof(x: float) -> float:
+	return WALL + ARCH * sqrt(maxf(1.0 - x * x / (WIDE * WIDE), 0.0))
 
 const LONGEST := 68000.0 # towns farther apart than this have no road between them
 
@@ -38,6 +48,7 @@ var deck := 0.0
 var here: Link # the road you are close to
 var across := 0.0 # metres right of its middle line
 var under := false
+var inside := false # you are in a tunnel
 var _look := 0
 var _b: Builder
 
@@ -147,6 +158,58 @@ func _even(l: Link) -> void:
 		elif l.high[i] > l.land[i] - 9.0: l.high[i] = maxf(l.high[i], l.land[i] + 1.0) # skims the ground, or goes properly under it
 
 
+	_find_tunnels(l)
+
+
+## Every stretch that goes under the ground, from where the road still skims it on one side to where it does on the other.
+func _find_tunnels(l: Link) -> void:
+	l.bored.resize(l.dirs.size())
+	l.bored.fill(0)
+	for i in l.dirs.size() - 1:
+		if l.land[i] > l.high[i] + 1.5 or l.land[i + 1] > l.high[i + 1] + 1.5: l.bored[i] = 1
+
+
+## The lining of a tunnel, thick and closed, with lights along both sides. It sticks out of the hill where the ground is lower than its roof.
+func _tube(s: Builder.Shape, l: Link, i: int, a: Vector3, b: Vector3, ra: Vector3, rb: Vector3, ua: Vector3, ub: Vector3) -> void:
+	var stone := Builder.ink(Builder.CONCRETE, 0, 0.0, 0.5)
+	var lamp := Builder.ink(Builder.METAL, 0, 1.0)
+	var inner := [Vector2(-WIDE, 0.0)]
+	var outer := [Vector2(-WIDE - THICK, -3.0)]
+	for k in 13:
+		var w := PI * (1.0 - k / 12.0)
+		inner.append(Vector2(cos(w) * WIDE, WALL + sin(w) * ARCH))
+		outer.append(Vector2(cos(w) * (WIDE + THICK), WALL + sin(w) * (ARCH + THICK)))
+	inner.append(Vector2(WIDE, 0.0))
+	outer.append(Vector2(WIDE + THICK, -3.0))
+	var y0 := i * l.step
+	var strip := func(p: Vector2, q: Vector2, out: Vector2, col: Color) -> void:
+		_face(s, a + ra * p.x + ua * p.y, a + ra * q.x + ua * q.y, b + rb * q.x + ub * q.y, b + rb * p.x + ub * p.y, ra * out.x + ua * out.y, col, Vector2(0, y0), Vector2(p.distance_to(q), y0 + l.step))
+	for k in inner.size() - 1:
+		var m: Vector2 = (inner[k] + inner[k + 1]) * 0.5 - Vector2(0, WALL * 0.6)
+		strip.call(inner[k], inner[k + 1], -m, stone)
+		strip.call(outer[k], outer[k + 1], m, stone)
+	for q: float in [-1.0, 1.0]: # the floor beside the road, and the lamps
+		strip.call(Vector2(q * half, 0.02), Vector2(q * WIDE, 0.02), Vector2(0, 1), stone)
+		strip.call(Vector2(q * (WIDE - 0.15), 5.2), Vector2(q * (WIDE - 0.15), 5.8), Vector2(-q, 0), lamp)
+		strip.call(Vector2(q * 7.6, roof(7.6) - 0.15), Vector2(q * 6.7, roof(6.7) - 0.15), Vector2(-q * 0.5, -1), lamp)
+	for e in 2: # the face you see from outside
+		if e == 0 and i > 0 and l.bored[i - 1] == 1 or e == 1 and i + 1 < l.bored.size() and l.bored[i + 1] == 1: continue
+		var o: Vector3 = b if e else a
+		var r: Vector3 = rb if e else ra
+		var u: Vector3 = ub if e else ua
+		var way := (b - a).normalized() * (1.0 if e else -1.0)
+		for k in inner.size() - 1:
+			var at := func(p: Vector2) -> Vector3: return o + r * p.x + u * p.y
+			_face(s, at.call(inner[k]), at.call(inner[k + 1]), at.call(outer[k + 1]), at.call(outer[k]), way, stone, Vector2.ZERO, Vector2(3.0, THICK))
+		for k in range(2, inner.size() - 3): # and a line of light round the opening
+			var p: Vector2 = (inner[k] as Vector2).lerp(outer[k], 0.3)
+			var q: Vector2 = (inner[k + 1] as Vector2).lerp(outer[k + 1], 0.3)
+			var p2: Vector2 = (inner[k] as Vector2).lerp(outer[k], 0.42)
+			var q2: Vector2 = (inner[k + 1] as Vector2).lerp(outer[k + 1], 0.42)
+			var f := way * 0.08
+			_face(s, o + r * p.x + u * p.y + f, o + r * q.x + u * q.y + f, o + r * q2.x + u * q2.y + f, o + r * p2.x + u * p2.y + f, way, lamp, Vector2.ZERO, Vector2(3.0, 0.3))
+
+
 func _face(s: Builder.Shape, a: Vector3, b: Vector3, d: Vector3, e: Vector3, out: Vector3, col: Color, u0: Vector2, u1: Vector2) -> void:
 	var nm := (b - a).cross(e - a).normalized()
 	if nm.dot(out) >= 0.0: s.quad(a, b, d, e, nm, col, u0, u1)
@@ -189,7 +252,7 @@ func _chunk(l: Link, i0: int, i1: int) -> void:
 		ups.append(axes.transposed() * d)
 	var s := Builder.Shape.new()
 	for k in at.size() - 1:
-		if l.land[i0 + k] > l.high[i0 + k] + 14.0 and l.land[i0 + k + 1] > l.high[i0 + k + 1] + 14.0: continue # deep in a tunnel, where nobody sees it
+		if l.bored.size() > i0 + k and l.bored[i0 + k] == 1: _tube(s, l, i0 + k, at[k], at[k + 1], rights[k], rights[k + 1], ups[k], ups[k + 1])
 		var y0 := (i0 + k) * l.step
 		for x: Array in _strips(l, i0 + k):
 			var p := []
@@ -253,6 +316,7 @@ func along(l: Link, u: float) -> Array:
 func hold(p: Player) -> void:
 	on_it = false
 	under = false
+	inside = false
 	here = null
 	_look -= 1
 	var me := p.war.me()
@@ -275,7 +339,6 @@ func hold(p: Player) -> void:
 		l.near = point(l, l.cursor).distance_to(me)
 		if l.near > 700.0: continue
 		for i in range(maxi(l.cursor - 1, 0), mini(l.cursor + 1, l.dirs.size() - 1)):
-			if l.land[i] > l.high[i] + 1.5 or l.land[i + 1] > l.high[i + 1] + 1.5: continue # in a tunnel
 			var a := point(l, i)
 			var b := point(l, i + 1)
 			var flat := Vector2(b.x - a.x, b.z - a.z)
@@ -283,6 +346,18 @@ func hold(p: Player) -> void:
 			if t < 0.0 or t >= 1.0: continue
 			var q := a.lerp(b, t)
 			var right := (b - a).cross(Vector3.UP).normalized()
+			if l.bored.size() > i and l.bored[i] == 1:
+				var side := absf(q.x * right.x + q.z * right.z)
+				var high := me.y - q.y
+				if side < WIDE - 1.0 and high > -1.2 and high < roof(side) - 0.8: # in the tunnel
+					across = -(q.x * right.x + q.z * right.z)
+					here = l
+					deck = q.y
+					on_it = true
+					inside = true
+					if p.flight.mode == Flight.Mode.LANDED: _touch(p, l, i, t, high, right)
+				elif side < WIDE + THICK + 0.6 and high > -1.2 and high < WALL + ARCH + THICK + 0.6 and p.flight.mode != Flight.Mode.WRECKED: p.flight.wreck("Hit the tunnel")
+				continue
 			across = -(q.x * right.x + q.z * right.z)
 			here = l
 			deck = q.y
@@ -312,6 +387,36 @@ func _touch(p: Player, l: Link, i: int, t: float, over: float, right: Vector3) -
 		for k in [i, i + 1]:
 			if k % 2 == 1 or l.high[k] - l.land[k] < 7.0: continue
 			if Vector2(point(l, k).x, point(l, k).z).length() < 4.6: f.wreck("Hit a leg of the %s" % word)
+
+
+## The road under a point that is inside a tunnel, or NAN.
+func bore_at(p: Vector3) -> float:
+	for l in links:
+		if l.near > 900.0 or l.bored.is_empty(): continue
+		for i in range(maxi(l.cursor - 2, 0), mini(l.cursor + 2, l.dirs.size() - 1)):
+			if l.bored[i] == 0: continue
+			var a := point(l, i)
+			var b := point(l, i + 1)
+			var ab := b - a
+			var t := (p - a).dot(ab) / maxf(ab.length_squared(), 1.0)
+			if t < 0.0 or t > 1.0: continue
+			var q := a + ab * t
+			if Vector2(p.x - q.x, p.z - q.z).length() < WIDE and p.y > q.y - 2.0 and p.y < q.y + WALL + ARCH + 1.0: return q.y
+	return NAN
+
+
+## The stretches of tunnel near you where the ground has to be cut open: [from, to, how far].
+func holes() -> Array:
+	var out := []
+	for l in links:
+		if l.bored.is_empty(): continue
+		var span := int(4000.0 / l.step)
+		if l.near > 6000.0: continue
+		for i in range(maxi(l.cursor - span, 0), mini(l.cursor + span, l.dirs.size() - 1)):
+			if l.bored[i] == 0 or minf(l.land[i] - l.high[i], l.land[i + 1] - l.high[i + 1]) > WALL + ARCH + 12.0: continue
+			var a := point(l, i)
+			out.append([a, point(l, i + 1), a.length()])
+	return out
 
 
 func update() -> void:

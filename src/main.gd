@@ -139,6 +139,7 @@ func _ready() -> void:
 	terrain.seed_value = float(opts.get("seed", str(star.seed_)))
 	terrain.peaks = star.peaks
 	terrain.sea_bias = star.sea_bias
+	terrain.sea_deep = star.sea_deep
 	terrain.flora = star.soft_flora()
 	terrain.leafy = {"green": 0.35, "teal": 0.9, "violet": 0.5, "amber": -0.2, "ember": 0.4, "pale": -0.6, "ocean": 1.2}.get(star.kind, 0.2) if star.number > 0 else 0.05
 	terrain.rock = star.rock
@@ -331,6 +332,24 @@ func _find_place(kind: String) -> void:
 			frame.advance(q.x + float(opts.get("side", "0")), q.z + float(opts.get("back", "300")), 0.0)
 			l.world.clear()
 			print("  skyway %.1f km, highest %.0f m, legs up to %.0f m" % [l.long / 1000.0, Array(l.high).max(), range(l.high.size()).map(func(i: int) -> float: return l.high[i] - l.land[i]).max()])
+		if opts.has("tunnel") and player.skyway: # begin in front of a tunnel, or so many stretches inside: for pictures
+			var list := player.skyway.links.duplicate()
+			if player.rail: list.append_array(player.rail.links)
+			for l: Skyway.Link in list: print("  %.1f km of road, %.1f km of it in tunnels" % [l.long / 1000.0, l.bored.count(1) * l.step / 1000.0])
+			for l: Skyway.Link in list:
+				var i := l.bored.find(1)
+				if i < 2: continue
+				i += int(opts.tunnel)
+				var up := l.dirs[i - 2].normalized()
+				frame.go_to([float(up.x), float(up.y), float(up.z)])
+				l.world.clear()
+				var way := player.skyway.point(l, i) if l in player.skyway.links else player.rail.point(l, i)
+				var turn := atan2(-way.x, -way.z)
+				player.flight.altitude = l.high[i - 2] + 9.0
+				player.flight.basis = Basis(Vector3.UP, turn)
+				player.flight.vel = player.flight.basis * Vector3(0, 0, -70)
+				l.world.clear()
+				break
 		if star.city > 1:
 			player.lift = SpaceLift.new()
 			add_child(player.lift)
@@ -636,6 +655,30 @@ var _lights := 0.0 # how strong the northern lights are on the night side
 const GAS := [["3f62d8", "c8436a"], ["2aa7b8", "7a3fd0"], ["d8742c", "7a2f9c"], ["48b86a", "2f58c8"], ["c23f8f", "e0a040"], ["6a4fe0", "38c0d0"], ["d04a38", "e0b060"]]
 
 ## Neighbour worlds, coloured gas, and lights in the night: a sky of its own for every world.
+var _twin: DirectionalLight3D
+var twin_light := Vector3.ZERO # what the second sun adds to the light in the shade
+
+## Some worlds have a second sun. It lights everything in its own colour, but casts no shadows of its own.
+func _second_sun(sun: Vector3) -> void:
+	twin_light = Vector3.ZERO
+	if star.twin == Color.BLACK or heavens == null: return
+	if _twin == null:
+		_twin = DirectionalLight3D.new()
+		_twin.shadow_enabled = false
+		_twin.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+		_twin.light_color = star.twin
+		add_child(_twin)
+	var way := frame.dir_to_world(sun_planet.rotated(sun_planet.cross(Vector3(0.31, 0.9, 0.29)).normalized(), deg_to_rad(star.twin_turn)))
+	var wide_awake := sky.exposure / sky.get_effective_exposure() # eyes open wide at night
+	var up := smoothstep(-0.06, 0.12, way.y)
+	var dull: float = player.weather.sun if player and player.weather else 1.0
+	_twin.visible = up > 0.0
+	_twin.light_energy = 1.15 * up * wide_awake * dull * dull
+	if up > 0.0: _twin.global_basis = Basis.looking_at(-way, Vector3.UP if absf(way.y) < 0.99 else Vector3.FORWARD)
+	twin_light = Vector3(star.twin.r, star.twin.g, star.twin.b) * 0.42 * up * wide_awake * dull
+	heavens.second(way, star.twin, wide_awake, cam.global_position)
+
+
 func _fill_sky() -> void:
 	heavens = Heavens.new()
 	add_child(heavens)
@@ -1486,6 +1529,7 @@ func _process(delta: float) -> void:
 		air.tint = star.air.lerp(star.air * 0.35, player.weather.grey)
 	sky.sun_override = sun
 	if player: player.sun_height = sun.y
+	_second_sun(sun)
 	var glow := _dull(sky.get_sky_irradiance())
 	var sea_look := ocean.get_water_material()
 	if sea_look:
@@ -1501,6 +1545,7 @@ func _process(delta: float) -> void:
 	var env := sky._get_environment()
 	var grey := glow.x * 0.25 + glow.y * 0.65 + glow.z * 0.1
 	var fill := (glow * 2.4 + Vector3.ONE * grey * 4.6) * float(opts.get("amb", "1")) * (1.0 + 1.6 * smoothstep(0.35, 0.02, sun.y) * smoothstep(-0.12, 0.02, sun.y)) + Vector3(0.10, 0.115, 0.15) # eyes get used to a low sun
+	fill += twin_light
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_sky_contribution = 0.0
 	env.ambient_light_color = Color(fill.x, fill.y, fill.z).linear_to_srgb()
