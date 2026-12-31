@@ -1065,6 +1065,7 @@ func update(real: float) -> void:
 	builder.material.set_shader_parameter(&"night", smoothstep(0.16, -0.06, sun_up))
 	if downtown: downtown.update(real, smoothstep(0.30, 0.0, sun_up))
 	culture.mat.set_shader_parameter(&"night", smoothstep(0.16, -0.06, sun_up))
+	for m in Culture.golds: m.set_shader_parameter(&"night", smoothstep(0.16, -0.06, sun_up))
 	var b := frame.basis()
 	docked = null
 	player.law.sunken = false

@@ -73,25 +73,125 @@ func _dome(r: float, tall: float, at := Vector3.ZERO, st: SurfaceTool = null, n 
 	return _turn(rings, n, at, st)
 
 
-## The seat of a world's government: steps, a ring of tall windows, a great dome, and four thin towers.
+## The seat of a world's government: steps, a ring of columns before tall windows, four gabled entrances,
+## a great ribbed dome of gold plates with small windows in it, a lantern on top, and four thin towers.
+const RIBS := 16
+static var golds: Array[ShaderMaterial] = [] # the palaces' own materials, which campaign.gd tells when it gets dark
 func palace(r: float, h: float) -> Array:
-	var rings := [[-14.0, r, 0, 0], [h * 0.03, r, 0, 0], [h * 0.03, r * 0.95, 0, 0], [h * 0.06, r * 0.95, 0, 0], [h * 0.06, r * 0.86, 0, 1], [h * 0.07, r * 0.84, 1, 0],
-		[h * 0.24, r * 0.84, 1, 0], [h * 0.245, r * 0.92, 0, 1], [h * 0.27, r * 0.92, 0, 0], [h * 0.28, r * 0.66, 0, 0], [h * 0.29, r * 0.62, 1, 0], [h * 0.40, r * 0.62, 1, 0], [h * 0.405, r * 0.68, 0, 1], [h * 0.42, r * 0.68, 0, 0]]
-	for i in 9:
-		var a := i / 8.0 * PI * 0.5
-		rings.append([h * (0.42 + 0.26 * sin(a)), r * maxf(0.64 * cos(a), 0.10), 0, 0, 1])
-	rings.append_array([[h * 0.69, r * 0.10, 1, 1], [h * 0.76, r * 0.10, 1, 1], [h * 0.77, r * 0.13, 0, 0, 1], [h * 0.82, r * 0.04, 0, 1], [h, 0.15, 0, 0]])
-	var st := _turn(rings, 32)
+	var rings := [[-14.0, r, 0, 0], [h * 0.02, r, 0, 0], [h * 0.02, r * 0.98, 0, 0], [h * 0.04, r * 0.98, 0, 0], [h * 0.04, r * 0.96, 0, 0], [h * 0.06, r * 0.96, 0, 0], [h * 0.06, r * 0.84, 1, 0],
+		[h * 0.235, r * 0.84, 0, 0], [h * 0.235, r * 0.92, 0, 0], [h * 0.25, r * 0.92, 0, 1], [h * 0.255, r * 0.94, 0, 0], [h * 0.27, r * 0.94, 0, 0], [h * 0.28, r * 0.70, 0, 0], [h * 0.29, r * 0.60, 1, 0],
+		[h * 0.395, r * 0.60, 0, 0], [h * 0.395, r * 0.67, 0, 0], [h * 0.405, r * 0.67, 0, 1], [h * 0.41, r * 0.69, 0, 0], [h * 0.42, r * 0.69, 0, 0], [h * 0.42, r * 0.60, 0, 0]]
+	var st := _turn(rings, 48)
+	st = _turn([[h * 0.665, r * 0.13, 0, 0, 1], [h * 0.68, r * 0.13, 0, 0], [h * 0.68, r * 0.075, 1, 1], [h * 0.755, r * 0.075, 0, 0], [h * 0.755, r * 0.135, 0, 0, 1], [h * 0.77, r * 0.135, 0, 0, 1],
+		[h * 0.79, r * 0.115, 0, 0, 1], [h * 0.815, r * 0.07, 0, 0, 1], [h * 0.84, r * 0.02, 0, 0, 1], [h * 0.90, r * 0.012, 0, 0, 1], [h * 0.91, r * 0.032, 0, 0, 1], [h * 0.92, r * 0.012, 0, 0, 1], [h, 0.12, 0, 0]], 16, Vector3.ZERO, st)
 	for i in 4:
 		var p := Vector3(1, 0, 0).rotated(Vector3.UP, PI * (0.25 + 0.5 * i)) * r * 0.9
-		st = _turn([[-10.0, r * 0.10, 0, 0], [h * 0.36, r * 0.08, 0, 0], [h * 0.36, r * 0.13, 0, 1], [h * 0.40, r * 0.13, 1, 0], [h * 0.41, r * 0.14, 0, 0, 1], [h * 0.50, 0.2, 0, 0, 1]], 12, p, st)
+		st = _turn([[-10.0, r * 0.10, 0, 0], [h * 0.35, r * 0.08, 0, 0], [h * 0.355, r * 0.13, 0, 1], [h * 0.365, r * 0.13, 0, 0], [h * 0.365, r * 0.09, 1, 0], [h * 0.40, r * 0.09, 0, 0], [h * 0.40, r * 0.14, 0, 0, 1],
+			[h * 0.41, r * 0.14, 0, 0, 1], [h * 0.43, r * 0.105, 0, 0, 1], [h * 0.46, r * 0.045, 0, 0, 1], [h * 0.50, 0.15, 0, 0, 1]], 16, p, st)
 	var m := st.commit()
+	var s := Builder.Shape.new()
+	var stone := Color(0, 0, 0, 0)
+	var bright := Color(0, 0, 1, 1) # plain polished gold
+	for row: Array in [[40, 0.895, 0.06, 0.235, 0.020], [24, 0.645, 0.28, 0.395, 0.015], [8, 0.115, 0.68, 0.755, 0.011]]: # columns: how many, how far out, from, to, how thick
+		for i: int in row[0]:
+			s.move = Transform3D(Basis(Vector3.UP, TAU * (i + 0.5) / int(row[0])), Vector3.ZERO)
+			var at := Vector2(0, r * float(row[1]))
+			var w: float = r * float(row[4])
+			var tall: float = h * (float(row[3]) - float(row[2]))
+			b.slab(s, b.rect(w * 1.3, w * 1.3, at), h * float(row[2]), h * float(row[2]) + tall * 0.04, stone)
+			b.walls(s, b._moved(b.ngon(10, w), at), h * float(row[2]), h * float(row[3]), stone)
+			b.slab(s, b.rect(w * 1.35, w * 1.35, at), h * float(row[3]) - tall * 0.05, h * float(row[3]), stone, true)
+	for i in 4: # the entrances
+		s.move = Transform3D(Basis(Vector3.UP, PI * 0.5 * i), Vector3.ZERO)
+		var wide := r * 0.24
+		var out := r * 0.985
+		var eaves := h * 0.20
+		for k in 6: b.slab(s, b.rect(wide * 1.05, r * 0.05, Vector2(0, out + r * (0.06 - 0.02 * k))), -4.0, h * 0.06 * (k + 1) / 6.0, stone)
+		for k in 6: b.walls(s, b._moved(b.ngon(10, r * 0.021), Vector2(wide * (k / 2.5 - 1.0) * 0.92, out)), h * 0.06, eaves, stone)
+		b.slab(s, b.rect(wide, r * 0.075, Vector2(0, out - r * 0.045)), eaves, eaves + h * 0.016, stone, true)
+		var y := eaves + h * 0.016
+		var top := y + h * 0.035
+		var z := out + r * 0.03
+		var back := r * 0.84
+		var slope := Vector3(h * 0.035, wide, 0).normalized()
+		s.tri(Vector3(-wide, y, z), Vector3(wide, y, z), Vector3(0, top, z), Vector3(0, 0, 1), stone)
+		s.quad(Vector3(wide, y, z), Vector3(wide, y, back), Vector3(0, top, back), Vector3(0, top, z), slope, Color(0, 0, 1, 0), Vector2.ZERO, Vector2(z - back, wide))
+		s.quad(Vector3(-wide, y, back), Vector3(-wide, y, z), Vector3(0, top, z), Vector3(0, top, back), Vector3(-slope.x, slope.y, 0), Color(0, 0, 1, 0), Vector2.ZERO, Vector2(z - back, wide))
+	s.move = Transform3D.IDENTITY
+	_gold_dome(s, r * 0.64, h * 0.42, h * 0.255, r * 0.11, bright)
+	for i in 8: # small windows low in the dome
+		s.move = Transform3D(Basis(Vector3.UP, TAU * (i * 2 + 0.5) / RIBS), Vector3.ZERO)
+		var foot := h * 0.42 + h * 0.255 * 0.24
+		b.slab(s, b.rect(r * 0.042, r * 0.09, Vector2(0, r * 0.565)), foot, foot + h * 0.035, Color(0.0, 0, 0, 0))
+		b.walls(s, b.rect(r * 0.026, r * 0.004, Vector2(0, r * 0.657)), foot + h * 0.006, foot + h * 0.029, Color(0, 0, 0, 0.5)) # a = 0.5: one lit pane
+		s.move = s.move * Transform3D(Basis.IDENTITY, Vector3(0, foot + h * 0.035, 0))
+		var e := r * 0.05
+		var up := h * 0.014
+		for q: float in [-1.0, 1.0]:
+			var a := Vector3(q * e, 0, r * 0.665)
+			var c := Vector3(q * e, 0, r * 0.47)
+			var n := Vector3(q * up, e, 0).normalized()
+			if q > 0.0: s.quad(a, c, Vector3(0, up, c.z), Vector3(0, up, a.z), n, bright, Vector2.ZERO, Vector2.ONE)
+			else: s.quad(c, a, Vector3(0, up, a.z), Vector3(0, up, c.z), n, bright, Vector2.ZERO, Vector2.ONE)
+		s.tri(Vector3(-e, 0, r * 0.665), Vector3(e, 0, r * 0.665), Vector3(0, up, r * 0.665), Vector3(0, 0, 1), stone)
+	s.move = Transform3D.IDENTITY
 	var gold := mat.duplicate() as ShaderMaterial # always pale stone under gold, so you know it when you see it
 	gold.set_shader_parameter(&"wall", (mat.get_shader_parameter(&"wall") as Color).lerp(Color(0.80, 0.77, 0.70), 0.72))
-	gold.set_shader_parameter(&"roof", Color(0.86, 0.56, 0.16))
-	gold.set_shader_parameter(&"gloss", 0.35)
+	gold.set_shader_parameter(&"roof", Color(0.90, 0.60, 0.22))
+	gold.set_shader_parameter(&"gloss", 0.2)
+	gold.set_shader_parameter(&"regal", 1.0)
+	gold.set_shader_parameter(&"round_win", 0.0)
+	golds.append(gold)
+	if golds.size() > 12: golds.pop_front() # from worlds left behind
 	m.surface_set_material(0, gold)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, s.done(gold).surface_get_arrays(0))
+	m.surface_set_material(1, gold)
 	return [m, r * 0.92, h, 0.7]
+
+
+## A smooth dome in plates, with raised ribs that run together at the top.
+func _gold_dome(s: Builder.Shape, r: float, y0: float, tall: float, top: float, bright: Color) -> void:
+	const UP := 16
+	const ROUND := RIBS * 4
+	var line: Array[Vector2] = [] # how far out and how high
+	var end := acos(pow(top / r, 1.0 / 0.88))
+	for k in UP + 1:
+		var a := end * k / UP
+		line.append(Vector2(r * pow(cos(a), 0.88), y0 + tall * sin(a) / sin(end)))
+	var normal: Array[Vector2] = []
+	var along: Array[float] = [0.0]
+	for k in UP + 1:
+		var d := line[mini(k + 1, UP)] - line[maxi(k - 1, 0)]
+		normal.append(Vector2(d.y, -d.x).normalized())
+		if k > 0: along.append(along[-1] + line[k].distance_to(line[k - 1]))
+	var add := func(p: Array, n: Array, uv: Array, col: Color) -> void: # corners right then up, seen from outside
+		for q: int in [0, 2, 1, 0, 3, 2]:
+			s.v.append(p[q]); s.n.append(n[q]); s.uv.append(uv[q]); s.c.append(col)
+	var turned := func(v: Vector2, a: float) -> Vector3: return Vector3(sin(a) * v.x, v.y, cos(a) * v.x)
+	for k in UP:
+		for i in ROUND:
+			var a := TAU * i / ROUND
+			var c := TAU * (i + 1) / ROUND
+			add.call([turned.call(line[k], a), turned.call(line[k], c), turned.call(line[k + 1], c), turned.call(line[k + 1], a)], [turned.call(normal[k], a), turned.call(normal[k], c), turned.call(normal[k + 1], c), turned.call(normal[k + 1], a)],
+				[Vector2(i * 1.4, along[k]), Vector2((i + 1) * 1.4, along[k]), Vector2((i + 1) * 1.4, along[k + 1]), Vector2(i * 1.4, along[k + 1])], Color(0, 0, 1, 0))
+		for i in RIBS:
+			var a := TAU * i / RIBS
+			var side := Vector3(cos(a), 0, -sin(a))
+			var w0 := r * 0.022 * sqrt(line[k].x / r)
+			var w1 := r * 0.022 * sqrt(line[k + 1].x / r)
+			var out0: Vector3 = turned.call(normal[k], a)
+			var out1: Vector3 = turned.call(normal[k + 1], a)
+			var p0: Vector3 = turned.call(line[k], a)
+			var p1: Vector3 = turned.call(line[k + 1], a)
+			var rise := r * 0.026
+			var uv := [Vector2.ZERO, Vector2(1, 0), Vector2.ONE, Vector2(0, 1)]
+			var l0 := p0 - side * w0 * 0.6 + out0 * rise
+			var r0 := p0 + side * w0 * 0.6 + out0 * rise
+			var l1 := p1 - side * w1 * 0.6 + out1 * rise
+			var r1 := p1 + side * w1 * 0.6 + out1 * rise
+			add.call([l0, r0, r1, l1], [out0, out0, out1, out1], uv, bright)
+			add.call([r0, p0 + side * w0 - out0, p1 + side * w1 - out1, r1], [(side + out0 * 0.5).normalized(), side, side, (side + out1 * 0.5).normalized()], uv, bright)
+			add.call([p0 - side * w0 - out0, l0, l1, p1 - side * w1 - out1], [-side, (out0 * 0.5 - side).normalized(), (out1 * 0.5 - side).normalized(), -side], uv, bright)
 
 
 ## [mesh, radius, height, how much it narrows], the way Town and City want it.
