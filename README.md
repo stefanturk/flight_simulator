@@ -112,7 +112,7 @@ macOS opens Spotlight on Command + Space. If that gets in the way while you fire
 ## For building
 - **Never run more than one copy of the game at once.** It most likely crashed the Mac's graphics driver twice (2026-12-28). `tools/try.sh` and `tools/shot.sh` refuse to start a second copy.
 - A robot that plays a new career and writes down everything a player would read: `tools/play.sh 60` (it has a save of its own; `more=1` goes on where it stopped)
-- Tests without graphics: `tools/battles.sh`, and `TEST=test_campaign`, `test_heist`, `test_galaxy`, `test_flight`, `test_capital`, `test_wing`, `test_halo`, `test_hollow`, `test_leviathan`, `test_gates`, `test_routes`, `test_missions`, `test_orbit`, `test_warden`, `test_storm`, `test_extras` or `test_net` before it; `TEST=all` runs every one
+- Tests without graphics: `tools/battles.sh`, and `TEST=test_campaign`, `test_heist`, `test_galaxy`, `test_flight`, `test_capital`, `test_wing`, `test_hollow`, `test_leviathan`, `test_gates`, `test_routes`, `test_missions`, `test_orbit`, `test_warden`, `test_storm`, `test_extras` or `test_net` before it; `TEST=all` runs every one
 - Build the app: `godot --headless --path . --export-release Mac`
 - Checks in the real game: `godot --path . -- shot=x keys=1 at=sea alt=3000`, `crash=1`, `lap=8`, `switch=1`, `title=saved menu=1`, `trial=12`; `friend=1` adds a pretend friend
 - The game plays itself: `godot --path . -- star=5 at=coast alt=700 fly=play battle=75 watch=war kit=1` (start it with `run_one` from `tools/one_copy.sh`). It fights at five times the speed and prints whatever should never happen.

@@ -72,6 +72,7 @@ void fragment() {
 	float edge = 1.0 - max(dot(w, v), 0.0);
 	vec3 c = col * lit;
 	if (gas > -0.5) c = mix(c, rim * 1.1 * smoothstep(-0.12, 0.35, d), pow(edge, 3.0) * 0.75);
+	c += mix(col, rim, 0.35) * 0.055; // the dark side is never quite black, or it looks like a hole in its own rings
 	c *= vec3(1.0, 0.97, 0.92) * sunlight / PI;
 	if (cities > 0.0) c += vec3(1.0, 0.66, 0.30) * smoothstep(0.56, 0.74, noise(s * 46.0)) * smoothstep(0.45, 0.6, fbm(s * 4.0)) * smoothstep(0.05, -0.12, d) * cities * 0.5;
 	ALBEDO = c;

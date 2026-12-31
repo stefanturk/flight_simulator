@@ -222,6 +222,6 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 ## Sky, colour and burnt ground (Dec 29 and 30)
 - Every world has its own neighbours, moons and rings in the sky (`src/sky/heavens.gd`), northern lights, falling stars and a colour mood (`film.gd` `MOODS`). Contact shadows come from `film.gd` `corners()`. Explosions leave scorch marks (`src/war/scorch.gd`).
 - The great ring that stood in the ground is gone.
-- First pictures showed glaring planets at night, ripples in the clouds in front of them, rings cut off by a hard shadow, and smoke made of dots. All four are changed; new pictures still have to confirm it.
+- First pictures showed glaring planets at night, ripples in the clouds in front of them, rings cut off by a hard shadow, and smoke made of dots. Pictures confirm the night light and the clouds. The dots came from `src/ship/puff.gdshader` (now shreds instead of specks over the sky), and rings look cut off where the planet's dark side hides them (now it glows faintly); new pictures still have to confirm those two.
 - Measured at 1920x1080 over open country: 18.4 ms a frame with everything, 17.4 without contact shadows, 17.6 without shadows and planets. Low over a big city: 26.0 ms with contact shadows, 24.1 without.
 - `tools/away.sh` takes test pictures and `tools/refill.sh` refills the graphics store, only while nobody uses the Mac.
