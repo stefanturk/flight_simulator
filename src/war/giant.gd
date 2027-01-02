@@ -307,6 +307,10 @@ func step(dt: float) -> void:
 	locate()
 	_mount()
 	if dead:
+		for i in units.size(): # going back in time does not put it together again
+			if up(i):
+				units[i].alive = false
+				units[i].visible = false
 		_fall_apart(dt)
 		return
 	_brood = _brood.filter(func(v: Variant) -> bool: return is_instance_valid(v) and v in war.units)

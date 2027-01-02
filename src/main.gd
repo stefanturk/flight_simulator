@@ -218,6 +218,9 @@ func _find_place(kind: String) -> void:
 		c.site_won.connect(_site_won.bind(c))
 		c.great = star.boss
 		c.visited = opts.has("flagship") or Galaxy.keep and Powers.flagship == star.number or Story.due("ship", star.number)
+		c.big_kind = "sun"
+		if opts.has("flagship"): c.visitors = [opts.flagship] if Giant.ALL.has(opts.flagship) else ["ironclad"]
+		elif Galaxy.keep and Powers.flagship == star.number and not Story.due("ship", star.number): c.visitors = Powers.flag_kinds.duplicate()
 		c.serpent = star.serpent
 		c.warden = star.warden
 		c.cities = star.city
@@ -1193,9 +1196,8 @@ func _site_won(s: Campaign.Site, friendly: bool, c: Campaign) -> void:
 	if s.visiting:
 		(Galaxy.taken[Galaxy.here] as Dictionary).erase(s.title) # another may come here one day
 		if Galaxy.taken[Galaxy.here].is_empty(): Galaxy.taken.erase(Galaxy.here)
-		Powers.flagship = -1
-		Powers.flag_until = Powers.day + 3
-		player.earn(Powers.FLAG_PAY, "Dreadnought sunk")
+		if Galaxy.here == Powers.flagship: Powers.sunk(s.model)
+		player.earn(Powers.FLAG_PAY, "%s sunk" % Giant.ALL[s.model].name)
 	if c.sites.all(func(x: Campaign.Site) -> bool: return x.visiting or x.remote or x.state in ["won", "friend"]) and Galaxy.won_world(friendly):
 		if friendly and joins == "": joins = Galaxy.new_pilot()
 		player.earn(250, "%s is yours" % star.title if not friendly else "%s is your friend" % star.title)

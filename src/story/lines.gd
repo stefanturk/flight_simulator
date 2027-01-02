@@ -98,7 +98,7 @@ static func close(id: String) -> Array:
 			["noor", "The next piece is on Quithesk. All ocean. Beside the core. I will meet you there."]]
 		"seal": return [
 			["noor", "A new light on the star map, right in the middle. It has not been there since before we had stars to count."],
-			["oren", "I sent people to die for a machine that I did not understand. I cannot ask you to forgive that. I can only tell you that their great ship is weakest from behind."],
+			["oren", "I sent people to die for a machine that I did not understand. I cannot ask you to forgive that. I can only tell you that their great ship is hollow. Five generators hold its gates shut. Inside is a well, and the well is its heart."],
 			["tam", "Get everything you can buy, {name}. Then go."]]
 		"sleeper": return [
 			["noor", "It is quiet. Not asleep. Quiet."],

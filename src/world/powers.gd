@@ -8,6 +8,7 @@ const ALL := [
 	{"name": "The Free Sails", "short": "Sails", "color": "c77dff", "paint": "57506b"}]
 const WARS := 3 # how many go on at once
 const DAYS := {"front": 5, "sneak": 3} # how long each lasts without you
+const WORK := 2.0 # from here on they hire you to bomb for them
 const TRUST := 3.0 # from here on their other worlds are friendly, and at minus this much hostile
 
 static var owners := {} # star -> power, only where it changed hands
@@ -19,6 +20,9 @@ static var day := 0
 static var deals := {} # star -> {kind, until}: a reason to go there
 static var flagship := -1 # the world a dreadnought is bombarding
 static var flag_until := 0
+static var flag_kinds: Array = [] # which great ships they are, see war/giant.gd
+static var pressed := {} # star -> [power, how many of its cities you bombed for them]
+static var ruins := {} # star -> {title: {houses, until}}: cities you bombed, until they are built up again
 static var news: Array = [] # to be read out over the radio
 static var _first := {}
 
@@ -34,10 +38,13 @@ static func clear() -> void:
 	deals = {}
 	flagship = -1
 	flag_until = 0
+	flag_kinds = []
+	pressed = {}
+	ruins = {}
 
 
 static func save() -> Dictionary:
-	return {"owners": owners, "regard": regard, "wars": wars, "aces": aces, "wins": wins, "day": day, "deals": deals, "flagship": flagship, "flag_until": flag_until}
+	return {"owners": owners, "regard": regard, "wars": wars, "aces": aces, "wins": wins, "day": day, "deals": deals, "flagship": flagship, "flag_until": flag_until, "flag_kinds": flag_kinds, "pressed": pressed, "ruins": ruins}
 
 
 static func load_from(d: Dictionary) -> void:
@@ -50,6 +57,10 @@ static func load_from(d: Dictionary) -> void:
 	day = int(d.get("day", 0))
 	flagship = int(d.get("flagship", -1))
 	flag_until = int(d.get("flag_until", 0))
+	flag_kinds = (d.get("flag_kinds", []) as Array).filter(func(x: Variant) -> bool: return Giant.ALL.has(x))
+	if flagship >= 0 and flag_kinds.is_empty(): flag_kinds = ["ironclad"]
+	for k in d.get("pressed", {}): pressed[int(k)] = [int(d.pressed[k][0]), int(d.pressed[k][1])]
+	for k in d.get("ruins", {}): ruins[int(k)] = d.ruins[k]
 	for k in d.get("deals", {}): deals[int(k)] = {"kind": String(d.deals[k].kind), "until": int(d.deals[k].until)}
 	for w: Dictionary in d.get("wars", []): wars.append({"star": int(w.star), "by": int(w.by), "kind": String(w.kind), "left": int(w.left)})
 
@@ -151,13 +162,68 @@ static func _tempt(rng: RandomNumberGenerator) -> void:
 		if day > 1: news.append("%s at  %s,  %s" % [DEALS[kind], Galaxy.stars[s].title, _away(s)])
 	if flagship >= 0 and day >= flag_until and flagship != Galaxy.here:
 		flagship = -1
+		flag_kinds = []
 		flag_until = day + 2
 	if flagship < 0 and day >= maxi(flag_until, 3):
 		var big := near.filter(func(s: int) -> bool: return Galaxy.stars[s].radius > 20000.0 and not Galaxy.stars[s].boss and not Galaxy.stars[s].serpent and not Galaxy.stars[s].warden)
 		if not big.is_empty():
 			flagship = big[rng.randi() % big.size()]
 			flag_until = day + 6
-			news.append("A dreadnought is over  %s,  %s.   %d credits for whoever sinks it" % [Galaxy.stars[flagship].title, _away(flagship), FLAG_PAY])
+			var hard := Routes.ring(flagship)
+			flag_kinds = [Giant.pick(day * 31 + flagship, hard)]
+			if hard >= 3 and rng.randf() < 0.3: # rarely, and only far from home, they come together
+				for i in rng.randi_range(1, 2): flag_kinds.append(Giant.pick(day * 31 + flagship + 7 * (i + 1), hard))
+			news.append("%s over  %s,  %s.   %d credits for whoever sinks %s" % [flag_says() + (" is" if flag_kinds.size() == 1 else " are"), Galaxy.stars[flagship].title, _away(flagship), FLAG_PAY, "it" if flag_kinds.size() == 1 else "each of them"])
+
+
+## "A Stormwing", or "3 great ships".
+static func flag_says() -> String:
+	if flag_kinds.size() > 1: return "%d great ships" % flag_kinds.size()
+	var n := String(Giant.ALL[flag_kinds[0] if not flag_kinds.is_empty() else "ironclad"].name)
+	return ("An " if n[0] in "AEIOU" else "A ") + n
+
+
+## One of them is sunk. The world is free again once all of them are.
+static func sunk(kind: String) -> void:
+	if kind in flag_kinds: flag_kinds.erase(kind)
+	else: flag_kinds.pop_back()
+	if not flag_kinds.is_empty(): return
+	flagship = -1
+	flag_until = day + 3
+
+
+# ------------------------------------------------------------------ how they like you
+
+static func like(p: int, much: float) -> void:
+	if p >= 0: regard[p] = clampf(float(regard[p]) + much, -6.0, 6.0)
+
+
+## Whoever trusts you pays better.
+static func fee(p: int) -> float:
+	return 1.0 + 0.1 * maxf(float(regard[p]), 0.0) if p >= 0 else 1.0
+
+
+## You bombed a city of this world for somebody. After the second one the world is theirs.
+static func press(star: int, by: int, title_: String, houses: Array) -> bool:
+	(ruins.get_or_add(star, {}) as Dictionary)[title_] = {"houses": houses, "until": day + 8}
+	var n := 1 + (int(pressed[star][1]) if pressed.has(star) and int(pressed[star][0]) == by else 0)
+	pressed[star] = [by, n]
+	if n < PRESS: return false
+	pressed.erase(star)
+	owners[star] = by
+	return true
+
+
+const PRESS := 2
+
+
+## Which houses of this town still lie in ruins.
+static func ruined(star: int, title_: String) -> Array:
+	var x: Dictionary = (ruins.get(star, {}) as Dictionary).get(title_, {})
+	if x.is_empty(): return []
+	if int(x.until) > day: return x.houses
+	(ruins[star] as Dictionary).erase(title_)
+	return []
 
 
 static func _away(s: int) -> String:
@@ -181,7 +247,7 @@ static func pays(much: int) -> String:
 
 static func deal_at(star: int) -> String:
 	var t := ""
-	if star == flagship: t = "A dreadnought is here:  %d credits for sinking it" % FLAG_PAY
+	if star == flagship: t = "%s here:  %d credits for sinking %s" % [flag_says() + (" is" if flag_kinds.size() < 2 else " are"), FLAG_PAY, "it" if flag_kinds.size() < 2 else "each"]
 	if deals.has(star): t += ("        " if t else "") + "%s for %d more jumps" % [DEALS[deals[star].kind], maxi(int(deals[star].until) - day, 1)]
 	return t
 
@@ -193,7 +259,7 @@ static func tips() -> Array:
 		if w.star == Galaxy.here: continue
 		out.append("There is fighting at  %s,  %s.   Press M twice for the stars" % [Galaxy.stars[w.star].title, _away(w.star)])
 	for s: int in deals: if s != Galaxy.here: out.append("%s at  %s,  %s" % [DEALS[deals[s].kind], Galaxy.stars[s].title, _away(s)])
-	if flagship >= 0 and flagship != Galaxy.here: out.append("The dreadnought over  %s  is still there,  %s" % [Galaxy.stars[flagship].title, _away(flagship)])
+	if flagship >= 0 and flagship != Galaxy.here: out.append("%s still over  %s,  %s" % [flag_says() + (" is" if flag_kinds.size() < 2 else " are"), Galaxy.stars[flagship].title, _away(flagship)])
 	return out
 
 
@@ -218,4 +284,4 @@ static func finish(w: Dictionary, attackers_won: bool) -> void:
 
 static func standing(p: int) -> String:
 	var r := float(regard[p])
-	return "hunts you" if r <= -TRUST else ("wary of you" if r < 0.0 else ("trusts you" if r >= TRUST else ("likes you" if r > 0.0 else "does not know you")))
+	return "hunts you" if r <= -TRUST else ("wary of you" if r < 0.0 else ("trusts you" if r >= TRUST else ("counts on you" if r >= WORK else ("likes you" if r > 0.0 else "does not know you"))))

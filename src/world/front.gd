@@ -36,6 +36,15 @@ var _show := 0.0
 var _burn := 9.0
 var _left := 0.0
 var _day := DAY
+var giant: Giant # now and then one side brings a great ship
+var giant_side := -1
+var giant_kind := ""
+var _giant_gone := false # it was sunk before you flew away
+var _pound := 0.0
+var _giant_paid := false
+var ledger: Array = [] # after a battle: how each power liked you before
+var ledger_for := 0.0
+static var bring := "" # for tests: this great ship always comes
 
 
 func setup(c: Campaign) -> void:
@@ -153,6 +162,13 @@ func begin(w: Dictionary) -> void:
 	_troops = [[], []]
 	_asleep = true
 	_busy = false
+	giant_side = -1
+	_giant_gone = false
+	_giant_paid = false
+	if bring != "" or Galaxy.keep and Routes.grade() >= 2 and randf() < 0.3:
+		giant_side = ATTACK if w.kind == "sneak" else randi() % 2
+		var fit := ["brood", "wing", "lance", "twin"] + (["strider"] if not wet and not town else [])
+		giant_kind = bring if bring != "" else String(fit[randi() % fit.size()])
 	if w.kind == "sneak": campaign.say("%s has launched a sneak attack on  %s" % [called(ATTACK), town.title if town else Galaxy.now().title], 9.0)
 	else: campaign.say("%s and %s are at war here.  Follow the crossed swords" % [called(HOLD), called(ATTACK)], 9.0)
 	player.war.fx.heard.append(["airraid", player.war.me() + Vector3(0, 0, -400), 0.7])
@@ -227,6 +243,7 @@ func shot_at(u: Unit) -> bool:
 func _join(s: int, turned := false) -> void:
 	_sides.append([player.war.clock, side, Powers.regard.duplicate()])
 	side = s
+	ledger_for = 0.0
 	campaign.say("You changed sides.  %s has hired you now" % called(s) if turned else "%s has hired you.  Break  %s" % [called(s), called(1 - s)], 6.0)
 	player.sound.chime(4)
 
@@ -269,6 +286,10 @@ func _step_ace(dt: float) -> void:
 func _end(winner: int) -> void:
 	over = true
 	won = winner
+	if giant:
+		giant.leaving = player.war.clock
+		giant.quiet = true
+	var liked := Powers.regard.duplicate()
 	_left = 45.0
 	var w := war
 	var a := power(side) if side >= 0 else -1
@@ -278,11 +299,11 @@ func _end(winner: int) -> void:
 	if side < 0: campaign.say("%s won, without you" % who, 8.0)
 	elif winner == side:
 		if a >= 0:
-			Powers.regard[a] = minf(float(Powers.regard[a]) + 1.0, 6.0)
+			Powers.like(a, 1.0)
 			Powers.wins[a] = int(Powers.wins[a]) + 1
-		if b >= 0: Powers.regard[b] = maxf(float(Powers.regard[b]) - 1.0, -6.0)
+		Powers.like(b, -1.0)
 		var first := a < 0 or int(Powers.wins[a]) % 2 == 1
-		player.earn(((130 if w.kind == "sneak" else 160) + (60 if first else 0)) * Powers.double(), "Battle won")
+		player.earn(roundi(((130 if w.kind == "sneak" else 160) + (60 if first else 0)) * Powers.fee(a)) * Powers.double(), "Battle won")
 		var gift := ""
 		if not first:
 			var joins := Galaxy.new_pilot()
@@ -291,7 +312,12 @@ func _end(winner: int) -> void:
 		player.sound.chime(6)
 	else:
 		player.earn(30, "Paid for trying")
-		campaign.say("%s won.  You will get another chance" % who, 8.0)
+		Powers.like(a, 0.5) # they saw you fight for them
+		Powers.like(b, -0.5)
+		campaign.say("%s won.  But %s saw that you fought for them" % [who, called(side)], 8.0)
+	if side >= 0:
+		ledger = liked
+		ledger_for = 16.0
 	for s in 2:
 		for u: Unit in _troops[s].filter(func(x: Variant) -> bool: return is_instance_valid(x)):
 			u.leaving = true
@@ -304,6 +330,7 @@ func _clear_troops() -> void:
 		for u: Variant in _troops[s]: if is_instance_valid(u) and u in player.war.units: player.war.drop(u)
 		_troops[s] = []
 	ace = null
+	_drop_giant()
 
 
 func update(dt: float) -> void:
@@ -314,6 +341,8 @@ func update(dt: float) -> void:
 		return
 	ready_in -= dt
 	_day -= dt
+	ledger_for = maxf(ledger_for - dt, 0.0)
+	if giant and dt > 0.0: giant.step(dt)
 	if _day <= 0.0 and over and not _busy:
 		_day = DAY
 		Powers.tick(true)
@@ -342,6 +371,7 @@ func update(dt: float) -> void:
 				_wait_air[s] = 0.0
 				_wait_low[s] = 0.0
 				_reinforce(s, 0.0, true)
+			if giant_side >= 0 and not _giant_gone: _bring_giant()
 		return
 	if far > 14000.0:
 		_clear_troops()
@@ -349,9 +379,57 @@ func update(dt: float) -> void:
 		return
 	for s in 2: _reinforce(s, dt)
 	_step_ace(dt)
+	_step_giant(dt)
 	_scenery(dt)
 	if strength(HOLD) <= 0.0: _end(ATTACK)
 	elif strength(ATTACK) <= 0.0: _end(HOLD)
+
+
+func _bring_giant() -> void:
+	var s := Campaign.Site.new()
+	s.kind = "capital"
+	s.model = giant_kind
+	s.title = "%s of %s" % [Giant.ALL[giant_kind].name, called(giant_side)]
+	s.dir = Unit.spot(player.frame, dir, 500.0, 1100.0 * (1.0 if giant_side == HOLD else -1.0), 0.0)
+	PlanetFrame._normalize(s.dir)
+	s.height = height + (900.0 if Giant.flies(giant_kind) else 0.0)
+	giant = Giant.new()
+	giant.kind = giant_kind
+	giant.team = (Unit.Team.HOLD + giant_side) as Unit.Team
+	giant.quiet = true
+	add_child(giant)
+	giant.setup(campaign, s)
+	player.war.bigs.append(giant)
+	campaign.say("%s has brought a great ship:  %s.   Without it they have almost lost" % [called(giant_side), s.title], 9.0)
+
+
+func _drop_giant() -> void:
+	if giant == null: return
+	player.war.bigs.erase(giant)
+	for u: Variant in giant.units + giant._brood: if is_instance_valid(u) and u in player.war.units: player.war.drop(u)
+	giant.queue_free()
+	giant = null
+
+
+func _step_giant(dt: float) -> void:
+	if giant == null: return
+	var was := giant.quiet
+	giant.quiet = side < 0 or side == giant_side
+	if was and not giant.quiet: campaign.say("%s.   %s" % [giant.site.title, giant.intro()], 9.0)
+	var counted := _log.any(func(x: Array) -> bool: return x.size() > 3)
+	_giant_gone = giant.dead
+	if giant.dead and not counted:
+		_log.append([player.war.clock, giant_side, 45.0, "giant"])
+		campaign.say("%s is going down!   %s has lost its heart" % [giant.site.title, called(giant_side)], 8.0)
+		if side == 1 - giant_side and not _giant_paid: player.earn(Powers.FLAG_PAY, "%s sunk" % giant.spec.name)
+		_giant_paid = true
+	if giant.dead or side < 0: return
+	_pound -= dt
+	if _pound > 0.0: return
+	_pound = 6.0 # it wears the other side down for as long as it flies
+	_log.append([player.war.clock, 1 - giant_side, 1.5])
+	var p := centre() + Vector3(randf_range(-500, 500), 10.0, randf_range(-500, 500))
+	if p.distance_to(player.war.me()) > 300.0: player.war.fx.boom("ground", p, 3.0)
 
 
 ## Shell bursts and smoke, so you see the front from far away.

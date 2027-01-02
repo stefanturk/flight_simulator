@@ -280,6 +280,7 @@ func _battle(s: Vector2, k: float) -> void:
 			else: _edge(np, s, k, gold, 15.0, 0.30)
 			_text(Vector2(0, s.y * 0.19), "Gate %d of %d      %.1f" % [player.gates.passed + 1, Gates.COUNT, player.gates.left], int(24 * k), 0.9, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 		_front(s, k)
+		_ledger(s, k)
 		var raid := cam.raid()
 		if raid and player.shop.site == null and not (player.front and player.front.fighting()):
 			var left := cam._left(raid.raiders)
@@ -311,6 +312,22 @@ func _battle(s: Vector2, k: float) -> void:
 
 
 ## The war here: how strong each side still is, and how to join.
+## After a battle: what each of the three powers thinks of you now.
+func _ledger(s: Vector2, k: float) -> void:
+	var f := player.front
+	if f == null or f.ledger_for <= 0.0: return
+	var a := clampf(f.ledger_for, 0.0, 1.0)
+	var x := s.x * 0.5 - 250 * k
+	draw_rect(Rect2(x - 20 * k, 250 * k, 540 * k, 128 * k), Color(0.01, 0.016, 0.035, 0.5 * a))
+	_text(Vector2(x, 276 * k), "What they think of you now", int(17 * k), 0.75 * a)
+	for i in 3:
+		var y := (306 + i * 27) * k
+		var change := float(Powers.regard[i]) - float(f.ledger[i])
+		_text(Vector2(x, y), Powers.title(i), int(19 * k), a, HORIZONTAL_ALIGNMENT_LEFT, -1, Powers.color(i))
+		_text(Vector2(x + 190 * k, y), Powers.standing(i), int(19 * k), a)
+		if absf(change) > 0.01: _text(Vector2(x + 380 * k, y), "%s%.1f" % ["+" if change > 0.0 else "-", absf(change)], int(19 * k), a, HORIZONTAL_ALIGNMENT_RIGHT, 120 * k, PAL if change > 0.0 else FOE)
+
+
 func _front(s: Vector2, k: float) -> void:
 	var f := player.front
 	if f == null or f.over or f.waiting(): return
@@ -533,7 +550,7 @@ func _map(s: Vector2, k: float) -> void:
 		elif caller: tag.call(Missions.called(Missions.at(st.number)[0].who) + " needs a pilot", Color(0.45, 1.0, 0.8))
 		if not Powers.war_at(st.number).is_empty(): _swords(c + Vector2(r + 20 * k, -r), k * 1.4, Color(1.0, 0.36, 0.26))
 		if Powers.deals.has(st.number) and open: tag.call("double pay" if Powers.deals[st.number].kind == "double" else "half price", Color(0.45, 1.0, 0.6))
-		if st.number == Powers.flagship: tag.call("dreadnought", Color(1.0, 0.45, 0.3))
+		if st.number == Powers.flagship: tag.call(String(Giant.ALL[Powers.flag_kinds[0]].name) if Powers.flag_kinds.size() == 1 else "%d great ships" % Powers.flag_kinds.size(), Color(1.0, 0.45, 0.3))
 	# what is known about the one you picked
 	var p := Galaxy.stars[map_pick]
 	var open := Routes.is_open(map_pick)

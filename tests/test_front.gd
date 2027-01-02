@@ -35,6 +35,21 @@ func _wars() -> void:
 	ok(sneaky or Powers._open(3).is_empty(), "friends get sneak attacks")
 	Galaxy.done = {}
 	Powers.clear()
+	# fighting for somebody counts, even when you lose
+	Powers.like(0, 1.5)
+	ok(Powers.standing(0) == "likes you" and absf(Powers.fee(0) - 1.15) < 0.01, "they like you, and pay better")
+	Powers.flagship = 7
+	Powers.flag_kinds = ["wing", "sun"]
+	Powers.load_from(JSON.parse_string(JSON.stringify(Powers.save())))
+	ok(Powers.flag_says() == "2 great ships" and Powers.flag_kinds == ["wing", "sun"], "a fleet is kept in the save")
+	Powers.sunk("wing")
+	ok(Powers.flagship == 7 and Powers.flag_says() == "A Black Sun", "one sunk, one to go")
+	Powers.sunk("brood")
+	ok(Powers.flagship == -1, "and then the world is free")
+	ok(not Powers.press(9, 1, "Here", [3, 4]) and Powers.ruined(9, "Here") == [3, 4] and Powers.press(9, 1, "There", [1]) and Powers.owner(9) == 1, "two cities bombed, and the world changes hands")
+	Powers.day += 9
+	ok(Powers.ruined(9, "Here").is_empty(), "after a while the city is built up again")
+	Powers.clear()
 	Galaxy.here = 5
 	for kind: String in ["front", "sneak"]:
 		for level: float in [60.0, -80.0]:
