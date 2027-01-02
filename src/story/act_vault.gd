@@ -17,6 +17,7 @@ func begin() -> void:
 	if tower: towns = campaign.closest(tower, towns, 2)
 	if towns.size() > 0: sunny = towns[0]
 	if towns.size() > 1: brakk = towns[1]
+	for s in campaign.sites: if s.kind == "base" and s.form == "cloud": brakk = s # the General sits above the clouds
 
 
 func busy() -> bool: return player.jobs.job == job and not job.is_empty()

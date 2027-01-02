@@ -71,6 +71,7 @@ var stunts := Stunts.new()
 var surprises: Surprises
 var rival: Rival
 var thieves: Thieves
+var hunters: Hunters
 var smugglers: Smugglers
 var orbit: Orbit
 var trinkets: Trinkets
@@ -290,6 +291,7 @@ func step(delta: float) -> void:
 	if surprises and not parked: surprises.update(delta, self)
 	if rival and not parked: rival.update(delta)
 	if thieves and not parked: thieves.update(delta)
+	if hunters and not parked: hunters.update(delta)
 	if smugglers: smugglers.update(delta)
 	if orbit: orbit.update(delta if not parked or orbit.trading else 0.0)
 	if trinkets and not parked: trinkets.update(delta)

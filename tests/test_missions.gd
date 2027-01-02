@@ -88,7 +88,7 @@ func _finish() -> void:
 				_go_mark()
 				p.flight.mode = Flight.Mode.WATER
 				p.flight.altitude = m.marks()[0][0].y
-			"pick", "drop":
+			"pick", "drop", "visit", "choose":
 				if not k.is_empty(): _go_mark()
 				if m.step.left() == 0: _down()
 			_: if not k.is_empty(): _go_mark()
@@ -284,8 +284,9 @@ func _initialize() -> void:
 				if act.step.what.do == "dive":
 					p.flight.mode = Flight.Mode.WATER
 					p.flight.altitude = k[0][0].y
+				if act.step.what.do == "visit": _down()
 			else: _at(Vector3.ZERO, 900.0)
-		ok(Story.number() == n + 1 and asked == 3, "%s: %d steps, and it is over" % [Story.ACTS[n].name, asked])
+		ok(Story.number() == n + 1 and asked == 4, "%s: %d steps, and it is over" % [Story.ACTS[n].name, asked])
 	Story.forced = ""
 	# ---- guns first, then what they protect
 	await _start("depot")

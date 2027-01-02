@@ -25,6 +25,8 @@ var _aim: Unit # what the guns protect, or the transport
 var _rounds := 0 # waves already beaten. They stay beaten when you start over
 var _rest := 0.0
 var _far_for := 0.0
+var _goals: Array = [] # two towns, when you choose who gets it
+var _stood := -1 # how many houses had fallen when you came
 
 
 func _top() -> float: # where the sky turns black
@@ -44,10 +46,15 @@ func _nearest() -> Campaign.Site:
 func begin() -> void:
 	town = _nearest()
 	match String(what.do):
+		"visit": town = _special(String(what.form))
+		"choose":
+			_goals = campaign.closest(town, _towns(), 2) if _towns().size() > 2 else _towns()
+			if _goals.size() < 2: _goals = [town, town]
 		"pick": await _find(1, 4200.0, 7500.0, true)
 		"scan": await _find(int(what.n), 3500.0, 8000.0, true)
 		"dive": await _find(1, 3500.0, 9000.0, false)
 		"strike": await _find(1, 4500.0, 9000.0, true)
+		"bombard": town = _whole()
 	if what.do == "strike": return
 	for i in spots.size():
 		var n := _prop(String(what.get("look", {"pick": "pod", "dive": "door"}.get(what.do, "stone"))))
@@ -56,6 +63,14 @@ func begin() -> void:
 		var l := beacon(520.0, {"pick": Color(0.3, 1.0, 0.6), "dive": Color(0.3, 0.8, 1.0)}.get(what.do, Color(1.0, 0.72, 0.2)), 2.0)
 		lights.append(l)
 		got.append(false)
+
+
+## The nearest city of this kind: above the clouds or under the sea.
+func _special(form: String) -> Campaign.Site:
+	var best: Campaign.Site = null
+	for s: Campaign.Site in campaign.sites:
+		if s.kind == "base" and s.form == form and (best == null or campaign.place(s).length() < campaign.place(best).length()): best = s
+	return best if best else town
 
 
 func _find(many: int, near: float, far: float, dry: bool) -> void:
@@ -168,7 +183,7 @@ func crashed() -> void: # it all waits for you where it was
 	ship = null
 	_aim = null
 	_far_for = 0.0
-	if what.do in ["down", "guard", "waves", "strike", "chase"]: stage = 0
+	if what.do in ["down", "guard", "waves", "strike", "chase", "bombard"]: stage = 0
 
 
 func leave() -> void:
@@ -192,6 +207,9 @@ func marks() -> Array:
 	match String(what.do):
 		"douse": return [[campaign.place(town) + Vector3(0, 120, 0), "%s is burning" % town.title]]
 		"drop": return [[campaign.place(town) + Vector3(0, 70, 0), town.title]]
+		"visit": return [[campaign.place(town) + Vector3(0, 20.0 if town.form == "sunken" else 70.0, 0), town.title]]
+		"bombard": return [[campaign.place(town) + Vector3(0, 120, 0), town.title]]
+		"choose": return range(2).map(func(i: int) -> Array: return [campaign.place(_goals[i]) + Vector3(0, 70, 0), "For %s" % _power(i)])
 		"pick", "scan", "dive":
 			var i := _closest()
 			return [[world(spots[i]) + Vector3(0, 0 if what.do == "dive" else 30, 0), String(what.name)]] if i >= 0 else []
@@ -208,6 +226,11 @@ func line() -> String:
 		"douse": return "Skim the sea to fill up,  then Option over the fire" if player.fires.tank < 0.35 else "Tank full.   Option over the fire"
 		"pick": return "Enemies!   Shoot them down first" if left() > 0 else "Land or hover beside the beacon"
 		"drop": return "Take %s to the town of %s, and land.   Follow the arrow" % [what.who, town.title]
+		"visit":
+			if town.form == "sunken": return "Take %s down to  %s,  under the sea.   Dive, and stop over the great dome" % [what.who, town.title]
+			return "Take %s up to  %s,  %s" % [what.who, town.title, "above the clouds.   Land on it" if town.form == "cloud" else "and land"]
+		"bombard": return "Bomb  %s.   %d more big buildings" % [town.title, maxi(int(what.n) - _fallen(), 0)] if stage > 0 else _held("Fly to  %s" % town.title)
+		"choose": return "You decide who gets %s.   Land at  %s  for %s,  or at  %s  for %s" % [what.who, _goals[0].title, _power(0), _goals[1].title, _power(1)]
 		"scan": return ("Fly close to it" if got.size() == 1 else "Fly close to each      %d of %d read" % [got.count(true), got.size()]).replace("      ", ".   ") if near_for <= 0.0 else "Reading  %d%%" % int(near_for / 2.5 * 100.0)
 		"dive": return "Dive to it, and stay close" if near_for <= 0.0 else "Listening  %d%%" % int(near_for / 4.0 * 100.0)
 		"down": return "%d left" % left() if stage == 1 else _held("They are close")
@@ -229,6 +252,58 @@ func line() -> String:
 	return ""
 
 
+func _power(i: int) -> String:
+	return String(Powers.ALL[int(what.to[i])].name).replace("The ", "the ")
+
+
+## The colours of whoever you fight here.
+func _coat() -> Array:
+	return [Color(String(Powers.ALL[int(what.power)].paint)), Powers.color(int(what.power))] if what.has("power") else [Campaign.RAIDER, Campaign.RAIDER_GLOW]
+
+
+func _at_town(s: Campaign.Site) -> bool:
+	var f := player.flight
+	var to := campaign.place(s) - war.me()
+	if s.form == "sunken": return campaign.docked == s or f.mode == Flight.Mode.WATER and not f.faster and Vector2(to.x, to.z).length() < 105.0 and absf(to.y) < 160.0 and f.vel.length() < 16.0
+	return f.mode == Flight.Mode.LANDED and f.vel.length() < 14.0 and to.length() < s.pad * 1.3
+
+
+## Big buildings that have come down since you came.
+func _fallen() -> int:
+	return maxi(_down_now().size() - _stood, 0) if _stood >= 0 else 0
+
+
+## The nearest city that you have not bombed yet.
+func _whole() -> Campaign.Site:
+	var best: Campaign.Site = null
+	for s: Campaign.Site in _towns():
+		if Powers.ruined(Galaxy.here, s.title).is_empty() and (best == null or campaign.place(s).length() < campaign.place(best).length()): best = s
+	return best if best else _nearest()
+
+
+func _down_now() -> Array:
+	return range(town.solids.size()).filter(func(i: int) -> bool: return float(town.solids[i][5]) >= 0.0)
+
+
+## A city of another power. It has planes and launchers, and while you are at it the police have other things to do.
+func _bombard() -> String:
+	if stage == 0:
+		town = _whole()
+		if player.flight.mode != Flight.Mode.FLY or not campaign.trouble("story") in ["", "siege"] or town.node == null or town.solids.is_empty() or campaign.place(town).length() > 5000.0: return ""
+		go(1)
+		if _stood < 0: _stood = _down_now().size()
+		_ambush(int(what.foes))
+		for i in 2: add("launcher", Unit.spot(frame, town.dir, -town.pad - 60.0 + i * (town.pad * 2.0 + 120.0), 0.0, town.height), Vector3.FORWARD, Unit.Team.RAIDERS, _coat()[0], _coat()[1]).level = Routes.grade()
+		campaign.say("%s has seen you.   Bombs do the most damage" % town.title, 6.0)
+		return ""
+	if _fallen() < int(what.n): return ""
+	player.law.forgive(player)
+	var mine := int(what.by)
+	if Powers.press(Galaxy.here, mine, town.title, _down_now()): campaign.say("%s has given up.   %s belongs to %s now" % [Powers.title(int(what.power)), Galaxy.now().title, String(Powers.ALL[mine].name).replace("The ", "the ")], 11.0)
+	else: campaign.say("%s burns.   One more like this, and the whole planet changes hands" % town.title, 9.0)
+	return "done"
+
+
 ## What has to happen before this step can begin.
 func _held(else_: String) -> String:
 	if campaign.trouble("story") != "": return "Not while there is other trouble.   Finish it, or fly away from it"
@@ -240,7 +315,7 @@ func _ambush(many: int, ace := "") -> void:
 	if way.length() < 0.5: way = Vector3.FORWARD
 	var hard := Routes.grade()
 	for i in many:
-		add_near("fighter", war.me() + way * 2600.0 + way.cross(Vector3.UP) * (i - (many - 1) * 0.5) * 220.0 + Vector3(0, 180, 0), -way).level = hard
+		add_near("fighter", war.me() + way * 2600.0 + way.cross(Vector3.UP) * (i - (many - 1) * 0.5) * 220.0 + Vector3(0, 180, 0), -way, Unit.Team.RAIDERS, _coat()[0], _coat()[1]).level = hard
 	if ace != "":
 		_boss = add_near("ace", war.me() + way * 3000.0 + Vector3(0, 260, 0), -way, Unit.Team.RAIDERS, Color(0.05, 0.05, 0.06), Color(1.0, 0.75, 0.2))
 		_boss.title = ace
@@ -318,7 +393,8 @@ func _strike() -> String:
 		var guns := int(what.get("guns", 3))
 		for i in guns:
 			var a := TAU * i / guns + 0.6
-			add(["launcher", "artillery", "tank"][i % 3], at.call(sin(a) * 130.0, cos(a) * 130.0, 0.0), Vector3(sin(a), 0, cos(a))).level = Routes.grade()
+			add(["launcher", "artillery", "tank", "stalker"][i % 4], at.call(sin(a) * 130.0, cos(a) * 130.0, 0.0), Vector3(sin(a), 0, cos(a)), Unit.Team.RAIDERS, _coat()[0], _coat()[1]).level = Routes.grade()
+		for i in int(what.get("walkers", 0)): add("ogre", at.call(-240.0 + i * 480.0, -220.0, 0.0), Vector3.FORWARD, Unit.Team.RAIDERS, _coat()[0], _coat()[1]).level = Routes.grade()
 		for i in int(what.get("copters", 0)): add("copter", at.call(-150.0 + i * 300.0, 200.0, 170.0), Vector3.FORWARD).level = Routes.grade()
 		return ""
 	if not is_instance_valid(_aim) or not _aim in war.units: # gone back to before you came
@@ -417,6 +493,19 @@ func update(dt: float) -> String:
 					_ambush(int(what.foes), String(what.get("ace", "")))
 			elif left() == 0: return "done"
 		"waves": return _waves(dt)
+		"bombard": return _bombard()
+		"visit":
+			near_for = near_for + dt if _at_town(town) else 0.0
+			if near_for > 1.0: return "done"
+		"choose":
+			for i in 2:
+				if not _at_town(_goals[i]): continue
+				var before := Powers.regard.duplicate()
+				Powers.like(int(what.to[i]), 1.5)
+				Powers.like(int(what.to[1 - i]), -1.0)
+				missions._ledger(before)
+				campaign.say("%s will remember this.   So will %s" % [Powers.ALL[int(what.to[i])].name, _power(1 - i)], 8.0)
+				return "done"
 		"strike": return _strike()
 		"chase": return _chase(dt)
 		"steal": _steal(dt)

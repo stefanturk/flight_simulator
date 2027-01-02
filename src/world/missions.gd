@@ -114,6 +114,32 @@ const LIST := [
 		"talk": [["quill", "You asked where the raiders on our approach come from. Look up. They call it the Grindstone. It has eaten forty of my ships."]],
 		"steps": [{"do": "waves", "list": [3, 4], "talk": [["quill", "It has sent its fighters down to meet you."]]}, {"do": "giant"}],
 		"end": [["quill", "The harbour bell has rung forty times today. Once for each ship. Then the children went on ringing it for you."]], "gift": "hull"},
+	# ---- where you decide who gets it, and the powers remember
+	{"id": "juno6", "who": "juno", "star": 2, "trust": 1, "name": "The pilot who fell", "opens": [], "pay": 260,
+		"talk": [["juno", "{name}, there is a pod down in the hills, and the pilot in it has seen the Concord's and the Pact's war plans. Both of them."], ["juno", "Get there first? Then decide who you take them to. I do not want to know."]],
+		"steps": [{"do": "pick", "name": "The fallen pilot", "foes": 2}, {"do": "choose", "who": "the pilot", "to": [0, 1]}],
+		"end": [["juno", "So that is how you chose. Word travels fast out here, {name}. Faster than I do."]]},
+	{"id": "varn4", "who": "varn", "star": 20, "trust": 2, "name": "The black box", "opens": [], "pay": 380,
+		"talk": [["varn", "A tanker burned up over this world. The Pact says that the Sails did it. The Sails say the same of the Pact."], ["varn", "Its recorder is still out there. Whoever gets it first decides what it says."]],
+		"steps": [{"do": "scan", "n": 1, "look": "wreck", "name": "The burned tanker", "foes": 3}, {"do": "waves", "list": [2, 3], "talk": [["varn", "Both of them want it. Here they come."]]}, {"do": "choose", "who": "the recorder", "to": [1, 2]}],
+		"end": [["varn", "I listened to it before you took off. Nobody did it. A pipe burst. But nobody would have paid for that."]]},
+	{"id": "rook5", "who": "rook", "star": 19, "trust": 2, "name": "A list of spies", "opens": [], "pay": 460,
+		"talk": [["rook", "There is another list. Spies, {name}. Half of them work for the Concord, and half for the Sails."], ["rook", "I have had enough of lists. You take it, and you decide."]],
+		"steps": [{"do": "steal"}, {"do": "down", "foes": 3, "ace": "A spy", "talk": [["rook", "One name on that list is right behind you."]]}, {"do": "choose", "who": "the list", "to": [0, 2]}],
+		"end": [["rook", "Somebody sleeps badly tonight because of you. Somebody else sleeps better. That is what lists do."]]},
+	# ---- up to the cities in the clouds, and down to those under the sea
+	{"id": "juno7", "who": "juno", "star": 16, "trust": 1, "name": "A doctor for the clouds", "opens": [], "pay": 320,
+		"talk": [["juno", "The city above the clouds has a fever, and its only doctor is stuck on the ground."], ["juno", "Pick them up, and then it is straight up, {name}. Mind the edge when you land."]],
+		"steps": [{"do": "pick", "name": "The doctor"}, {"do": "visit", "form": "cloud", "who": "the doctor"}, {"do": "waves", "list": [2, 3], "talk": [["juno", "They have seen the city's lights go out, and they think that it is weak. Show them."]]}],
+		"end": [["juno", "The fever is breaking. They want to name a street after you. It is a very short street. They are short of ground."]]},
+	{"id": "fenn2", "who": "fenn", "star": 6, "trust": 1, "name": "The bell in the deep", "opens": [], "pay": 480,
+		"talk": [["fenn", "There is a city under this sea, and it has a bell that warns it when the water moves. The bell has gone quiet."], ["fenn", "Ask them what happened, {name}. You will have to go down to them."]],
+		"steps": [{"do": "visit", "form": "sunken", "who": "a message"}, {"do": "dive", "name": "The silent bell", "talk": [["fenn", "It broke loose? Then it lies in the dark somewhere. Get close, and it will hear you."]]}, {"do": "down", "foes": 3, "copters": 1, "talk": [["fenn", "It is ringing! And they did not want it to."]]}, {"do": "visit", "form": "sunken", "who": "the bell's tongue"}],
+		"end": [["fenn", "Listen. You can feel it in your teeth, can you not? Four thousand people will sleep tonight."]]},
+	{"id": "quill3", "who": "quill", "star": 5, "trust": 1, "name": "A city that is sinking", "opens": [], "pay": 620,
+		"talk": [["quill", "The floating city here loses ten metres a day, {name}. Somebody on the ground is jamming the machines that hold it up."]],
+		"steps": [{"do": "strike", "target": "dish", "guns": 4, "copters": 1}, {"do": "visit", "form": "cloud", "who": "spare parts", "talk": [["quill", "It has stopped falling. Now they need parts. You will find them in your hold. Do not ask how."]]}, {"do": "guard", "foes": 3, "name": "The repair ship", "talk": [["quill", "A repair ship is taking off to help. Please see to it that it arrives."]]}],
+		"end": [["quill", "Up again, by a hand's width an hour. They say that the view is improving."]]},
 	# ---- Old Fenn, who keeps the gardens
 	{"id": "fenn1", "who": "fenn", "star": 21, "name": "The old one in the bay", "opens": [], "pay": 420,
 		"talk": [["fenn", "Something very old lives in these waters. My family has fed it for six hundred years. Now hunters have come to sell it by the metre."], ["fenn", "Drive them off. Then go down and see whether it still sings."]],
@@ -142,6 +168,10 @@ const AGAIN := [
 		"talk": [["rook", "Another nest. Guns around it, fuel inside. You know what to do, and in which order."]],
 		"steps": [{"do": "strike", "target": "depot", "guns": 4, "copters": 1}, {"do": "waves", "list": [2, 3], "talk": [["rook", "They saw the smoke. Stay sharp."]]}],
 		"end": [["rook", "I can see the smoke from here. Lovely colour."]]},
+	{"id": "legs", "who": "rook", "trust": 1, "name": "Things with legs", "opens": [], "pay": 360,
+		"talk": [["rook", "They are building walking machines now, {name}. Tall ones. Break the workshop before they learn to run."]],
+		"steps": [{"do": "strike", "target": "depot", "guns": 4, "walkers": 2}, {"do": "waves", "list": [2, 3], "talk": [["rook", "Somebody wants to know who stepped on their toys."]]}],
+		"end": [["rook", "I have seen a lot of things fall over. I never get tired of it."]]},
 	{"id": "hold", "who": "quill", "trust": 1, "name": "Hold the line", "opens": [], "pay": 400,
 		"talk": [["quill", "They are coming in three waves, and my own pilots can take one of them. Would you?"]],
 		"steps": [{"do": "waves", "list": [2, 3, 4]}],
@@ -164,6 +194,7 @@ func setup(p: Player) -> void:
 
 
 static func find(id: String) -> Dictionary:
+	if Mercs.is_one(id): return Mercs.make(id)
 	for m: Dictionary in LIST + AGAIN: if m.id == id: return m
 	return {}
 
@@ -215,6 +246,7 @@ func offers() -> Array:
 		var tag := "Pays %s" % Powers.pays(int(x.pay))
 		if not (x.opens as Array).is_empty(): tag += ",  opens %s" % Galaxy.stars[x.opens[0]].title
 		out.append({"what": "mission", "id": x.id, "name": "%s:  %s" % [called(x.who), x.name], "say": Galaxy.named(x.talk[0][1]), "cost": 0, "sold": false, "shelf": 5, "tag": tag, "rare": true})
+	out.append_array(Mercs.offers(tale))
 	var some := AGAIN.filter(func(x: Dictionary) -> bool: return trust(x.who) >= int(x.trust) and Galaxy.played - float((tale.get("last", {}) as Dictionary).get(x.id, -1e9)) > REST)
 	if some.is_empty(): return out
 	var y: Dictionary = some[(Shop.era() + Galaxy.here) % some.size()] # another one after a while
@@ -236,6 +268,13 @@ func take(id: String) -> void:
 	_clear()
 	_wait = 1.0
 	Galaxy.save()
+
+
+## What the powers think of you now.
+func _ledger(before: Array) -> void:
+	if player.front == null: return
+	player.front.ledger = before
+	player.front.ledger_for = 16.0
 
 
 func give_up() -> void:
@@ -313,8 +352,13 @@ func _next() -> void:
 		if (m.steps[int(tale.step)] as Dictionary).has("talk"): _say(m.steps[int(tale.step)].talk)
 		Galaxy.save()
 		return
+	if Mercs.is_one(m.id): m.liked = Powers.regard.duplicate()
 	tale.now = ""
-	if m.has("star"):
+	if Mercs.is_one(m.id):
+		(tale.get_or_add("last", {}) as Dictionary)["merc%d" % int(m.power)] = Galaxy.played
+		Mercs.settle(m)
+		_ledger(m.liked)
+	elif m.has("star"):
 		(tale.get_or_add("done", []) as Array).append(m.id)
 		var t: Dictionary = tale.get_or_add("trust", {})
 		t[m.who] = trust(m.who) + 1

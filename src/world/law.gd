@@ -213,6 +213,13 @@ func forget(p: Player) -> void:
 		if u.team == Unit.Team.POLICE: p.war.drop(u)
 
 
+## Whoever hired you settles it with the police.
+func forgive(p: Player) -> void:
+	heat = 0.0
+	_log = _log.filter(func(x: Array) -> bool: return float(x[2]) <= 0.0)
+	if wanted: _call_off(p)
+
+
 func _call_off(p: Player) -> void:
 	wanted = false
 	heat = minf(heat, 0.3)

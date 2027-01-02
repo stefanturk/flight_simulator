@@ -3,7 +3,7 @@ extends Node3D
 ## A battle between two powers. Shoot at one side and the other hires you. Every machine lost costs its side strength,
 ## and whoever runs out first leaves. The two sides wear each other down only slowly: you decide it.
 
-const COST := {"fighter": 5.0, "heavy": 12.0, "tank": 5.0, "launcher": 6.0, "artillery": 8.0, "gunboat": 10.0, "submarine": 10.0, "ace": 18.0}
+const COST := {"fighter": 5.0, "heavy": 12.0, "tank": 5.0, "stalker": 8.0, "ogre": 18.0, "launcher": 6.0, "artillery": 8.0, "gunboat": 10.0, "submarine": 10.0, "ace": 18.0}
 const HOLD := 0
 const ATTACK := 1
 const DAY := 280.0 # seconds of play until the galaxy moves on
@@ -196,7 +196,7 @@ func _add(s: int, kind: String, x: float, z: float, up: float, post := Vector2.I
 	u.home = Unit.spot(player.frame, dir, post.x, post.y * back, height + up) if post != Vector2.INF else Unit.spot(player.frame, dir, 0, 0, height + 650.0)
 	if u.spec.move == "land": # it drives up to the line
 		u.spec = u.spec.duplicate()
-		u.spec.drive = 17.0
+		u.spec.drive = 17.0 if u.kind == "tank" else 12.0
 	_troops[s].append(u)
 	return u
 
@@ -217,7 +217,8 @@ func _reinforce(s: int, dt: float, first := false) -> void:
 		if wet: _add(s, "submarine" if n % 4 == 3 else "gunboat", x * 1.6, randf_range(500.0, 900.0), 0.0, Vector2(x * 1.6, 420.0))
 		elif not _troops[s].any(func(u: Unit) -> bool: return u.alive and u.kind == "launcher"): _add(s, "launcher", x, 620.0, 0.0, Vector2(x, 620.0))
 		elif not _troops[s].any(func(u: Unit) -> bool: return u.alive and u.kind == "artillery"): _add(s, "artillery", x, 700.0, 0.0, Vector2(x, 700.0))
-		else: _add(s, "tank", x, 300.0 if first else 800.0, 0.0, Vector2(x, randf_range(170.0, 330.0)))
+		elif Routes.grade() >= 3 and not first and randf() < 0.15 and not _troops[s].any(func(u: Unit) -> bool: return u.alive and u.kind == "ogre"): _add(s, "ogre", x, 900.0, 0.0, Vector2(x, 420.0))
+		else: _add(s, "stalker" if n % 3 == 1 else "tank", x, 300.0 if first else 800.0, 0.0, Vector2(x, randf_range(170.0, 330.0)))
 
 
 ## You shot at one of them. True if it should do harm.
@@ -389,7 +390,7 @@ func _bring_giant() -> void:
 	var s := Campaign.Site.new()
 	s.kind = "capital"
 	s.model = giant_kind
-	s.title = "%s of %s" % [Giant.ALL[giant_kind].name, called(giant_side)]
+	s.title = "%s of %s" % [Giant.ALL[giant_kind].name, called(giant_side).replace("The ", "the ")]
 	s.dir = Unit.spot(player.frame, dir, 500.0, 1100.0 * (1.0 if giant_side == HOLD else -1.0), 0.0)
 	PlanetFrame._normalize(s.dir)
 	s.height = height + (900.0 if Giant.flies(giant_kind) else 0.0)

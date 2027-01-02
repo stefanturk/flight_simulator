@@ -19,6 +19,8 @@ const KINDS := {
 	"lifter": {"hp": 230.0, "r": 7.0, "half": 7.0, "move": "air", "slow": 25.0, "fast": 66.0, "g": 1.5, "say": "Transport helicopter", "rotor": true, "carries": true, "pay": 45},
 	"police_copter": {"hp": 105.0, "r": 6.0, "half": 4.0, "move": "air", "slow": 25.0, "fast": 82.0, "g": 2.0, "say": "Police helicopter", "rotor": true},
 	"tank": {"hp": 55.0, "r": 3.6, "half": 2.0, "move": "land", "say": "Tank", "muzzle": 6.6, "gun": 1.75},
+	"stalker": {"hp": 130.0, "r": 5.5, "half": 0.0, "move": "land", "say": "Walker", "legs": 1.0, "muzzle": 4.6, "gun": 9.8, "drive": 9.0, "pay": 30},
+	"ogre": {"hp": 460.0, "r": 11.0, "half": 0.0, "move": "land", "say": "Heavy walker", "legs": 2.6, "muzzle": 12.0, "gun": 25.0, "drive": 8.0, "pay": 90},
 	"launcher": {"hp": 50.0, "r": 4.2, "half": 0.0, "move": "still", "say": "Launcher", "muzzle": 2.6, "gun": 2.7},
 	"artillery": {"hp": 75.0, "r": 5.0, "half": 2.0, "move": "still", "say": "Artillery", "muzzle": 15.0, "gun": 2.6},
 	"siege": {"hp": 210.0, "r": 11.0, "half": 3.0, "move": "still", "say": "Siege gun", "model": "artillery", "scale": 2.6, "muzzle": 15.0, "gun": 2.6},
@@ -118,6 +120,7 @@ var rest := false # a hired pilot who has had enough for now
 var rotors: Array = [] # of a helicopter, see copter.gd
 var door_wait := [0.0, 0.5] # its two gunners
 var door_left := [0, 0]
+var walked := 0.0 # how far a machine with legs has come, in its own size
 var cargo := 0 # tanks it brings
 var dropped_at := -1.0
 var flees := false
@@ -169,6 +172,9 @@ static func make(what: String, whose: int, paint: Color, accent: Color) -> Unit:
 		return u
 	if u.spec.has("rotor"):
 		Copter.build(u, paint, accent)
+		return u
+	if u.spec.has("legs"):
+		Legs.build(u, paint, accent)
 		return u
 	var file: String = u.spec.get("model", what)
 	if not _models.has(file):

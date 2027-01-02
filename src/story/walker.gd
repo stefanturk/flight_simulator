@@ -152,15 +152,35 @@ func wake() -> void:
 	for i in 4:
 		var u := act.add("knee", here, Vector3.FORWARD)
 		u.wave = 1 # the town helps, but it is your fight
+		_more(u, 380.0)
 		knees.append(u)
-	for i in 2:
+	for i in 4:
 		var u := act.add("deckgun", here, Vector3.FORWARD, Unit.Team.RAIDERS, Color(0.16, 0.12, 0.10))
 		u.level = 2
 		guns.append(u)
 	heart = act.add("heart", here, Vector3.FORWARD, Unit.Team.RAIDERS, Color.BLACK, Color(1.0, 0.32, 0.08))
+	_more(heart, 620.0)
 	heart.safe = true
 	heart.visible = false
 	pace(FAST)
+	for i in 3: # it does not come alone
+		var at := way * (start - 500.0 - 160.0 * i) + way.orthogonal() * (i - 1) * 420.0
+		var d := _dir(at)
+		var u := act.add("stalker", [float(d.x), float(d.y), float(d.z)], Vector3.FORWARD, Unit.Team.RAIDERS, Color(0.33, 0.20, 0.15), Color(1.0, 0.4, 0.15))
+		u.level = 2
+		var to := _dir(way * (stop + 260.0) + way.orthogonal() * (i - 1) * 420.0)
+		u.home = [float(to.x) * frame.radius, float(to.y) * frame.radius, float(to.z) * frame.radius]
+		u.spec = u.spec.duplicate()
+		u.spec.drive = FAST + 2.0
+	for i in 2:
+		var u := act.add_near("fighter", _body.position + Vector3(-300.0 + 600.0 * i, 420.0, 0), Vector3.FORWARD)
+		u.level = 2
+
+
+static func _more(u: Unit, hp: float) -> void:
+	u.spec = u.spec.duplicate()
+	u.spec.hp = hp
+	u.hp = hp
 
 
 func whole() -> int:
@@ -239,7 +259,7 @@ func place() -> void:
 		var knee := _set_leg(i, hip, (feet[i] as Vector3) + up * 9.0, out)
 		(_legs[i][3] as Node3D).transform = Transform3D(rot, feet[i])
 		if i < knees.size() and is_instance_valid(knees[i]): _carry(knees[i], knee, rot)
-	for i in guns.size(): if is_instance_valid(guns[i]): _carry(guns[i], body * Vector3(0, 48 if i == 0 else 25, 6 if i == 0 else 46), body.basis)
+	for i in guns.size(): if is_instance_valid(guns[i]): _carry(guns[i], body * ([Vector3(0, 48, 6), Vector3(0, 25, 46), Vector3(-27, 25, -8), Vector3(27, 25, -8)][i] as Vector3), body.basis)
 	if is_instance_valid(heart): _carry(heart, body * Vector3(0, 52.0 + 8.0 * k, -14.0), body.basis)
 
 
@@ -315,7 +335,7 @@ func _look(dt: float, fallen: float) -> void:
 	var along := to.dot(_aim)
 	if along > 0.0 and along < RAY and (to - _aim * along).length() < 11.0 and _burn <= 0.0:
 		_burn = 1.1
-		act.player.hurt(22.0, from)
+		act.player.hurt(30.0, from)
 	if _aim.y < -0.02: # where it meets the ground
 		var hit := from + _aim * ((from.y - maxf(act.player.flight.ground, 0.0)) / -_aim.y)
 		if hit.distance_to(from) < RAY and randf() < dt * 9.0: war.fx.boom("ground", hit, 1.3)

@@ -893,6 +893,7 @@ func _think_land(u: Unit, dt: float) -> void:
 		var ang := (-u.rot.z).signed_angle_to(want, up)
 		u.rot = Basis(up, clampf(ang, -0.5, 0.5) * dt) * u.rot
 		u.vel = (-u.rot.z).slide(up).normalized() * float(u.spec.get("drive", 6.0))
+		if u.spec.has("legs"): Legs.walk(u, dt)
 	u.rot = u.rot.orthonormalized().slerp(Basis.looking_at((-u.rot.z).slide(up).normalized(), up), 1.0 - exp(-4.0 * dt))
 	u.set_height(frame, y)
 	u.pos = frame.to_world(u.at[0], u.at[1], u.at[2])
@@ -903,6 +904,10 @@ func _think_land(u: Unit, dt: float) -> void:
 	var far := rel2.length()
 	match u.kind:
 		"tank", "police_tank": _shoot_turret(u, dt, 560.0, 1500.0, 0.42, 7.0)
+		"stalker": _shoot_turret(u, dt, 620.0, 1500.0, 0.30, 7.0)
+		"ogre":
+			_flak(u, dt, 3000.0, 2.6, 16.0)
+			_try_missile(u, rel2, far, dt, 14.0)
 		"launcher":
 			u.aim_gun((rel2 + Vector3(0, far * 0.12, 0)).normalized(), dt, 0.9)
 			_try_missile(u, rel2, far, dt, 11.0)
@@ -1013,11 +1018,15 @@ func hits(a: Vector3, b: Vector3, team: int, much: float, wide := 0.0, yours := 
 		if not u.alive or u.team == team or u.falling >= 0.0 or not (hostile(team, u.team) or yours): continue
 		var r: float = float(u.spec.r) + wide
 		var h: float = u.spec.half
-		var reach := r + h + 20.0
+		var reach := r + h + 20.0 + 10.0 * float(u.spec.get("legs", 0.0))
 		if (u.pos - b).length_squared() > reach * reach: continue
 		var mid := u.pos + u.rot.y * (r * 0.4 if u.spec.move in ["land", "still", "sea"] else 0.0)
 		var near := Geometry3D.get_closest_points_between_segments(a, b, mid - u.rot.z * h, mid + u.rot.z * (h + 0.01))
-		if near[0].distance_to(near[1]) < r:
+		var touch := near[0].distance_to(near[1]) < r
+		if not touch and u.spec.has("legs"): # its body stands high over its feet
+			near = Geometry3D.get_closest_points_between_segments(a, b, u.pos, u.pos + u.rot.y * Legs.HIGH * float(u.spec.legs) * 1.15)
+			touch = near[0].distance_to(near[1]) < 2.6 * float(u.spec.legs) + 1.0 + wide
+		if touch:
 			fx.boom("hit", near[0], 1.0)
 			hurt_unit(u, much, team)
 			return true

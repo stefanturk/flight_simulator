@@ -393,6 +393,31 @@ func say(t: String, secs := 6.0) -> void:
 # ------------------------------------------------------------------ buildings
 
 func _build(s: Site) -> void:
+	_put_up(s)
+	if not Galaxy.keep: return
+	for i: int in Powers.ruined(Galaxy.here, s.title): if i < s.solids.size(): lay_low(s, i)
+
+
+## It came down before you got here.
+func lay_low(s: Site, i: int) -> void:
+	var o: Array = s.solids[i]
+	if o[5] >= 0.0 or o[6] == null: return
+	o[5] = 0.0
+	(o[6] as MultiMesh).set_instance_transform(o[7], (o[8] as Transform3D).scaled_local(Vector3.ONE * 0.0001))
+	s.node.add_child(_rubble(s, i))
+	Greens.show(s, i, false)
+
+
+func _rubble(s: Site, i: int) -> MeshInstance3D:
+	var o: Array = s.solids[i]
+	if _heap == null: _heap = builder.heap()
+	var h := MeshInstance3D.new()
+	h.mesh = _heap
+	h.transform = Transform3D((o[8] as Transform3D).basis.orthonormalized() * Basis(Vector3.UP, i * 1.7).scaled(Vector3(o[2] * 1.25, minf(float(o[3]) * 0.28, o[2] * 0.9), o[2] * 1.25)), (o[8] as Transform3D).origin)
+	return h
+
+
+func _put_up(s: Site) -> void:
 	s.node = Node3D.new()
 	add_child(s.node)
 	if s.kind != "base": return
@@ -869,6 +894,7 @@ func trouble(but := "") -> String:
 	if but != "battle" and p.front and p.front.fighting(): return "battle"
 	if but != "rival" and p.rival and p.rival.here(): return "rival"
 	if but != "thief" and p.thieves and p.thieves.here(): return "thief"
+	if but != "hunters" and p.hunters and p.hunters.here(): return "hunters"
 	if but != "gold" and p.surprises and is_instance_valid(p.surprises.gold): return "gold"
 	if but != "story" and p.story and p.story.busy(): return "story"
 	if but != "story" and p.missions and p.missions.busy(): return "story"
@@ -966,6 +992,7 @@ func _raid(s: Site) -> void:
 			up = -s.height - (0.0 if kind == "gunboat" else 25.0)
 		elif i < low: # tanks drive up to the end of the streets
 			kind = "tank" if i > 0 or not lifts else "lifter"
+			if kind == "tank" and Routes.grade() > 1 and i % 2 == 0: kind = "ogre" if Routes.grade() > 2 and i == 0 and s.wave == all else "stalker"
 			var out := 0.0 if s.city else maxf(s.lobes[0].w - Town.EDGE, 0.0)
 			var end := -1.0 if s.wave % 2 else 1.0
 			post = Vector2((i - (low - 1) * 0.5) * 75.0, end * (430.0 + out))
@@ -985,15 +1012,17 @@ func _raid(s: Site) -> void:
 		if kind == "lifter":
 			u.home = _spot(s, post.x, post.y, 0.0)
 			u.cargo = 1 + int(Routes.grade() > 1)
-		if kind == "tank":
+		if kind in ["tank", "stalker", "ogre"]:
 			u.home = _spot(s, post.x, post.y, 0.0)
 			u.spec = u.spec.duplicate()
-			u.spec.drive = 17.0
+			u.spec.drive = 17.0 if kind == "tank" else 12.0
 		u.site = s
 		u.wave = s.wave
 		u.tag = rank * 100 + 50 + (s.wave - 1) * 10 + i
 		s.raiders.append(u)
 	var with := "" if low == 0 or s.form == "sunken" else ("  with boats" if by_sea else "  with tanks")
+	if s.raiders.any(func(u: Unit) -> bool: return u.wave == s.wave and u.spec.has("legs")): with = "  with walking machines"
+	if s.wave == 1: Hunters.help(self, s)
 	if s.wave == 1: say(("A whole swarm is attacking  %s%s.  Help them" if all == 1 else "Raiders are attacking  %s%s.  Help them") % [s.title, with], 8.0)
 	else: say(("The last wave is here" if s.wave == all else "Wave %d of %d" % [s.wave, all]) + with, 5.0)
 	if player.net: player.net.site_event("raid", rank)

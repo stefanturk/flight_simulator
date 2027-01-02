@@ -19,6 +19,9 @@ const WHO := {
 	"sol": ["DOCTOR SOL,  chases storms", "8fb8ff"],
 	"quill": ["MAYOR QUILL,  Logaek", "ffb3a0"],
 	"fenn": ["OLD FENN,  keeps the gardens", "7de08a"],
+	"marsh": ["CAPTAIN MARSH,  Concord", "7fc4ff"],
+	"kessa": ["MAJOR KESSA,  Iron Pact", "ff8a5a"],
+	"lio": ["LIO,  Free Sails", "d6a0ff"],
 }
 const ACTS := [
 	{"id": "favour", "star": 0, "name": "A small favour", "pay": 120},

@@ -470,6 +470,9 @@ func _find_place(kind: String) -> void:
 		player.thieves = Thieves.new()
 		add_child(player.thieves)
 		player.thieves.setup(player)
+		player.hunters = Hunters.new()
+		add_child(player.hunters)
+		player.hunters.setup(player)
 		if opts.has("thief"): # for pictures
 			player.thieves._in = 0.3
 			if float(opts.thief) != 1.0: player.thieves.behind = float(opts.thief) # metres; below zero: ahead of you
