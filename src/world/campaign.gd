@@ -1229,6 +1229,7 @@ func update(real: float) -> void:
 		if s.state == "clear" and (s.kind != "base" or _landed(s, alone, p)):
 			var friendly := not war.locals_hostile
 			s.state = "friend" if friendly else "won"
+			if s.boss: Galaxy.heal(s.title) # the next one that comes here is another ship
 			say("%s  %s" % [s.title, ending(s, friendly)], 8.0)
 			if player.net: player.net.site_event(s.state, sites.find(s))
 			site_won.emit(s, friendly)

@@ -58,6 +58,22 @@ func _initialize() -> void:
 	_fly(p, 14.0)
 	ok(b.dead and s.state != "busy" and s.state != "new", "it blew up: %s" % c.said)
 	_fly(p, 30.0)
-	ok(p.flight.vel.is_finite() and c.goal() != s, "the wreck falls and the marker moves on")
+	ok(c.goal() != s, "the wreck falls and the marker moves on")
+	ok(Galaxy.scar_of(s.title).is_empty(), "nothing of its damage is remembered once it is sunk")
+	# the next dreadnought is whole, whatever was written down about the last one
+	Galaxy.scars[Galaxy._scar_key(s.title)] = range(s.limbs.size()).map(func(_i: int) -> float: return 0.0)
+	c._stand_down(s)
+	c._wake(s)
+	_fly(p, 0.5)
+	ok(s.boss._left() == 4 and s.boss.core.alive and s.boss.fuse < 0.0, "another ship in the same place arrives whole, with %d generators" % s.boss._left())
+	Galaxy.loaded = Galaxy.here
+	Galaxy.here += 1 # a jump has begun, and this world is still there for a moment
+	p.war.hurt_unit(s.boss.gens[0], 999.0, 0)
+	Galaxy.scar(s.title, s.limbs)
+	ok(Galaxy.scar_of(s.title).size() == s.limbs.size() and not Galaxy.scars.has("%d %s" % [Galaxy.here, s.title]), "its damage is not carried over to the next world")
+	Galaxy.here -= 1
+	Galaxy.loaded = -1
+	_fly(p, 30.0)
+	ok(p.flight.vel.is_finite() and true, "and everything goes on")
 	print("PASS" if fails == 0 else "%d FAILED" % fails)
 	quit(fails)

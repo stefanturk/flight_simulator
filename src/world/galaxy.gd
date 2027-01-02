@@ -410,6 +410,12 @@ static func won_site(title: String, friendly: bool) -> void:
 	save()
 
 
+static var loaded := -1 # the world that is really around you: during a jump `here` is already the next one
+
+static func _scar_key(called: String) -> String:
+	return "%d %s" % [loaded if loaded >= 0 else here, called]
+
+
 static var scars := {} # what you did to great ships before you left: "world name" -> how whole each part still is
 
 ## Writes down how whole each part of something great is, so that it is the same when you come back.
@@ -418,13 +424,17 @@ static func scar(called: String, parts_: Array) -> void:
 	if list.all(func(x: float) -> bool: return x >= 0.999):
 		heal(called)
 		return
-	scars["%d %s" % [here, called]] = list
+	scars[_scar_key(called)] = list
 
 
 ## Puts the damage back. Returns true if there was any.
 static func reopen(called: String, parts_: Array, clock: float) -> bool:
-	var list: Array = scars.get("%d %s" % [here, called], [])
+	var list: Array = scars.get(_scar_key(called), [])
 	if list.size() != parts_.size(): return false
+	for i in list.size():
+		if parts_[i].kind == "core" and float(list[i]) <= 0.0 or list.all(func(x: float) -> bool: return x <= 0.0): # that one is sunk: this is another ship
+			heal(called)
+			return false
 	for i in list.size():
 		var u: Unit = parts_[i]
 		u.hp = float(u.spec.hp) * float(list[i])
@@ -436,16 +446,16 @@ static func reopen(called: String, parts_: Array, clock: float) -> bool:
 
 
 static func scar_of(called: String) -> Array:
-	return (scars.get("%d %s" % [here, called], []) as Array).duplicate()
+	return (scars.get(_scar_key(called), []) as Array).duplicate()
 
 
 static func set_scar(called: String, list: Array) -> void:
 	if list.is_empty(): heal(called)
-	else: scars["%d %s" % [here, called]] = list
+	else: scars[_scar_key(called)] = list
 
 
 static func heal(called: String) -> void:
-	scars.erase("%d %s" % [here, called])
+	scars.erase(_scar_key(called))
 
 
 ## You found out how something is made. Great markets can build it for you now. Returns its name.

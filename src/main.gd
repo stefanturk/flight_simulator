@@ -77,6 +77,7 @@ func _ready() -> void:
 		Title.back_to = Galaxy.here
 		Galaxy.here = 0
 	star = Galaxy.now()
+	Galaxy.loaded = Galaxy.here
 	frame.radius = float(opts.get("r", str(star.radius)))
 	cam = Camera3D.new()
 	cam.far = 400000.0
