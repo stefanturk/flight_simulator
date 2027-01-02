@@ -194,9 +194,9 @@ func sunken(s: Campaign.Site, rng: RandomNumberGenerator) -> void:
 	s.node.add_child(ti)
 	for i in 5:
 		var l := OmniLight3D.new()
-		l.light_color = culture.b.trim.lerp(Color(1.0, 0.8, 0.5), 0.5)
-		l.light_energy = 40.0
-		l.omni_range = 170.0
+		l.light_color = [Color(0.25, 0.8, 1.0), Color(0.2, 0.95, 0.75), Color(0.3, 0.5, 1.0), Color(0.6, 0.45, 1.0), Color(0.2, 0.85, 1.0)][i]
+		l.light_energy = 75.0
+		l.omni_range = 210.0
 		l.position = Vector3(0, 48, 0) if i == 0 else Vector3(cos(i * PI * 0.5) * 140.0, 30.0, sin(i * PI * 0.5) * 140.0)
 		s.node.add_child(l)
 

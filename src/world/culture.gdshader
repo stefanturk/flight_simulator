@@ -59,6 +59,11 @@ void fragment() {
 	float on = max(night, sunk);
 	float lit = step(0.45, h21(id * 1.7 + v_id)) * (0.5 + 0.7 * h21(id + 9.0));
 	vec3 warm = mix(vec3(1.0, 0.62, 0.30), trim, 0.35 * me);
+	if (sunk > 0.5) { // cities under the sea shine in cool colours, each house in its own
+		float c_ = h21(vec2(floor(v_id * 37.0), 4.0));
+		vec3 cool = c_ < 0.4 ? vec3(0.10, 0.85, 1.0) : c_ < 0.7 ? vec3(0.20, 0.45, 1.0) : c_ < 0.88 ? vec3(0.15, 1.0, 0.65) : vec3(0.62, 0.35, 1.0);
+		warm = mix(cool, vec3(1.0, 0.75, 0.45), step(0.86, h21(id + 21.0))); // and here and there somebody has a lamp on
+	}
 	EMISSION = warm * win * mix(lit, 0.55, far_) * on * mix(0.30, 15.7, sunk) + trim * COLOR.g * mix(0.9 - 0.75 * regal, mix(0.5, 2.6, sunk), on) * (1.0 + 7.0 * sunk);
 	if (regal > 0.5) {
 		float clear_ = clamp(1.4 - px * 1.6, 0.0, 1.0); // small things fade out before they could shimmer

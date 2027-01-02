@@ -64,6 +64,7 @@ func _process(dt: float) -> void:
 	_mat.set_shader_parameter(&"wide", s.x / maxf(s.y, 1.0))
 	_mat.set_shader_parameter(&"amount", amount)
 	_mat.set_shader_parameter(&"t", _t)
+	_mat.set_shader_parameter(&"rush", maxf(smoothstep(0.0, 0.5, _t) * smoothstep(1.3, 0.6, _t), smoothstep(0.0, 0.35, _out) * smoothstep(1.2, 0.6, _out)))
 	_name.modulate.a = clampf(_t - 1.0, 0.0, 1.0) * amount
 	_roar.volume_linear = amount * 0.7
 	_roar.pitch_scale = lerpf(0.55, 1.0, smoothstep(0.0, 1.8, _t)) * lerpf(1.0, 0.5, clampf(_out * 0.9, 0.0, 1.0)) # winds up, and down again

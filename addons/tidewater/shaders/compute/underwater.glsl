@@ -120,7 +120,10 @@ void main() {
 		vec3 inscatter = sigma_s / max(sigma_t, vec3(1e-5)) * (sun_at * phase + sky_at / (4.0 * PI) * 1.5);
 		vec3 T = exp(-sigma_t * dist);
 		// daylight never quite dies, so the deep stays blue instead of black (local change)
-		inscatter += sigma_s / max(sigma_t, vec3(1e-5)) * params.sky_irradiance.rgb * exp(-sigma_t * z_mid * 0.35) * 0.55;
+		// (local change) the glow of the water itself stops falling off with depth, or the deepest seas are ink
+		float z_eye = z_mid / (1.0 + z_mid / 110.0);
+		inscatter += sigma_s / max(sigma_t, vec3(1e-5)) * params.sky_irradiance.rgb * exp(-sigma_t * z_eye * 0.35) * mix(0.55, 0.85, smoothstep(30.0, 160.0, z_mid));
+		inscatter += vec3(0.0015, 0.0055, 0.0085) * smoothstep(20.0, 120.0, z_mid); // what little lives there shines
 		col.rgb = col.rgb * T + inscatter * (1.0 - T);
 		if (params.lamp_pos.w > 0.0) {
 			// light scattered by the water inside the headlight beam

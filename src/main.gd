@@ -1512,7 +1512,9 @@ func _process(delta: float) -> void:
 	var under := cam.position.y < -1.5
 	if under != _under:
 		_under = under
-		ocean.appearance.scattering = Vector3(0.012, 0.018, 0.024) if under else SEA_MILK # clearer once you are in it
+		ocean.appearance.scattering = Vector3(0.014, 0.023, 0.030) if under else SEA_MILK # clearer once you are in it
+		var drinks := star.sea + Vector3(0.03, 0.006, 0.016)
+		ocean.appearance.absorption = drinks.min(Vector3(0.26, 0.055, 0.045)) if under else drinks # some seas swallow so much that you would see nothing at all
 		ocean.appearance.backscatter = 0.035 if under else 0.10
 		sky._get_light().directional_shadow_max_distance = 260.0 if under else float(opts.get("shadow", "7000"))
 	clock += delta

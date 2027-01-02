@@ -68,6 +68,15 @@ func _extras() -> void:
 			if not foe.alive or foe.falling >= 0.0: break
 		if has == 0: ok(foe.hp == full, "without a turret nothing shoots back")
 		else: ok(foe.hp < full - 12.0, "the turret hits a plane behind you: %.0f of %.0f left" % [foe.hp, full])
+		if has == 2:
+			foe.hp = 1.0
+			var rich := Galaxy.salvage
+			var red := 0.0
+			for i in 240:
+				p.step(1.0 / 60.0)
+				red = maxf(red, p.ship.kit.fired)
+				if not foe.alive or foe.falling >= 0.0: break
+			ok(red > 0.5 and (not foe.alive or foe.falling >= 0.0), "its barrels glow when it shoots, and it finishes the plane off; you have %d credits more" % (Galaxy.salvage - rich))
 		ok(p.ship.kit.turret.visible == (has > 0), "and you can see it" if has else "and none is on the plane")
 		war.clear_shots()
 		war.drop(foe)
