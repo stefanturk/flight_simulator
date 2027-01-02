@@ -10,6 +10,9 @@ var bubble := MeshInstance3D.new()
 var _skin := ShaderMaterial.new()
 var _parts := {} # upgrade -> [what appears with each level]
 var _hit := 0.0
+var fired := 0.0 # the turret has just shot: its barrels glow red
+var _hot := StandardMaterial3D.new()
+var _spark := OmniLight3D.new()
 var _way := Vector3.UP
 
 const SHADER := "shader_type spatial;
@@ -54,6 +57,17 @@ func _ready() -> void:
 	eye.height = 0.24
 	_put(gun, eye, cyan, Vector3(0, 0.30, -0.44))
 	var guns := []
+	_hot.albedo_color = Color(0.13, 0.13, 0.14)
+	_hot.metallic = 0.5
+	_hot.roughness = 0.45
+	_hot.emission_enabled = true
+	_hot.emission = Color(1.0, 0.06, 0.02)
+	_hot.emission_energy_multiplier = 0.0
+	_spark.light_color = Color(1.0, 0.15, 0.06)
+	_spark.omni_range = 9.0
+	_spark.light_energy = 0.0
+	_spark.position = Vector3(0, 0.1, -2.3)
+	gun.add_child(_spark)
 	for level in 3:
 		var set_ := []
 		for x: float in [-1.0, 1.0]:
@@ -62,12 +76,12 @@ func _ready() -> void:
 			tube.top_radius = 0.055
 			tube.bottom_radius = 0.085
 			tube.height = 1.9
-			set_.append(_put(gun, tube, dark, at, Vector3(-PI / 2.0, 0, 0)))
+			set_.append(_put(gun, tube, _hot, at, Vector3(-PI / 2.0, 0, 0)))
 			var tip := CylinderMesh.new()
 			tip.top_radius = 0.095
 			tip.bottom_radius = 0.095
 			tip.height = 0.26
-			set_.append(_put(gun, tip, steel, at + Vector3(0, 0, -0.95), Vector3(-PI / 2.0, 0, 0)))
+			set_.append(_put(gun, tip, _hot, at + Vector3(0, 0, -0.95), Vector3(-PI / 2.0, 0, 0)))
 		guns.append(set_)
 	_parts["gunner"] = [[turret, foot] + guns[0], guns[1], guns[2]]
 	# steering vanes beside the nose
@@ -153,6 +167,9 @@ func flash(from: Vector3) -> void:
 
 func update(dt: float) -> void:
 	_hit = maxf(_hit - dt * 2.4, 0.0)
+	fired = maxf(fired - dt * 7.0, 0.0)
+	_hot.emission_energy_multiplier = fired * 9.0
+	_spark.light_energy = fired * 5.0
 	bubble.visible = _hit > 0.0
 	_skin.set_shader_parameter(&"hit", _hit)
 	_skin.set_shader_parameter(&"bright", lerpf(0.035, 0.42, ship.daylight))

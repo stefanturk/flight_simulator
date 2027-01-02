@@ -37,8 +37,11 @@ func _initialize() -> void:
 	_fly(p, 12.0)
 	var one := c.wing[0]
 	if one.alive and one.falling < 0.0: p.war.hurt_unit(one, 999.0, 2)
-	_fly(p, 55.0)
-	ok(c.wing[0] != one and c.wing[0].alive, "a lost wingman comes back")
+	Galaxy.salvage = 100
+	_fly(p, 50.0)
+	ok(c.wing[0] == one or not is_instance_valid(c.wing[0]), "a lost wingman is not back at once")
+	_fly(p, 60.0)
+	ok(c.wing[0] != one and c.wing[0].alive and Galaxy.salvage < 100, "a lost wingman comes back, for %d credits" % (100 - Galaxy.salvage))
 	p.rewind()
 	_fly(p, 6.0)
 	ok(c.wing.all(func(u: Unit) -> bool: return is_instance_valid(u) and u in p.war.units and u.alive), "all three are there after going back in time")

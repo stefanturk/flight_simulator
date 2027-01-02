@@ -517,4 +517,4 @@ func _leave(dir: Array, h: float) -> void:
 
 ## For the display.
 func marks() -> Array:
-	return stones.map(func(s: Array) -> Array: return [_spot(s[0], s[1]) + Vector3(0, 12, 0), "Star stone"])
+	return stones.map(func(s: Array) -> Array: return [_spot(s[0], s[1]) + Vector3(0, 12, 0), "Star stone"]) # for the radar and the planet map

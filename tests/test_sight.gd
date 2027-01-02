@@ -56,7 +56,7 @@ func _initialize() -> void:
 		lock_seen = maxf(lock_seen, tank.lock)
 	ok(p.war.blind(tank) and lock_seen == 0.0 or tank.target != null, "and it cannot lock on to you")
 	land.top = 100.0
-	run.call(2.0)
+	run.call(4.0)
 	ok(not tank.hidden and p.war.mark == tank and p.war.lock >= 1.0, "without the mountain you lock on")
 	land.top = 1400.0
 	run.call(0.6)

@@ -34,6 +34,7 @@ class Site:
 	var raiders: Array[Unit] = []
 	var wave := 0 # waves of raiders that have come so far
 	var waves := 0 # how many come in all, see Campaign.waves()
+	var under := 0.0 # how long raiders have been over it in this raid
 	var calm := 0.0 # how long you have been near without a raid
 	var next_wave := 0.0 # seconds until the next one
 	var node: Node3D
@@ -808,9 +809,11 @@ func _tag(s: Site) -> void:
 
 
 const MOST_WAVES := 4
+const BURN := 80.0 # seconds under attack before a town begins to suffer
 const BREATH := 18.0 # seconds between waves
 static var CALM := 40.0 # seconds near a town before anyone attacks it
 static var ARRIVE := 75.0 # and nobody comes this soon after you reach a world
+static var REST := 75.0
 static var GAP := 90.0 # seconds of peace after any trouble before the next may begin
 var peace := 1e9 # seconds since the last trouble ended
 
@@ -840,6 +843,7 @@ func trouble(but := "") -> String:
 func calm_enough() -> bool:
 	if player.story and player.story.fresh() or sites.any(func(s: Site) -> bool: return s.kind == "capital" and not s.state in ["won", "friend"] and place(s).length() < 15000.0): return false # that great ship is enough
 	if player.time < ARRIVE and player.story and Story.star() == Galaxy.here: return false # somebody here is about to talk to you
+	if player.missions and not Missions.current().is_empty() and Missions.star() == Galaxy.here: return false # you are working
 	return peace >= GAP and trouble() == "" and (player.jobs == null or player.jobs.job.is_empty())
 
 
@@ -966,6 +970,25 @@ func _dry(s: Site) -> void:
 			u.ground = NAN
 
 
+## Nothing stands or drives in a moat: whoever would, keeps to the nearer bank.
+func keep_dry(u: Unit) -> void:
+	for s in sites:
+		if s.ward != "moat" or s.node == null: continue
+		if u.pos.distance_squared_to(s.node.position) > pow(Wards.edge(s) + 200.0, 2.0): continue
+		var q := s.node.transform.affine_inverse() * u.pos
+		var p := Vector2(q.x, q.z)
+		var off := Wards.out(s, p)
+		if off < -6.0 or off > Wards.WET + 7.0 or Wards.gap(s, p.x, p.y): continue
+		var to := Wards.WET + 8.0 if off > Wards.WET * 0.5 else -7.0
+		p *= (p.length() + to - off) / maxf(p.length(), 1.0)
+		var at := s.node.transform * Vector3(p.x, q.y, p.y)
+		var d := frame.dir_to_planet((at + Vector3(0, frame.radius, 0)).normalized())
+		var r := sqrt(float(u.at[0]) * float(u.at[0]) + float(u.at[1]) * float(u.at[1]) + float(u.at[2]) * float(u.at[2]))
+		u.at = [float(d.x) * r, float(d.y) * r, float(d.z) * r]
+		u.pos = at
+		return
+
+
 # ------------------------------------------------------------------ with a friend
 
 func _friend_far(p: Vector3) -> float: # how far your friend is from a place
@@ -1005,6 +1028,7 @@ func _stand_down(s: Site) -> void:
 	s.guards.clear()
 	s.raiders.clear()
 	s.calm = 0.0
+	s.under = 0.0
 	s.wave = 0
 	_no_boss(s)
 	s.state = "new"
@@ -1075,8 +1099,13 @@ func _on_unmade(u: Unit) -> void:
 
 # ------------------------------------------------------------------ wingmen
 
+const UP := 1e6 # flying
+
 var wing: Array[Unit] = [null, null, null]
 var _wing_wait := [1.0, 1.0, 1.0]
+var _wing_due := [0, 0, 0] # what it costs to have each of them back
+const BACK_IN := [100.0, 70.0, 45.0] # seconds until a pilot who went down has a new plane: the better ones are quicker
+const BACK_FOR := [15, 40, 90] # and what that plane costs you
 
 func _step_wing(dt: float) -> void:
 	if player.net and player.net.linked(): return
@@ -1084,7 +1113,7 @@ func _step_wing(dt: float) -> void:
 	for i in mini(Galaxy.wing.size(), wing.size()):
 		var u := wing[i]
 		if is_instance_valid(u) and u in war.units and u.alive and u.falling < 0.0:
-			_wing_wait[i] = 40.0
+			_wing_wait[i] = UP
 			if u.hp < u.spec.hp and not u.hunting: u.hp = minf(u.hp + dt * 4.0, u.spec.hp)
 			if u.bubble:
 				u.lit = maxf(u.lit - dt * 2.4, 0.0)
@@ -1092,9 +1121,15 @@ func _step_wing(dt: float) -> void:
 				(u.bubble.material_override as ShaderMaterial).set_shader_parameter(&"hit", u.lit)
 				if u.lit <= 0.0: u.field = minf(u.field + dt * u.field_most / 14.0, u.field_most)
 			continue
-		if is_instance_valid(u) and u in war.units and _wing_wait[i] == 40.0:
-			say("%s is down, and will be back" % Galaxy.wing[i].name)
-		elif not (is_instance_valid(u) and u in war.units): _wing_wait[i] = minf(_wing_wait[i], 1.0) # gone back in time
+		if is_instance_valid(u) and u in war.units and _wing_wait[i] == UP:
+			var good := Galaxy.skill(i)
+			var poor := Galaxy.salvage < int(BACK_FOR[good])
+			_wing_wait[i] = float(BACK_IN[good]) * (2.0 if poor else 1.0)
+			_wing_due[i] = 0 if poor else int(BACK_FOR[good])
+			say("%s is down.  Back in %d seconds%s" % [Galaxy.wing[i].name, int(_wing_wait[i]), ", in an old plane that costs nothing" if poor else ",  for %d credits" % _wing_due[i]])
+		elif not (is_instance_valid(u) and u in war.units) and _wing_wait[i] == UP: # gone back in time
+			_wing_wait[i] = 1.0
+			_wing_due[i] = 0
 		_wing_wait[i] -= dt
 		if _wing_wait[i] > 0.0 or f.mode != Flight.Mode.FLY or player.rewinding > 0.0 or f.altitude < maxf(f.ground, 0.0) + 60.0: continue
 		var p := war.me() - f.vel.normalized() * 420.0 + Vector3(-60.0 + i * 60.0, 50.0, 0)
@@ -1113,7 +1148,10 @@ func _step_wing(dt: float) -> void:
 		n.adorn(clampi(n.skill + Galaxy.rank(i) / 3, 0, 3), Color(0.1, 0.75, 1.0))
 		n.hp = n.spec.hp
 		wing[i] = n
-		_wing_wait[i] = 40.0
+		_wing_wait[i] = UP
+		if _wing_due[i] > 0:
+			player.earn(-mini(_wing_due[i], Galaxy.salvage), "%s is back in a new plane" % n.title)
+			_wing_due[i] = 0
 
 
 func _on_killed(u: Unit, by_you: bool) -> void:
@@ -1162,6 +1200,7 @@ func update(real: float) -> void:
 	said_for = maxf(said_for - real, 0.0)
 	var dt := 0.0 if player.parked else real # no raids and no battles while you are in a shop
 	peace = 0.0 if trouble() != "" else peace + dt
+	if player.jobs and not player.jobs.job.is_empty() or player.missions and not Missions.current().is_empty() and Missions.star() == Galaxy.here: peace = minf(peace, -REST) # and they leave you alone for a while after a job, too
 	_step_wing(dt)
 	var sun_up := player.sun_height
 	if metro:
@@ -1219,11 +1258,19 @@ func update(real: float) -> void:
 				s.next_wave -= dt
 				if s.next_wave <= 0.0: _raid(s)
 			raiders = _left(s.raiders)
+			if s.wave > 0 and raiders > 0 and s.node and player.fires and not s.solids.is_empty(): # the longer it takes, the more of the town burns
+				var had := s.under
+				s.under += dt
+				if had < BURN and s.under >= BURN: say("%s is taking hits.   Hurry, or it will burn" % s.title, 5.0)
+				for i in 3: if had < BURN * (1.5 + i * 0.5) and s.under >= BURN * (1.5 + i * 0.5): player.fires.light(s, randi() % s.solids.size())
 		var beaten := guards == 0 if war.locals_hostile else (s.wave >= waves(s) and raiders == 0)
 		if s.boss: beaten = s.boss.dead
 		if beaten and s.state == "busy":
 			s.state = "clear"
-			if s.wave > 0: _pay_wave(s, s.wave)
+			if s.wave > 0:
+				_pay_wave(s, s.wave)
+				if player.fires and s.under > 0.0: player.fires.call_out.call_deferred(s)
+				s.under = 0.0
 			if s.kind == "base": say("%s  is open.  %s to take it" % [s.title, "Dive, and stop over the great dome" if s.form == "sunken" else "Land there"] if war.locals_hostile else ("The raid is over.  Dive to  %s,  and stop over the great dome" if s.form == "sunken" else "The raid is over.  Land at  %s  to make friends") % s.title, 9.0)
 		elif not beaten and s.state == "clear": s.state = "busy" # after going back in time
 		if s.state == "clear" and (s.kind != "base" or _landed(s, alone, p)):

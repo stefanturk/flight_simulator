@@ -207,7 +207,7 @@ func line() -> String:
 	match String(what.do):
 		"douse": return "Skim the sea to fill up,  then Option over the fire" if player.fires.tank < 0.35 else "Tank full.   Option over the fire"
 		"pick": return "Enemies!   Shoot them down first" if left() > 0 else "Land or hover beside the beacon"
-		"drop": return "Take %s to %s, and land" % [what.who, town.title]
+		"drop": return "Take %s to the town of %s, and land.   Follow the arrow" % [what.who, town.title]
 		"scan": return ("Fly close to it" if got.size() == 1 else "Fly close to each      %d of %d read" % [got.count(true), got.size()]).replace("      ", ".   ") if near_for <= 0.0 else "Reading  %d%%" % int(near_for / 2.5 * 100.0)
 		"dive": return "Dive to it, and stay close" if near_for <= 0.0 else "Listening  %d%%" % int(near_for / 4.0 * 100.0)
 		"down": return "%d left" % left() if stage == 1 else _held("They are close")

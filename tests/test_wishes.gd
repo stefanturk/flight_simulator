@@ -110,7 +110,7 @@ func _go_on() -> void:
 		var m := p.war.launch(p.war.me(), p.flight.vel, Vector3.FORWARD, 0, ace, false)
 		p.war._their_flares(m, ace)
 		fooled += int(m.fooled)
-		if i == 0: ok(ace.flares == 1, "an ace has two flares and uses one")
+		if i == 0: ok(ace.flares == 3, "an ace has four flares and uses one")
 		p.war.drop(ace)
 	ok(fooled > 9 and fooled < 20, "they fool %d of 20 missiles" % fooled)
 	p.war.missiles.clear()

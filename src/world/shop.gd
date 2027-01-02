@@ -16,8 +16,13 @@ const UPGRADES := {
 	"load_bomb": {"name": "Bomb loader", "say": "Bombs come back 25% faster", "cost": 45},
 	"rack_flare": {"name": "Flare rack", "say": "Carry one more set of flares", "cost": 40, "most": 3},
 	"load_flare": {"name": "Flare loader", "say": "Flares come back 25% faster", "cost": 40},
-	"radar": {"name": "Radar", "say": "Sees twice as far.  Level 2 shows submarines", "cost": 80, "most": 3},
-	"hover": {"name": "Hover jets", "say": "Near the ground, hold Down to land anywhere.  Up lifts straight off", "cost": 150, "most": 1},
+	"radar": {"name": "Radar", "say": "Sees farther, and more", "cost": 80, "most": 4, "says": ["Sees 2 km, and shows tanks, guns and boats too", "Sees 3 km, shows submarines, and what is above or below you", "Sees 4 km, through mountains, and rings whoever is after you", "Sees 5 km, how badly hurt everything is, and star stones"]},
+	"lock": {"name": "Lock computer", "say": "Missiles lock on sooner", "cost": 70, "says": ["Missiles lock on in 2.2 seconds instead of 2.8", "Missiles lock on in 1.6 seconds", "Missiles lock on in 1.1 seconds", "Missiles lock on in 0.7 seconds"]},
+	"seeker": {"name": "Missile seeker", "say": "Locks on from 600 m farther away", "cost": 70},
+	"motor": {"name": "Missile motor", "say": "Missiles fly faster and longer, and are harder to shake off from far away", "cost": 80},
+	"burner": {"name": "Afterburner", "say": "A stronger afterburner", "cost": 90, "says": ["Afterburner at 52% of its full push", "Afterburner at 68% of its full push", "Afterburner at 84% of its full push", "Full afterburner:  nearly three times the push of the engines alone"]},
+	"veil": {"name": "Ghost coating", "say": "Enemies need 19% longer to lock on to you", "cost": 90},
+	"hover": {"name": "Hover jets", "say": "Hold Down near the ground to land anywhere.  Up lifts off", "cost": 150, "most": 5, "says": ["Hover below 10 m:  hold Down to land anywhere.  Up lifts off", "Hover below 20 m", "Hover below 30 m", "Hover below 40 m", "Hover below 50 m"]},
 	"jump": {"name": "Long jump drive", "say": "Jump one world farther on the star map", "cost": 300, "most": 2, "market": true},
 	"magnet": {"name": "Credit magnet", "say": "10% more credits for everything you shoot down", "cost": 160, "most": 5, "market": true},
 	"gunner": {"name": "Turret", "say": "A gun on your back that shoots at close planes by itself", "cost": 110, "most": 3},
@@ -58,6 +63,12 @@ static func season(title: String) -> int:
 	return stage() * 1000 + int((Galaxy.played + absi(hash(title)) % int(HALF_HOUR)) / HALF_HOUR)
 
 
+## What the next level brings, when you have so many.
+static func say_of(u: String, has: int) -> String:
+	var all: Array = UPGRADES[u].get("says", [])
+	return String(UPGRADES[u].say if all.is_empty() else all[mini(has, all.size() - 1)])
+
+
 static func price(u: String, has: int) -> int:
 	return int(roundf(int(UPGRADES[u].cost) * float(STEEP[mini(has, STEEP.size() - 1)]) / 5.0)) * 5
 
@@ -68,7 +79,7 @@ static func native(star: int) -> Array:
 	var all := UPGRADES.keys()
 	if not Style.great(star): return [all[star % all.size()]]
 	var n := Style._place(star)
-	return [all[n % all.size()], all[(n + 9) % all.size()]]
+	return [all[n % all.size()], all[(n + 9) % all.size()], all[(n + 17) % all.size()]]
 
 
 ## The nearest world with a market that makes it, or "".
@@ -131,7 +142,7 @@ static func make(title: String) -> Array:
 	if not ups.is_empty():
 		var u: String = ups[rng.randi() % ups.size()]
 		var has := int(Galaxy.upgrades.get(u, 0))
-		out.append({"what": u, "name": "%s %d" % [UPGRADES[u].name, has + 1], "say": UPGRADES[u].say, "cost": price(u, has)})
+		out.append({"what": u, "name": "%s %d" % [UPGRADES[u].name, has + 1], "say": say_of(u, has), "cost": price(u, has)})
 	var tip := rumour(rng)
 	if Galaxy.wing.size() < Galaxy.MOST_WING and rng.randf() < 0.45: out.append(pilot(title))
 	elif tip != "": out.append({"what": "rumour", "name": "A rumour", "say": "Somebody saw something strange, and will say where", "tip": tip, "cost": 25})
@@ -145,7 +156,7 @@ static func make(title: String) -> Array:
 	if not fresh.is_empty():
 		var u: String = fresh[rng.randi() % fresh.size()]
 		var has := int(Galaxy.upgrades.get(u, 0))
-		out.append({"what": u, "name": "%s %d" % [UPGRADES[u].name, has + 1], "say": UPGRADES[u].say, "cost": price(u, has)})
+		out.append({"what": u, "name": "%s %d" % [UPGRADES[u].name, has + 1], "say": say_of(u, has), "cost": price(u, has)})
 	for i in out.size():
 		var o: Dictionary = out[i]
 		if not o.has("name"): o.merge({"name": o.gear.name, "say": o.gear.note})
@@ -194,7 +205,7 @@ static func stock(s: Campaign.Site) -> Array:
 		for u: String in UPGRADES:
 			var n := int(Galaxy.upgrades.get(u, 0))
 			var full := n >= int(UPGRADES[u].get("most", MOST))
-			out.append({"what": u, "name": "%s %d" % [UPGRADES[u].name, n if full else n + 1], "say": UPGRADES[u].say, "cost": price(u, n), "sold": full, "shelf": 2})
+			out.append({"what": u, "name": "%s %d" % [UPGRADES[u].name, n if full else n + 1], "say": say_of(u, n), "cost": price(u, n), "sold": full, "shelf": 2})
 			if not full and n >= levels(u): out[-1].where = made_at(u)
 	if star < Galaxy.COUNT:
 		var p := Style.paint(star)
@@ -204,6 +215,8 @@ static func stock(s: Campaign.Site) -> Array:
 			out.append({"what": "glow", "number": g, "name": "%s engines" % Style.GLOWS[g][0], "say": "Colours the flame and the glow behind you", "cost": 80, "sold": g in Galaxy.glows, "shelf": 3, "rare": true})
 	if not Galaxy.weapons.any(func(w: Dictionary) -> bool: return w.name == Gear.LASER.name):
 		out.append({"what": "weapon", "gear": Gear.LASER.duplicate(), "id": "laser", "name": Gear.LASER.name, "say": String(Gear.LASER.note), "cost": 120, "sold": false, "shelf": 1 if Style.is_market(s) else 0})
+	if Style.is_market(s) and not Galaxy.weapons.any(func(w: Dictionary) -> bool: return w.name == Gear.SNIPER.name):
+		out.append({"what": "weapon", "gear": Gear.SNIPER.duplicate(), "id": "sniper", "name": Gear.SNIPER.name, "say": String(Gear.SNIPER.note), "cost": 650, "sold": false, "shelf": 1, "rare": true})
 	if not Galaxy.paints.is_empty() or int(Galaxy.look.get("paint", -1)) == Style.OWN: out.append({"what": "repaint", "name": "Change paint", "say": "Now:  %s" % Style.paint_name(), "cost": 0, "sold": false, "shelf": 3})
 	if not Galaxy.planes.is_empty(): out.append({"what": "plane", "name": "Change plane", "say": "Now:  %s.   %s" % [Hangar.title(Hangar.now()), Hangar.PLANES[Hangar.now()].say if Hangar.PLANES.has(Hangar.now()) else "Good at everything"], "cost": 0, "sold": false, "shelf": 3})
 	for f: String in Style.FREE: out.append({"what": "own_" + f, "name": Style.FREE[f], "say": "Now:  %s.   Space changes it" % Style.own_name(f) if int(Galaxy.look.get("paint", -1)) == Style.OWN else "Paint the plane your own way", "cost": 0, "sold": false, "shelf": 3})
@@ -229,7 +242,7 @@ static func rack() -> Array:
 	var with := Galaxy.hands()
 	for i: int in with + range(Galaxy.weapons.size()).filter(func(x: int) -> bool: return not x in with):
 		var g: Dictionary = Galaxy.weapons[i]
-		out.append({"what": "fit", "number": i, "name": g.name, "say": String(g.note), "cost": 0, "sold": false, "shelf": 4, "tag": "In use" if i == Galaxy.using else ("With you" if i in with else "Stored")})
+		out.append({"what": "fit", "number": i, "name": g.name, "say": String(g.note), "cost": 0, "sold": false, "shelf": 4, "tag": "With you.   Space  store it" if i in with else "Stored.   Space  take it along"})
 	return out
 
 
@@ -326,8 +339,17 @@ func buy(p: Player) -> bool:
 			note = "%s is fitted.   E switches weapon" % o.name if out == "" else "%s takes the place of %s, which is kept under Your weapons" % [o.name, out]
 			undo = func() -> void: Galaxy.lose(g, before)
 		"fit":
-			var out := Galaxy.fit(int(o.number))
-			note = "%s is in use" % o.name if out == "" else "%s takes the place of %s" % [o.name, out]
+			if int(o.number) in Galaxy.hands():
+				if not Galaxy.stow(int(o.number)):
+					note = "You have to take at least one weapon"
+					return false
+				note = "%s is stored.  Every town can bring it back" % o.name
+			elif Galaxy.hands().size() >= Galaxy.SLOTS:
+				note = "You carry %d weapons already.  Store one of them first" % Galaxy.SLOTS
+				return false
+			else:
+				Galaxy.carried.append(int(o.number))
+				note = "%s is with you.  E switches weapon in flight" % o.name
 		"pilot":
 			var before := Galaxy.wing.duplicate(true)
 			if Galaxy.wing.size() >= Galaxy.MOST_WING:

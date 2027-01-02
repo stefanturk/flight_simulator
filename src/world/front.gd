@@ -259,7 +259,7 @@ func _step_ace(dt: float) -> void:
 	ace.title = a.name
 	ace.level = 4
 	ace.spec = ace.spec.duplicate()
-	ace.spec.hp = 150.0 + 25.0 * mini(int(a.downed), 6)
+	ace.spec.hp = 280.0 + 30.0 * mini(int(a.downed), 6)
 	ace.hp = ace.spec.hp
 	var past := ""
 	if int(a.downed) + int(a.kills) > 0: past = "   You won %d,  %s won %d" % [int(a.downed), a.name, int(a.kills)]

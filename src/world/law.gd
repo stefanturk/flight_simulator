@@ -9,9 +9,9 @@ const HEAT := {"person": 0.12, "car": 0.3, "truck": 0.3, "flyer": 0.3, "balloon"
 const PLANES := [0, 1, 2, 3, 4, 6] # by stars
 const GROUND := [0, 0, 1, 2, 3, 4] # tanks where there is land below you, boats where there is sea
 const MOST := 5.3
-const LOSE := 1800.0 # this far from every police plane they cannot see you
-const HEAD := 4.0 # after so many seconds out of sight the stars begin to go
-const PER_STAR := 7.0 # seconds each
+const LOSE := 2600.0 # this far from every police plane they cannot see you
+const HEAD := 12.0 # after so many seconds out of sight the stars begin to go
+const PER_STAR := 28.0 # seconds each: one star is gone in about half a minute, five in two and a half
 
 var heat := 0.0
 var wanted := false
@@ -125,7 +125,7 @@ func update(dt: float, p: Player) -> void:
 	_away = 0.0 if close else _away + dt
 	escaping = wanted and _away > 1.5 and _quiet > 1.5
 	if _away > HEAD: heat = maxf(heat - dt / PER_STAR * _slip(), 0.0)
-	elif _quiet > 12.0: heat = maxf(heat - dt / 45.0 * _slip(), 0.0)
+	elif _quiet > 12.0: heat = maxf(heat - dt / 75.0 * _slip(), 0.0)
 	if not wanted: return
 	_blink += dt
 	for u in police:

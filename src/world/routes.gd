@@ -3,7 +3,7 @@ extends RefCounted
 ## Where the worlds lie, which lanes join them, and what opens each one. Home is out on the rim; the nearer the core,
 ## the older and stronger everything gets. Five worlds are open from the start. Every other one has its own way in.
 
-const RINGS := ["Home", "The rim", "The middle worlds", "The deep", "The core"]
+const RINGS := ["Earth", "The rim", "The middle worlds", "The deep", "The core"]
 ## star -> [ring, angle, distance from the core, height]
 const SPOTS := {
 	0: [0, 180, 1.00, 0.00],

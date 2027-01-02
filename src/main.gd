@@ -376,7 +376,7 @@ func _find_place(kind: String) -> void:
 				Galaxy.won_site("Gates", true)
 				var called := Galaxy.learn({"gear": Gear.weapon(hash("Gates") + star.number, 7), "cost": 280})
 				var k := Galaxy.keys()
-				if Galaxy.unveil(): c.say("The last key turns.  A world that was on no map is now one jump from Home", 14.0)
+				if Galaxy.unveil(): c.say("The last key turns.  A world that was on no map is now one jump from Earth", 14.0)
 				elif k < Galaxy.KEYS: c.say("The gates wake.  Key %d of %d, and a blueprint:  %s.   Great markets can build it" % [k, Galaxy.KEYS, called], 11.0)
 				else: c.say("The gates wake, and show you a blueprint:  %s.   Great markets can build it" % called, 11.0))
 		Weather.forced = opts.get("weather", "")
@@ -606,7 +606,6 @@ func _add_player() -> void:
 	add_child(layer)
 	if opts.has("war"): _test_war.call_deferred(opts.war)
 	if opts.has("shot"):
-		hud.help = 0.0
 		hud.visible = opts.has("hud")
 	else:
 		process_mode = Node.PROCESS_MODE_ALWAYS
@@ -762,7 +761,6 @@ func _step_off(dt: float) -> void:
 	player.set_process_unhandled_key_input(true)
 	player.ready_to_fly()
 	hud.visible = true
-	hud.help = 14.0
 	Weather.forced = ""
 	title.queue_free()
 	title = null

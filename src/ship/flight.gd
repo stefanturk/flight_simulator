@@ -17,6 +17,7 @@ const BITE := 0.65 # how much more the wing carries with the nose keys held, onc
 const BITE_TURN := 0.4 # the same in a turn
 const THRUST := 22.0
 const BURNER := 38.0
+var burner := 1.0 # how much of it you have bought
 var burn_time := 7.0
 var tuned := 1.0 # engine work done in towns
 var can_skim := false # flying very low refills the afterburner
@@ -49,7 +50,7 @@ var fins := false
 var hover := false # hover jets bought in a town
 var hovering := false
 var hold := false # stay where you are: there is somebody to trade with up here
-const HOVER_UNDER := 80.0 # the jets need the ground near
+var hover_under := 50.0 # the jets need the ground near: 10 m for each level
 var gale := 0.0 # how rough the weather is
 var push := Vector3.ZERO # what the wind does to you (m/s2)
 var slide := 0.0 # sideways, only while hovering: + right
@@ -174,7 +175,7 @@ func step(dt: float, air_density := 1.0) -> void:
 		hovering = false
 		_step_landed(dt)
 		return
-	if hover and not hovering and mode == Mode.FLY and braking and (hold or altitude - maxf(ground, water) < HOVER_UNDER) and vel.length() < 78.0 and absf(bank()) < 1.2 and lost_wing == 0.0 and air_density > 0.05:
+	if hover and not hovering and mode == Mode.FLY and braking and (hold or altitude - maxf(ground, water) < hover_under) and vel.length() < 78.0 and absf(bank()) < 1.2 and lost_wing == 0.0 and air_density > 0.05:
 		hovering = true
 		events.append(&"hover")
 	if mode != Mode.FLY or faster and hovering and Vector2(vel.x, vel.z).length() > 74.0: hovering = false # fast enough: the wings take over
@@ -334,7 +335,7 @@ func _step_air(dt: float, dens: float) -> void:
 
 	# ---- forces
 	var acc := Vector3.DOWN * G * clampf(1.0 - (altitude - 20000.0) / 30000.0, 0.0, 1.0) * (1.0 - warp)
-	acc += fwd * ((throttle * THRUST + (BURNER if boosting else 0.0)) * power * tuned + (75.0 if slinging > 0.0 else 0.0)) * lerpf(0.7, 1.0, air)
+	acc += fwd * ((throttle * THRUST + (BURNER * burner if boosting else 0.0)) * power * tuned + (75.0 if slinging > 0.0 else 0.0)) * lerpf(0.7, 1.0, air)
 	acc += push * air * (1.0 - warp)
 	var cl := lift_curve(alpha) * lerpf(1.0, 0.8, sweep) * (0.85 if lost_wing != 0.0 else 1.0) * (1.0 - 0.45 * smoothstep(0.6, 0.95, damage))
 	if speed > 1.0:
@@ -388,7 +389,8 @@ func _step_hover(dt: float) -> void:
 	var climb := 0.0
 	if faster: # up first, then away
 		climb = 15.0 if over < 30.0 else 6.0
-		if over > 12.0: flat = flat.move_toward(way * 80.0, 34.0 * dt)
+		if over > hover_under and not hold: climb = 0.0
+		if over > minf(12.0, hover_under * 0.7): flat = flat.move_toward(way * 80.0, 34.0 * dt)
 	elif slower and not hold and flat.length() < 14.0: climb = -minf(13.0, 1.6 + over * 0.45) # Down sets it down, softly
 	if water > ground and over < 6.0: climb = maxf(climb, (4.0 - over) * 1.5) # it will not put you in the sea
 	vel = Vector3(flat.x, lerpf(vel.y, climb, 1.0 - exp(-2.6 * dt)), flat.z)
@@ -414,7 +416,7 @@ func _step_water(dt: float) -> void:
 	_rotate(dt)
 	var fwd := forward()
 	var depth := water - altitude
-	var acc := fwd * (4.0 + (throttle * 30.0 + (58.0 if boosting else 0.0)) * power * (1.7 if fins else 1.0))
+	var acc := fwd * (4.0 + (throttle * 30.0 + (58.0 * burner if boosting else 0.0)) * power * (1.7 if fins else 1.0))
 	acc += Vector3.UP * minf(1.5 + depth * 0.03, 4.0) # still wants back up, gently, so you can explore
 	acc -= vel * (0.32 + speed * 0.0042 + (0.7 if braking else 0.0))
 	vel += acc * dt

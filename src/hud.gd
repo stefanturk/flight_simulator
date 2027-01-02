@@ -4,7 +4,6 @@ extends Control
 
 var player: Player
 var world_name := ""
-var help := 14.0
 var paused := false
 var _torps := false # torpedoes are loaded in place of missiles
 var _swapped := 0 # when that last changed
@@ -20,11 +19,15 @@ func _ready() -> void:
 
 
 func _process(dt: float) -> void:
-	help = maxf(help - dt, 0.0)
 	queue_redraw()
 
 
+## Text that would run past its space, or off the screen, is set smaller until it fits.
 func _text(p: Vector2, s: String, size_px: int, a := 0.9, align := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0, tint := Color.WHITE) -> void:
+	var room := (w - 48.0 * get_viewport_rect().size.y / 1080.0 if w > get_viewport_rect().size.x * 0.9 else w) if w > 0.0 else get_viewport_rect().size.x - p.x - 24.0
+	if s.length() > 12 and room > 40.0:
+		var long := _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
+		if long > room: size_px = maxi(int(size_px * room / long), 9)
 	draw_string(_font, p + Vector2(1, 2), s, align, w, size_px, Color(0, 0, 0, a * 0.45))
 	draw_string(_font, p, s, align, w, size_px, Color(tint, a))
 
@@ -37,6 +40,20 @@ func _wreck_text(s: Vector2, k: float) -> void:
 			_text(Vector2(0, s.y * 0.38 + 146 * k), "WASTED", int(lerpf(230.0, 130.0, minf(a * 1.4, 1.0)) * k), a, HORIZONTAL_ALIGNMENT_CENTER, s.x, Color(0.78, 0.10, 0.08))
 		_text(Vector2(0, s.y * 0.80), player.flight.wreck_reason, int(42 * k), 0.95 * a, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 		_text(Vector2(0, s.y * 0.80 + 46 * k), "Hold Delete  go back in time" + ("  (free)" if player.toll() > 0 else "") + "        Enter  start over" + ("  (%d credits)" % player.toll() if player.toll() > 0 else ""), int(23 * k), 0.85 * a, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+
+
+## A message in the middle of the screen, on as many lines as it needs.
+func _news(t: String, y: float, a: float, s: Vector2, k: float) -> void:
+	var size := int((25 if t.length() < 90 else 22) * k)
+	var line := ""
+	for word: String in t.split(" "):
+		var more := line + (" " if line != "" else "") + word
+		if line.strip_edges() != "" and _font.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > minf(1180.0 * k, s.x * 0.66):
+			_text(Vector2(0, y), line.strip_edges(), size, a, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+			y += size * 1.35
+			line = word
+		else: line = more
+	_text(Vector2(0, y), line.strip_edges(), size, a, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 
 
 ## What you are doing, and under it what to do now.
@@ -111,7 +128,7 @@ func _battle(s: Vector2, k: float) -> void:
 					draw_arc(c, r * 1.3, a - 0.42, a + 0.42, 8, Color(col, 0.95), (2.4 if war.lock >= 1.0 else 1.5) * k, true)
 				var ready := (war.torpedoes_left if war.wants_torpedo() else war.missiles_left) >= 1.0
 				if war.lock >= 1.0: _text(c + Vector2(-150 * k, r * 1.6 + 20 * k), "LOCKED    Shift  %s" % ("torpedo" if war.wants_torpedo() else "missile") if ready else "LOCKED    reloading", int(20 * k), 0.95 if ready else 0.6, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
-				else: _text(c + Vector2(-150 * k, r * 1.6 + 20 * k), "locking", int(17 * k), 0.7, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
+				else: _text(c + Vector2(-150 * k, r * 1.6 + 20 * k), "locking" if far <= War.sight() else "too far for a missile", int(17 * k), 0.7, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 				if u.team >= Unit.Team.HOLD and player.front and player.front.open(): # who it is, and what a hit means
 					var who: int = u.team - Unit.Team.HOLD
 					_text(c + Vector2(r * 1.6, -18 * k), player.front.called(who), int(17 * k), 0.95, HORIZONTAL_ALIGNMENT_LEFT, -1, col)
@@ -120,7 +137,7 @@ func _battle(s: Vector2, k: float) -> void:
 				draw_rect(Rect2(c + Vector2(r * 1.6, 9 * k), Vector2(70 * k, 3 * k)), Color(0, 0, 0, 0.4))
 				draw_rect(Rect2(c + Vector2(r * 1.6, 9 * k), Vector2(70 * k * clampf(u.hp / float(u.spec.hp), 0, 1), 3 * k)), col)
 				var lead := war.lead_for(u)
-				if lead.length() < 1900.0:
+				if lead.length() < maxf(1900.0, float(player.guns.gear.get("reach", 0.0))):
 					var lc := _on_screen(war.me() + lead, s)
 					if lc.x >= 0.0:
 						draw_line(c, lc, Color(col, 0.35), 1.2 * k, true)
@@ -142,7 +159,7 @@ func _battle(s: Vector2, k: float) -> void:
 		elif next != war.mark and not next.hidden:
 			draw_arc(nc, 24 * k, 0, TAU, 28, Color(FOE if war.hostile(0, next.team) else player.front.color(next.team - Unit.Team.HOLD), 0.8), 1.8 * k, true)
 			var gap := next.pos.distance_to(war.me())
-			_text(nc + Vector2(-170 * k, 48 * k), "%s  %.1f km    %s" % [next.spec.say, gap / 1000.0, "get closer to lock" if gap > War.LOCK_FAR else "point at it to lock"], int(17 * k), 0.8, HORIZONTAL_ALIGNMENT_CENTER, 340 * k)
+			_text(nc + Vector2(-170 * k, 48 * k), "%s  %.1f km    %s" % [next.spec.say, gap / 1000.0, "get closer to lock" if gap > War.sight() else "point at it to lock"], int(17 * k), 0.8, HORIZONTAL_ALIGNMENT_CENTER, 340 * k)
 	for m in war.incoming():
 		var far := m.pos.distance_to(war.me())
 		_edge(m.pos, s, k, Color(1, 0.2, 0.1, 0.65 + 0.35 * sin(far * 0.1)), 17.0, 0.16)
@@ -276,7 +293,7 @@ func _battle(s: Vector2, k: float) -> void:
 				_text(rc + Vector2(-150 * k, -26 * k), "stolen car  %.1f km" % (rp.distance_to(war.me()) / 1000.0), int(17 * k), 0.9, HORIZONTAL_ALIGNMENT_CENTER, 300 * k)
 			else: _edge(rp, s, k, Color(1, 0.3, 0.25, 0.9), 13.0, 0.31)
 		_compass(cam, s, k)
-		if cam.said_for > 0.0: _text(Vector2(0, s.y * (0.13 if player.shop.site == null else 0.45)), cam.said, int(27 * k), 0.95 * clampf(cam.said_for, 0.0, 1.0), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		if cam.said_for > 0.0: _news(cam.said, s.y * (0.13 if player.shop.site == null else 0.45), 0.95 * clampf(cam.said_for, 0.0, 1.0), s, k)
 	# weapon, its heat, and its quirk for a few seconds
 	var gun := player.guns
 	var gc2 := Color(gun.gear.color[0], gun.gear.color[1], gun.gear.color[2]).lerp(Color.WHITE, 0.35)
@@ -285,6 +302,7 @@ func _battle(s: Vector2, k: float) -> void:
 	if float(gun.gear.heat) > 0.0 or float(gun.gear.spin) > 0.0:
 		var level := gun.heat if float(gun.gear.heat) > 0.01 else gun.spin
 		draw_rect(Rect2(x - 340 * k, y - 76 * k, 340 * k * clampf(level, 0, 1), 3 * k), Color(1, 0.3, 0.15) if gun.jammed else gc2)
+		if gun.cooled() < 1.0: draw_rect(Rect2(x - 340 * k, y - 76 * k, 340 * k * gun.cooled(), 3 * k), Color(0.4, 0.6, 1.0, 0.6))
 	if player.hit_flash > 0.01: # red at the edges, strongest on the side it came from
 		var a := player.hit_flash * 0.34
 		for i in 10:
@@ -558,7 +576,7 @@ func _map(s: Vector2, k: float) -> void:
 	draw_rect(Rect2(l - 18 * k, 56 * k, (330.0 if Galaxy.abilities.is_empty() else 640.0) * k, deep * k), Color(0.01, 0.016, 0.035, 0.5))
 	draw_rect(Rect2(s.x - 350 * k, 56 * k, 320 * k, (134.0 + 24.0 * Galaxy.wing.size()) * k), Color(0.01, 0.016, 0.035, 0.5))
 	_text(Vector2(l, 84 * k), "%d of %d worlds open" % [range(Galaxy.COUNT).filter(func(i: int) -> bool: return Routes.is_open(i)).size(), Galaxy.COUNT], int(20 * k), 0.9)
-	_text(Vector2(l, 112 * k), "%d settled" % Galaxy.done.size() + ("" if Galaxy.keys() == 0 else "        Keys  %d of %d" % [mini(Galaxy.keys(), Galaxy.KEYS), Galaxy.KEYS]), int(17 * k), 0.7)
+	_text(Vector2(l, 112 * k), "%d of them won over" % Galaxy.done.size() + ("" if Galaxy.keys() == 0 else "        Keys  %d of %d" % [mini(Galaxy.keys(), Galaxy.KEYS), Galaxy.KEYS]), int(17 * k), 0.7)
 	var yy := 148.0
 	for w: String in know:
 		_text(Vector2(l, yy * k), "%s %s" % [Missions.called(w), Missions.TITLES[mini(Missions.trust(w), 4)]], int(16 * k), 0.85, HORIZONTAL_ALIGNMENT_LEFT, -1, Color(String(Story.WHO[w][1])))
@@ -662,11 +680,19 @@ func _world(s: Vector2, k: float) -> void:
 	_text(Vector2(0, s.y * 0.88 + 44 * k), "Arrows  turn the planet        Enter  set course        M  the stars        Esc  back", int(18 * k), 0.75, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 
 
-const RADAR_FAR := [2500.0, 5000.0, 10000.0, 20000.0]
+const RADAR_FAR := [1000.0, 2000.0, 3000.0, 4000.0, 5000.0]
+
+## What the radar shows at each level. Without an upgrade: planes. 1: tanks, guns and boats. 2: submarines, and how high or low
+## everything is. 3: what hides behind mountains, and who is after you. 4: how badly hurt everything is, and the strangest things around.
+static func radar_sees(u: Unit, level: int, under: bool) -> bool:
+	if u.spec.move == "deep": return level >= 2 or under
+	if u.spec.move != "air" and u.spec.move != "friend" and level < 1 and u.team != Unit.Team.YOU: return false
+	return not u.hidden or level >= 3 or u.team == Unit.Team.YOU
+
 
 ## What is around you, seen from above, with your nose up. Upgrades see farther.
 func _radar(k: float, base: float) -> void:
-	var level := mini(int(Galaxy.upgrades.get("radar", 0)), 3)
+	var level := mini(int(Galaxy.upgrades.get("radar", 0)), 4)
 	var reach: float = RADAR_FAR[level]
 	var c := Vector2(164.0 * k, base - 218.0 * k)
 	var r := 96.0 * k
@@ -690,7 +716,7 @@ func _radar(k: float, base: float) -> void:
 			var q: Vector2 = put.call(x.at[0])
 			if x.dead < 0.0 and x.at[0].y > -1e5 and q.length() < r: draw_rect(Rect2(c + q - Vector2(1.5, 3) * k, Vector2(3, 6) * k), Color(1, 0.85, 0.5, 0.8))
 	for u in player.war.units:
-		if not u.alive or u.falling >= 0.0 or u.spec.has("inert") or u.spec.move == "deep" and level < 2 and player.flight.mode != Flight.Mode.WATER: continue
+		if not u.alive or u.falling >= 0.0 or u.spec.has("inert") or not radar_sees(u, level, player.flight.mode == Flight.Mode.WATER): continue
 		var q: Vector2 = put.call(u.pos)
 		if q.length() > r - 2 * k: continue
 		var tone := FOE if player.war.hostile(0, u.team) else (PAL if u.team == Unit.Team.YOU else Color(0.9, 0.9, 0.7))
@@ -698,6 +724,15 @@ func _radar(k: float, base: float) -> void:
 			var d := Vector2(u.vel.x, u.vel.z).rotated(-turn).normalized() * 5 * k
 			draw_colored_polygon(PackedVector2Array([c + q + d, c + q - d * 0.8 + d.orthogonal() * 0.7, c + q - d * 0.8 - d.orthogonal() * 0.7]), tone)
 		else: draw_circle(c + q, 2.6 * k, tone)
+		if level >= 2 and absf(u.pos.y - me.y) > 250.0: # above you or below
+			var v := -1.0 if u.pos.y > me.y else 1.0
+			draw_polyline(PackedVector2Array([c + q + Vector2(6, 1.5 * -v) * k, c + q + Vector2(8.5, 1.5 * v) * k, c + q + Vector2(11, 1.5 * -v) * k]), Color(tone, 0.9), 1.3 * k, true)
+		if level >= 3 and u.hunting and u.target == null and player.war.hostile(0, u.team): draw_arc(c + q, 7.0 * k, 0, TAU, 16, Color(FOE, 0.9), 1.2 * k, true)
+		if level >= 4 and u.hp < float(u.spec.hp): draw_rect(Rect2(c + q + Vector2(-5, 7) * k, Vector2(10.0 * clampf(u.hp / float(u.spec.hp), 0.0, 1.0), 1.6) * k), tone)
+	if level >= 4 and player.weather: # star stones
+		for m: Array in player.weather.marks():
+			var q: Vector2 = put.call(m[0])
+			if q.length() < r - 5 * k: _star(c + q, 5 * k, Color(0.45, 0.85, 1.0, 0.95))
 	for m in player.war.incoming():
 		var q: Vector2 = put.call(m.pos)
 		if q.length() < r: draw_circle(c + q, 3.4 * k, Color(1, 1, 1) if fmod(player.time, 0.24) < 0.12 else Color(1, 0.2, 0.1))
@@ -797,14 +832,16 @@ func _draw() -> void:
 	if player.rewinding <= 0.0: _battle(s, k)
 	if player.shop.site == null: _text(Vector2(s.x - 464 * k, 64 * k), "%s Galactic Credits" % money(Galaxy.salvage), int(22 * k), 0.95, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k, Color(1.0, 0.86, 0.5)) # a shop shows them itself
 	if player.shop.site: _shop(s, k)
-	if help <= 0.0 and not paused and player.campaign: _radar(k, base)
+	if not paused and player.campaign: _radar(k, base)
 	var goals := []
 	if not player.course.is_empty(): goals.append([player.course_at() + player.war.me() + Vector3(0, 120, 0), player.course.name, Color(0.35, 1.0, 0.85, 0.95)])
 	var task := player.jobs.mark() if player.jobs else {}
 	if not task.is_empty(): goals.append([task.at, task.name, Color(1.0, 0.82, 0.3, 0.95)])
 	if player.story: for m: Array in player.story.marks(): goals.append([m[0], m[1], Story.GOLD])
 	if player.missions: for m: Array in player.missions.marks(): goals.append([m[0], m[1], Color(0.45, 1.0, 0.8)])
-	if player.weather: for m: Array in player.weather.marks(): goals.append([m[0], m[1], Color(0.45, 0.85, 1.0, 0.95)])
+	if player.fires and player.fires.duty and player.campaign:
+		goals.append([player.campaign.place(player.fires.duty) + Vector3(0, 120, 0), "%s is burning" % player.fires.duty.title, Color(1.0, 0.55, 0.2)])
+		if not player.shop.site and player.jobs.line() == "" and (player.missions == null or player.missions.line() == ""): _task(player.fires.line(), 122.0, k, Color(1.0, 0.55, 0.2))
 	if player.orbit: for m: Array in player.orbit.marks(): goals.append([m[0], m[1], FOE])
 	for g: Array in goals:
 		var way := _way(g[0])
@@ -826,7 +863,7 @@ func _draw() -> void:
 		draw_arc(rc, 34 * k, 0, TAU, 48, Color(1, 1, 1, 0.22), 6 * k, true)
 		draw_arc(rc, 34 * k, -PI / 2, -PI / 2 - TAU * minf(player.rewind_hold, 1.0), 48, Color(1, 1, 1, 0.95), 6 * k, true)
 		_text(Vector2(0, rc.y + 66 * k), "Going back in time", int(20 * k), 0.85, HORIZONTAL_ALIGNMENT_CENTER, s.x)
-	var a := 0.92 if paused else clampf(help / 2.0, 0.0, 1.0) * 0.92
+	var a := 0.92 if paused else 0.0
 	if a > 0.01:
 		var lines := [
 			["W / S", "nose down / up"], ["A / D", "turn"], ["Up / Down", "faster / slower,  keep holding Up for afterburner"], ["Left / Right", "roll"], ["Space", "fire"], ["Shift", "missile, best against planes  (torpedo under water)"], ["Option", "bomb, the hardest hit,  or water after skimming the sea"], ["Command", "flares"], ["Q", "next target"], ["E", "next weapon"], ["M", "planet map,  M again for the stars"], ["Delete", "hold for a second to go back in time"]]

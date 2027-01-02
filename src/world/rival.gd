@@ -73,7 +73,7 @@ func come() -> void:
 	unit.title = NAME
 	unit.level = mini(won + 1, 5)
 	unit.spec = unit.spec.duplicate()
-	unit.spec.hp = 95.0 + 32.0 * won
+	unit.spec.hp = 200.0 + 34.0 * won
 	unit.spec.fast = minf(204.0 + 5.0 * won, 228.0)
 	unit.spec.g = 7.6 + 0.4 * won
 	unit.spec.pay = 60 + 25 * won

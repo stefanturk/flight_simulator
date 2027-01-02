@@ -24,7 +24,7 @@ const LIST := [
 		"steps": [{"do": "pick", "name": "Juno's beacon"}, {"do": "drop", "who": "Juno"}, {"do": "scan", "n": 1, "look": "wreck", "name": "The other half of her ship", "talk": [["juno", "One more thing? The other half of my ship is out there, and so is my logbook. A quick pass will do."]]}],
 		"end": [["juno", "Solid ground! You fly like you mean it. Take my lane to Orliek. I will have work for you there."]]},
 	{"id": "juno2", "who": "juno", "star": 9, "trust": 1, "name": "The quiet passenger", "opens": [27], "pay": 280,
-		"talk": [["juno", "One passenger, no name, no luggage. Somebody wants them dead, so expect company."], ["juno", "Pick them up in the open, then drop them at Mugais. They will show you the lane from there."]],
+		"talk": [["juno", "One passenger, no name, no luggage. Somebody wants them dead, so expect company."], ["juno", "Pick them up in the open, then take them to another planet, Mugais. They will show you the lane from there."]],
 		"steps": [{"do": "pick", "name": "The passenger", "foes": 2}, {"do": "waves", "list": [2, 3], "talk": [["juno", "They know. Shake them off here, or they will follow you to Mugais."]]}, {"do": "drop", "star": 2, "who": "your passenger"}],
 		"end": [["juno", "You know who that was? A judge. The last honest one in the middle worlds. Vesthekaek will not forget you."]], "gift": "long_burn"},
 	{"id": "juno3", "who": "juno", "star": 9, "trust": 1, "after": "juno1", "name": "The drowned buoy", "opens": [21], "pay": 240,
@@ -268,7 +268,7 @@ func line() -> String:
 	if m.is_empty(): return ""
 	var t := "%s:  %s" % [called(m.who), m.name]
 	if (m.steps as Array).size() > 1: t += "   %d/%d" % [int(tale.step) + 1, (m.steps as Array).size()]
-	if star() != Galaxy.here: return t + "      Fly to %s" % Galaxy.stars[star()].title
+	if star() != Galaxy.here: return t + "      Goes on at another planet:  %s,  %s.   Press M twice for the stars" % [Galaxy.stars[star()].title, "one jump away" if Galaxy.hops(star()) == 1 else "%d jumps away" % Galaxy.hops(star())]
 	return t + ("      " + step.line() if step and step.ready_ else "")
 
 

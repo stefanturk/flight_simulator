@@ -11,6 +11,8 @@ class Fire:
 	var hp := 0.0 # what the building had when it caught fire
 	var node: GPUParticles3D
 	var puff := 0.0
+	var gen := 0 # 0: lit by somebody. 1 and 2: it jumped here. From there it goes no farther
+	var blaze: Array # [how many more buildings this blaze may take, until when]
 
 class Splash:
 	var pos: Vector3
@@ -22,6 +24,9 @@ const EATS := 34.0 # seconds from the first flame to the fall
 const JUMP := 75.0 # metres between walls
 const FILL := 2.4 # seconds of skimming for a full tank
 const LOW := 16.0
+const FEW := 4 # buildings one fire can spread to, then it dies down
+const FAR := 2 # and no more than so many jumps from where it began
+const EMBERS := 26.0 # seconds the last ones glow before they go out
 const WIDE := 135.0 # what one load puts out
 
 var player: Player
@@ -35,6 +40,9 @@ var _pool: Array[GPUParticles3D] = []
 var _spray: GPUParticles3D
 var _fall: GPUParticles3D
 var _told := false
+var duty: Campaign.Site # this town burns after a raid, and pays whoever puts it out
+var _had := 0 # fires put out before that began
+const DUTY_PAY := 45 # for each fire
 
 
 func setup(p: Player) -> void:
@@ -66,13 +74,15 @@ func burning(s: Campaign.Site, n: int) -> bool:
 
 
 ## Sets a building alight. False if it cannot burn, or enough burns already.
-func light(s: Campaign.Site, n: int) -> bool:
+func light(s: Campaign.Site, n: int, gen := 0, blaze := []) -> bool:
 	var o: Array = s.solids[n]
 	if s.form == "sunken" or o[5] >= 0.0 or o[6] == null or fires.size() >= MOST or burning(s, n): return false
 	if fires.is_empty(): saved = 0
 	var f := Fire.new()
 	f.site = s
 	f.n = n
+	f.gen = gen
+	f.blaze = blaze if not blaze.is_empty() else [FEW]
 	f.since = player.war.clock
 	f.leap = f.since + randf_range(7.0, 13.0) * calm
 	f.hp = o[4]
@@ -81,6 +91,7 @@ func light(s: Campaign.Site, n: int) -> bool:
 			f.node = g
 			break
 	f.node.visible = true
+	f.node.amount_ratio = 1.0
 	f.node.scale = Vector3.ONE * clampf(float(o[2]) / 12.0, 0.7, 3.2)
 	f.node.position = _place(f)
 	f.node.restart()
@@ -88,17 +99,20 @@ func light(s: Campaign.Site, n: int) -> bool:
 	fires.append(f)
 	if fires.size() == 1 and not _told:
 		_told = true
-		player.campaign.say("Fire!  It will spread.  Skim over water to fill up, then Option drops it", 7.0)
+		player.campaign.say("Fire!  It spreads to the houses beside it.  Skim over water to fill up, then Option drops it", 7.0)
 	return true
 
 
 ## A bomb or a falling building sets fire to what stands around it.
-func spark(at: Vector3, wide: float, most := 2) -> void:
+func spark(at: Vector3, wide: float, most := 2, gen := 0, blaze := []) -> void:
+	if not blaze.is_empty():
+		most = mini(most, int(blaze[0]))
+		if most <= 0 or gen > FAR: return
 	var m := player.campaign.metro
 	if m:
 		var by := m.around(m.transform.affine_inverse() * at, wide)
 		by.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-		for x: Array in by.slice(0, most): light(m.town, x[1])
+		for x: Array in by.slice(0, most): if light(m.town, x[1], gen, blaze) and not blaze.is_empty(): blaze[0] -= 1
 		return
 	for s in player.campaign.sites:
 		if s.node == null or s.solids.is_empty() or at.distance_to(s.node.position) > s.pad * 1.3: continue
@@ -109,7 +123,40 @@ func spark(at: Vector3, wide: float, most := 2) -> void:
 			var gap := Vector2(o[0] - l.x, o[1] - l.z).length() - float(o[2])
 			if o[5] < 0.0 and gap < wide: near.append([gap, n])
 		near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-		for x: Array in near.slice(0, most): light(s, x[1])
+		for x: Array in near.slice(0, most): if light(s, x[1], gen, blaze) and not blaze.is_empty(): blaze[0] -= 1
+
+
+## The raid left this town burning: a job for somebody with a water tank. There is no hurry.
+func call_out(s: Campaign.Site) -> void:
+	if duty or s.node == null or s.solids.is_empty() or not player.campaign.sites.any(func(x: Campaign.Site) -> bool: return x.kind == "port"): return
+	var mine := fires.filter(func(f: Fire) -> bool: return f.site == s)
+	if mine.is_empty(): return
+	for go in 12:
+		if fires.filter(func(f: Fire) -> bool: return f.site == s).size() >= 3: break
+		light(s, randi() % s.solids.size())
+	duty = s
+	saved = 0
+	calm = 12.0
+	player.campaign.say("The raid is over, but  %s  is burning.   Skim over the sea to fill your tank, then drop the water on the fires.   %d credits for each" % [s.title, duty_pay()], 12.0)
+
+
+func duty_pay() -> int:
+	return DUTY_PAY * (1 + Routes.grade()) / 2
+
+
+func line() -> String:
+	if duty == null: return ""
+	return "%s is burning      %s" % [duty.title, "Skim the sea to fill your tank" if tank < 0.35 else "Tank full.   Option over the fire"]
+
+
+func _step_duty() -> void:
+	if duty == null or fires.any(func(f: Fire) -> bool: return f.site == duty): return
+	if saved > 0:
+		player.earn(saved * duty_pay() * Powers.double(), "Fires put out")
+		player.campaign.say("%s is safe, thanks to you" % duty.title, 6.0)
+	else: player.campaign.say("The fires in %s have burnt out" % duty.title, 5.0)
+	duty = null
+	calm = 1.0
 
 
 func _out(f: Fire) -> void:
@@ -154,6 +201,7 @@ func douse(at: Vector3) -> int:
 
 
 func update(dt: float, moved: Vector3) -> void:
+	_step_duty()
 	var war := player.war
 	var f := player.flight
 	var over := f.altitude - f.water
@@ -191,9 +239,16 @@ func update(dt: float, moved: Vector3) -> void:
 		if o[5] >= 0.0: # it came down: embers fly to the next ones
 			var at := b.site.node.transform * ((o[8] as Transform3D).origin + Campaign.up_of(o) * 5.0)
 			_out(b)
-			if randf() < 0.7: spark(at, float(o[2]) + JUMP, 1)
+			if randf() < 0.7: spark(at, float(o[2]) + JUMP, 1, b.gen + 1, b.blaze)
 			continue
 		b.node.position = _place(b)
+		if b.gen >= FAR or b.gen > 0 and int(b.blaze[0]) <= 0: # nothing more to jump to: it embers out, and the house stands
+			var old := (war.clock - b.since) / (EMBERS * calm)
+			b.node.amount_ratio = clampf(1.3 - old, 0.15, 1.0)
+			if old > 1.0:
+				_out(b)
+				continue
+			if old > 0.35: continue
 		o[4] -= Campaign.tough(o) / EATS / calm * dt
 		if o[4] <= 0.0:
 			player.campaign.fell(b.site, b.n, Unit.Team.RAIDERS)
@@ -205,10 +260,12 @@ func update(dt: float, moved: Vector3) -> void:
 			war.fx.fireball(b.site.node.transform * ((o[8] as Transform3D).origin + (o[8] as Transform3D).basis.orthonormalized() * Vector3(randf_range(-r, r) * 0.8, float(o[3]) * randf_range(0.2, 0.9), randf_range(-r, r) * 0.8)), r * 0.55, 1, 1.3, 2.5, 7.0)
 		if war.clock > b.leap:
 			b.leap = war.clock + randf_range(9.0, 16.0) * calm * (1.0 + (player.weather.wet * 1.5 if player.weather else 0.0)) # rain holds it back
-			if randf() < 0.75: spark(b.site.node.transform * (o[8] as Transform3D).origin, float(o[2]) + JUMP, 3)
+			if randf() < 0.75: spark(b.site.node.transform * (o[8] as Transform3D).origin, float(o[2]) + JUMP, 2, b.gen + 1, b.blaze)
 
 
 func clear() -> void:
 	for b: Fire in fires.duplicate(): _out(b)
 	_drops.clear()
 	tank = 0.0
+	duty = null
+	calm = 1.0

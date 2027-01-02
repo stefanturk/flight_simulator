@@ -76,12 +76,12 @@ func _extras() -> void:
 	p.take_gear()
 	p.hull = 100.0
 	p.field = p.field_most
-	p.hurt(30.0, Vector3(50, 900, 0))
-	ok(p.hull == 100.0 and absf(p.field - 14.0) < 0.1, "the field takes 30 and has %.0f left" % p.field)
+	p.hurt(20.0, Vector3(50, 900, 0))
+	ok(p.hull == 100.0 and absf(p.field - 4.0) < 0.1, "the field takes 20 and has %.0f left" % p.field)
 	p.hurt(30.0, Vector3(50, 900, 0))
 	ok(p.hull < 90.0 and p.field == 0.0, "then the hull takes the rest: %.0f" % p.hull)
 	level.call(900.0, 150.0)
-	for i in 60 * 12: p.step(1.0 / 60.0)
+	for i in 60 * 17: p.step(1.0 / 60.0)
 	ok(p.field == p.field_most and p.hull < 90.0, "it comes back, the hull does not")
 	# left alone on the ground, until you shoot
 	Galaxy.upgrades = {}

@@ -251,7 +251,7 @@ func step(delta: float) -> void:
 	_safe_for += delta
 	named_for = maxf(named_for - delta, 0.0)
 	var skin := int(Galaxy.upgrades.get("shield", 0)) # better ones come back sooner, and faster
-	if _safe_for > 6.0 - 0.6 * skin: field = minf(field + delta * field_most / (7.0 - skin), field_most)
+	if _safe_for > 8.0 - 0.6 * skin: field = minf(field + delta * field_most / (10.0 - skin), field_most)
 	mending = maxf(mending - delta, 0.0)
 	# damage stays until you land, unless you have bought self repair
 	var mends := int(Galaxy.upgrades.get("mender", 0))
@@ -335,6 +335,11 @@ func next_weapon() -> void:
 	Galaxy.save()
 
 
+## How much of the full afterburner each level gives: the last one doubles your speed.
+static func burn_share(level: int) -> float:
+	return minf(0.36 + 0.16 * level, 1.0)
+
+
 ## Puts on whatever weapon and abilities you have now.
 func take_gear() -> void:
 	guns.use(Galaxy.weapons[Galaxy.using])
@@ -344,7 +349,7 @@ func take_gear() -> void:
 	flight.can_sling = Galaxy.has("sling")
 	var heavy := jobs != null and jobs.heist != null and jobs.heist.heavy()
 	flight.nimble = (1.0 + 0.12 * int(Galaxy.upgrades.get("nimble", 0)) + Hangar.get_of("nimble", 0.0)) * (0.9 if heavy else 1.0)
-	field_most = 22.0 * int(Galaxy.upgrades.get("shield", 0))
+	field_most = 12.0 * int(Galaxy.upgrades.get("shield", 0))
 	if ship.is_inside_tree():
 		ship.kit.fit()
 		ship.wear()
@@ -352,6 +357,8 @@ func take_gear() -> void:
 	flight.star_drive = Style.has("star")
 	flight.fins = Style.has("fins")
 	flight.hover = int(Galaxy.upgrades.get("hover", 0)) > 0
+	flight.hover_under = 10.0 * int(Galaxy.upgrades.get("hover", 0))
+	flight.burner = burn_share(int(Galaxy.upgrades.get("burner", 0)))
 	flight.tuned = (1.0 + 0.08 * int(Galaxy.upgrades.get("engine", 0)) + Hangar.get_of("thrust", 0.0)) * (0.9 if heavy else 1.0)
 
 

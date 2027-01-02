@@ -65,7 +65,7 @@ func update(dt: float) -> String:
 			var n := it.unbroken()
 			if n < _told:
 				if n == 4: story.say([[Story.ally(), "It is only a machine. Machines break. Again!"]])
-				if n == 2: story.say([["tam", "I have you on the long antenna, pilot. The whole of Home is listening. Nobody is drinking their tea."]])
+				if n == 2: story.say([["tam", "I have you on the long antenna, pilot. The whole of Earth is listening. Nobody is drinking their tea."]])
 				if n == 0: story.say([["noor", "It is looking at you. Shoot it. Please shoot it."]])
 			_told = n
 			_brood -= dt

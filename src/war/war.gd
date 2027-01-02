@@ -24,6 +24,7 @@ class Missile:
 	var wing := false # fired by a wingman
 	var copy := false # fired in the other player's game
 	var torpedo := false # yours, and made for water
+	var tired := false # fired from too far away: they will turn out of its way
 	var slip := Vector3.ZERO # how far beside you a badly aimed one goes
 	var seen := false # it has had you in front of it
 	var land := NAN # height of the ground just ahead of it
@@ -108,10 +109,21 @@ var _whizz_at := 0.0
 static var _body_mesh: Mesh
 
 const SEE := 7000.0
-const LOCK_FAR := 4500.0
+const LOCK_FAR := 3000.0
+const LOCK_TIME := [2.8, 2.2, 1.6, 1.1, 0.7] # seconds, by level
 
+## How far your missiles can lock on.
 static func sight() -> float:
-	return LOCK_FAR * (1.6 if Style.has("eye") else 1.0)
+	return (LOCK_FAR + 600.0 * int(Galaxy.upgrades.get("seeker", 0))) * (1.6 if Style.has("eye") else 1.0)
+
+
+static func lock_time() -> float:
+	return float(LOCK_TIME[mini(int(Galaxy.upgrades.get("lock", 0)), 4)]) * (0.5 if Style.has("eye") else 1.0)
+
+
+## How far away you can mark somebody: as far as a missile or your gun could reach them.
+func mark_far() -> float:
+	return maxf(sight(), float(player.guns.gear.get("reach", 0.0)))
 
 const MOST_ATTACKERS := 2
 const ON_LAND := 0.65 # what your missiles, made for the air, do to tanks and guns on the ground
@@ -181,23 +193,24 @@ func add(kind: String, team: int, at: Array, heading: Vector3, paint: Color, acc
 	u.vel = way * (float(u.spec.slow) * 1.2 if u.spec.move == "air" else 0.0)
 	u.leave(frame, b.transposed(), 0.0)
 	if kind in ["ace", "rival"]:
-		u.flares = 2
-		u.flares_most = 2
+		u.flares = 4
+		u.flares_most = 4
 	if team != Unit.Team.YOU: toughen(u)
 	units.append(u)
 	add_child(u)
 	return u
 
 
-const TOUGH := [1.0, 2.1, 2.9, 4.2] # planes and other light things, from the rim to the core: two missiles, then three
+const TOUGH := [1.7, 3.2, 4.5, 6.2] # planes and other light things, from the rim to the core: two missiles, then three, four and five
 const STURDY := [1.0, 1.4, 1.8, 2.3] # what was strong already
+const NAMED := [1.0, 1.12, 1.25, 1.4] # pilots with a name: about six missiles near Earth
 
 ## Enemies farther out take more, and so do the later waves of a raid (`more`: 1 is as much as one ring farther in).
 func toughen(u: Unit, more := 0.0) -> void:
 	var g := clampf(Routes.grade() - 1 + more, 0.0, 3.0)
-	if g <= 0.0 or u.spec.move in ["fixed", "friend"] or u.spec.has("inert"): return
+	if u.spec.move in ["fixed", "friend"] or u.spec.has("inert"): return
 	var base: Dictionary = Unit.KINDS[u.kind]
-	var list: Array = TOUGH if u.spec.move == "air" and float(base.hp) < 60.0 else STURDY
+	var list: Array = NAMED if u.kind in ["ace", "rival"] else TOUGH if u.spec.move == "air" and float(base.hp) < 60.0 else STURDY
 	var k := lerpf(list[int(g)], list[mini(int(g) + 1, 3)], g - int(g))
 	u.spec = u.spec.duplicate()
 	u.spec.hp = float(u.spec.get("plain", u.spec.hp)) * k
@@ -297,7 +310,7 @@ func tagged(tag: int) -> Unit:
 ## Locking on takes them longer through your coating, and in fog, dust or heavy rain.
 func _veil(u: Unit) -> float:
 	if u.target != null: return 1.0
-	return (0.5 if Style.has("cloak") else 1.0) * Hangar.get_of("veil", 1.0) * (1.0 - 0.45 * player.weather.murk if player.weather else 1.0)
+	return pow(0.84, int(Galaxy.upgrades.get("veil", 0))) * (0.5 if Style.has("cloak") else 1.0) * Hangar.get_of("veil", 1.0) * (1.0 - 0.45 * player.weather.murk if player.weather else 1.0)
 
 
 func hurt_unit(u: Unit, much: float, by: int) -> void:
@@ -551,7 +564,7 @@ func _fall(u: Unit, dt: float) -> void:
 func _pick(u: Unit, dt: float) -> void:
 	u.mood_for -= dt
 	u.phase += dt
-	if u.flares < u.flares_most and fmod(u.phase, 14.0) < dt: u.flares += 1
+	if u.flares < u.flares_most and fmod(u.phase, 14.0 if u.flares_most < 4 else 11.0) < dt: u.flares += 1
 	if u.spec.has("inert"): return
 	if u.hunting and u.target != null and (not is_instance_valid(u.target) or not (u.target as Unit).alive or (u.target as Unit).falling >= 0.0):
 		u.hunting = false
@@ -731,7 +744,14 @@ func _bomb_run(u: Unit, rel: Vector3, up: Vector3, way: Vector3, dt: float) -> V
 ## Some enemies throw flares too, and break away.
 func _their_flares(m: Missile, u: Unit) -> void:
 	m.dodged = true
-	if u.flares < 1: return
+	if m.tired: # a hard break at the last moment
+		m.fooled = true
+		m.bait = u.pos + u.vel.normalized() * 260.0 + u.rot.y * (90.0 if randf() < 0.5 else -90.0)
+		u.mood = "dodge"
+		u.mood_for = 1.6
+		u.side = -u.side
+		if u.flares < 1: return
+	elif u.flares < 1: return
 	u.flares -= 1
 	u.mood = "dodge"
 	u.mood_for = 2.2
@@ -740,7 +760,7 @@ func _their_flares(m: Missile, u: Unit) -> void:
 		var a := (i - 2) * 0.5
 		flares.append([u.pos + u.rot.z * 5.0, u.vel * 0.8 + u.rot * Vector3(sin(a) * 30.0, -8.0, 12.0), 0.0, fx.trail(0.6, 1.8, Color(0.75, 0.75, 0.75, 0.45), 0.6)])
 	fx.heard.append(["flares", u.pos, 1.0])
-	if randf() < 0.8:
+	if randf() < (0.8 if u.flares_most < 4 else 0.65):
 		m.fooled = true
 		m.bait = u.pos + u.rot.z * 60.0 - Vector3(0, 60, 0)
 
@@ -844,6 +864,7 @@ func _try_missile(u: Unit, rel: Vector3, far: float, dt: float, every: float) ->
 
 func _think_land(u: Unit, dt: float) -> void:
 	if is_nan(u.ground) or u.spec.has("inert"): return
+	if player.campaign: player.campaign.keep_dry(u)
 	var up := u.up(frame)
 	var y := u.ground
 	if u.spec.move == "land":
@@ -1084,6 +1105,7 @@ func _step_gunner(dt: float) -> void:
 	gun.basis = gun.basis.orthonormalized().slerp(Basis.looking_at(l, Vector3.UP if absf(l.y) < 0.97 else Vector3.BACK), 1.0 - exp(-7.0 * dt))
 	if _gun_wait > 0.0 or (-gun.basis.z).angle_to(l) > 0.12 or rounds.size() > 200: return
 	_gun_wait = 0.17 - 0.03 * n
+	player.ship.kit.fired = 1.0
 	var d := (aim + Vector3(randfn(0, 0.009), randfn(0, 0.009), randfn(0, 0.009))).normalized()
 	var from := me() + player.flight.basis * (gun.position + l * 1.6)
 	rounds.append([from, d * 760.0 + player.flight.vel, 0.0, Unit.Team.YOU, 2.0 + n, 0.0, 0.7, "gun"])
@@ -1139,9 +1161,13 @@ func launch(from: Vector3, own: Vector3, way: Vector3, team: int, target: Object
 	m.at_you = at_you
 	if team == Unit.Team.YOU:
 		m.agile = 4.2
-		m.top = maxf(700.0, own.length() + 330.0) # always leaves your own plane behind
+		var motor := int(Galaxy.upgrades.get("motor", 0))
+		m.top = maxf(560.0 + 70.0 * motor, own.length() + 220.0 + 50.0 * motor) # always leaves your own plane behind
+		if target is Unit and (target as Unit).spec.move == "air" and not copying: # a long way to come: they see it, and have time to turn away
+			m.tired = randf() < far_miss(from.distance_to((target as Unit).pos), motor)
 		m.push = 420.0
-		m.hurt = 70.0
+		m.hurt = 50.0
+		m.life = 9.0 + int(Galaxy.upgrades.get("motor", 0))
 	if at_you:
 		m.agile = randf_range(0.7, 0.95)
 		if randf() < 0.25 and not copying: m.slip = Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)).normalized() * randf_range(16.0, 30.0)
@@ -1152,6 +1178,11 @@ func launch(from: Vector3, own: Vector3, way: Vector3, team: int, target: Object
 	missiles.append(m)
 	fx.heard.append(["missile", from, 1.0, func() -> Vector3: return m.pos])
 	return m
+
+
+## How likely a missile is to be shaken off when it was fired from so far away.
+static func far_miss(far: float, motor := 0) -> float:
+	return clampf((far - 1100.0) / 2900.0, 0.0, 0.8) * (1.0 - 0.17 * motor)
 
 
 ## Your missile: goes for the marked target, or straight ahead without one.
@@ -1238,7 +1269,7 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 			m.fooled = true
 			m.bait = m.pos + m.vel * 9.0
 			goal = m.bait
-		if not m.fooled and not m.dodged and not m.at_you and not m.wet and (m.target as Unit).flares_most > 0 and m.pos.distance_to((m.target as Unit).pos) < 520.0: _their_flares(m, m.target)
+		if not m.fooled and not m.dodged and not m.at_you and not m.wet and ((m.target as Unit).flares_most > 0 or m.tired) and m.pos.distance_to((m.target as Unit).pos) < 520.0: _their_flares(m, m.target)
 		if m.fooled and not m.at_you and have: goal = m.bait
 		if not m.fooled:
 			goal = me() if m.at_you else (m.target as Unit).pos
@@ -1368,7 +1399,7 @@ func _step_mark(dt: float) -> void:
 		if out_of_reach(u): continue
 		var rel := u.pos - me()
 		var far := rel.length()
-		if far > sight(): continue
+		if far > mark_far(): continue
 		var off := player.aim.angle_to(rel)
 		if u != mark and u.looks & 8 and not u.remote: continue # not looked at yet, a few frames
 		if u.hidden and (u != mark or u.unseen > 1.2): continue # behind a mountain: out of sight, out of the sight
@@ -1377,7 +1408,7 @@ func _step_mark(dt: float) -> void:
 		if u == mark and _chosen: # picked with Tab
 			pick = u
 			break
-		var score := off * 2.2 + far / sight() - (0.35 if u == mark else 0.0) - (1.5 if u.kind == "core" else 0.0) - (0.25 if u.spec.move == "air" else 0.0)
+		var score := off * 2.2 + far / mark_far() - (0.35 if u == mark else 0.0) - (1.5 if u.kind == "core" else 0.0) - (0.25 if u.spec.move == "air" else 0.0)
 		if score < best:
 			best = score
 			pick = u
@@ -1387,7 +1418,7 @@ func _step_mark(dt: float) -> void:
 		_chosen = false
 	if mark:
 		var had := lock
-		lock = minf(lock + dt / (0.45 if Style.has("eye") else 0.9), 1.0) if not mark.hidden else maxf(lock - dt, 0.0)
+		lock = minf(lock + dt / lock_time(), 1.0) if not mark.hidden and mark.pos.distance_to(me()) < sight() * 1.08 else maxf(lock - dt, 0.0)
 		if had < 1.0 and lock >= 1.0: player.sound.locked()
 
 
@@ -1399,7 +1430,7 @@ func next_mark() -> void:
 		if big and big.you_inside and u.kind != "core": continue
 		if out_of_reach(u): continue
 		var rel := u.pos - me()
-		if rel.length() < sight() and not u.hidden and player.aim.angle_to(rel) < 0.55: list.append([player.aim.angle_to(rel), u])
+		if rel.length() < mark_far() and not u.hidden and player.aim.angle_to(rel) < 0.55: list.append([player.aim.angle_to(rel), u])
 	if list.size() < 2: return
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	# the least recently chosen comes first, so pressing again visits everyone

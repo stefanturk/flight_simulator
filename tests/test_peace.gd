@@ -34,8 +34,9 @@ func _story() -> void:
 		p.autopilot = func(x: Player) -> void:
 			Pilot._hold(x.flight, 1500.0)
 			x.flight.faster = true
-		took.append(_run(p, 150.0))
+		took.append(_run(p, 210.0))
 		ok(p.law.stars() == 0 and p.law.police.is_empty(), "%d stars are gone after %.0f s at full power" % [many, took[-1]])
+		if many == 1: ok(took[-1] > 28.0, "and even one takes half a minute")
 	ok(took[0] < took[1] and took[1] < took[2], "more stars take longer")
 	# a crash ends it, whoever caused it
 	p.law._pardon = -99.0

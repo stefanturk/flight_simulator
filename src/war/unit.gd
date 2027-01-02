@@ -5,8 +5,8 @@ extends Node3D
 
 const KINDS := {
 	"fighter": {"hp": 34.0, "r": 6.0, "half": 3.0, "move": "air", "slow": 105.0, "fast": 205.0, "g": 6.5, "say": "Fighter"},
-	"ace": {"hp": 150.0, "r": 6.0, "half": 3.0, "move": "air", "slow": 110.0, "fast": 218.0, "g": 7.6, "say": "Ace", "model": "fighter"},
-	"rival": {"hp": 95.0, "r": 6.0, "half": 3.0, "move": "air", "slow": 108.0, "fast": 205.0, "g": 6.8, "say": "Nightjar", "model": "fighter"},
+	"ace": {"hp": 280.0, "r": 6.0, "half": 3.0, "move": "air", "slow": 110.0, "fast": 218.0, "g": 7.6, "say": "Ace", "model": "fighter"},
+	"rival": {"hp": 200.0, "r": 6.0, "half": 3.0, "move": "air", "slow": 108.0, "fast": 205.0, "g": 6.8, "say": "Nightjar", "model": "fighter"},
 	"gold": {"hp": 75.0, "r": 6.5, "half": 3.0, "move": "air", "slow": 105.0, "fast": 192.0, "g": 5.0, "say": "Golden raider", "model": "fighter"},
 	"thief": {"hp": 70.0, "r": 6.0, "half": 3.0, "move": "air", "slow": 105.0, "fast": 198.0, "g": 6.2, "say": "Thief", "model": "fighter", "pay": 40},
 	"police": {"hp": 48.0, "r": 6.0, "half": 3.0, "move": "air", "slow": 105.0, "fast": 178.0, "g": 6.8, "say": "Police", "model": "fighter"},

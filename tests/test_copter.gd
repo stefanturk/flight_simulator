@@ -105,11 +105,11 @@ func _initialize() -> void:
 		Routes.forced = g + 1
 		var a: Unit = put.call("fighter", Unit.Team.RAIDERS, 500.0, -9000.0, 900.0)
 		var b: Unit = put.call("tank", Unit.Team.RAIDERS, 700.0, -9000.0, 40.0)
-		before.append([ceili(a.hp / 70.0), ceili(b.hp / (70.0 * War.ON_LAND))])
+		before.append([ceili(a.hp / 50.0), ceili(b.hp / (50.0 * War.ON_LAND))])
 		w.drop(a)
 		w.drop(b)
 	Routes.forced = 0
-	ok(before[0][0] == 1 and before[1][0] == 2 and before[3][0] == 3 and before[3][1] >= 3, "missiles for a fighter and a tank, ring by ring: %s" % [before])
+	ok(before[0][0] == 2 and before[1][0] == 3 and before[2][0] >= 3 and before[3][0] == 5 and before[3][1] >= 3, "missiles for a fighter and a tank, ring by ring: %s" % [before])
 	Galaxy.wing = []
 	print("PASS" if fails == 0 else "%d FAILED" % fails)
 	quit(fails)

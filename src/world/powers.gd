@@ -82,7 +82,7 @@ static func war_at(star: int) -> Dictionary:
 
 ## Whose side is defending: the owner, or at Home the people themselves.
 static func defenders(w: Dictionary) -> String:
-	return "Home" if int(w.star) == 0 else String(ALL[owner(w.star)].name)
+	return "Earth" if int(w.star) == 0 else String(ALL[owner(w.star)].name)
 
 
 static func ace(p: int) -> Dictionary:

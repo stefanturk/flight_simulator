@@ -5,7 +5,7 @@ extends Node3D
 
 const GOLD := Color(1.0, 0.80, 0.30)
 const WHO := {
-	"tam": ["TAM,  Home tower", "ffd27a"],
+	"tam": ["TAM,  Earth tower", "ffd27a"],
 	"sunny": ["SUNNY,  Free Sails", "c77dff"],
 	"brakk": ["GENERAL BRAKK,  Iron Pact", "ff7a4a"],
 	"oren": ["COMMANDER OREN,  Concord", "5ab4ff"],
@@ -121,7 +121,7 @@ func line() -> String:
 	if act: return act.line() if act.ready_ else ""
 	if hint <= 0.0 or Galaxy.here == star(): return ""
 	var far := Galaxy.hops(star())
-	return "Story:  go to %s,  %s.   Press M twice" % [Galaxy.stars[star()].title, "one jump away" if far == 1 else "%d jumps away" % far]
+	return "Story      Goes on at the planet %s,  %s.   Press M twice for the stars" % [Galaxy.stars[star()].title, "one jump away" if far == 1 else "%d jumps away" % far]
 
 
 func crashed() -> void:

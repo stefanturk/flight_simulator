@@ -132,7 +132,9 @@ func update(dt: float, ship: Transform3D, aim: Vector3, ship_vel: Vector3, water
 	kick = 0.0
 	heat = maxf(heat - dt * 0.42, 0.0)
 	if jammed and heat < 0.25: jammed = false
-	spin = move_toward(spin, 1.0 if firing else 0.0, dt / maxf(float(gear.spin), 0.01) * (1.0 if firing else 0.7))
+	var charging := gear.has("charge")
+	if charging: spin = move_toward(spin, 1.0 if firing and _wait <= 0.0 else 0.0, dt / float(gear.charge) * (1.0 if firing and _wait <= 0.0 else 1.6))
+	else: spin = move_toward(spin, 1.0 if firing else 0.0, dt / maxf(float(gear.spin), 0.01) * (1.0 if firing else 0.7))
 	var shots := 0
 	var tone := Color.WHITE
 	var beam := gear.has("beam")
@@ -142,16 +144,17 @@ func update(dt: float, ship: Transform3D, aim: Vector3, ship_vel: Vector3, water
 		b[0] -= slide
 		b[1] -= slide
 	_bolts = _bolts.filter(func(b: Array) -> bool: return b[2] > 0.0)
-	while not beam and firing and not jammed and _wait <= 0.0 and rounds.size() < 150 and shots < 3:
+	while not beam and firing and not jammed and _wait <= 0.0 and rounds.size() < 150 and shots < 3 and (not charging or spin >= 1.0):
 		shots += 1
 		_wait += float(gear.every) / (0.25 + 0.75 * spin if float(gear.spin) > 0.0 else 1.0)
+		if charging: spin = 0.0
 		_side = -_side
 		var from := ship * Vector3(1.98 * _side, -0.16, -2.6)
 		var to := ship.origin + aim * 900.0
 		if gear.has("arc"): _spark(from, aim)
 		for i in (0 if gear.has("arc") else int(gear.count)):
 			var s: float = gear.spread
-			var way := ((to - from).normalized() + Vector3(randfn(0, s), randfn(0, s), randfn(0, s))).normalized()
+			var way := (_help((to - from).normalized(), from, ship_vel) + Vector3(randfn(0, s), randfn(0, s), randfn(0, s))).normalized()
 			var wake: Fx.Trail = null
 			if look.has("wake") and war:
 				wake = war.fx.trail(0.9 * float(look.wake), 0.9 * float(look.wake) + 0.2, Color(gear.color[0], gear.color[1], gear.color[2], 0.55).lerp(Color(0.8, 0.8, 0.8, 0.55), 0.5), 1.0, 3.0)
@@ -218,9 +221,14 @@ func update(dt: float, ship: Transform3D, aim: Vector3, ship_vel: Vector3, water
 			_land(r, p.position)
 			hits += 1
 			continue
-		if r[2] < minf(LIFE, 2300.0 / speed):
+		if r[2] < minf(LIFE, float(gear.get("reach", 2300.0)) / speed):
 			keep.append(r)
-			if r[4]: war.fx.feed(r[4], r[0], dt)
+			if r[4]:
+				var side := Vector3.ZERO
+				if look.has("twist"):
+					var d: Vector3 = ((r[1] as Vector3) - ship_vel).normalized()
+					side = d.cross(Vector3.UP if absf(d.y) < 0.98 else Vector3.RIGHT).normalized().rotated(d, float(r[2]) * 15.0 + (keep.size() - 1) * 2.1) * float(look.twist) * minf(float(r[2]) * 4.0, 1.0)
+				war.fx.feed(r[4], r[0] + side, dt)
 		elif r[4]: r[4].on = false
 	rounds = keep
 	var bolts := mini(_bolts.size(), 90)
@@ -236,9 +244,32 @@ func update(dt: float, ship: Transform3D, aim: Vector3, ship_vel: Vector3, water
 		var up := Vector3.UP if absf(d.y) < 0.98 else Vector3.RIGHT
 		var gone: float = float(rounds[i][2]) * speed
 		var fat: float = maxf(float(look.wide), (rounds[i][0] as Vector3).length() * 0.0018) * (1.0 + 0.22 * sin(float(rounds[i][2]) * 55.0) if look.has("throb") else 1.0)
-		_mm.set_instance_transform(i, Transform3D(Basis.looking_at(d, up) * Basis.from_scale(Vector3(fat, fat, maxf(minf(look.long, gone * 1.9), fat))), rounds[i][0]))
+		var at: Vector3 = rounds[i][0]
+		if look.has("twist"): at += d.cross(up).normalized().rotated(d, float(rounds[i][2]) * 15.0 + i * 2.1) * float(look.twist) * minf(float(rounds[i][2]) * 4.0, 1.0) # they wind round each other on the way
+		_mm.set_instance_transform(i, Transform3D(Basis.looking_at(d, up) * Basis.from_scale(Vector3(fat, fat, maxf(minf(look.long, gone * 1.9), fat))), at))
 		_mm.set_instance_color(i, rounds[i][5])
 	return fired
+
+
+## Nobody has to be perfectly accurate: a shot that would only just miss what you have marked turns toward it. The harder the
+## weapon hits, the less it helps.
+static func help_of(g: Dictionary) -> float:
+	if g.has("seek") or g.has("arc"): return 0.0
+	return float(g.get("help", 0.05 / pow(maxf(float(g.hurt) * sqrt(float(g.count)), 1.0), 0.35)))
+
+
+func _help(way: Vector3, from: Vector3, ship_vel: Vector3) -> Vector3:
+	if war == null or war.mark == null or war.mark.hidden: return way
+	var to := war._lead(from, ship_vel, war.mark, speed, gear.drop).normalized()
+	var off := way.angle_to(to)
+	var most := help_of(gear)
+	if off < 1e-5 or off > most * 2.0: return way
+	return way.rotated(way.cross(to).normalized(), minf(off, most))
+
+
+## 0 just after a shot, 1 when a weapon that has to cool is ready again.
+func cooled() -> float:
+	return clampf(1.0 - _wait / float(gear.every), 0.0, 1.0) if gear.has("charge") else 1.0
 
 
 ## Switches the laser off.

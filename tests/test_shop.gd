@@ -91,8 +91,18 @@ func _rack(p: Player, s: Campaign.Site) -> void:
 	p.shop.offers = Shop.stock(s)
 	for i in p.shop.offers.size():
 		if p.shop.offers[i].what == "fit" and p.shop.offers[i].number == 4: p.shop.pick = i
-	ok(p.shop.offers[p.shop.pick].tag == "Stored" and p.shop.buy(p) and Galaxy.hands() == [0, 4, 2] and is_same(p.guns.gear, Galaxy.weapons[4]), "swapped: %s" % p.shop.note)
-	ok(p.shop.offers[p.shop.pick].tag == "In use", "and it says so")
+	var find := func(n: int) -> void:
+		for i in p.shop.offers.size(): if p.shop.offers[i].what == "fit" and p.shop.offers[i].number == n: p.shop.pick = i
+	ok(String(p.shop.offers[p.shop.pick].tag).begins_with("Stored") and not p.shop.buy(p), "no room for a fourth: %s" % p.shop.note)
+	find.call(0)
+	ok(p.shop.buy(p) and not 0 in Galaxy.hands() and String(p.shop.offers[p.shop.pick].tag).begins_with("Stored"), "the twin cannons stay in town: %s" % p.shop.note)
+	find.call(4)
+	ok(p.shop.buy(p) and Galaxy.hands() == [1, 2, 4] and String(p.shop.offers[p.shop.pick].tag).begins_with("With you"), "and another comes along: %s" % p.shop.note)
+	for n: int in [1, 2]:
+		find.call(n)
+		p.shop.buy(p)
+	find.call(4)
+	ok(not p.shop.buy(p) and Galaxy.hands() == [4] and is_same(p.guns.gear, Galaxy.weapons[4]), "the last one cannot be left behind")
 
 
 ## Going back in time: money, damage, a lost wing, and the police.

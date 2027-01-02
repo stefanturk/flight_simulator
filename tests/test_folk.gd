@@ -170,7 +170,7 @@ func _folk() -> void:
 	p.law._quiet = 99.0
 	for u in p.law.police.duplicate(): p.war.drop(u)
 	p.law._more = 1e9
-	for i in 60 * 70:
+	for i in 60 * 100:
 		p.law.update(1.0 / 60.0, p)
 	ok(not p.law.wanted and p.law.stars() == 0, "stay away long enough and they give up")
 	p.law.heat = 2.4

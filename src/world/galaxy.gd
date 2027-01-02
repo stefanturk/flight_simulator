@@ -84,7 +84,7 @@ static func make() -> void:
 		for go in 60: # spread out, wide galaxy
 			s.at = Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.55, 0.55)) if i > 0 else Vector2(-0.82, 0.30)
 			if stars.all(func(o: Star) -> bool: return o.at.distance_to(s.at) > 0.19): break
-		s.title = "Home" if i == 0 else Campaign.make_name(rng)
+		s.title = "Earth" if i == 0 else Campaign.make_name(rng)
 		_look(s, rng)
 		stars.append(s)
 	for s in stars: # everything has its place, see routes.gd
@@ -490,6 +490,14 @@ static func gain(g: Dictionary) -> void:
 ## What to say about the weapon you got last.
 static func where_is_it() -> String:
 	return "(E to switch)" if weapons.size() - 1 in hands() else "(it waits for you in any town)"
+
+
+## Leaves weapon i in town. Not the last one.
+static func stow(i: int) -> bool:
+	if hands().size() < 2: return false
+	carried.erase(i)
+	if using == i: using = carried[0]
+	return true
 
 
 ## Take weapon i in hand. With no room it takes the place of the one you are using, whose name comes back.
