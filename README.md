@@ -30,17 +30,21 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Conquer:** shoot the locals and the whole world turns on you. Destroy the defenses, then land. Fleets and sky patrols need no landing.
 - Each stronghold you settle pays. Settle all of them on a world and every shop there sells to you for less.
 - **M** opens the star map, a galaxy you can look around in: 28 worlds, each with its own sky, plants, and landmarks. Progress saves by itself.
-- **Opening the galaxy:** Home and five worlds are open from the start. Every other world has its own way in: a mission for somebody, making friends of a world, winning battles, clearing outposts, breaking something in orbit, or simply paying. Choose a locked world on the map to read how. The nearer the core, the stronger the enemies, the bigger the bosses and the better the pay.
+- **Opening the galaxy:** Earth and five worlds are open from the start. Every other world has its own way in: a mission for somebody, making friends of a world, winning battles, clearing outposts, breaking something in orbit, or simply paying. Choose a locked world on the map to read how. The nearer the core, the stronger the enemies, the bigger the bosses and the better the pay.
 - **People with missions:** nine characters look for a pilot on different worlds. Land in any town and look at the job board, or listen to the radio. Put out fires, carry people, read old stones, dive, race, steal, escort, chase storms, hunt. The more you do for someone, the more they trust you with: lanes, drawings, dealers. Some jobs need the trust of two people. One mission at a time, and none can be lost. Every mission has several parts: take out the guns and then bomb what they protected, hold out against waves, chase a transport. After a crash you go on at the part you had reached.
-- **Wingmen:** making friends can bring pilots along, up to three, and towns have some for hire. Dogfighters carry many missiles and go for planes; bombers go for tanks, ships and towers. Seasoned and master pilots cost more, aim better and carry more. With three already, a better one takes the weakest one's place. They get better with every enemy they shoot down. Good pilots have longer wings and more missiles, masters a turret and a force field. There are helicopter pilots too.
+- **Hired pilots:** up to six fly with you. Towns have them for hire, and making friends can bring one along. Dogfighters go for planes, bombers for tanks, ships and towers, and helicopters stay low with a gunner in each door. Each comes in three levels: beginner, seasoned (stronger weapons, a force field, 3 flares) and master (the best weapons, a strong force field, 6 flares). They mend themselves up to full, and break off when badly hit. Whoever is shot down is gone for good, unless you go back in time within a minute. With six already, a better one takes the weakest one's place.
 - **Helicopters** guard cities, come with the later waves of a raid, and join the police from three stars. A gunner in each door hardly ever stops shooting, so hit them from far away. The big ones with two rotors bring tanks, or carry something worth stopping.
-- **Farther out it gets harder:** near home a fighter goes down with one missile, near the core it takes three. What you did to a great ship stays done when you leave and come back.
-- **The great ship:** the world farthest from home has one. Shoot out its four generators, fly in through the bow, destroy the core, and get out before it blows.
+- **Farther out it gets harder:** near Earth a fighter takes two missiles, near the core three to five, and named pilots about six. What you did to a great ship stays done when you leave and come back.
+- **Giant ships:** ten kinds, each beaten in its own way. The text tells you how when you meet one.
+  - **Ironclad:** four generators, then fly in and shoot the core. **Matriarch:** launches fighters until you break its hangars. **Stormwing:** fast; shoot off its wings. **Long Lance:** a burning ray; its eye only opens to fire. **Gemini:** comes apart, and both halves have a heart.
+  - **Anvil:** silence its guns, land on the deck, take off before it blows. **Black Sun:** open its gates, fly inside and bomb the well. **Tidewall:** a carrier at sea. **Drowner:** a giant submarine, torpedoes first. **Colossus:** walks; break its knees.
+  - Near Earth you meet the simpler ones, one at a time. Far out two or three can come together. Now and then one side brings one to a big battle.
+- **Walking machines:** small and large ones come with raids, battles and missions farther out. Shoot the body, high over the legs.
 - **Diving:** point the nose where you are going, or hold W near the surface, and you go in. Shallow and level you skip like a stone. A belly-flop hurts; only a huge one, or more than 1,500 km/h, breaks the plane.
 - **Leviathans:** three worlds have a serpent half a kilometre long that leaps out of the sea. Burst the six glowing sacs on its back, in the air or under water. Keep moving when it spits.
 - **In orbit:** giant ships and harbours circle some worlds above the clouds. The harbours trade. The others shoot, and coming down they are hard to miss.
 - **Hollow moons:** six worlds have one in the sky. In one end, out of the other, and touch the crystal on the way.
-- **Old gates:** seven worlds, Home included, have nine stone rings in the sky. Start at a pillar of light and fly through all nine, never more than 9 seconds apart. Each course gives a key. Five keys show you something.
+- **Old gates:** seven worlds, Earth included, have nine stone rings in the sky. Start at a pillar of light and fly through all nine, never more than 9 seconds apart. Each course gives a key. Five keys show you something.
 - **Weather:** rain, storms, fog, snow, dust and falling stars, depending on the world. Each covers only a part of a planet and drifts slowly: you see it from far away and on the planet map, and can fly round it. Bad weather hides you a little. A tornado carries you up and pays if you ride it; the afterburner breaks you out. Fly over a fallen star stone to collect it.
 - **Storms:** three worlds never see the sun. The lightning is only for show.
 - **Asteroids:** two worlds are so small you can lap them in a couple of minutes.
@@ -58,7 +62,8 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Thieves:** now and then somebody hooks a ray onto you and reels in your credits. Shoot them or get out of reach. They get about a tenth (25 to 400), and shooting them down brings it back, even much later.
 - **Not on any map:** two very odd traders wander from world to world and never stay long. Hold the down arrow beside them to stop in the air and trade. What they sell is illegal, and some of it is very strange.
 - **Shops:** A and D choose, W and S change shelf. Small towns have four offers and the paint of their world. **Great markets** are the towns that are harder to reach: in the clouds, under the sea, on mountains, between skyscrapers. They sell every upgrade, more weapons, engine colours, and one rare part that at most a few worlds have. The star map (M) shows in gold what each world sells, and the compass marks great markets with two roofs.
-- **Wars:** three powers fight over the galaxy whether you are there or not. The star map shows who owns what and where they fight. On such a world follow the crossed swords, and shoot at the side you want to fight: the other one hires you. Friends can be attacked without warning.
+- **Wars:** three powers fight over the galaxy whether you are there or not. The star map shows who owns what and where they fight. On such a world follow the crossed swords, and shoot at the side you want to fight: the other one hires you. You choose again in every battle. Friends can be attacked without warning.
+- **What the powers think of you:** you see it after every battle and on the star map. Winning for a side gives 1, fighting for it and losing half of that, and the other side likes you less. Whoever likes you pays better and has small work for you. At 2 they pay you to bomb a city on another world: after two cities that world changes hands. At 3 their worlds are friendly and they help defend their towns. At minus 3 they shoot at you and send hunters. Some missions let you decide who gets what you found.
 - **Laser:** every town that trades sells one (120 credits) until you own it. It is a solid beam that hits at once and burns while you hold Space, for about three seconds before it needs to cool.
 - **Three weapons fly with you.** The others wait in town: stop in any town that sells to you and open the shelf *Your weapons*. The one you choose takes the place of the one you are using.
 - **Your plane:** put your own paint together for free on the shelf *Your plane*: pattern, three colours and finish. There are also 28 paints, 7 engine colours and 12 rare parts to find. Changing between the ones you own is free in any town.
@@ -76,7 +81,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Every world builds its own way:** nine kinds of towns, from mud hives to glass shards, each in its own colours.
 - **Solid things:** giant rocks and trees, old gates, bridges, towers and mountains stop every shot and missile and hide whatever is behind them, for you and for your enemies. Lead a missile into one and it pays a little. Flying into another plane hurts you and finishes it; boats and tanks do not give way.
 - **Towns in the clouds, on mountains and under the sea:** the first float with a runway on top. The second have huge siege guns and cable cars. The third have boats and submarines: dive, and stop over the great dome to dock.
-- **Strange plants:** every world but Home has two kinds of its own. The soft ones burst and fill your afterburner. The rest are solid, and so is coral.
+- **Strange plants:** every world but Earth has two kinds of its own. The soft ones burst and fill your afterburner. The rest are solid, and so is coral.
 - **Capitals:** the biggest town of every world, with a palace and the longest runway. The map marks it.
 - **Twin cities:** two halves with water between them. Fly under the bridges, or bring them down.
 - **Towns all the way round:** most worlds have towns as far as the other side. The world map (M) shows them all.
@@ -91,7 +96,7 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Heists:** the biggest jobs. Steal a secret plane, a town's gold, a train's safe or a crown. Fly in below 130 m so nobody sees you (higher is fine at night or in bad weather), grab it, shake off the police and land where it was ordered. Four secret planes: steal one and great markets can build you a copy. Change planes in any shop. Failing costs nothing.
 - **Jobs:** towns that trade with you have a shelf of them. Follow a squadron on a raid, deliver a parcel in time, fly a course of rings, or hunt a wanted raider. One at a time, and failing costs nothing.
 - **Hover jets** (150, in great markets): near the ground, slow down and keep holding Down: the plane stops in the air and sinks to a soft landing, anywhere. Let go and it hangs there. A and D turn, Left and Right slide. Up lifts it straight off and flies on.
-- **Reasons to travel:** some worlds pay double or sell at half price for a few jumps, and now and then a dreadnought sits over one (250 for sinking it). The star map shows them and the radio tells you.
+- **Reasons to travel:** some worlds pay double or sell at half price for a few jumps, and now and then giant ships sit over one (250 for sinking each). The star map shows them and the radio tells you.
 - **Raider posts:** radar dishes, fuel depots and signal towers. They take a while to destroy, pay well, and make raids smaller and slower. They are rebuilt after four days.
 - **Railways** join some towns or circle them. Trains can be derailed.
 - **Walls, moats and force fields** guard some towns.
@@ -100,14 +105,14 @@ Double-click `build/Flight Simulator.app`, or in Terminal: `open "build/Flight S
 - **Cruise** also works from about 2.7 km up when no enemies are near: hold Up.
 - **Nightjar:** one enemy pilot who keeps coming back. They remember what beat them, bring friends, and get better every time. Beat them often enough and see what happens.
 - **Streaks:** kills in quick succession pay more. White strokes round the sight mean a hit, red ones a kill.
-- **Volcanoes:** some worlds have one, Home too. Hot air lifts you, burning rocks fly when it erupts, a bomb in the crater wakes it, and diving into the crater and out again pays 80 the first time.
+- **Volcanoes:** some worlds have one, Earth too. Hot air lifts you, burning rocks fly when it erupts, a bomb in the crater wakes it, and diving into the crater and out again pays 80 the first time.
 - **Surprises:** a golden raider that runs from you, and others you can find yourself.
 
 ## Main screen
-Your plane stands on the runway at Home exactly as it is now, with everything you bolted on. W A S D look around it. **Continue** takes off, or jumps to the world you were on. **New game** asks first, because there is only one save. The game saves by itself; Esc, then Enter, comes back here.
+Your plane stands on the runway on Earth exactly as it is now, with everything you bolted on. W A S D look around it. **Continue** takes off, or jumps to the world you were on. **New game** asks first, because there is only one save, and then for your name: people use it when they talk to you. The game saves by itself; Esc, then Enter, comes back here.
 
 ## Playing with a friend (put away for now)
-It still works but is switched off. Set `ON := true` in `src/net.gd` and build again: N then finds a friend on the same wifi, N again switches to a duel, and Esc, then N, leaves.
+It still works but is switched off. Set `ON := true` in `src/net.gd` and build again: N then finds a friend on the same wifi, N again switches to a duel, and Esc, then N, leaves. Your friend's name is above their ship.
 
 In the air Command + Q picks a target instead of quitting: press Esc first, then Command + Q.
 macOS opens Spotlight on Command + Space, so let go of Space before you drop flares. Command + Q does not quit while you fly: press Esc first.

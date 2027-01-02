@@ -113,5 +113,35 @@ func _initialize() -> void:
 		var mid := u.pos + u.rot.y * Legs.HIGH * float(u.spec.legs)
 		ok(p.war.hits(mid + Vector3(20, 0, 0), mid - Vector3(12, 0, 0), Unit.Team.YOU, 10.0) and u.hp < hp, "you can hit its body")
 		p.war.drop(u)
+	# ---- a town that burns after a raid, and a moat
+	var t2: Campaign.Site = c.sites.filter(func(s: Campaign.Site) -> bool: return s.kind == "base" and s.form == "")[0]
+	_go(p, c, t2, 900.0)
+	c.update(0.1)
+	var port := Campaign.Site.new()
+	port.kind = "port"
+	c.sites.append(port)
+	p.fires.calm = 9.0
+	for i in t2.solids.size(): if p.fires.light(t2, i): break
+	p.fires.call_out(t2)
+	ok(p.fires.duty == t2 and p.fires.fires.size() >= 2 and "credits for each" in c.said, "a burning town asks for water: %s" % c.said)
+	c.sites.erase(port)
+	t2.ward = "moat"
+	var wet := Wards.edge(t2) + Wards.WET * 0.5
+	var stuck := 0
+	var tried := 0
+	for i in 24:
+		var a := TAU * i / 24.0 + 0.13
+		var q := Vector2.from_angle(a) * wet
+		for go in 6: q *= (q.length() + Wards.WET * 0.5 - Wards.out(t2, q)) / q.length() # the middle of the water
+		if Wards.gap(t2, q.x, q.y): continue
+		tried += 1
+		var u := p.war.add("tank", Unit.Team.RAIDERS, c._spot(t2, q.x, q.y, 0.0), Vector3.FORWARD, Color.RED, Color.RED)
+		u.pos = p.frame.to_world(u.at[0], u.at[1], u.at[2])
+		c.keep_dry(u)
+		var l := t2.node.transform.affine_inverse() * u.pos
+		var off := Wards.out(t2, Vector2(l.x, l.z))
+		stuck += int(off > 0.0 and off < Wards.WET)
+		p.war.drop(u)
+	ok(tried > 10 and stuck == 0, "no tank stays in the moat: %d of %d" % [stuck, tried])
 	print("FAIL" if fails else "PASS")
 	quit()

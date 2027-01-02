@@ -239,3 +239,13 @@ Rules: work on main, commit each working step, no push. Since 2026-12-28: keep b
 - Clouds: `AirEffect.cloud_base/cloud_top` is the one place for their height (about 2.2 km). Storms, cloud towns and orbits follow it.
 - `Hud.way_to()`: where to point for places round the planet.
 - Wingmen have `role` and `skill`; raiders on the wanted list come in four sorts (`Jobs.WANTED`); aces throw flares (`War._their_flares`).
+
+## 2 January: giant ships, powers, walking machines
+
+- `src/war/giant.gd`: `ALL` lists the ten kinds; each is a list of parts in stages. `Campaign.visitors` / `big_kind` say which one comes; `Powers.flag_kinds` keeps them in the save. `Front.bring` forces one into a battle.
+- Parts with `only: bomb` or `only: torpedo` cannot be hurt by anything else. `war.cause` says what hits; your own bombs never set it before, so check it when adding such a part.
+- `src/world/mercs.gd`: a mission for a power is written in its id (`merc/power/kind/world/number`), so only the id is saved. Steps `visit`, `choose`, `bombard` are in `errand.gd`.
+- `Powers.ruined()`: houses that `Campaign.lay_low()` puts down when a town is built.
+- `src/world/hunters.gd`, `src/war/legs.gd` (kinds stalker and ogre).
+- Names: `{name}` in anything said becomes the player's name (`Galaxy.named`).
+- Not yet seen on a screen: the new giant ships, walking machines, battle ledger, name entry.
