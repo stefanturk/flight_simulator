@@ -50,7 +50,16 @@ var locals_hostile := true
 var skill := 1.0
 var copying := false
 var by_wing := false # this hit came from a wingman, not from you
-var big: Capital # the great ship, when there is one
+var bigs: Array[Capital] = [] # every great ship that is awake
+var big: Capital: # the nearest of them, when there is one
+	get:
+		var best: Capital = null
+		for x in bigs: if is_instance_valid(x) and (best == null or x.position.length_squared() < best.position.length_squared()): best = x
+		return best
+
+
+func big_stops(p: Vector3) -> bool:
+	return bigs.any(func(x: Capital) -> bool: return is_instance_valid(x) and x.stops(p))
 var beast: Leviathan # and the great serpent
 var warden: Warden # and the old machine
 var orbit: Orbit # what goes round this world above the clouds
@@ -324,6 +333,12 @@ func hurt_unit(u: Unit, much: float, by: int) -> void:
 			if player.campaign: player.campaign.say("Only torpedoes sink a submarine.   Shift, under water or with it marked", 5.0)
 		return
 	if by == Unit.Team.YOU and not by_wing and not by_torpedo and cause == "missile" and u.spec.move in ["land", "still"] and not u.spec.has("inert"): much *= ON_LAND
+	if u.spec.has("only") and by == Unit.Team.YOU and not (by_torpedo if u.spec.only == "torpedo" else cause == u.spec.only):
+		u.flash = 1.0
+		if clock - _told_sub > 12.0 or clock < _told_sub:
+			_told_sub = clock
+			if player.campaign: player.campaign.say({"torpedo": "Only torpedoes can burst its tanks.   Shift, under water", "bomb": "Only a bomb will do.   Option"}[u.spec.only], 5.0)
+		return
 	if u.remote: # their own game decides, except for your rounds in a duel
 		if by == Unit.Team.YOU and not by_wing and much > 0.0: player.net.hit_friend(much)
 		return
@@ -575,7 +590,7 @@ func _pick(u: Unit, dt: float) -> void:
 		return
 	if fmod(u.phase, 1.0) > dt: return
 	var best := SEE if u.team != Unit.Team.YOU else 2800.0 # wingmen stay near you
-	if u.team == Unit.Team.YOU and (u.pos.distance_to(me()) > 4200.0 or player.flight.mode == Flight.Mode.LANDED): best = 0.0
+	if u.team == Unit.Team.YOU and (u.pos.distance_to(me()) > 4200.0 or player.flight.mode == Flight.Mode.LANDED or u.rest): best = 0.0
 	var found := false
 	var who: Object = null
 	if hostile(u.team, Unit.Team.YOU) and you_can_be_seen() and not player.resting():
@@ -702,7 +717,7 @@ func _think_air(u: Unit, dt: float, attackers: int) -> int:
 		want = (gap.slide(up).normalized() * 0.9 + way.cross(up).normalized() * sin(u.phase * 0.8) * 0.75 + up * clampf((450.0 - over) / 400.0, -0.3, 0.5)).normalized()
 		fast = float(u.spec.fast) if gap.length() < 2200.0 else 140.0
 		hard = 1.0
-	if big: want += big.shove(u.pos) * 1.6
+	for x in bigs: want += x.shove(u.pos) * 1.6
 	if orbit: want += orbit.shove(u.pos, u.vel) * 1.8
 	# keep apart, and never into the ground
 	for o in units:
@@ -766,7 +781,7 @@ func _their_flares(m: Missile, u: Unit) -> void:
 
 
 ## Where your wingmen fly when there is nobody to fight, in your ship's own directions.
-const SLOTS := [Vector3(-34, -2, -36), Vector3(34, -2, -36), Vector3(62, 4, -78)] # ahead of the camera, so you see them
+const SLOTS := [Vector3(-34, -2, -36), Vector3(34, -2, -36), Vector3(62, 4, -78), Vector3(-62, 4, -78), Vector3(92, 9, -118), Vector3(-92, 9, -118)] # ahead of the camera, so you see them
 
 func _think_wing(u: Unit, dt: float) -> void:
 	var f := player.flight
@@ -796,7 +811,7 @@ func _think_wing(u: Unit, dt: float) -> void:
 	var want_v := f.vel + rel * clampf(1.3 - far / 900.0, 0.5, 1.3)
 	var most := f.vel.length() + clampf(far * 0.6, 12.0, 130.0)
 	want_v = want_v.limit_length(most)
-	if big: want_v += big.shove(u.pos) * 90.0
+	for x in bigs: want_v += x.shove(u.pos) * 90.0
 	if orbit: want_v += orbit.shove(u.pos, u.vel) * 110.0
 	u.vel = u.vel.lerp(want_v, 1.0 - exp(-(2.2 if far < 300.0 else 1.2) * dt))
 	var way := u.vel.normalized()
@@ -828,7 +843,7 @@ func _shoot_nose(u: Unit, aim: Vector3, dt: float) -> void:
 	_side = -_side
 	var miss := 0.011 / skill * _shaky(u) if u.team != Unit.Team.YOU else 0.007 / (1.0 + u.level * 0.2)
 	var d := (aim + Vector3(randfn(0, miss), randfn(0, miss), randfn(0, miss))).normalized()
-	_fire(u.pos + u.rot * Vector3(1.5 * _side, -0.24, -4.0), d * 720.0 + u.vel, u.team, 4.0 if u.team != Unit.Team.YOU else 6.0 + u.level, 0.0, 1.0)
+	_fire(u.pos + u.rot * Vector3(1.5 * _side, -0.24, -4.0), d * 720.0 + u.vel, u.team, 4.0 if u.team != Unit.Team.YOU else 7.0 + u.level * 1.5 + (5.0 if u.skill > 1 else 0.0), 0.0, 1.0 if u.skill < 2 or u.team != Unit.Team.YOU else 2.2)
 
 
 func _shoot_turret(u: Unit, dt: float, speed: float, reach: float, every: float, hurt: float) -> void:
@@ -859,6 +874,9 @@ func _try_missile(u: Unit, rel: Vector3, far: float, dt: float, every: float) ->
 		u.wait_missile = every * randf_range(0.8, 1.5) / skill
 		var m := launch(u.pos - u.rot.y * 1.5 + Vector3(0, 4.0 if u.spec.move != "air" else 0.0, 0), u.vel, -u.rot.z if u.spec.move == "air" else (rel.normalized() + Vector3.UP * 0.9).normalized(), u.team, u.target, u.target == null)
 		m.wing = u.team == Unit.Team.YOU
+		if m.wing and u.role != "bomber": for i in u.skill: # the better ones fire two or three at once
+			var also := launch(u.pos - u.rot.y * 1.5 + u.rot.x * (3.5 if i else -3.5), u.vel, (-u.rot.z + u.rot.x * (0.25 if i else -0.25)).normalized() if u.spec.move == "air" else Vector3.UP, u.team, u.target, false)
+			also.wing = true
 		if player.net: player.net.missile(m)
 
 
@@ -1018,7 +1036,7 @@ func hits(a: Vector3, b: Vector3, team: int, much: float, wide := 0.0, yours := 
 	if player.campaign and player.campaign.struck(a, b, much if not by_gun else 0.0, team):
 		fx.boom("hit", b, 1.0)
 		return true
-	if big and big.stops(b) or beast and beast.stops(b) or warden and warden.stops(b) or giant and giant.stops(b) or orbit and orbit.stops(b, team if not by_gun and not by_wing else -1, much):
+	if not bigs.is_empty() and big_stops(b) or beast and beast.stops(b) or warden and warden.stops(b) or giant and giant.stops(b) or orbit and orbit.stops(b, team if not by_gun and not by_wing else -1, much):
 		fx.boom("hit", a, 1.2)
 		return true
 	if blocks.cut(a, b):
@@ -1326,7 +1344,7 @@ func _step_missiles(dt: float, moved: Vector3) -> void:
 			bang = true
 			buried = true
 		if m.age > 0.6 and player.flight.ground > 0.0 and m.pos.length() < 2500.0 and m.pos.y < player.flight.ground - 60.0: bang = true
-		if m.age > 0.4 and (big and big.stops(m.pos) or beast and beast.stops(m.pos) or warden and warden.stops(m.pos) or giant and giant.stops(m.pos) or orbit and orbit.stops(m.pos, m.team)): bang = true
+		if m.age > 0.4 and (not bigs.is_empty() and big_stops(m.pos) or beast and beast.stops(m.pos) or warden and warden.stops(m.pos) or giant and giant.stops(m.pos) or orbit and orbit.stops(m.pos, m.team)): bang = true
 		if m.age > 0.3 and player.campaign and player.campaign.struck(a, m.pos, m.hurt * 2.2, m.team):
 			bang = true
 			buried = true
@@ -1542,7 +1560,7 @@ func _look_at(u: Unit, out: PackedVector3Array) -> void:
 		var l := p.length()
 		high.append(l - frame.radius)
 		out.append(frame.dir_to_planet(p / l))
-	_lines.append([u, high, player.campaign != null and player.campaign.hides(a, b) or u.spec.move != "fixed" and blocks.cut(a, b) or orbit and orbit.cut(a, b.move_toward(a, (float(u.spec.r) + 26.0) if u.spec.move == "fixed" else 0.0))])
+	_lines.append([u, high, player.campaign != null and player.campaign.hides(a, b) or u.spec.move != "fixed" and blocks.cut(a, b) or bigs.any(func(x: Capital) -> bool: return x is Giant and (x as Giant).cut(a, b.move_toward(a, float(u.spec.r) + 14.0))) or orbit and orbit.cut(a, b.move_toward(a, (float(u.spec.r) + 26.0) if u.spec.move == "fixed" else 0.0))])
 
 
 func got_sight(p: PackedFloat32Array, from: int) -> void:

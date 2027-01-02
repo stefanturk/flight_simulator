@@ -28,6 +28,11 @@ const KINDS := {
 	"sac": {"hp": 85.0, "r": 9.0, "half": 0.0, "move": "fixed", "say": "Glowing sac"},
 	"seal": {"hp": 150.0, "r": 26.0, "half": 0.0, "move": "fixed", "say": "Seal"},
 	"eye": {"hp": 700.0, "r": 84.0, "half": 0.0, "move": "fixed", "say": "The eye"},
+	"root": {"hp": 260.0, "r": 20.0, "half": 0.0, "move": "fixed", "say": "Wing joint", "orb": 12.0, "pay": 30},
+	"lens": {"hp": 420.0, "r": 26.0, "half": 0.0, "move": "fixed", "say": "The eye of the lance", "orb": 20.0, "pay": 60},
+	"clamp": {"hp": 220.0, "r": 20.0, "half": 0.0, "move": "fixed", "say": "Clamp", "orb": 11.0, "pay": 30},
+	"well": {"hp": 200.0, "r": 30.0, "half": 0.0, "move": "fixed", "say": "The well", "orb": 20.0, "pay": 90, "only": "bomb"},
+	"ballast": {"hp": 120.0, "r": 20.0, "half": 0.0, "move": "fixed", "say": "Ballast tank", "orb": 13.0, "pay": 30, "only": "torpedo"},
 	"core": {"hp": 160.0, "r": 15.0, "half": 0.0, "move": "fixed", "say": "Core"},
 	"deckgun": {"hp": 90.0, "r": 11.0, "half": 0.0, "move": "fixed", "say": "Deck gun", "model": "artillery", "scale": 2.2, "muzzle": 15.0, "gun": 2.6},
 	"decklauncher": {"hp": 70.0, "r": 10.0, "half": 0.0, "move": "fixed", "say": "Launcher", "model": "launcher", "scale": 2.2, "muzzle": 2.6, "gun": 2.7},
@@ -109,6 +114,7 @@ var role := "" # of a wingman: fighter or bomber
 var skill := 0
 var flares := 0 # that it can still throw at your missiles
 var flares_most := 0
+var rest := false # a hired pilot who has had enough for now
 var rotors: Array = [] # of a helicopter, see copter.gd
 var door_wait := [0.0, 0.5] # its two gunners
 var door_left := [0, 0]
@@ -302,7 +308,9 @@ func adorn(grade: int, accent: Color) -> void:
 			pod.radius = 0.16
 			pod.height = 2.3
 			put.call(self, pod, dark, Vector3(s * (1.7 + 0.75 * i), -0.5, 0.6 + 0.3 * i), Vector3(PI / 2.0, 0, 0))
-	if grade < 2: return
+	if grade < 2:
+		_shield(40.0)
+		return
 	if turret == null:
 		turret = Node3D.new()
 		turret.position = Vector3(0, 1.0, 1.2) if not spec.has("rotor") else Vector3(0, -1.8, -1.6)
@@ -316,7 +324,12 @@ func adorn(grade: int, accent: Color) -> void:
 		var pipe := BoxMesh.new()
 		pipe.size = Vector3(0.12, 0.12, 1.7)
 		for s: float in [-0.2, 0.2]: put.call(barrel, pipe, bright, Vector3(s, 0, -0.95))
-	field_most = 45.0 * (grade - 1)
+	_shield(45.0 * (grade - 1))
+
+
+## A force field round the whole plane, seen only when something hits it.
+func _shield(much: float) -> void:
+	field_most = much
 	field = field_most
 	bubble = MeshInstance3D.new()
 	var round_ := SphereMesh.new()

@@ -5,8 +5,9 @@ func _initialize() -> void:
 	await process_frame
 	seed(5)
 	Galaxy.wing = []
-	for i in 4: Galaxy.new_pilot()
-	ok(Galaxy.wing.size() == 3 and Galaxy.wing[0].name != Galaxy.wing[1].name, "at most three pilots: %s" % str(Galaxy.wing.map(func(x: Dictionary) -> String: return x.name)))
+	for i in 7: Galaxy.new_pilot()
+	ok(Galaxy.wing.size() == 6 and Galaxy.wing[0].name != Galaxy.wing[1].name, "at most six pilots: %s" % str(Galaxy.wing.map(func(x: Dictionary) -> String: return x.name)))
+	Galaxy.wing.resize(3)
 	var w: Array = await _world(7, 60.0)
 	var p: Player = w[0]
 	var c: Campaign = w[1]
@@ -14,12 +15,12 @@ func _initialize() -> void:
 	c.sites = [] # nobody else about
 	_fly(p, 14.0)
 	var worst := 0.0
-	for u in c.wing: worst = maxf(worst, u.pos.distance_to(p.war.me()) if u else 1e9)
+	for u in c.wing.slice(0, 3): worst = maxf(worst, u.pos.distance_to(p.war.me()) if u else 1e9)
 	ok(worst < 125.0, "they join up beside you, the farthest %.0f m away" % worst)
 	p.autopilot = func(x: Player) -> void: x.flight.turn = 1.0
 	_fly(p, 8.0)
 	worst = 0.0
-	for u in c.wing: worst = maxf(worst, u.pos.distance_to(p.war.me()))
+	for u in c.wing.slice(0, 3): worst = maxf(worst, u.pos.distance_to(p.war.me()))
 	ok(worst < 170.0, "and keep up in a hard turn, the farthest %.0f m away" % worst)
 	p.autopilot = func(x: Player) -> void: Pilot._hold(x.flight, 660.0)
 	_fly(p, 5.0)
@@ -37,14 +38,29 @@ func _initialize() -> void:
 	_fly(p, 12.0)
 	var one := c.wing[0]
 	if one.alive and one.falling < 0.0: p.war.hurt_unit(one, 999.0, 2)
-	Galaxy.salvage = 100
-	_fly(p, 50.0)
-	ok(c.wing[0] == one or not is_instance_valid(c.wing[0]), "a lost wingman is not back at once")
-	_fly(p, 60.0)
-	ok(c.wing[0] != one and c.wing[0].alive and Galaxy.salvage < 100, "a lost wingman comes back, for %d credits" % (100 - Galaxy.salvage))
+	_fly(p, 1.0)
+	ok(Galaxy.wing[0].has("lost"), "a pilot is down: %s" % c.said)
 	p.rewind()
 	_fly(p, 6.0)
-	ok(c.wing.all(func(u: Unit) -> bool: return is_instance_valid(u) and u in p.war.units and u.alive), "all three are there after going back in time")
+	ok(Galaxy.wing.size() == 3 and c.wing.slice(0, 3).all(func(u: Unit) -> bool: return is_instance_valid(u) and u in p.war.units and u.alive), "all three are there after going back in time")
+	one = c.wing[0]
+	p.war.hurt_unit(one, float(one.hp) * 0.8 + one.field, 2)
+	_fly(p, 1.0)
+	ok(one.rest and one.alive, "badly hurt, a pilot breaks off")
+	_fly(p, 30.0)
+	ok(one.hp >= float(one.spec.hp) - 0.1 and not one.rest, "and mends all the way: %.0f of %.0f" % [one.hp, one.spec.hp])
+	p.war.hurt_unit(one, 9999.0, 2)
+	_fly(p, 70.0)
+	ok(Galaxy.wing.size() == 2 and c.wing[0].alive and c.wing[1].alive and c.wing[2] == null, "one who stays down is gone for good, and the others fly on")
+	# the three levels
+	var costs := []
+	for good in 3:
+		Galaxy.wing = [{"name": "A", "kills": 0, "role": "fighter", "skill": good}]
+		c.new_wing()
+		_fly(p, 3.0)
+		var u := c.wing[0]
+		costs.append([roundi(u.spec.hp), roundi(u.field_most), u.flares_most, u.turret != null])
+	ok(costs[0][0] < costs[1][0] and costs[1][0] < costs[2][0] and costs[0][1] == 0 and costs[2][1] > 100 and costs[2][2] == 6 and costs[2][3], "hull, field, flares and turret by level: %s" % [costs])
 	var life := SkyLife.new()
 	root.add_child(life)
 	life.setup(p.frame, Galaxy.stars[0] if not Galaxy.stars.is_empty() else Galaxy.now())

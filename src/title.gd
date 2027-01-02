@@ -3,6 +3,7 @@ extends Control
 ## The main screen: your own plane, just as it is now, on the runway at Home. Load your game or start a new one.
 ## There is one save. Starting a new game writes over it, after asking.
 
+const LONGEST := 14 # letters in a name
 const FAR := 21.0 # metres from the camera to the plane
 static var straight := false # the next world starts flying at once: a new game was just chosen
 static var back_to := 0 # the world your save is on, while Home is shown
@@ -14,6 +15,8 @@ var loading := true
 var gone := false # a choice was made
 var pick := 0
 var asking := false # really write over the save?
+var naming := false # a new game: what are you called?
+var typed := ""
 var _font := SystemFont.new()
 var _thin := SystemFont.new()
 var _turn := 2.45 # where the camera stands around the plane
@@ -36,8 +39,11 @@ func items() -> Array:
 	return ["Continue", "New game", "Quit"] if Galaxy.saved() else ["New game", "Quit"]
 
 
-func key(code: Key) -> void:
+func key(code: Key, letter := 0) -> void:
 	if loading or gone: return
+	if naming:
+		_type(code, letter)
+		return
 	match code:
 		KEY_UP: _move(-1)
 		KEY_DOWN: _move(1)
@@ -52,9 +58,22 @@ func key(code: Key) -> void:
 				"Keep my saved game":
 					asking = false
 					pick = 0
+				"New game", "Start new and lose it": naming = true
 				var what:
 					gone = true
-					chosen.emit("New game" if asking else what)
+					chosen.emit(what)
+
+
+func _type(code: Key, letter: int) -> void:
+	match code:
+		KEY_ESCAPE: naming = false
+		KEY_BACKSPACE, KEY_DELETE: typed = typed.left(-1)
+		KEY_ENTER, KEY_KP_ENTER:
+			gone = true
+			chosen.emit("New game")
+		_:
+			var c := char(letter) if letter >= 32 else ""
+			if c != "" and typed.length() < LONGEST and (c.to_upper() != c.to_lower() or c in " -'.0123456789") and not (c == " " and (typed == "" or typed.ends_with(" "))): typed += c
 
 
 func _move(by: int) -> void:
@@ -121,7 +140,7 @@ func step(dt: float) -> void:
 	if p.sky_life: p.sky_life.update(dt, p)
 	if p.weather: p.weather.update(dt, Vector3.ZERO)
 	p.war.fx.heard.clear() # the main screen makes no sound at all
-	if not gone:
+	if not gone and not naming:
 		var go := Vector2(Input.get_axis(&"ui_left", &"ui_right"), 0.0)
 		for x: Array in [[KEY_A, Vector2.LEFT], [KEY_D, Vector2.RIGHT], [KEY_W, Vector2.UP], [KEY_S, Vector2.DOWN]]:
 			if Input.is_physical_key_pressed(x[0]): go += x[1]
@@ -183,6 +202,13 @@ func _draw() -> void:
 		_say(Vector2(x + 4 * k, 390 * k), "Loading" + ".".repeat(int(Time.get_ticks_msec() / 400) % 4), 26 * k, 0.7 * a, _thin)
 		return
 	var y := 470.0 * k
+	if naming:
+		_say(Vector2(x + 4 * k, y), "What is your name?", 27 * k, 0.9 * a, _thin)
+		var blink := "|" if int(_t * 2.0) % 2 == 0 else ""
+		_say(Vector2(x + 4 * k, y + 70 * k), typed + blink, 54 * k, a, _font)
+		draw_rect(Rect2(x + 4 * k, y + 88 * k, 460 * k, 3 * k), Color(1.0, 0.72, 0.25, a))
+		_say(Vector2(x + 4 * k, s.y - 70 * k), "Type your name        Enter  start        Esc  back", 20 * k, 0.6 * a, _thin)
+		return
 	if asking:
 		_say(Vector2(x + 4 * k, y), "This replaces your saved game for good.", 27 * k, 0.9 * a, _thin)
 		y += 64 * k
@@ -194,7 +220,7 @@ func _draw() -> void:
 		y += 44 * k
 		if list[i] == "Continue":
 			var where := Galaxy.stars[back_to].title
-			_say(Vector2(x + 24 * k, y - 8 * k), "%s      %s Galactic Credits      %d %s won over" % [where, Hud.money(Galaxy.salvage), Galaxy.done.size(), "world" if Galaxy.done.size() == 1 else "worlds"], 21 * k, 0.7 * a, _thin)
+			_say(Vector2(x + 24 * k, y - 8 * k), "%s%s      %s Galactic Credits      %d %s won over" % [Galaxy.pilot + "      " if Galaxy.pilot != "" else "", where, Hud.money(Galaxy.salvage), Galaxy.done.size(), "world" if Galaxy.done.size() == 1 else "worlds"], 21 * k, 0.7 * a, _thin)
 			y += 28 * k
 		y += 18 * k
 	_say(Vector2(x + 4 * k, s.y - 70 * k), "Up  Down  choose        Enter  go        W A S D  look around", 20 * k, 0.6 * a, _thin)

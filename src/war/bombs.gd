@@ -65,7 +65,7 @@ func look() -> void:
 	spot = Vector3(f.vel.x * secs, _floor(), f.vel.z * secs)
 	var best := CATCH
 	for u in war.units:
-		if not u.alive or u.falling >= 0.0 or u.safe or u.hidden or u.spec.move not in ["land", "still", "sea", "deep"] or not war.fair(u): continue
+		if not u.alive or u.falling >= 0.0 or u.safe or u.hidden or (u.spec.move not in ["land", "still", "sea", "deep"] and u.spec.get("only", "") != "bomb") or not war.fair(u): continue
 		var t := fall_time(here.y - u.pos.y, f.vel.y)
 		var off := Vector2(u.pos.x + u.vel.x * t - f.vel.x * t, u.pos.z + u.vel.z * t - f.vel.z * t).length()
 		if off < minf(best, 35.0 + t * t * FINS * 0.3): # low down there is no time to steer
@@ -75,7 +75,7 @@ func look() -> void:
 
 func drop() -> void:
 	var f := war.player.flight
-	if left < 1.0 or f.mode != Flight.Mode.FLY or not war.you_can_be_seen(): return
+	if left < 1.0 or f.mode != Flight.Mode.FLY or not war.you_can_be_seen() and not (war.big and war.big.you_inside): return
 	look()
 	left -= 1.0
 	_side = -_side
@@ -169,7 +169,8 @@ func step(dt: float, moved: Vector3) -> void:
 func _on_top(a: Vector3, b: Bomb) -> bool:
 	for u in war.units:
 		if u.alive and not u.safe and u.falling < 0.0 and u.spec.move == "fixed" and war.hostile(Unit.Team.YOU, u.team) and Geometry3D.get_closest_point_to_segment(u.pos, a, b.pos).distance_to(u.pos) < float(u.spec.r) + float(u.spec.half): return true
-	for x: Object in [war.big, war.beast, war.warden, war.giant]:
+	if war.big_stops(b.pos): return true
+	for x: Object in [war.beast, war.warden, war.giant]:
 		if x and is_instance_valid(x) and x.stops(b.pos): return true
 	return war.orbit != null and war.orbit.stops(b.pos, -1 if b.wing else Unit.Team.YOU, HURT)
 
@@ -201,9 +202,16 @@ func _burst(b: Bomb) -> void:
 			if not u.alive or u.falling >= 0.0 or not war.hostile(Unit.Team.YOU, u.team) or u.team == Unit.Team.LOCALS and not war.locals_hostile or _spared(u, b.pos): continue
 			var near := maxf(u.pos.distance_to(b.pos) - float(u.spec.half) - (float(u.spec.r) if u.spec.move == "fixed" else 0.0), 0.0)
 			if near < WIDE: war.hurt_unit(u, HURT * (0.6 + 0.2 * b.good) * fade(near / WIDE), Unit.Team.YOU)
+		if b.good > 1: # a master's bombs break up: four small ones in a ring
+			for i in 4:
+				var c := b.pos + Vector3(60.0, 0, 0).rotated(Vector3.UP, i * PI / 2.0 + 0.6)
+				war.fx.boom("splash" if wet else "ground", c, 1.3)
+				for u in war.units.duplicate():
+					if u.alive and u.falling < 0.0 and war.hostile(Unit.Team.YOU, u.team) and not (u.team == Unit.Team.LOCALS and not war.locals_hostile) and not _spared(u, c) and u.pos.distance_to(c) < 45.0: war.hurt_unit(u, 70.0, Unit.Team.YOU)
 		war.by_wing = false
 		return
 	war.take_side(b.pos, WIDE, b.goal)
+	war.cause = "bomb"
 	war.fx.shake = maxf(war.fx.shake, 0.7 * clampf(1.0 - b.pos.distance_to(war.me()) / 700.0, 0.0, 1.0))
 	for u in war.units.duplicate():
 		if not u.alive or u.falling >= 0.0 or not war.hostile(0, u.team) or _spared(u, b.pos): continue
@@ -218,6 +226,7 @@ func _burst(b: Bomb) -> void:
 				var near := maxf(u.pos.distance_to(c) - float(u.spec.half) - (float(u.spec.r) if u.spec.move == "fixed" else 0.0), 0.0)
 				if near < 55.0: war.hurt_unit(u, HURT * 0.25 * fade(near / 55.0), Unit.Team.YOU)
 			if war.player.campaign and not wet: war.player.campaign.struck(c + Vector3(-20, 5, 0), c + Vector3(20, 5, 0), HURT * 0.25, Unit.Team.YOU)
+	war.cause = "guns"
 	if war.player.folk: war.player.folk.blast(b.pos, WIDE)
 	if war.player.rail: war.player.rail.blast(b.pos, WIDE)
 	if war.player.cable: war.player.cable.blast(b.pos, WIDE)

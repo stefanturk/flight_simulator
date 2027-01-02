@@ -6,6 +6,7 @@ extends Node3D
 class Site:
 	var kind := "base" # base, port, sky, capital, beast
 	var boss: Node3D # a Capital or a Leviathan
+	var model := "ironclad" # which kind of great ship
 	var limbs: Array = [] # its parts
 	var scar_was: Array = [] # how damaged it was when it woke
 	var scar_in := 2.0
@@ -69,6 +70,8 @@ var paint := Color(0.42, 0.40, 0.37)
 var accent := Color(0.1, 0.75, 0.8)
 var lane := 0.0
 var visited := false # a dreadnought is passing through
+var visitors: Array = ["ironclad"] # what kinds, see war/giant.gd
+var big_kind := "ironclad" # the one that lives here
 var great := false # the raiders' great ship is here
 var cities := 0 # how many of the towns are great cities
 var downtown: City
@@ -187,7 +190,11 @@ func find_sites() -> void:
 					score = minf(-high, 160.0) - (9000.0 if high > -45.0 else 0.0)
 				if plan[0] == "sky": score = high * 0.3
 				if plan[0] == "warden": score = -maxf(high, 0.0) * 0.01
-				if plan[0] == "capital": score = -maxf(high, 0.0) * 0.02
+				if plan[0] == "capital":
+					score = -maxf(high, 0.0) * 0.02
+					match String(Giant.ALL[visitors[0] if visited and plan == plans[-1] else big_kind].where):
+						"sea", "deep": score = minf(-high, 140.0) - (3900.0 if high > -60.0 else 0.0)
+						"land": score = -absf(high - low) - (3900.0 if low < 10.0 or high - low > 90.0 else 0.0)
 				if plan[0] == "district": score = 0.0 # all of it is level
 				for s in sites:
 					if _apart(s.dir, spots[i]) < maxf(3800.0 * k, {"cave": 3600.0, "district": 2300.0}.get(plan[0], 0.0)): score -= 9000.0
@@ -206,8 +213,22 @@ func find_sites() -> void:
 		if pick and best > -4000.0:
 			pick.title = "The Warden" if pick.kind == "warden" else ("Dreadnought " if pick.kind == "capital" else ("Leviathan " if pick.kind == "beast" else "")) + make_name(rng)
 			pick.visiting = visited and plan == plans[-1]
+			if pick.kind == "capital":
+				pick.model = visitors[0] if pick.visiting else big_kind
+				_settle(pick, best, rng)
 			pick.remote = plan.size() > 3
 			sites.append(pick)
+	if visited and not sites.is_empty() and sites[-1].visiting: # they do not always come alone
+		for i in range(1, visitors.size()):
+			var x := Site.new()
+			x.kind = "capital"
+			x.visiting = true
+			x.model = visitors[i] if Giant.flies(visitors[i]) else "brood"
+			x.dir = Unit.spot(frame, sites[-1].dir, 3300.0 * i, 1200.0, 0.0)
+			PlanetFrame._normalize(x.dir)
+			x.height = maxf(sites[-1].height, 1100.0) + 200.0 * i
+			x.title = "%s %s" % [Giant.ALL[x.model].name, make_name(rng)]
+			sites.append(x)
 	await _spread()
 	await Layout.choose(self)
 	_vary()
@@ -227,6 +248,19 @@ func find_sites() -> void:
 			s.capital = true
 			break
 	terrain.set_pads(pads)
+
+
+## Settles what kind of great ship fits here, its height, and its name.
+func _settle(s: Site, score: float, rng: RandomNumberGenerator) -> void:
+	var where := String(Giant.ALL[s.model].where)
+	if where != "air" and score < -3800.0: # no such place here: something that flies, then
+		s.model = "brood"
+		where = "air"
+	match where:
+		"sea": s.height = 0.0
+		"deep": s.height = -66.0
+		"land": s.height = maxf(s.height - 1100.0, 0.0)
+	if s.visiting: s.title = "%s %s" % [Giant.ALL[s.model].name, s.title.trim_prefix("Dreadnought ")]
 
 
 ## The towns were found around the place where you begin. All but the first move on, until they lie evenly round the whole
@@ -441,6 +475,13 @@ func hold(p: Player) -> void:
 	if on_deck and f.mode != Flight.Mode.WRECKED: f.ground = p._bare
 	on_deck = null
 	for s in sites:
+		if s.boss is Giant:
+			var deck := (s.boss as Giant).deck_under(war.me())
+			if deck > -1e8:
+				on_deck = s
+				f.ground = deck
+				f.ground_normal = Vector3.UP
+				p._cam_ground = deck
 		if not s.floats(): continue
 		var l := (frame.basis() * _axes(s)).transposed() * (war.me() - place(s))
 		var d := Vector2(l.x, l.z).length()
@@ -769,12 +810,13 @@ func _wake(s: Site) -> void:
 			put.call("submarine", 0.0, 350.0, -20.0, 1)
 			put.call("fighter", 0.0, 0.0, 450.0, 1)
 		"capital":
-			s.boss = Capital.new()
+			s.boss = Capital.new() if s.model == "ironclad" else Giant.new()
+			if s.boss is Giant: (s.boss as Giant).kind = s.model
 			add_child(s.boss)
 			s.boss.transform = Transform3D(frame.basis() * _axes(s), place(s))
 			s.boss.setup(self, s)
-			war.big = s.boss
-			say("%s.  Break its four shield generators" % s.title, 9.0)
+			war.bigs.append(s.boss)
+			say("%s.  %s" % [s.title, s.boss.intro()], 11.0)
 		"beast":
 			s.boss = Leviathan.new()
 			add_child(s.boss)
@@ -1005,12 +1047,12 @@ func _landed(s: Site, far: float, p: Vector3) -> bool:
 func no_wing() -> void: # wingmen stay home when a friend flies with you
 	for u in wing:
 		if is_instance_valid(u) and u in war.units: war.drop(u)
-	wing = [null, null, null]
+	wing = [null, null, null, null, null, null]
 
 
 func new_wing() -> void: # somebody else takes a place: all of them take off again
 	no_wing()
-	_wing_wait = [1.0, 1.0, 1.0]
+	_wing_wait = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
 
 
 ## The friend has gone: what was copied from their game goes too, and yours takes over.
@@ -1100,58 +1142,83 @@ func _on_unmade(u: Unit) -> void:
 # ------------------------------------------------------------------ wingmen
 
 const UP := 1e6 # flying
+const NO_RETURN := 62.0 # after this you can no longer go back in time to save them
+const PLANE := [95.0, 150.0, 220.0] # what each of the three levels can take
+const FIELD := [0.0, 40.0, 110.0]
+const FLARES := [1, 3, 6]
 
-var wing: Array[Unit] = [null, null, null]
-var _wing_wait := [1.0, 1.0, 1.0]
-var _wing_due := [0, 0, 0] # what it costs to have each of them back
-const BACK_IN := [100.0, 70.0, 45.0] # seconds until a pilot who went down has a new plane: the better ones are quicker
-const BACK_FOR := [15, 40, 90] # and what that plane costs you
+var wing: Array[Unit] = [null, null, null, null, null, null]
+var _wing_wait := [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
 
+
+## Takes those who went down off the list for good.
+func bury_wing(all := false) -> void:
+	for i in range(mini(Galaxy.wing.size(), wing.size()) - 1, -1, -1):
+		var x: Dictionary = Galaxy.wing[i]
+		if not x.has("lost") or not all and war.clock - float(x.lost) < NO_RETURN: continue
+		Galaxy.wing.remove_at(i)
+		wing.remove_at(i)
+		wing.append(null)
+		_wing_wait.remove_at(i)
+		_wing_wait.append(1.0)
+		for j in wing.size(): if is_instance_valid(wing[j]): wing[j].phase_slot = j
+
+
+## Hired pilots fly as long as their plane does. It mends itself, but whoever is shot down stays down, unless you go back in time.
 func _step_wing(dt: float) -> void:
 	if player.net and player.net.linked(): return
 	var f := player.flight
+	bury_wing()
 	for i in mini(Galaxy.wing.size(), wing.size()):
 		var u := wing[i]
+		var x: Dictionary = Galaxy.wing[i]
 		if is_instance_valid(u) and u in war.units and u.alive and u.falling < 0.0:
 			_wing_wait[i] = UP
-			if u.hp < u.spec.hp and not u.hunting: u.hp = minf(u.hp + dt * 4.0, u.spec.hp)
+			x.erase("lost")
+			u.hp = minf(u.hp + dt * float(u.spec.hp) / (70.0 if u.hunting else 22.0), u.spec.hp)
+			if u.hp < float(u.spec.hp) * 0.3 and not u.rest:
+				u.rest = true
+				say("%s is badly hit, and breaks off to mend" % x.name, 4.0)
+			elif u.hp > float(u.spec.hp) * 0.75: u.rest = false
 			if u.bubble:
 				u.lit = maxf(u.lit - dt * 2.4, 0.0)
 				u.bubble.visible = u.lit > 0.0
 				(u.bubble.material_override as ShaderMaterial).set_shader_parameter(&"hit", u.lit)
 				if u.lit <= 0.0: u.field = minf(u.field + dt * u.field_most / 14.0, u.field_most)
 			continue
-		if is_instance_valid(u) and u in war.units and _wing_wait[i] == UP:
-			var good := Galaxy.skill(i)
-			var poor := Galaxy.salvage < int(BACK_FOR[good])
-			_wing_wait[i] = float(BACK_IN[good]) * (2.0 if poor else 1.0)
-			_wing_due[i] = 0 if poor else int(BACK_FOR[good])
-			say("%s is down.  Back in %d seconds%s" % [Galaxy.wing[i].name, int(_wing_wait[i]), ", in an old plane that costs nothing" if poor else ",  for %d credits" % _wing_due[i]])
-		elif not (is_instance_valid(u) and u in war.units) and _wing_wait[i] == UP: # gone back in time
+		if x.has("lost"):
+			if war.clock >= float(x.lost) - 0.01: continue
+			x.erase("lost") # gone back in time
 			_wing_wait[i] = 1.0
-			_wing_due[i] = 0
+		elif is_instance_valid(u) and u in war.units and _wing_wait[i] == UP:
+			x.lost = war.clock
+			say("%s is down, and will not come back" % x.name, 7.0)
+			Galaxy.save()
+			continue
+		elif _wing_wait[i] == UP: _wing_wait[i] = 1.0
 		_wing_wait[i] -= dt
 		if _wing_wait[i] > 0.0 or f.mode != Flight.Mode.FLY or player.rewinding > 0.0 or f.altitude < maxf(f.ground, 0.0) + 60.0: continue
-		var p := war.me() - f.vel.normalized() * 420.0 + Vector3(-60.0 + i * 60.0, 50.0, 0)
+		var p := war.me() - f.vel.normalized() * 420.0 + Vector3(-150.0 + i * 60.0, 50.0, 0)
 		var d := frame.dir_to_planet(p + Vector3(0, frame.radius, 0))
 		var n := war.add("copter" if Galaxy.role(i) == "copter" else "fighter", Unit.Team.YOU, [float(d.x), float(d.y), float(d.z)], f.vel, Color(0.30, 0.33, 0.38), Color(0.1, 0.75, 1.0))
 		n._pv = frame.basis().transposed() * f.vel
-		n.title = Galaxy.wing[i].name
+		n.title = x.name
 		n.phase_slot = i
 		n.role = Galaxy.role(i)
 		n.wait_missile = 1.5 # loaded when they come
 		n.skill = Galaxy.skill(i)
 		n.level = Galaxy.rank(i) + n.skill * 2
 		n.spec = n.spec.duplicate()
-		n.spec.hp = (60.0 + 14.0 * n.level) * (1.7 if n.role in ["bomber", "copter"] else 1.0)
+		n.spec.hp = (float(PLANE[n.skill]) + 14.0 * Galaxy.rank(i)) * (1.5 if n.role in ["bomber", "copter"] else 1.0)
 		if n.role == "copter": n.spec.fast = 190.0 # it has to keep up with you
-		n.adorn(clampi(n.skill + Galaxy.rank(i) / 3, 0, 3), Color(0.1, 0.75, 1.0))
+		n.adorn(n.skill, Color(0.1, 0.75, 1.0))
+		n.field_most = FIELD[n.skill]
+		n.field = n.field_most
+		n.flares_most = FLARES[n.skill]
+		n.flares = n.flares_most
 		n.hp = n.spec.hp
 		wing[i] = n
 		_wing_wait[i] = UP
-		if _wing_due[i] > 0:
-			player.earn(-mini(_wing_due[i], Galaxy.salvage), "%s is back in a new plane" % n.title)
-			_wing_due[i] = 0
 
 
 func _on_killed(u: Unit, by_you: bool) -> void:
@@ -1180,7 +1247,7 @@ static func ending(s: Site, friendly: bool) -> String:
 
 func _no_boss(s: Site) -> void:
 	if s.boss == null: return
-	if war.big == s.boss: war.big = null
+	if s.boss is Capital: war.bigs.erase(s.boss)
 	if war.beast == s.boss: war.beast = null
 	if war.warden == s.boss: war.warden = null
 	s.boss.queue_free()
@@ -1229,7 +1296,8 @@ func update(real: float) -> void:
 		if s.city and s.node: HighCity.update(s, war, dt)
 		for i: int in s.lost.keys(): if war.clock - float(s.lost[i]) > 45.0: _find_flyer(s, i)
 		if s.boss:
-			s.boss.transform = Transform3D(b * _axes(s), p)
+			if s.boss is Capital: s.boss.locate()
+			else: s.boss.transform = Transform3D(b * _axes(s), p)
 			if dt > 0.0: s.boss.step(dt)
 			s.scar_in -= dt
 			if s.scar_in <= 0.0 and not s.boss.dead and not s.limbs.is_empty():

@@ -594,7 +594,7 @@ func _map(s: Vector2, k: float) -> void:
 	var rx := s.x - 448 * k
 	_text(Vector2(rx, 84 * k), "%s Galactic Credits" % money(Galaxy.salvage), int(20 * k), 0.95, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k, Color(1.0, 0.86, 0.5))
 	for i in 3: _text(Vector2(rx, (116 + i * 26) * k), "%s  %s" % [Powers.title(i), Powers.standing(i)], int(16 * k), 0.9, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k, Powers.color(i))
-	for i in Galaxy.wing.size(): _text(Vector2(rx, (204 + i * 24) * k), "%s  %s     rank %d,  %d kills" % [Galaxy.trade(i), Galaxy.wing[i].name, Galaxy.rank(i) + 1, int(Galaxy.wing[i].kills)], int(15 * k), 0.7, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k)
+	for i in Galaxy.wing.size(): if not Galaxy.wing[i].has("lost"): _text(Vector2(rx, (204 + i * 24) * k), "%s  %s     rank %d,  %d kills" % [Galaxy.trade(i), Galaxy.wing[i].name, Galaxy.rank(i) + 1, int(Galaxy.wing[i].kills)], int(15 * k), 0.7, HORIZONTAL_ALIGNMENT_RIGHT, 400 * k)
 
 
 func _lock(c: Vector2, k: float, tone: Color) -> void:

@@ -118,9 +118,9 @@ func _go_on() -> void:
 	Galaxy.wing = [{"name": "Old Hand", "kills": 9}]
 	Galaxy.new_pilot("bomber", 2)
 	ok(Galaxy.role(0) == "fighter" and Galaxy.trade(1) == "Master bomber" and Galaxy.weakest() == 0, "an old wingman is a dogfighter, the new one a %s" % Galaxy.trade(1))
-	Galaxy.new_pilot("fighter", 1)
+	for i in 4: Galaxy.new_pilot("fighter", 1)
 	var better := Shop.pilot("Anywhere", "bomber", 1)
-	ok(not better.is_empty() and better.good >= 1 and "Old Hand" in better.say, "with three, a better one takes the weakest one's place: %s, %s" % [better.name, better.say])
+	ok(not better.is_empty() and better.good >= 1 and "Old Hand" in better.say, "with six, a better one takes the weakest one's place: %s, %s" % [better.name, better.say])
 	seed(101) # the same minute every time
 	Galaxy.wing = []
 	Galaxy.new_pilot("bomber", 1)

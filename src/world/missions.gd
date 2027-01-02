@@ -37,7 +37,7 @@ const LIST := [
 		"end": [["juno", "Forty one people. I counted twice. They have planted something for you in the gardens."]], "gift": "graze"},
 	# ---- Madame Sesk, who owns things
 	{"id": "sesk1", "who": "sesk", "star": 18, "name": "A matter of charts", "opens": [24], "pay": 220,
-		"talk": [["sesk", "Do sit down, pilot. My name is Sesk. I buy things that are not for sale."], ["sesk", "There are charts on the tallest roof in town. Fly in low, take them, and bring them to me. If they see you, we have never met."]],
+		"talk": [["sesk", "Do sit down, {name}. My name is Sesk. I buy things that are not for sale."], ["sesk", "There are charts on the tallest roof in town. Fly in low, take them, and bring them to me. If they see you, we have never met."]],
 		"steps": [{"do": "steal"}, {"do": "down", "foes": 2, "talk": [["sesk", "Ah. You were followed. How embarrassing for them."]]}],
 		"end": [["sesk", "Lovely. I will keep the originals, and you may keep Bramo."], ["sesk", "One more kindness. I know where the Black Tern and the Night Market are. From now on, so does your map."]]},
 	{"id": "sesk2", "who": "sesk", "star": 24, "trust": 1, "name": "The other half", "opens": [8], "pay": 380,
@@ -52,7 +52,7 @@ const LIST := [
 	{"id": "noor1", "who": "noor", "star": 15, "name": "Three stones", "opens": [10], "pay": 150,
 		"talk": [["noor", "You are not from the academy. Good. They stopped reading my letters. I am Noor, and I study whoever was here before us."], ["noor", "Three stones stand on this little world. Fly close to each and let your lights fall on it. I will read."]],
 		"steps": [{"do": "scan", "n": 3, "look": "stone", "name": "Old stone"}, {"do": "down", "foes": 2, "talk": [["noor", "Those are not from the academy. I think that they want the stones."]]}],
-		"end": [["noor", "It is a map. Not of this world. Of the lanes! They did not find the lanes, pilot. They built them."]]},
+		"end": [["noor", "It is a map. Not of this world. Of the lanes! They did not find the lanes, {name}. They built them."]]},
 	{"id": "noor2", "who": "noor", "star": 10, "trust": 1, "name": "They were afraid", "opens": [17], "pay": 320,
 		"talk": [["noor", "The same hand, but the writing is different. Hurried. Two more stones, and something still guards them."]],
 		"steps": [{"do": "scan", "n": 2, "look": "stone", "name": "Old stone", "foes": 3}, {"do": "strike", "target": "dish", "guns": 3, "talk": [["noor", "Somebody is listening to us. There is a dish. Would you... yes. Thank you."]]}],
@@ -94,8 +94,8 @@ const LIST := [
 		"end": [["vane", "Beautiful. I will tell the Black Tern and the Night Market that you are with me. They will show you the good shelf, at my price."]]},
 	{"id": "vane2", "who": "vane", "star": 25, "trust": 1, "name": "The house always wins", "opens": [], "pay": 1900,
 		"talk": [["vane", "The richest rock in the galaxy, and every credit of it is watched. I sold them the locks. Naturally I kept a copy of the plans."]],
-		"steps": [{"do": "strike", "target": "relay", "guns": 4, "copters": 2, "talk": [["vane", "The locks call for help through one tower. It would be a pity if it fell over."]]}, {"do": "steal", "stars": 4}, {"do": "waves", "list": [3, 4, 5], "talk": [["vane", "They have noticed. Business, pilot!"]]}],
-		"end": [["vane", "Do you know what I will do with my half? Buy better locks, and sell them to Munovi. Business, pilot!"]], "gift": "spite"},
+		"steps": [{"do": "strike", "target": "relay", "guns": 4, "copters": 2, "talk": [["vane", "The locks call for help through one tower. It would be a pity if it fell over."]]}, {"do": "steal", "stars": 4}, {"do": "waves", "list": [3, 4, 5], "talk": [["vane", "They have noticed. Business, {name}!"]]}],
+		"end": [["vane", "Do you know what I will do with my half? Buy better locks, and sell them to Munovi. Business, {name}!"]], "gift": "spite"},
 	# ---- Doctor Sol, who chases storms
 	{"id": "sol1", "who": "sol", "star": 22, "name": "Into the eye", "opens": [12], "pay": 340,
 		"talk": [["sol", "You are flying in this? On purpose? Wonderful! Doctor Sol. I need somebody inside a tornado, and my insurance says it cannot be me."], ["sol", "One is forming now. Fly into it, and let it carry you for a few seconds. My instruments are already in your wing. I hope you do not mind."]],
@@ -107,7 +107,7 @@ const LIST := [
 		"end": [["sol", "It is a machine! There is a machine under this world, breathing. Somebody built weather to hide behind."], ["sol", "I have caught a little of it in a bottle. Do not drop the bottle."]], "gift": "stormglass"},
 	# ---- Mayor Quill, whose city never sleeps
 	{"id": "quill1", "who": "quill", "star": 14, "name": "Bread", "opens": [], "pay": 420,
-		"talk": [["quill", "Nine million people, pilot, and food for two days. The freighters will not fly while raiders wait on the approach."], ["quill", "One captain has said yes. Stay close to that ship, and bring it home."]],
+		"talk": [["quill", "Nine million people, {name}, and food for two days. The freighters will not fly while raiders wait on the approach."], ["quill", "One captain has said yes. Stay close to that ship, and bring it home."]],
 		"steps": [{"do": "strike", "target": "depot", "guns": 3, "talk": [["quill", "They refuel right under the approach. Take that away from them first."]]}, {"do": "guard", "foes": 3, "name": "The grain ship"}],
 		"end": [["quill", "They are cheering in the streets. For bread! I will remember who brought it."]], "gift": "echo"},
 	{"id": "quill2", "who": "quill", "star": 5, "trust": 1, "name": "The Grindstone", "opens": [], "pay": 1100,
@@ -214,12 +214,12 @@ func offers() -> Array:
 	for x: Dictionary in at(Galaxy.here):
 		var tag := "Pays %s" % Powers.pays(int(x.pay))
 		if not (x.opens as Array).is_empty(): tag += ",  opens %s" % Galaxy.stars[x.opens[0]].title
-		out.append({"what": "mission", "id": x.id, "name": "%s:  %s" % [called(x.who), x.name], "say": String(x.talk[0][1]), "cost": 0, "sold": false, "shelf": 5, "tag": tag, "rare": true})
+		out.append({"what": "mission", "id": x.id, "name": "%s:  %s" % [called(x.who), x.name], "say": Galaxy.named(x.talk[0][1]), "cost": 0, "sold": false, "shelf": 5, "tag": tag, "rare": true})
 	var some := AGAIN.filter(func(x: Dictionary) -> bool: return trust(x.who) >= int(x.trust) and Galaxy.played - float((tale.get("last", {}) as Dictionary).get(x.id, -1e9)) > REST)
 	if some.is_empty(): return out
 	var y: Dictionary = some[(Shop.era() + Galaxy.here) % some.size()] # another one after a while
 	if y.id != "watch" or player.campaign.sites.any(func(s: Campaign.Site) -> bool: return s.kind == "port"): # no sea, no water
-		out.append({"what": "mission", "id": y.id, "name": "%s:  %s" % [called(y.who), y.name], "say": String(y.talk[0][1]), "cost": 0, "sold": false, "shelf": 5, "tag": "Pays %s" % Powers.pays(pay(y))})
+		out.append({"what": "mission", "id": y.id, "name": "%s:  %s" % [called(y.who), y.name], "say": Galaxy.named(y.talk[0][1]), "cost": 0, "sold": false, "shelf": 5, "tag": "Pays %s" % Powers.pays(pay(y))})
 	return out
 
 

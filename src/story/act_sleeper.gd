@@ -54,7 +54,7 @@ func update(dt: float) -> String:
 			if ship == null or ship.state in ["won", "friend"]:
 				go(1)
 				_rise = war.clock + 9.0
-				story.say([["noor", "Pilot. The ship was not guarding it. It was holding it down."], ["sand", "Look at the ground. Look at the ground!"]])
+				story.say([["noor", "{name}. The ship was not guarding it. It was holding it down."], ["sand", "Look at the ground. Look at the ground!"]])
 		1: if war.clock > _rise and player.flight.mode == Flight.Mode.FLY: _wake()
 		2:
 			it.transform = Transform3D(frame.basis() * campaign._axes(lair), campaign.place(lair))
@@ -65,7 +65,7 @@ func update(dt: float) -> String:
 			var n := it.unbroken()
 			if n < _told:
 				if n == 4: story.say([[Story.ally(), "It is only a machine. Machines break. Again!"]])
-				if n == 2: story.say([["tam", "I have you on the long antenna, pilot. The whole of Earth is listening. Nobody is drinking their tea."]])
+				if n == 2: story.say([["tam", "I have you on the long antenna, {name}. The whole of Earth is listening. Nobody is drinking their tea."]])
 				if n == 0: story.say([["noor", "It is looking at you. Shoot it. Please shoot it."]])
 			_told = n
 			_brood -= dt

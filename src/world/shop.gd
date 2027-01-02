@@ -109,7 +109,7 @@ static func taught(star: int) -> String:
 
 
 static func hire() -> int:
-	return 160 * int(pow(2.0, Galaxy.wing.size()))
+	return [80, 160, 320, 380, 440, 500][mini(Galaxy.wing.size(), 5)]
 
 
 ## Somebody who wants to fly with you: a dogfighter or a bomber, and how good. With three already, only one better than your weakest.
@@ -122,10 +122,12 @@ static func pilot(title: String, job := "", least := 0) -> Dictionary:
 	if full:
 		if Galaxy.skill(Galaxy.weakest()) >= 2: return {}
 		good = maxi(good, Galaxy.skill(Galaxy.weakest()) + 1)
-	var say := "%d bombs a run, for tanks, ships and towers" % (1 + good) if job == "bomber" else "Stays low, with a gunner in each door" if job == "copter" else "Many missiles and a steady aim, for enemy planes"
-	if good > 0: say += ["", ".  Bigger wings, more missiles", ".  Flies with a turret and a force field"][good]
+	var say: String = {"bomber": ["One bomb a run, for tanks, ships and towers", "Two bombs a run", "Three bombs a run, and each breaks up into five"],
+		"copter": ["Stays low, with a gunner in each door", "Two missiles at once besides its gunners", "Three missiles at once, and its gunners hit twice as hard"],
+		"fighter": ["A steady aim and one missile at a time, for enemy planes", "Two missiles at once", "Three missiles at once, and plasma guns"]}[job][good]
+	say += [".  One flare", ".  A light force field, and three flares", ".  A turret, a strong force field, and six flares"][good]
 	if full: say += ".  Takes the place of %s" % Galaxy.wing[Galaxy.weakest()].name
-	return {"what": "pilot", "name": (Galaxy.SKILLS[good] + ("bomber pilot" if job == "bomber" else "helicopter pilot" if job == "copter" else "dogfighter")).capitalize(), "say": say, "job": job, "good": good, "cost": int((hire() if not full else 640) * [1.0, 2.5, 6.0][good])}
+	return {"what": "pilot", "name": (Galaxy.SKILLS[good] + ("bomber pilot" if job == "bomber" else "helicopter pilot" if job == "copter" else "dogfighter")).capitalize(), "say": say, "job": job, "good": good, "cost": int((hire() if not full else 320) * [1.0, 2.5, 6.0][good])}
 
 
 static func arms(least: int) -> int: # dearer with every weapon you own
@@ -351,6 +353,7 @@ func buy(p: Player) -> bool:
 				Galaxy.carried.append(int(o.number))
 				note = "%s is with you.  E switches weapon in flight" % o.name
 		"pilot":
+			if p.campaign: p.campaign.bury_wing(true)
 			var before := Galaxy.wing.duplicate(true)
 			if Galaxy.wing.size() >= Galaxy.MOST_WING:
 				var goes := Galaxy.weakest()

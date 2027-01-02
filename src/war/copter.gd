@@ -172,4 +172,4 @@ static func _door(w: War, u: Unit, i: int, dt: float) -> void:
 	u.door_left[i] -= 1
 	u.door_wait[i] = 0.105 if u.door_left[i] > 0 else randf_range(0.35, 0.8)
 	var miss := 0.0085 / w.skill * w._shaky(u)
-	w._fire(from, (aim.normalized() + Vector3(randfn(0, miss), randfn(0, miss), randfn(0, miss))).normalized() * 640.0 + u.vel, u.team, 3.0 if u.team != Unit.Team.YOU else 4.0 + u.level * 0.6, 0.0, 0.9)
+	w._fire(from, (aim.normalized() + Vector3(randfn(0, miss), randfn(0, miss), randfn(0, miss))).normalized() * 640.0 + u.vel, u.team, 3.0 if u.team != Unit.Team.YOU else 5.0 + u.level * 1.0, 0.0, 0.9)

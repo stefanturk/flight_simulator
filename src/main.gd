@@ -717,6 +717,7 @@ func _picked(what: String) -> void:
 		"Quit": get_tree().quit()
 		"New game" when Galaxy.saved():
 			Galaxy.reset()
+			Galaxy.pilot = title.typed.strip_edges()
 			Galaxy.hold = false
 			Galaxy.save()
 			Title.straight = true
@@ -728,6 +729,7 @@ func _picked(what: String) -> void:
 			Jump.go(get_tree(), Galaxy.now())
 		_:
 			Galaxy.hold = false
+			if what == "New game": Galaxy.pilot = title.typed.strip_edges()
 			Galaxy.save()
 			_from = cam.transform
 			_from_fov = cam.fov
@@ -1400,7 +1402,7 @@ func _notification(what: int) -> void:
 func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if title:
-		if k.pressed and not k.echo: title.key(k.physical_keycode)
+		if k.pressed and not k.echo: title.key(k.physical_keycode, k.unicode)
 		return
 	if player == null or opts.has("shot") and not opts.has("keys") and not opts.has("switch") and not opts.has("menu") or not k.pressed or k.echo:
 		return

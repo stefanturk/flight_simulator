@@ -134,7 +134,8 @@ func _talk(dt: float) -> void:
 		if said_for < now_for: return
 		now = []
 	if queue.is_empty() or player.flight.mode == Flight.Mode.WRECKED: return
-	now = queue.pop_front()
+	var next: Array = queue.pop_front()
+	now = [next[0], Galaxy.named(next[1])]
 	said_for = 0.0
 	now_for = 2.4 + String(now[1]).length() * 0.052
 	player.sound.chime(1)

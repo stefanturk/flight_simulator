@@ -43,6 +43,7 @@ const TWINS := {2: ["ff7a3c", 150.0], 6: ["8fb8ff", 34.0], 9: ["ff4a30", 140.0],
 const SECRET := 28 # one more world, that no map shows until you hold enough keys
 const KEYS := 5
 static var stars: Array[Star] = []
+static var pilot := "" # what you are called
 static var here := 0
 static var home_star := -1 # your own place, while you visit a friend's world
 static var keep := false # true only when a person is playing
@@ -56,7 +57,7 @@ const SLOTS := 3 # weapons you can fly with; the others wait in every town
 static var carried: Array = [0] # which of your weapons are with you
 static var abilities: Array = []
 static var wing: Array = [] # [{name, kills, role, skill}], pilots who fly with you
-const MOST_WING := 3
+const MOST_WING := 6
 static var salvage := 0 # Galactic Credits. The name is from when it was scrap, and saved games know it by this one
 static var played := 0.0 # seconds of flying: shops change with it
 static var goods: Array = [] # illegal ones, see goods.gd
@@ -299,6 +300,7 @@ static func start() -> void:
 	if not FileAccess.file_exists(FILE): return
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	if not d is Dictionary: return
+	pilot = String(d.get("pilot", ""))
 	here = clampi(int(d.get("here", 0)), 0, stars.size() - 1)
 	done = _numbers(d.get("done", {}))
 	taken = _numbers(d.get("taken", {}))
@@ -312,7 +314,7 @@ static func start() -> void:
 			if carried.size() < SLOTS and not i in carried: carried.append(i)
 	hands()
 	abilities = d.get("abilities", [])
-	wing = d.get("wing", [])
+	wing = d.get("wing", []).filter(func(x: Dictionary) -> bool: return not x.has("lost"))
 	salvage = int(d.get("salvage", 0))
 	played = float(d.get("played", 0.0))
 	goods = d.get("goods", [])
@@ -352,8 +354,19 @@ static func saved() -> bool:
 	return pretend or keep and FileAccess.file_exists(FILE)
 
 
+## Your name, or what people call somebody who never gave one.
+static func called() -> String:
+	return pilot if pilot != "" else "Pilot"
+
+
+## What somebody says, with your name in it.
+static func named(t: String) -> String:
+	return t.replace("{name}", called())
+
+
 ## Back to the very beginning. Call save() to write it down.
 static func reset() -> void:
+	pilot = ""
 	here = 0
 	home_star = -1
 	done = {}
@@ -395,7 +408,7 @@ static func save() -> void:
 	# write beside it first, so a crash can never leave half a save
 	var f := FileAccess.open(FILE + ".new", FileAccess.WRITE)
 	if f == null: return
-	f.store_string(JSON.stringify({"here": home_star if home_star >= 0 else here, "done": done, "taken": taken, "weapons": weapons, "using": using, "carried": hands(), "abilities": abilities, "wing": wing, "salvage": salvage, "played": played, "goods": goods, "plans": plans, "egg": egg, "purse": Thieves.purse, "upgrades": upgrades, "bought": bought, "parts": parts, "paints": paints, "glows": glows, "look": look, "razed": razed, "scars": scars, "jobs_done": jobs_done, "planes": planes, "rival": Rival.tale, "story": Story.tale, "missions": Missions.tale, "opened": Routes.opened, "powers": Powers.save()}))
+	f.store_string(JSON.stringify({"pilot": pilot, "here": home_star if home_star >= 0 else here, "done": done, "taken": taken, "weapons": weapons, "using": using, "carried": hands(), "abilities": abilities, "wing": wing, "salvage": salvage, "played": played, "goods": goods, "plans": plans, "egg": egg, "purse": Thieves.purse, "upgrades": upgrades, "bought": bought, "parts": parts, "paints": paints, "glows": glows, "look": look, "razed": razed, "scars": scars, "jobs_done": jobs_done, "planes": planes, "rival": Rival.tale, "story": Story.tale, "missions": Missions.tale, "opened": Routes.opened, "powers": Powers.save()}))
 	f.close()
 	DirAccess.rename_absolute(FILE + ".new", FILE)
 
@@ -574,6 +587,7 @@ static func trade(i: int) -> String:
 ## The one who would make room for somebody better.
 static func weakest() -> int:
 	var best := 0
+	for i in wing.size(): if wing[i].has("lost"): return i
 	for i in wing.size(): if skill(i) * 10 + rank(i) < skill(best) * 10 + rank(best): best = i
 	return best
 

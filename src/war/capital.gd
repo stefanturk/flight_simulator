@@ -89,6 +89,15 @@ func shove(p: Vector3) -> Vector3:
 	return basis * Vector3(l.x / 240.0, l.y / 110.0 + 0.2, 0.0).normalized()
 
 
+## Puts it where it belongs, each frame before anything else.
+func locate() -> void:
+	transform = Transform3D(campaign.frame.basis() * campaign._axes(site), campaign.place(site))
+
+
+func intro() -> String:
+	return "Break its four shield generators"
+
+
 func setup(c: Campaign, s: Campaign.Site) -> void:
 	campaign = c
 	site = s

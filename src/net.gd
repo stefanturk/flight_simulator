@@ -17,6 +17,7 @@ var duel := false
 var player: Player
 var campaign: Campaign
 var friend: Unit # your friend's plane in your world
+var friend_name := "Friend"
 var port := PLAY
 var auto_find := true
 signal go_to(star: int) # the other player jumped
@@ -331,14 +332,19 @@ func _send_me() -> void:
 	var a := player.frame.dir_to_planet(player.aim)
 	var gone := f.mode == Flight.Mode.WRECKED
 	_me.rpc(Galaxy.here, PackedFloat64Array([p[0], p[1], p[2], q.x, q.y, q.z, q.w, v.x, v.y, v.z, a.x, a.y, a.z, f.mode, 1.0 if player.guns.firing and not player.guns.jammed else 0.0, f.throttle + (1.0 if f.boosting else 0.0), player.hull if not gone else 0.0]))
-	var g := JSON.stringify(player.guns.gear)
+	var all: Dictionary = player.guns.gear.duplicate()
+	all.pilot = Galaxy.pilot
+	var g := JSON.stringify(all)
 	if g != _gear_sent:
 		_gear_sent = g
-		_gear.rpc(player.guns.gear)
+		_gear.rpc(all)
 
 
 @rpc("any_peer", "reliable") func _gear(g: Dictionary) -> void:
 	if g.has("speed") and g.has("every") and g.has("color"): _friend_gear = g
+	friend_name = String(g.get("pilot", "")).left(Title.LONGEST)
+	if friend_name == "": friend_name = "Friend"
+	if is_instance_valid(friend): friend.title = friend_name
 
 
 @rpc("any_peer", "unreliable_ordered") func _me(star: int, a: PackedFloat64Array) -> void:
@@ -353,7 +359,7 @@ func _send_me() -> void:
 	var at := [a[0], a[1], a[2]]
 	if not is_instance_valid(friend) or not friend in w.units:
 		friend = w.add("friend", Unit.Team.YOU, at, Vector3.FORWARD, Color(0.25, 0.30, 0.38), Color(0.05, 0.45, 0.9))
-		friend.title = "Friend"
+		friend.title = friend_name
 		friend.remote = true
 		_teams()
 		friend.copy_at = at.duplicate()

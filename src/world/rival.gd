@@ -51,7 +51,7 @@ func here() -> bool:
 func _hello() -> String:
 	var won := level()
 	var lost := int(tale.lost)
-	if int(tale.met) <= 1: return "\"So you are the hired gun.  I am %s.  Show me\"" % NAME
+	if int(tale.met) <= 1: return Galaxy.named("\"So you are {name}, the hired gun.  I am %s.  Show me\"" % NAME)
 	if tale.last == "missile" and won < 3: return "\"No missile will hit me twice\""
 	if tale.last == "guns" and won < 3: return "\"I had the armour made thicker, just for your guns\""
 	if won == FIGHTS - 1: return "\"One last time.  Nothing held back\""
@@ -109,7 +109,7 @@ func fell(u: Unit, by_you: bool, cause: String) -> void:
 	if ally():
 		var name_ := NAME
 		if Galaxy.wing.size() >= Galaxy.MOST_WING: Galaxy.wing.pop_back() # the newest makes room
-		Galaxy.wing.append({"name": name_, "kills": 20})
+		Galaxy.wing.append({"name": name_, "kills": 20, "skill": 2})
 		player.campaign.say("%s:  \"Enough.  I would rather fly beside you\"      %s is your wingman now" % [NAME, NAME], 12.0)
 		player.sound.chime(9)
 	else:
